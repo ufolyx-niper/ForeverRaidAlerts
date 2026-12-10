@@ -18,7 +18,7 @@ function ns.Output(boss, action, caster)
     if not view.actions[key] then
         local text = action.kind and ns.WarningText(action) or ns.Label(action)
         local timerText = action.duration and ns.L.enrage or ns.SpellName(action)
-        if caster and #action.lanes>1 then
+        if caster and #action.lanes>1 and not action.eventOnly then
             local source = caster==254160 and (ns.chinese and "艾兰德拉" or "Aelandra")
                 or (ns.chinese and "希兰德里斯" or "Sylandris")
             timerText = timerText .. " · " .. source
@@ -72,9 +72,16 @@ function ns.CastOutput(boss, action, caster)
 end
 
 function ns.Owner(boss, action)
-    if DBM:GetModByName(boss.upstream) then return "upstream" end
+    local api=C_AddOns
+    local stock=DBM:GetModByName(boss.upstream)
+    local audited=boss.id==1084 and boss.raid.map==249 and DBM:IsForever() and DBM.IsRestricted and DBM:IsRestricted()
+        and api and api.GetAddOnMetadata and api.GetAddOnMetadata("DBM-Raids-Vanilla","Version")=="r837"
+    local function stockStub(mod)
+        return audited and mod==stock and mod.modId=="DBM-Raids-Vanilla" and mod.id=="OnyxiaVanilla" and mod.encounterId==1084
+    end
+    if stock and not stockStub(stock) then return "upstream" end
     for _, mod in ipairs(DBM.Mods) do
-        if mod.encounterId == boss.id then return "upstream" end
+        if mod.encounterId == boss.id and not stockStub(mod) then return "upstream" end
     end
     for _, pack in ipairs(DBM.AddOns) do
         if pack.modId ~= "DBM-Raids-Vanilla" then
@@ -91,7 +98,7 @@ function ns.Owner(boss, action)
     local loaded = api.IsAddOnLoaded(pack)
     if not loaded and ns.playerGUID and api.GetAddOnEnableState(pack, ns.playerGUID) == 0 then return "local" end
     local version = api.GetAddOnMetadata(pack, "Version")
-    if version == "r837" and boss.raid.map == 249 then return "upstream" end
+    if audited then return "local" end
     if version and action.gaps and action.gaps[version] then return "local" end
     return "unknown"
 end

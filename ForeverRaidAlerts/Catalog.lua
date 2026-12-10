@@ -35,11 +35,12 @@ function ns.Openings(map, id, rows)
 end
 
 function ns.SpellName(action)
+    if action.spell==1297517 then return ns.chinese and "深呼吸" or "Deep Breath" end
     if not action.name then return ns.chinese and action.zh or action.en end
     local spell = C_Spell.GetSpellName(action.spell)
     if ns.chinese then
         local translated = spell and not spell:find("[A-Za-z]") and spell
-        return translated or ns.zhSpells[action.spell] or ("技能 " .. action.spell)
+        return translated or action.fallbackZh or ns.zhSpells[action.spell] or ("技能 " .. action.spell)
     end
     return spell or action.name
 end

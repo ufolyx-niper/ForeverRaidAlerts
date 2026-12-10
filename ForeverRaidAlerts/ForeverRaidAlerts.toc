@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Forever Raid Alerts
 ## Title-zhCN: 永恒团本警报
-## Version: 0.2.1
+## Version: 0.3.0
 ## RequiredDeps: DBM-Core
 ## SavedVariables: ForeverRaidAlertsDB
 Catalog.lua
@@ -29,6 +29,7 @@ Raids/BarrowDeeps/Tangleclaw.lua
 Raids/BarrowDeeps/Khalith.lua
 Raids/BarrowDeeps/Chillhowl.lua
 Profiles.lua
+EventRules.lua
 Mechanics.lua
 Audio.lua
 Presentation.lua

@@ -82,12 +82,15 @@ end
 
 function ns.WarningEnabled(boss, action)
     local muted = ForeverRaidAlertsDB.muted[boss.id]
-    return type(muted) ~= "table" or not muted[action.key]
+    if type(muted)=="table" and muted[action.key]~=nil then return not muted[action.key] end
+    return not action.optional
 end
 
 function ns.BarEnabled(boss, action)
+    if action.noBar then return false end
     local t = ForeverRaidAlertsDB.hiddenBars[boss.id]
-    return type(t) ~= "table" or not t[action.key]
+    if type(t)=="table" and t[action.key]~=nil then return not t[action.key] end
+    return not action.optional
 end
 
 function ns.ActionEnabled(boss, action)
@@ -97,7 +100,7 @@ end
 function ns.SetChannel(boss, action, channel, enabled)
     local t = channel == "bar" and ForeverRaidAlertsDB.hiddenBars or ForeverRaidAlertsDB.muted
     if type(t[boss.id]) ~= "table" then t[boss.id] = {} end
-    t[boss.id][action.key] = not enabled or nil
+    t[boss.id][action.key] = not enabled
     if channel == "bar" and not enabled and active and active.boss == boss then
         ns.HideTimelineBars(active,action)
         for _,job in ipairs(active.jobs) do

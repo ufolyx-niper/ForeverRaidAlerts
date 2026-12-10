@@ -23,6 +23,33 @@ for _, boss in ipairs(ns.ordered) do
     end
 end
 
+for _,boss in ipairs(ns.ordered) do
+    local byID={}
+    for _,row in ipairs(ns.eventRules[boss.id] or {}) do
+        local id,npc,en,zh,optional,cue,seconds=unpack(row,1,7)
+        local action=byID[id]
+        if not action then
+            action={key=tostring(id),spell=id,name=en,fallbackZh=zh,derived=true,optional=optional,
+                eventOnly=true,kind=cue and "danger" or "info",voice=cue,seconds=seconds,
+                gaps=boss.raid.map~=249 and {r837=true} or {},lanes={}}
+            byID[id]=action
+            table.insert(boss.actions,action)
+        end
+        table.insert(action.lanes,{spell=id,npc=npc,kind=action.kind,phases={},fallback={windows={}}})
+    end
+end
+
+local appearances={
+    {1084,11262,"Whelps spawning","雏龙出现",false},
+    {1084,267197,"Lair guards spawning","巢穴守卫出现",false},
+}
+for _,row in ipairs(appearances) do
+    local boss=assert(ns.raids[row[1]==1084 and 249 or 3052].bosses[row[1]])
+    local cid=row[2]
+    table.insert(boss.actions,{key="npc"..cid,zh=row[4],en=row[3],derived=true,kind="info",presence=cid,
+        optional=row[5],noBar=true,gaps=boss.raid.map~=249 and {r837=true} or {},lanes={}})
+end
+
 local roles = {tank="TANK", heal="HEALER", adds="DAMAGER", totems="DAMAGER"}
 local labels=ns.chinese and {info="团队通报",tank="坦克减伤提醒",heal="治疗警报",target="目标通报",kick="打断警报",front="站位提醒",tail="站位提醒",squall="跑位警报",smash="站位提醒",totems="转火提醒",four="四图腾提醒",adds="转火提醒",poison="驱毒提醒"}
     or {info="Raid notice",tank="Tank warning",heal="Healer warning",target="Announce target",kick="Interrupt alert",front="Position warning",tail="Position warning",squall="Movement warning",smash="Position warning",totems="Switch warning",four="Four-totem alert",adds="Switch warning",poison="Poison warning"}
@@ -62,6 +89,9 @@ local words = ns.chinese and {
     poison="%s: cleanse poison",squall="Run clear of the ice",smash="Avoid the front after Squall",
 }
 function ns.WarningText(action)
+    if action.spell==1297517 then return ns.chinese and "深呼吸，离开吐息路线" or "Deep Breath incoming. Move out of the breath path." end
+    if action.spell==22686 then return ns.chinese and "低沉咆哮，准备应对恐惧" or "Bellowing Roar soon. Fear incoming." end
+    if action.spell==1298428 then return ns.chinese and "冲击新星，远离巢穴守卫" or "Lair guard casting Blast Nova. Move away from the guard." end
     local word=words[action.kind]
     return word and word:format(ns.SpellName(action)) or ns.SpellName(action)
 end

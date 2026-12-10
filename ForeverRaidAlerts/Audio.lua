@@ -27,7 +27,7 @@ end
 
 function ns.OnConfirmation(action)
     local k=action.kind
-    return k=="kick" or k=="target" or k=="four" or k=="totems" or k=="adds" or k=="poison" or action.spell==1291019
+    return action.eventOnly or k=="kick" or k=="target" or k=="four" or k=="totems" or k=="adds" or k=="poison" or action.spell==1291019
 end
 
 -- The same resolver serves normal alerts, Listen, and native aura registration.

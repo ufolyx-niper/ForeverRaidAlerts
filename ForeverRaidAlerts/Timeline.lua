@@ -183,8 +183,65 @@ local function startCast(lane,unit,guid,now,channel,key)
     end
 end
 
+-- A confirmed cast can be exposed through boss, target, focus and nameplate.
+-- Group the visual bar for identical adds, but only its own cast can stop it.
+local function eventNotice(lane,event,unit,guid,key,now,channel)
+    if not alive(lane) then return end
+    local start=event=="UNIT_SPELLCAST_START" or channel
+    local success=event=="UNIT_SPELLCAST_SUCCEEDED"
+    local prior=lane.seen[guid]
+    if not start and not success then
+        -- A normal STOP can precede SUCCEEDED. An interrupted cast cannot succeed.
+        if event=="UNIT_SPELLCAST_INTERRUPTED" and prior and (not key or not prior.key or key==prior.key) then
+            lane.seen[guid]=nil
+        end
+        if key and lane.castView and lane.barGUID==guid and lane.barKey==key then
+            lane.castView.timer:Stop(); lane.barGUID,lane.barKey=nil,nil
+        end
+        return
+    end
+    if success and prior and prior.started and (not key or not prior.key) and now<=prior.deadline then
+        -- The server hid the cast identity. Consume the outstanding start once.
+        prior.started=false
+        return
+    end
+    if prior and ((key and prior.key==key) or now-prior.time<.4) then return end
+    if success and lane.action.kind=="danger" then return end
+    local duration=0
+    if start then
+        local id,finish=castInfo(unit,channel)
+        if safe(id) and id==lane.action.spell and safe(finish) and type(finish)=="number" then duration=finish/1000-now end
+        if duration<=0 then duration=lane.action.seconds end
+    end
+    lane.seen[guid]={key=key,time=now,started=start,deadline=now+math.max(duration+.5,15)}
+    local groupDelay=lane.action.spell==1315458 and 8 or 1
+    if not lane.lastNotice or now-lane.lastNotice>=groupDelay then
+        if warn(lane) then lane.lastNotice=now end
+    end
+    if duration>0 and ns.BarEnabled(lane.pull.boss,lane.action) then
+        lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
+        lane.castView.timer:Start(duration)
+        lane.barGUID,lane.barKey=guid,key
+    end
+end
+
 local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     if not current or not safe(unit) or type(unit)~="string" then return end
+    if event=="NAME_PLATE_UNIT_ADDED" then
+        local ok,guid=pcall(UnitGUID,unit)
+        if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then return end
+        local group=current.appearances[DBM:GetCIDFromGUID(guid)]
+        if not group or group.seen[guid] or not ns.Permitted(current,group.action)
+            or not ns.WarningEnabled(current.boss,group.action) or not C_InstanceEncounter
+            or not C_InstanceEncounter.IsEncounterInProgress or not C_InstanceEncounter.IsEncounterInProgress() then return end
+        group.seen[guid]=true
+        local now=GetTime()
+        if not group.last or now-group.last>=4 then
+            ns.Announce(ns.Output(current.boss,group.action),group.action)
+            group.last=now
+        end
+        return
+    end
     if event=="UNIT_SPELLCAST_CHANNEL_STOP" or event=="UNIT_SPELLCAST_INTERRUPTED" then castToken=stopToken end
     if not safe(spell) or spell==nil then
         -- Upstream Chillhowl: the boss has exactly one channel. Still require
@@ -212,6 +269,8 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
                     lane.phaseKey=key
                     reset(lane,input.phase,now)
                 end
+            elseif lane.action.eventOnly then
+                eventNotice(lane,event,unit,guid,key,now,channel)
             elseif not input.phase then
                 if event=="UNIT_SPELLCAST_START" or channel then
                     startCast(lane,unit,guid,now,channel,key)
@@ -233,7 +292,7 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
 end
 
 function ns.StartTimeline(pull)
-    pull.lanes,pull.listeners={},{}
+    pull.lanes,pull.listeners,pull.appearances={},{},{}
     local function listen(id,entry)
         pull.listeners[id]=pull.listeners[id] or {}
         table.insert(pull.listeners[id],entry)
@@ -241,8 +300,9 @@ function ns.StartTimeline(pull)
     current=pull
     local now=GetTime()
     for _,action in ipairs(pull.boss.actions) do
+        if action.presence then pull.appearances[action.presence]={action=action,seen={}} end
         for _,rule in ipairs(action.lanes or {}) do
-            local lane={action=action,rule=rule,pull=pull}
+            local lane={action=action,rule=rule,pull=pull,seen=action.eventOnly and {} or nil}
             table.insert(pull.lanes,lane)
             listen(rule.spell,{lane=lane,cid=rule.npc})
             for spell,phase in pairs(rule.phases) do
@@ -251,8 +311,9 @@ function ns.StartTimeline(pull)
             reset(lane,rule.fallback,now)
         end
     end
-    if #pull.lanes==0 then return end
+    if #pull.lanes==0 and not next(pull.appearances) then return end
     if not frame then frame=CreateFrame("Frame"); frame:SetScript("OnEvent",dispatch) end
+    if next(pull.appearances) then frame:RegisterEvent("NAME_PLATE_UNIT_ADDED") end
     for _,event in ipairs(events) do frame:RegisterEvent(event) end
 end
 
@@ -279,6 +340,6 @@ end
 function ns.EndTimeline(pull)
     if current~=pull then return end
     current=nil
-    if frame then for _,event in ipairs(events) do frame:UnregisterEvent(event) end end
+    if frame then frame:UnregisterEvent("NAME_PLATE_UNIT_ADDED"); for _,event in ipairs(events) do frame:UnregisterEvent(event) end end
     for _,lane in ipairs(pull.lanes or {}) do clear(lane) end
 end

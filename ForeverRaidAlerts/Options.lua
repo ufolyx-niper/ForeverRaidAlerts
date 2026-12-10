@@ -203,10 +203,16 @@ function ns.InitOptions()
         if #b.actions==0 then paragraph(L.pending) end
         for _,a in ipairs(b.actions) do
             local action=a
-            paragraph(action.duration and L.enrage or ns.SpellName(action),"heading")
+            local name=action.duration and L.enrage or ns.SpellName(action)
+            if action.presence then
+                local titles=ns.chinese and {[11262]="雏龙",[267197]="巢穴守卫"}
+                    or {[11262]="Whelps",[267197]="Lair guards"}
+                name=titles[action.presence]
+            end
+            paragraph(name,"heading")
             local source=ns.Owner(b,action)
             if source~="local" then paragraph(source=="upstream" and L.upstream or L.unknown) end
-            if action.kind~="four" then
+            if action.kind~="four" and not action.noBar then
                 detail:item("check",0,y,145,L.bar,function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
             end
             detail:item("check",150,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
