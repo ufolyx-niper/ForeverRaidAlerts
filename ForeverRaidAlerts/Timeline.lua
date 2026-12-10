@@ -1,0 +1,281 @@
+local _, ns = ...
+local frame
+local current
+local events={"UNIT_SPELLCAST_START","UNIT_SPELLCAST_CHANNEL_START","UNIT_SPELLCAST_SUCCEEDED",
+              "UNIT_SPELLCAST_STOP","UNIT_SPELLCAST_INTERRUPTED","UNIT_SPELLCAST_CHANNEL_STOP"}
+
+local function safe(v) return not (issecretvalue and issecretvalue(v)) end
+local function alive(lane)
+    return current==lane.pull and ns.Permitted(lane.pull,lane.action)
+        and C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress and C_InstanceEncounter.IsEncounterInProgress()
+end
+
+local function cancel(lane)
+    lane.ticket=(lane.ticket or 0)+1
+    if lane.notice then lane.notice:Cancel(); lane.notice=nil end
+    if lane.expiry then lane.expiry:Cancel(); lane.expiry=nil end
+    if lane.view then lane.view.timer:Stop() end
+    lane.pending=nil
+end
+local function output(lane)
+    lane.view=lane.view or ns.Output(lane.pull.boss,lane.action,lane.rule.npc)
+    return lane.view
+end
+local function warn(lane, completed)
+    if alive(lane) and ns.WarningEnabled(lane.pull.boss,lane.action) and ns.Receives(lane.rule.kind) then
+        local view=output(lane)
+        if completed and view.observed then view.observed:Show() else ns.Announce(view,lane.action) end
+        return true
+    end
+end
+
+-- Each lane owns exactly one pending window. A trusted cast or phase transition
+-- invalidates both callbacks before creating the replacement.
+local function arm(lane, index, early, late, ordinalKnown)
+    cancel(lane)
+    if not ns.Permitted(lane.pull,lane.action) then return end
+    local now=GetTime()
+    if lane.model.limit then
+        local boundary=lane.origin+lane.model.limit
+        if early>=boundary then return end
+        late=math.min(late,boundary)
+    end
+    if late<=now then return end
+    local lo,hi=math.max(.1,early-now),math.max(.1,late-now)
+    local ticket=lane.ticket
+    lane.pending={index=index,early=early,late=late,ordinalKnown=ordinalKnown}
+    if ns.BarEnabled(lane.pull.boss,lane.action) then
+        local duration=hi-lo>=.15 and ("v%.1f-%.1f"):format(lo,hi) or hi
+        output(lane).timer:Start(duration)
+    end
+    if lane.rule.kind~="kick" and lane.rule.kind~="target" and lane.rule.kind~="four" and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
+        lane.notice=C_Timer.NewTimer(math.max(.05,lo-2),function()
+            if ticket==lane.ticket and warn(lane) then lane.warned=index end
+        end)
+    end
+    lane.expiry=C_Timer.NewTimer(hi+.15,function()
+        if ticket~=lane.ticket then return end
+        -- A CD being ready is not a cast. Retain its observation context, but
+        -- do not advance the counter, emit a cast alert or start another bar.
+        lane.expired=lane.pending
+        cancel(lane)
+    end)
+end
+
+local function reset(lane,model,now)
+    cancel(lane)
+    if lane.targetJob then lane.targetJob:Cancel(); lane.targetJob=nil end
+    if lane.castView then lane.castView.timer:Stop(); lane.castToken=nil end
+    lane.model,lane.origin=model,now
+    lane.attempt,lane.lastCastKey=nil,nil
+    lane.warnToken,lane.warnedCastKey=nil,nil
+    lane.stageEpoch=(lane.stageEpoch or 0)+1
+    lane.expired,lane.warned,lane.lastEvent,lane.lastIndex=nil,nil,nil,0
+    local first=model.windows[1]
+    if first then arm(lane,1,now+first[1],now+first[2],true) end
+end
+
+local function identifiesOccurrence(lane,w,now)
+    if not w then return false end
+    if now>=w.early-3 and now<=w.late+3 then return true end
+    local nextGap=lane.model.after and lane.model.after[w.index]
+    return nextGap and now<w.early+nextGap[1]
+end
+
+local interrupts={72,1671,1672,1766,1767,1768,1769,2139,6552,6554,8042,8044,8045,8046,10412,10413,10414,57994,15487,147362,106839,96231}
+local function canKick(unit,guid)
+    if not DBMExtraGlobal or not DBMExtraGlobal.IsSpellKnown then return false end
+    local selected=unit=="target" or unit=="focus"
+    if not selected then
+        for _,token in ipairs({"target","focus"}) do
+            local other=UnitGUID(token)
+            if safe(other) and other==guid then selected=true; break end
+        end
+    end
+    if not selected then return false end
+    for _,spell in ipairs(interrupts) do
+        local known=DBMExtraGlobal:IsSpellKnown(spell)
+        if safe(known) and known then return true end
+    end
+    return false
+end
+
+local function observed(lane, now, key, canAlert)
+    if (key and lane.lastCastKey==key) or (lane.lastEvent and now-lane.lastEvent<2.5) then return end
+    lane.lastCastKey=key
+    lane.lastEvent=now
+    local hit
+    if identifiesOccurrence(lane,lane.pending,now) then hit=lane.pending
+    elseif identifiesOccurrence(lane,lane.expired,now) then hit=lane.expired end
+    local earlyFirst=lane.lastIndex==0 and lane.model.firstOnlyBefore and now-lane.origin<lane.model.firstOnlyBefore
+    local index=hit and hit.index or lane.lastIndex+1
+    lane.lastIndex=index
+    if canAlert and lane.rule.kind~="target" and (not key or key~=lane.warnedCastKey) and (not hit or lane.warned~=index) then
+        warn(lane,true)
+    end
+    lane.expired=nil
+    local ordinalKnown=(hit and hit.ordinalKnown) or earlyFirst or false
+    local band=(ordinalKnown and lane.model.after and lane.model.after[index]) or lane.model.recast
+    if band then
+        arm(lane,index+1,now+band[1],now+band[2],ordinalKnown)
+    else
+        cancel(lane)
+    end
+end
+
+local function castInfo(unit, channel)
+    if channel then
+        if not UnitChannelInfo then return end
+        local _,_,_,_,finish,_,blocked,spell,_,_,token=UnitChannelInfo(unit)
+        return spell,finish,blocked,token
+    end
+    if not UnitCastingInfo then return end
+    local _,_,_,_,finish,_,_,blocked,spell,token=UnitCastingInfo(unit)
+    return spell,finish,blocked,token
+end
+
+local function startCast(lane,unit,guid,now,channel,key)
+    local id,ends,blocked,token=castInfo(unit,channel)
+    if not safe(id) or id~=lane.action.spell then return end
+    if safe(token) and token~=nil and output(lane).observed and token~=lane.warnToken then
+        local wanted=lane.pending or lane.expired
+        if not wanted or lane.warned~=wanted.index or now>wanted.late+3 then
+            -- Only a real cast start may call for an immediate defensive/dodge.
+            if warn(lane) then lane.warned=wanted and wanted.index or lane.lastIndex+1; lane.warnedCastKey=key end
+        end
+        lane.warnToken=token
+    end
+    if lane.rule.kind=="kick" then
+        if not lane.attempt or lane.attempt.key~=key or now-lane.attempt.time>2.5 then
+            lane.attempt={key=key,time=now}
+        end
+        if not lane.attempt.warned and safe(blocked) and blocked==false and canKick(unit,guid) then
+            lane.attempt.warned=warn(lane)
+        end
+    end
+    if lane.rule.kind=="target" and ns.WarningEnabled(lane.pull.boss,lane.action) and not lane.targetJob then
+        local epoch=lane.stageEpoch
+        lane.targetJob=C_Timer.NewTimer(.5,function()
+            if lane.stageEpoch~=epoch then return end
+            lane.targetJob=nil
+            if not alive(lane) or not ns.WarningEnabled(lane.pull.boss,lane.action) then return end
+            local freshGuid=UnitGUID(unit)
+            if not safe(freshGuid) or freshGuid~=guid then return end
+            local spell,_,_,freshToken=castInfo(unit,channel)
+            if not safe(spell) or spell~=lane.action.spell or not safe(token) or token==nil
+                or not safe(freshToken) or freshToken~=token then return end
+            -- The Blizzard function resolves the *cast target* from the caster token.
+            local a=output(lane).target
+            if a and a.SecretShowByUnit and UnitSpellTargetName and UnitSpellTargetClass then
+                a:SecretShowByUnit(unit)
+            end
+        end)
+    end
+    -- If the CD is not predictable, a verified live cast still has a real bar.
+    if not lane.pending and safe(ends) and type(ends)=="number" and ends/1000>now and ns.BarEnabled(lane.pull.boss,lane.action) then
+        if not safe(token) or token==nil or lane.castToken==token then return end
+        lane.castToken=token
+        lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
+        lane.castView.timer:Start(ends/1000-now)
+    end
+end
+
+local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
+    if not current or not safe(unit) or type(unit)~="string" then return end
+    if event=="UNIT_SPELLCAST_CHANNEL_STOP" or event=="UNIT_SPELLCAST_INTERRUPTED" then castToken=stopToken end
+    if not safe(spell) or spell==nil then
+        -- Upstream Chillhowl: the boss has exactly one channel. Still require
+        -- a publicly identified Chillhowl NPC below, even for this exception.
+        if event=="UNIT_SPELLCAST_CHANNEL_START" and current.boss.id==3491 then spell=1302882 else return end
+    end
+    local inputs=current.listeners[spell]
+    if not inputs then return end
+    local ok,guid=pcall(UnitGUID,unit)
+    if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then return end
+    local cid=DBM:GetCIDFromGUID(guid)
+    local now=GetTime()
+    local key
+    if safe(castGUID) and type(castGUID)=="string" and castGUID~="" then key=castGUID
+    elseif safe(castToken) then key=castToken end
+    for _,input in ipairs(inputs) do
+        local lane=input.lane
+        if input.cid==cid and ns.Permitted(current,lane.action) then
+            local channel=event=="UNIT_SPELLCAST_CHANNEL_START"
+            local success=event=="UNIT_SPELLCAST_SUCCEEDED"
+            local signal=(spell==1302882 and channel) or (spell~=1302882 and success)
+            if input.phase and signal then
+                if not (lane.phase==spell and (current.boss.id==1084 or (key and key==lane.phaseKey) or now-lane.origin<2.5)) then
+                    lane.phase=spell
+                    lane.phaseKey=key
+                    reset(lane,input.phase,now)
+                end
+            elseif not input.phase then
+                if event=="UNIT_SPELLCAST_START" or channel then
+                    startCast(lane,unit,guid,now,channel,key)
+                end
+                if lane.rule.kind=="kick" then
+                    local attempt=lane.attempt
+                    if (success or event=="UNIT_SPELLCAST_INTERRUPTED") and key and attempt and attempt.key==key then
+                        lane.attempt=nil
+                        observed(lane,attempt.time,key,false)
+                    end
+                elseif signal then observed(lane,now,key,true) end
+                if lane.castView and safe(castToken) and castToken~=nil and castToken==lane.castToken
+                    and (event=="UNIT_SPELLCAST_STOP" or event=="UNIT_SPELLCAST_CHANNEL_STOP" or event=="UNIT_SPELLCAST_INTERRUPTED") then
+                    lane.castView.timer:Stop(); lane.castToken=nil
+                end
+            end
+        end
+    end
+end
+
+function ns.StartTimeline(pull)
+    pull.lanes,pull.listeners={},{}
+    local function listen(id,entry)
+        pull.listeners[id]=pull.listeners[id] or {}
+        table.insert(pull.listeners[id],entry)
+    end
+    current=pull
+    local now=GetTime()
+    for _,action in ipairs(pull.boss.actions) do
+        for _,rule in ipairs(action.lanes or {}) do
+            local lane={action=action,rule=rule,pull=pull}
+            table.insert(pull.lanes,lane)
+            listen(rule.spell,{lane=lane,cid=rule.npc})
+            for spell,phase in pairs(rule.phases) do
+                for _,cid in ipairs(phase.sources) do listen(spell,{lane=lane,cid=cid,phase=phase.model}) end
+            end
+            reset(lane,rule.fallback,now)
+        end
+    end
+    if #pull.lanes==0 then return end
+    if not frame then frame=CreateFrame("Frame"); frame:SetScript("OnEvent",dispatch) end
+    for _,event in ipairs(events) do frame:RegisterEvent(event) end
+end
+
+function ns.HideTimelineBars(pull,action)
+    for _,lane in ipairs(pull.lanes or {}) do
+        if lane.action==action then
+            if lane.view then lane.view.timer:Stop() end
+            if lane.castView then lane.castView.timer:Stop(); lane.castToken=nil end
+        end
+    end
+end
+
+local function clear(lane)
+    cancel(lane)
+    lane.stageEpoch=(lane.stageEpoch or 0)+1
+    if lane.targetJob then lane.targetJob:Cancel(); lane.targetJob=nil end
+    if lane.castView then lane.castView.timer:Stop(); lane.castToken=nil end
+end
+function ns.RefreshTimeline(pull)
+    for _,lane in ipairs(pull.lanes or {}) do
+        if not ns.Permitted(pull,lane.action) then clear(lane) end
+    end
+end
+function ns.EndTimeline(pull)
+    if current~=pull then return end
+    current=nil
+    if frame then for _,event in ipairs(events) do frame:UnregisterEvent(event) end end
+    for _,lane in ipairs(pull.lanes or {}) do clear(lane) end
+end

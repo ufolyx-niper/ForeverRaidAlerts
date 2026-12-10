@@ -12,18 +12,49 @@ function ns.Display(boss)
     return view, prefix
 end
 
-function ns.Output(boss, action)
+function ns.Output(boss, action, caster)
     local view, prefix = ns.Display(boss)
-    local key = prefix .. "_" .. action.key
+    local key = prefix .. "_" .. action.key .. (caster and "_"..caster or "")
     if not view.actions[key] then
-        local text = ns.Label(action)
+        local text = action.kind and ns.WarningText(action) or ns.Label(action)
+        local timerText = action.duration and ns.L.enrage or ns.SpellName(action)
+        if caster and #action.lanes>1 then
+            local source = caster==254160 and (ns.chinese and "艾兰德拉" or "Aelandra")
+                or (ns.chinese and "希兰德里斯" or "Sylandris")
+            timerText = timerText .. " · " .. source
+            text = text .. " · " .. source
+        end
         local mod = view.mod
         mod.localization:SetWarningLocalization({[key] = text})
-        mod.localization:SetTimerLocalization({[key] = action.duration and ns.L.enrage or text})
+        mod.localization:SetTimerLocalization({[key] = timerText})
         view.actions[key] = {
-            timer = mod:NewTimer(action.duration or action.at, key, action.spell, true, false, 2),
-            warning = mod:NewSpecialWarning(key, true, false, nil, 1, action.voiceVersion, nil, action.spell),
+            timer = mod:NewTimer(action.duration or action.at or 5, key, action.spell, true, false, 2),
         }
+        local item=view.actions[key]
+        if action.kind=="info" or action.kind=="target" then
+            item.warning=mod:NewAnnounce(key,3,action.spell,true,false,0)
+        else
+            item.warning=mod:NewSpecialWarning(key,true,false,nil,1,action.voiceVersion or 2,nil,action.spell)
+        end
+        if action.kind=="target" then
+            item.target=mod:NewTargetNoFilterAnnounce(action.spell,3,nil,true,false,nil,nil,0)
+        end
+        if action.kind=="tank" or action.kind=="heal" or action.kind=="front" or action.kind=="tail" or action.kind=="smash" then
+            local observedKey=key.."_observed"
+            mod.localization:SetWarningLocalization({[observedKey]=ns.SpellName(action)})
+            item.observed=mod:NewAnnounce(observedKey,3,action.spell,true,false,0)
+        end
+    end
+    return view.actions[key]
+end
+
+function ns.CastOutput(boss, action, caster)
+    local view,prefix=ns.Display(boss)
+    local key=prefix.."_"..action.key.."_"..caster.."_cast"
+    if not view.actions[key] then
+        local name=ns.SpellName(action)
+        view.mod.localization:SetTimerLocalization({[key]=(ns.chinese and "施法：" or "Casting: ")..name})
+        view.actions[key]={timer=view.mod:NewTimer(2,key,action.spell,true,false,3)}
     end
     return view.actions[key]
 end

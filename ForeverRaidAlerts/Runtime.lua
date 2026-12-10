@@ -20,6 +20,7 @@ function ns.Stop()
     local pull = active
     active = nil
     if pull then
+        ns.EndTimeline(pull)
         for _, job in ipairs(pull.jobs) do
             cancelJob(job)
         end
@@ -30,13 +31,16 @@ local function permitted(pull, action)
     return active == pull and not pull.ending and mapNow() == pull.boss.raid.map and DBM:IsEnabled()
         and ns.Enabled(pull.boss) and ns.ActionEnabled(pull.boss, action) and ns.Owner(pull.boss, action) == "local"
 end
+ns.Permitted = permitted
 
 local function announce(view, action)
     view.warning:Show()
-    if action.voice and not DBM.Options.HideDBMWarnings and not DBM.Options.DontPlaySpecialWarningSound then
-        view.warning:Play(action.voice)
+    local voice=ns.Voice(action)
+    if voice and view.warning.Play and not DBM.Options.HideDBMWarnings and not DBM.Options.DontPlaySpecialWarningSound then
+        view.warning:Play(voice)
     end
 end
+ns.Announce = announce
 
 local function schedule(pull, action)
     if not permitted(pull, action) then return end
@@ -55,6 +59,7 @@ end
 
 function ns.RefreshOwnership()
     if not active then return end
+    ns.RefreshTimeline(active)
     for _, job in ipairs(active.jobs) do
         if not permitted(active, job.action) then
             cancelJob(job)
@@ -108,6 +113,7 @@ function ns.SetChannel(boss, action, channel, enabled)
     if type(t[boss.id]) ~= "table" then t[boss.id] = {} end
     t[boss.id][action.key] = not enabled or nil
     if channel == "bar" and not enabled and active and active.boss == boss then
+        ns.HideTimelineBars(active,action)
         for _,job in ipairs(active.jobs) do
             if job.action == action then job.view.timer:Stop() end
         end
@@ -133,7 +139,10 @@ local function encounterStart(id)
     if not boss or not DBM:IsEnabled() or not ns.Enabled(boss) then return end
     active = {boss = boss, jobs = {}}
     ns.StartMarks()
-    for _, action in ipairs(boss.actions) do schedule(active, action) end
+    ns.StartTimeline(active)
+    for _, action in ipairs(boss.actions) do
+        if not action.lanes then schedule(active, action) end
+    end
 end
 
 local function encounterEnd(id)
@@ -156,6 +165,7 @@ end
 
 function ns.UpgradeSettings()
     if type(ForeverRaidAlertsDB) ~= "table" then ForeverRaidAlertsDB = {} end
+    if ForeverRaidAlertsDB.wellPersonal==nil then ForeverRaidAlertsDB.wellPersonal=true end
     if type(ForeverRaidAlertsDB.disabled) ~= "table" then ForeverRaidAlertsDB.disabled = {} end
     if type(ForeverRaidAlertsDB.muted) ~= "table" then ForeverRaidAlertsDB.muted = {} end
     if type(ForeverRaidAlertsDB.hiddenBars) ~= "table" then ForeverRaidAlertsDB.hiddenBars = {} end

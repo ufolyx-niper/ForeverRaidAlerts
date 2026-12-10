@@ -181,15 +181,16 @@ function ns.InitOptions()
         end
         if ns.tactics[b.id] then paragraph(L.notes,"heading"); paragraph(L[ns.tactics[b.id]]) end
         paragraph(L.mechanics,"heading")
-        if b.id==3489 then
-            detail:item("check",0,y,352,L.fixate,function(val) db.fixateTrial=val; ns.SyncFixate(); refreshDetail() end,db.fixateTrial)
+        local aura=ns.personalAuras[b.id]
+        if aura then
+            detail:item("check",0,y,352,L[aura.label],function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,db[aura.setting])
             detail:item("button",364,y,84,L.preview,function()
-                ns.Preview(b,{key="FixatePreview",zh=L.fixate,en=L.fixate,at=5,spell=1308207,voice="runaway",voiceVersion=2})
+                ns.Preview(b,{key="PersonalPreview",zh=L[aura.label],en=L[aura.label],at=5,spell=aura.spell,voice=aura.voice,voiceVersion=2})
             end)
             y=y+27
-            if db.fixateTrial then
+            if db[aura.setting] then
                 local owner=ns.Owner(b,{gaps={r837=true}})
-                paragraph(owner=="upstream" and L.upstream or owner=="unknown" and L.unknown or ns.FixateArmed() and L.armed or L.idle)
+                paragraph(owner=="upstream" and L.upstream or owner=="unknown" and L.unknown or ns.PersonalArmed(aura) and L.armed or L.idle)
             end
         end
         if #b.actions==0 then paragraph(L.pending) end
@@ -197,10 +198,11 @@ function ns.InitOptions()
             local action=a
             paragraph(action.duration and L.enrage or ns.SpellName(action),"heading")
             local source=ns.Owner(b,action)
-            local timing=action.duration and L.deadline or L.seconds:format(action.low,action.high)
-            paragraph(timing..(source=="local" and "" or "  ·  "..(source=="upstream" and L.upstream or L.unknown)))
-            detail:item("check",0,y,145,L.bar,function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
-            detail:item("check",150,y,194,L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
+            if source~="local" then paragraph(source=="upstream" and L.upstream or L.unknown) end
+            if action.kind~="four" then
+                detail:item("check",0,y,145,L.bar,function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
+            end
+            detail:item("check",150,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
             detail:item("button",364,y,84,L.preview,function() ns.Preview(b,action) end)
             y=y+38
         end
@@ -212,12 +214,14 @@ function ns.InitOptions()
         elapsed=elapsed+dt
         if elapsed<0.5 then return end
         elapsed=0
-        local status=selected.id==3489 and ns.FixateArmed() or selected.id==3486 and ns.markState
+        local aura=ns.personalAuras[selected.id]
+        local status=aura and ns.PersonalArmed(aura) or selected.id==3486 and ns.markState
         if previous~=status then previous=status; refreshDetail() end
     end)
     local reset=button(win,L.reset,145,function()
         db.muted[selected.id]=nil; db.hiddenBars[selected.id]=nil
-        if selected.id==3489 then db.fixateTrial=true end
+        local aura=ns.personalAuras[selected.id]
+        if aura then db[aura.setting]=true end
         if selected.id==3486 then db.markTotems=false; ns.StopMarks(); ns.ResetOrder() end
         ns.SetEnabled(selected,true); refreshDetail()
     end)
