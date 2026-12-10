@@ -204,10 +204,11 @@ function ns.InitOptions()
         local aura=ns.personalAuras[b.id]
         if aura then
             detail:item("heading",0,y+4,172,L[aura.label])
-            detail:item("check",180,y,175,L.personal,function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,db[aura.setting])
+            local personalEnabled=ns.WarningEnabled(b,aura)
+            detail:item("check",180,y,175,L.personal,function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,personalEnabled)
             detail:item("button",364,y,84,L.preview,function() listen(aura) end)
             y=y+27
-            if db[aura.setting] then
+            if personalEnabled then
                 local owner=ns.Owner(b,{gaps={r837=true}})
                 if owner~="local" then paragraph(owner=="upstream" and L.upstream or L.unknown) end
             end
@@ -224,10 +225,11 @@ function ns.InitOptions()
             paragraph(name,"heading")
             local source=ns.Owner(b,action)
             if source~="local" then paragraph(source=="upstream" and L.upstream or L.unknown) end
-            if action.kind~="four" and not action.noBar then
-                detail:item("check",0,y,145,L.bar,function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
+            local barMode=action.policy and action.policy.barMode
+            if barMode then
+                detail:item("check",0,y,145,L[barMode],function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
             end
-            detail:item("check",150,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
+            detail:item("check",barMode and 150 or 0,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
             if ns.SoundPolicy(action)~="text" then
                 detail:item("button",364,y,84,L.preview,function() listen(action) end)
             end
@@ -250,7 +252,7 @@ function ns.InitOptions()
     local reset=button(win,L.reset,145,function()
         db.muted[selected.id]=nil; db.hiddenBars[selected.id]=nil
         local aura=ns.personalAuras[selected.id]
-        if aura then db[aura.setting]=true end
+        if aura then db[aura.setting]=aura.policy and aura.policy.warning or false end
         if selected.id==3486 then db.markTotems=false; ns.StopMarks(); ns.ResetOrder() end
         ns.SetEnabled(selected,true); refreshDetail()
     end)

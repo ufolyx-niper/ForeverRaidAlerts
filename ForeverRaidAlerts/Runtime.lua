@@ -87,6 +87,7 @@ end
 
 function ns.Listen(action)
     if active or InCombatLockdown() then return "inCombat" end
+    if not action.policy then return "muted" end
     if action.personal then ns.SyncFixate() end
     return ns.PlayAlertSound(action)
 end
@@ -102,16 +103,22 @@ function ns.SetEnabled(boss, enabled)
 end
 
 function ns.WarningEnabled(boss, action)
+    if not action.policy then return false end
+    if action.personal then
+        local saved=ForeverRaidAlertsDB[action.setting]
+        if type(saved)=="boolean" then return saved end
+        return action.policy.warning
+    end
     local muted = ForeverRaidAlertsDB.muted[boss.id]
-    if type(muted)=="table" and muted[action.key]~=nil then return not muted[action.key] end
-    return not action.optional
+    if type(muted)=="table" and type(muted[action.key])=="boolean" then return not muted[action.key] end
+    return action.policy.warning
 end
 
 function ns.BarEnabled(boss, action)
-    if action.noBar then return false end
+    if not action.policy or not action.policy.barMode then return false end
     local t = ForeverRaidAlertsDB.hiddenBars[boss.id]
-    if type(t)=="table" and t[action.key]~=nil then return not t[action.key] end
-    return not action.optional
+    if type(t)=="table" and type(t[action.key])=="boolean" then return not t[action.key] end
+    return action.policy.bar
 end
 
 function ns.ActionEnabled(boss, action)
@@ -119,6 +126,7 @@ function ns.ActionEnabled(boss, action)
 end
 
 function ns.SetChannel(boss, action, channel, enabled)
+    if not action.policy or (channel=="bar" and not action.policy.barMode) then return end
     if channel=="warning" and not enabled then ns.ClearAnchors(action) end
     local t = channel == "bar" and ForeverRaidAlertsDB.hiddenBars or ForeverRaidAlertsDB.muted
     if type(t[boss.id]) ~= "table" then t[boss.id] = {} end
@@ -176,20 +184,25 @@ end
 
 function ns.UpgradeSettings()
     if type(ForeverRaidAlertsDB) ~= "table" then ForeverRaidAlertsDB = {} end
-    if ForeverRaidAlertsDB.wellPersonal==nil then ForeverRaidAlertsDB.wellPersonal=true end
-    if ForeverRaidAlertsDB.bubblePersonal==nil then ForeverRaidAlertsDB.bubblePersonal=true end
+    for _,aura in pairs(ns.personalAuras) do
+        if type(ForeverRaidAlertsDB[aura.setting])~="boolean" then
+            ForeverRaidAlertsDB[aura.setting]=aura.policy and aura.policy.warning or false
+        end
+    end
     if type(ForeverRaidAlertsDB.disabled) ~= "table" then ForeverRaidAlertsDB.disabled = {} end
     if type(ForeverRaidAlertsDB.muted) ~= "table" then ForeverRaidAlertsDB.muted = {} end
     if type(ForeverRaidAlertsDB.hiddenBars) ~= "table" then ForeverRaidAlertsDB.hiddenBars = {} end
     if (tonumber(ForeverRaidAlertsDB.version) or 0) < 2 then
         for id, muted in pairs(ForeverRaidAlertsDB.muted) do
             if type(muted) == "table" then
-                local bars = {}
-                for key, value in pairs(muted) do bars[key] = value end
+                local bars = ForeverRaidAlertsDB.hiddenBars[id]
+                if type(bars)~="table" then bars={} end
+                for key, value in pairs(muted) do
+                    if bars[key]==nil then bars[key]=value end
+                end
                 ForeverRaidAlertsDB.hiddenBars[id] = bars
             end
         end
-        ForeverRaidAlertsDB.fixateTrial = true
         ForeverRaidAlertsDB.version = 2
     end
 end

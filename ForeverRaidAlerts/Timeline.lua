@@ -215,9 +215,15 @@ local function eventNotice(lane,event,unit,guid,key,now,channel)
         if duration<=0 then duration=lane.action.seconds end
     end
     lane.seen[guid]={key=key,time=now,started=start,deadline=now+math.max(duration+.5,15)}
-    local groupDelay=lane.action.spell==1315458 and 8 or 1
-    if not lane.lastNotice or now-lane.lastNotice>=groupDelay then
-        if warn(lane) then lane.lastNotice=now end
+    local spores=lane.action.spell==1315458
+    local wave=spores and lane.pull.sporeWaveAt
+    local inWave=wave and now-wave<=15
+    if (inWave and lane.warnedWave~=wave) or
+        (not inWave and (not lane.lastNotice or now-lane.lastNotice>=(spores and 8 or 1))) then
+        if warn(lane) then
+            lane.lastNotice=now
+            if inWave then lane.warnedWave=wave end
+        end
     end
     if duration>0 and ns.BarEnabled(lane.pull.boss,lane.action) then
         lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
@@ -299,6 +305,7 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
         local prior=current.channelStarts[guid]
         if prior and now-prior<20 then return end
         current.channelStarts[guid]=now
+        if spell==1258974 and current.boss.id==3344 then current.sporeWaveAt=now end
     end
     local key
     if safe(castGUID) and type(castGUID)=="string" and castGUID~="" then key=castGUID

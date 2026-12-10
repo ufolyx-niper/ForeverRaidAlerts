@@ -33,7 +33,7 @@ end
 
 local function sync(rule)
     local boss=rule.boss
-    if not ForeverRaidAlertsDB[rule.setting] or not ns.Enabled(boss) or not DBM:IsEnabled()
+    if not ns.WarningEnabled(boss,rule) or not ns.Enabled(boss) or not DBM:IsEnabled()
         or ns.Map()~=boss.raid.map or (ns.engagedID and ns.engagedID~=boss.id)
         or not C_UnitAuras or not C_UnitAuras.AddAuraSound or not C_UnitAuras.RemoveAuraSound
         or not C_ChatInfo or not C_ChatInfo.InChatMessagingLockdown

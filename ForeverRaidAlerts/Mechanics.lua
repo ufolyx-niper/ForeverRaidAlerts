@@ -36,10 +36,10 @@ end
 for _,boss in ipairs(ns.ordered) do
     local byID={}
     for _,row in ipairs(ns.eventRules[boss.id] or {}) do
-        local id,npc,en,zh,optional,cue,seconds=unpack(row,1,7)
+        local id,npc,en,zh,cue,seconds=unpack(row,1,6)
         local action=byID[id]
         if not action then
-            action={key=tostring(id),spell=id,name=en,fallbackZh=zh,derived=true,optional=optional,
+            action={key=tostring(id),spell=id,name=en,fallbackZh=zh,derived=true,
                 eventOnly=true,kind=cue and "danger" or "info",voice=cue,seconds=seconds,step=steps[id],
                 gaps=boss.raid.map~=249 and {r837=true} or {},lanes={}}
             byID[id]=action
@@ -50,14 +50,14 @@ for _,boss in ipairs(ns.ordered) do
 end
 
 local appearances={
-    {1084,11262,"Whelps spawning","雏龙出现",false},
-    {1084,267197,"Lair guards spawning","巢穴守卫出现",false},
+    {1084,11262,"Whelps spawning","雏龙出现"},
+    {1084,267197,"Lair guards spawning","巢穴守卫出现"},
 }
 for _,row in ipairs(appearances) do
     local boss=assert(ns.raids[row[1]==1084 and 249 or 3052].bosses[row[1]])
     local cid=row[2]
     table.insert(boss.actions,{key="npc"..cid,zh=row[4],en=row[3],derived=true,kind="info",presence=cid,
-        optional=row[5],noBar=true,gaps=boss.raid.map~=249 and {r837=true} or {},lanes={}})
+        gaps=boss.raid.map~=249 and {r837=true} or {},lanes={}})
 end
 
 local roles = {tank="TANK", heal="HEALER", adds="DAMAGER", totems="DAMAGER"}

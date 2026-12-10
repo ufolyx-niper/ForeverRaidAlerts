@@ -1,5 +1,6 @@
 local _, ns = ...
 local en = {
+    prediction="Cast predictions", estimate="Enrage estimate", cast="Cast bars", channel="Channel bars",
     layoutEdit="Edit Layout", layoutAction="Action Alert", layoutFollow="Follow-up Alert",
     layoutCustom="Use custom positions", layoutHint="Drag each box to move it. Use + and - to change its size.",
     layoutPreview="Preview Sequence", layoutReset="Restore Default Layout", layoutDone="Done",
@@ -26,6 +27,7 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    prediction="技能预估条", estimate="狂暴预估条", cast="施法读条", channel="引导读条",
     layoutEdit="调整提示布局", layoutAction="行动提示", layoutFollow="后续提示",
     layoutCustom="使用自定义提示位置", layoutHint="拖动提示框调整位置，点击 + 或 - 调整大小。",
     layoutPreview="预览深呼吸", layoutReset="恢复默认布局", layoutDone="完成",

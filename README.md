@@ -2,7 +2,7 @@
 
 依赖 DBM Core。在 WowUp 选择 Forever，通过「从 URL 安装」输入本仓库地址。每名队员各自安装，无需同步配置。
 
-输入 `/fra` 打开独立窗口，左侧按团本选择首领，也可以搜索。每个技能分别设置计时条和警报；脱战点击「试听」会播放该机制的声音。猎人也能试听坦克减伤。纯文字的点名通报没有试听按钮。窗口支持拖动，关闭后保留位置和选择。
+输入 `/fra` 打开独立窗口，左侧按团本选择首领，也可以搜索。有计时依据的技能可以分别设置条和警报；脱战点击「试听」会播放该机制的声音。猎人也能试听坦克减伤。纯文字的点名通报没有试听按钮。窗口支持拖动，关闭后保留位置和选择。
 
 布局默认开启。脱战输入 `/fra`，点右上角「调整提示布局」。拖动「行动提示」或「后续提示」，点击框内的 + 或 - 调大小。点「预览深呼吸」可以看一遍吐息和地面火焰的显示位置；点「完成」锁定。取消「使用自定义提示位置」可切回 DBM 显示，「恢复默认布局」只重置布局。常规倒计时的位置继续在 DBM 里调。
 
@@ -22,7 +22,11 @@
 
 布局编辑快捷命令：`/fra layout`。
 
-## Forever Raid Alerts 0.4.1
+0.5.0 的首领设置会标明「技能预估条」「狂暴预估条」「施法读条」或「引导读条」。没有预测依据的瞬发技能只显示警报选项。升级后保留已手动设置的有效开关，未调整的技能使用新默认；需要重新采用建议值时点「恢复本场默认」。
+
+## Forever Raid Alerts 0.5.0
+
+Some instant spells have a predictive timing model, so they still show a forecast bar. For some spells, the model covers only the first cast or a phase transition. Existing explicit on/off settings are kept where supported. Bars and warnings are set separately.
 
 **Alert Layout.** Open `/fra` and choose **Edit Layout** outside combat. Drag each box to move it. Use + and - to change its size. **Preview Sequence** shows Deep Breath and Heated Ground. **Done** locks the layout. Clear **Use custom positions** for the DBM display. **Restore Default Layout** returns both alerts to their default positions and sizes.
 
@@ -38,7 +42,7 @@ Type `/fra` to open the independent, draggable settings window. The native AddOn
 
 ### Encounters
 
-- **Spider:** Personal Fixate alerts are on by default, including upgrades from 0.1.0. A new opt-out is remembered. Alerts use the selected DBM voice pack. Native raid behaviour awaits field testing.
+- **Spider:** Personal Fixate alerts are on by default. Existing explicit on/off settings are kept where supported. Alerts use the selected DBM voice pack. Native raid behaviour awaits field testing.
 - **Elder:** Default order is Fire, Wind, Water, Earth. Each summon wave is marked once. Two totems receive Skull and Cross. Four receive Skull, Cross, Triangle and Square. Surviving totems keep their marks. Reserve these icons; icons on units out of sight cannot be checked. If the cast is hidden, the raid leader can confirm a new wave with `/fra totems 2` or `/fra totems 4`.
 - **Well of Sorrow:** Estimated 4-minute enrage bar, with a warning at 3:50.
 
