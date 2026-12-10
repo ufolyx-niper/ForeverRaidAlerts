@@ -1,5 +1,9 @@
 local _, ns = ...
 local en = {
+    layoutEdit="Edit Layout", layoutAction="Action Alert", layoutFollow="Follow-up Alert",
+    layoutCustom="Use custom positions", layoutHint="Drag each box to move it. Use + and - to change its size.",
+    layoutPreview="Preview Sequence", layoutReset="Restore Default Layout", layoutDone="Done",
+    layoutLocked="Layout editing is unavailable in combat.", heatedGround="Heated Ground: Move off it",
     vanillaTitle="DBM-Raids-Vanilla conflict",
     vanillaEnabled="DBM-Raids-Vanilla is enabled. Some Forever Raid Alerts warnings may be suppressed. Open Esc > AddOns, disable Raids (Vanilla), keep DBM-Core and any voice packs enabled, then reload the UI.",
     vanillaReload="DBM-Raids-Vanilla is disabled but still loaded. Reload the UI to apply the change.",
@@ -22,6 +26,10 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    layoutEdit="调整提示布局", layoutAction="行动提示", layoutFollow="后续提示",
+    layoutCustom="使用自定义提示位置", layoutHint="拖动提示框调整位置，点击 + 或 - 调整大小。",
+    layoutPreview="预览深呼吸", layoutReset="恢复默认布局", layoutDone="完成",
+    layoutLocked="脱战后可调整提示布局。", heatedGround="地面燃烧，避开火区",
     vanillaTitle="团本警报冲突",
     vanillaEnabled="已启用 DBM 团队副本（经典旧世），本插件的部分首领提醒可能静默。请在 Esc → 插件中停用「团队副本（经典旧世）」（DBM-Raids-Vanilla），保留 DBM-Core 和语音包，然后重载界面。",
     vanillaReload="DBM 团队副本（经典旧世）已停用，仍在本次游戏中运行。请重载界面使更改生效。",

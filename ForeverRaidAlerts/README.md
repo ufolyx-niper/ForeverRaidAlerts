@@ -4,6 +4,8 @@
 
 输入 `/fra` 打开独立窗口，左侧按团本选择首领，也可以搜索。每个技能分别设置计时条和警报；脱战点击「试听」会播放该机制的声音。猎人也能试听坦克减伤。纯文字的点名通报没有试听按钮。窗口支持拖动，关闭后保留位置和选择。
 
+布局默认开启。脱战输入 `/fra`，点右上角「调整提示布局」。拖动「行动提示」或「后续提示」，点击框内的 + 或 - 调大小。点「预览深呼吸」可以看一遍吐息和地面火焰的显示位置；点「完成」锁定。取消「使用自定义提示位置」可切回 DBM 显示，「恢复默认布局」只重置布局。常规倒计时的位置继续在 DBM 里调。
+
 双蜘蛛被追、水图腾困住本人、悲伤之井本人点名的个人语音默认开启。被追者避开蛛网，水泡里的人报位求援，井的点名者离开人群。原有个人开关会保留。整场开关和 DBM 静音设置继续生效。语音由玩家选择的 DBM 语音包提供。
 
 熊怪长老默认按火、风、水、土集火。团长可启用按波标记。两根用骷髅和叉号，四根依次用骷髅、叉号、三角、方块。图腾死亡后保留其他标记。请预留这四个图标，视野外的占用无法检查。客户端不给出召唤信号时，团长可在新一波出现时输入 `/fra totems 2` 或 `/fra totems 4` 确认根数；单位仍需能被识别。
@@ -18,7 +20,9 @@
 
 0.3.2 会在进入这三个团本时检查当前角色是否启用了「DBM 团队副本（经典旧世）」。检测到冲突时，本次登录或重载后最多弹出一次提示；战斗中延后提醒。`/fra` 首领设置顶部也显示处理方法。已经停用但仍加载时，重载界面即可。
 
-## Forever Raid Alerts 0.3.2
+## Forever Raid Alerts 0.4.0
+
+**Alert Layout.** Open `/fra` and choose **Edit Layout** outside combat. Drag each box to move it. Use + and - to change its size. **Preview Sequence** shows Deep Breath and Heated Ground. **Done** locks the layout. Clear **Use custom positions** for the DBM display. **Restore Default Layout** returns both alerts to their default positions and sizes.
 
 DBM-Raids-Vanilla is enabled: some Forever Raid Alerts warnings may be suppressed. The raid-entry reminder and settings panel identify the pack. Open Esc > AddOns, disable Raids (Vanilla), keep DBM-Core and any voice packs enabled, then reload the UI.
 

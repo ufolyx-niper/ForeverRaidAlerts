@@ -35,6 +35,8 @@ end
 ns.Map = mapNow
 
 function ns.Stop()
+    ns.LockLayout()
+    ns.ClearAnchors()
     ns.StopMarks()
     local pull = active
     active = nil
@@ -53,7 +55,7 @@ end
 ns.Permitted = permitted
 
 local function announce(view, action)
-    view.warning:Show()
+    if not ns.ShowAnchored(action) then view.warning:Show() end
     ns.PlayAlertSound(action)
 end
 ns.Announce = announce
@@ -117,6 +119,7 @@ function ns.ActionEnabled(boss, action)
 end
 
 function ns.SetChannel(boss, action, channel, enabled)
+    if channel=="warning" and not enabled then ns.ClearAnchors(action) end
     local t = channel == "bar" and ForeverRaidAlertsDB.hiddenBars or ForeverRaidAlertsDB.muted
     if type(t[boss.id]) ~= "table" then t[boss.id] = {} end
     t[boss.id][action.key] = not enabled
@@ -164,6 +167,7 @@ local function encounterEnd(id)
         else
             ns.engagedID, encounterMap = nil, nil
             ns.Stop()
+              ns.InitLayout()
             ns.DisarmFixate()
             ns.SyncFixate()
         end
@@ -222,6 +226,7 @@ frame:SetScript("OnEvent", function(_, event, arg)
         ns.SyncFixate()
         checkConflict()
     elseif event=="PLAYER_REGEN_DISABLED" then
+        ns.LockLayout()
         hideConflict()
     elseif event == "ENCOUNTER_START" then
         hideConflict()
@@ -234,6 +239,7 @@ frame:SetScript("OnEvent", function(_, event, arg)
         if not (issecretvalue and issecretvalue(arg)) then encounterEnd(arg) end
         C_Timer.After(0,checkConflict)
     elseif event == "PLAYER_REGEN_ENABLED" then
+        ns.InitLayout()
         local inEncounter = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
         if ns.engagedID and inEncounter and not inEncounter() then
             ns.engagedID, encounterMap = nil, nil

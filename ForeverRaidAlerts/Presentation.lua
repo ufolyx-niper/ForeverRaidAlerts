@@ -33,7 +33,7 @@ function ns.Output(boss, action, caster)
         local item=view.actions[key]
         if action.spell==1297517 then
             local groundKey=key.."_ground"
-            mod.localization:SetWarningLocalization({[groundKey]=ns.chinese and "地面燃烧，避开火区" or "Heated Ground: Move off it"})
+            mod.localization:SetWarningLocalization({[groundKey]=ns.L.heatedGround})
             item.ground=mod:NewAnnounce(groundKey,3,22191,true,false,0)
         end
         if action.kind=="info" or action.kind=="target" then

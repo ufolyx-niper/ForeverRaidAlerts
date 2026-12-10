@@ -253,7 +253,10 @@ local function stepEvent(lane,event,unit,guid,key,now)
     elseif cast and cast.guid==guid and (not cast.key or not key or cast.key==key) then
         cast.active=false
         if lane.castView then lane.castView.timer:Stop() end
-        if event=="UNIT_SPELLCAST_INTERRUPTED" then lane.stepCast=nil end
+        if event=="UNIT_SPELLCAST_INTERRUPTED" then
+            lane.stepCast=nil
+            ns.ClearAnchors(lane.action)
+        end
     end
 end
 
@@ -317,7 +320,9 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
                 if event=="UNIT_SPELLCAST_SUCCEEDED" and cast and cast.guid==guid and
                     now-cast.time>=5.8 and now-cast.time<=6.5 and alive(lane) then
                     lane.stepCast=nil
-                    if ns.WarningEnabled(current.boss,lane.action) then output(lane).ground:Show() end
+                    if ns.WarningEnabled(current.boss,lane.action) and not ns.ShowAnchored(lane.action,true) then
+                        output(lane).ground:Show()
+                    end
                 end
             elseif lane.action.step and not input.phase then
                 stepEvent(lane,event,unit,guid,key,now)
@@ -380,6 +385,7 @@ function ns.HideTimelineBars(pull,action)
 end
 
 local function clear(lane)
+    if lane.action.step then ns.ClearAnchors(lane.action) end
     cancel(lane)
     lane.stepCast=nil
     lane.stageEpoch=(lane.stageEpoch or 0)+1
