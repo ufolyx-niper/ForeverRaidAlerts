@@ -34,9 +34,17 @@ function ns.Openings(map, id, rows)
     end
 end
 
-function ns.Label(action)
+function ns.SpellName(action)
     if not action.name then return ns.chinese and action.zh or action.en end
     local spell = C_Spell.GetSpellName(action.spell)
-    if ns.chinese then return "预备：" .. (spell or ("技能 " .. action.spell)) end
-    return "Prepare: " .. (spell or action.name)
+    if ns.chinese then
+        local translated = spell and not spell:find("[A-Za-z]") and spell
+        return translated or ns.zhSpells[action.spell] or ("技能 " .. action.spell)
+    end
+    return spell or action.name
+end
+
+function ns.Label(action)
+    if not action.name then return ns.SpellName(action) end
+    return (ns.chinese and "预备：" or "Prepare: ") .. ns.SpellName(action)
 end

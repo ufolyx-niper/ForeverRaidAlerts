@@ -19,9 +19,9 @@ function ns.Output(boss, action)
         local text = ns.Label(action)
         local mod = view.mod
         mod.localization:SetWarningLocalization({[key] = text})
-        mod.localization:SetTimerLocalization({[key] = text})
+        mod.localization:SetTimerLocalization({[key] = action.duration and ns.L.enrage or text})
         view.actions[key] = {
-            timer = mod:NewTimer(action.at, key, action.spell, true, false, 2),
+            timer = mod:NewTimer(action.duration or action.at, key, action.spell, true, false, 2),
             warning = mod:NewSpecialWarning(key, true, false, nil, 1, action.voiceVersion, nil, action.spell),
         }
     end

@@ -1,7 +1,7 @@
-# Forever Raid Alerts
+# 永恒团本警报 · Forever Raid Alerts
 
-WoW Forever 团本警报扩展，依赖 DBM Core。0.1.0 为首次团队实测版，包含三个团本的首领名册。19 场已有开场施法预测，双蜘蛛个人追踪语音供自愿测试。
+WoW Forever 的 DBM 扩展。每位玩家自行安装。WowUp 选择 Forever 客户端，在「从 URL 安装」中输入此仓库地址。游戏中输入 `/fra` 按团本和首领设置警报。
 
-在 WowUp 选择 Forever 客户端，通过「从 URL 安装」输入本仓库地址。每位队员独立安装。重新启动游戏，在脱战时输入 `/fra`，选择深穴的「双蜘蛛」，勾选「实地测试：本人被小蜘蛛追踪时播音」。在 DBM 里选择个人语音包。
+0.1.1 测试版默认启用双蜘蛛个人追踪语音。熊怪长老的自动图腾标记由团长选择启用，悲伤之井新增狂暴预警。战斗中的语音与标记仍待团队实测。
 
-[玩家说明 / Player guide](ForeverRaidAlerts/README.md) · [0.1.0 测试版](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/tag/v0.1.0)
+[中文说明 / English guide](ForeverRaidAlerts/README.md) · [0.1.1 测试版](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/tag/v0.1.1)

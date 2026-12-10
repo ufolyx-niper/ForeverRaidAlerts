@@ -1,95 +1,247 @@
 local _, ns = ...
-local function label(en, zh) return ns.chinese and zh or en end
-function ns.InitOptions()
-    local panel = CreateFrame("Frame")
-    panel.name = label("Forever Raid Alerts", "Forever 团本警报")
-    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-    title:SetPoint("TOPLEFT", 16, -16)
-    title:SetText(label("Raid coverage", "团本警报覆盖"))
-    local selector = CreateFrame("DropdownButton", nil, panel, "WowStyle1DropdownTemplate")
-    selector:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -16)
-    selector:SetWidth(280)
-    local selected = ns.ordered[1]
-    local toggle = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-    toggle:SetPoint("TOPLEFT", selector, "BOTTOMLEFT", 0, -8)
-    toggle.Text:SetText(label("Enable encounter alerts", "启用本场扩展警报"))
-    local info = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-    info:SetPoint("TOPLEFT", toggle, "BOTTOMLEFT", 4, -12)
-    info:SetWidth(460)
-    info:SetJustifyH("LEFT")
-    local actionChecks = {}
-    local maxActions = 0
-    for _, boss in ipairs(ns.ordered) do maxActions = math.max(maxActions, #boss.actions) end
-    for index = 1, maxActions do
-        local check = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-        check:SetPoint("TOPLEFT", selector, "BOTTOMLEFT", 0, -135 - (index - 1) * 26)
-        check:SetScript("OnClick", function(self)
-            ns.SetActionEnabled(selected, selected.actions[index], self:GetChecked())
-        end)
-        actionChecks[index] = check
+local L = ns.L
+
+local function text(parent, font, value, x, y, width)
+    local f = parent:CreateFontString(nil, "OVERLAY", font)
+    f:SetPoint("TOPLEFT", x, -y)
+    f:SetJustifyH("LEFT")
+    if width then f:SetWidth(width) end
+    f:SetText(value)
+    return f
+end
+
+local function button(parent, title, width, click)
+    local b = CreateFrame("Button",nil,parent,"UIPanelButtonTemplate")
+    b:SetSize(width,24)
+    b:SetText(title)
+    b:SetScript("OnClick",click)
+    return b
+end
+
+-- Each pane recycles its rows as the selected raid, boss or search changes.
+local function pane(parent, left, top, width)
+    local sc = CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
+    sc:SetPoint("TOPLEFT",left,-top)
+    sc:SetPoint("BOTTOMLEFT",left,52)
+    sc:SetWidth(width)
+    local content = CreateFrame("Frame",nil,sc)
+    content:SetSize(width,1)
+    sc:SetScrollChild(content)
+    local pools,counts={},{}
+    local p={scroll=sc,width=width,content=content}
+    function p:begin()
+        for _,pool in pairs(pools) do for _,item in ipairs(pool) do item:Hide() end end
+        counts={}
     end
-    local trial = CreateFrame("CheckButton", nil, panel, "UICheckButtonTemplate")
-    trial:SetPoint("TOPLEFT", selector, "BOTTOMLEFT", 0, -145 - maxActions * 26)
-    trial.Text:SetText(label("Field test: personal Fixate sound", "实地测试：本人被小蜘蛛追踪时播音"))
-    local function refresh()
-        toggle:SetChecked(ns.Enabled(selected))
-        trial:SetShown(selected.id == 3489)
-        trial:SetChecked(ForeverRaidAlertsDB.fixateTrial)
-        for i, check in ipairs(actionChecks) do
-            local action = selected.actions[i]
-            check:SetShown(action ~= nil)
-            if action then
-                check.Text:SetText(ns.Label(action))
-                check:SetChecked(ns.ActionEnabled(selected, action))
+    function p:item(kind,x,y,w,title,click,checked)
+        local pool=pools[kind] or {}
+        pools[kind]=pool
+        local n=(counts[kind] or 0)+1
+        counts[kind]=n
+        local item=pool[n]
+        if not item then
+            if kind=="check" then item=CreateFrame("CheckButton",nil,content,"UICheckButtonTemplate")
+            elseif kind=="button" then item=button(content,"",w,nil)
+            elseif kind=="raid" or kind=="boss" then
+                item=CreateFrame("Button",nil,content)
+                item.fill=item:CreateTexture(nil,"BACKGROUND")
+                item.fill:SetAllPoints()
+                local hover=item:CreateTexture(nil,"HIGHLIGHT")
+                hover:SetAllPoints(); hover:SetColorTexture(.35,.41,.49,.32)
+                item.caption=text(item,kind=="raid" and "GameFontNormal" or "GameFontHighlightSmall","",7,5,w-12)
+            else item=content:CreateFontString(nil,"OVERLAY",kind=="heading" and "GameFontNormal" or "GameFontHighlightSmall")
+                item:SetJustifyH("LEFT")
+            end
+            pool[n]=item
+        end
+        item:ClearAllPoints()
+        item:SetPoint("TOPLEFT",content,"TOPLEFT",x,-y)
+        if kind=="check" then
+            item:SetSize(24,24); item:SetHitRectInsets(0,24-w,0,0)
+            item.Text:SetWidth(w-30); item.Text:SetJustifyH("LEFT"); item.Text:SetText(title); item:SetChecked(checked)
+            item:SetScript("OnClick",function(self) click(self:GetChecked() and true or false) end)
+        elseif kind=="raid" or kind=="boss" then
+            item:SetSize(w,24); item.caption:SetText(title)
+            if checked then item.fill:SetColorTexture(.32,.25,.11,.85)
+            elseif kind=="raid" then item.fill:SetColorTexture(.11,.14,.18,1)
+            else item.fill:SetColorTexture(.06,.08,.10,.9) end
+            item:SetScript("OnClick",click)
+        elseif kind=="button" then
+            item:SetSize(w,24); item:SetText(title); item:SetScript("OnClick",click)
+            item:SetEnabled(click~=nil)
+        else
+            item:SetWidth(w); item:SetText(title)
+        end
+        item:Show()
+        return item
+    end
+    return p
+end
+
+function ns.InitOptions()
+    local db=ForeverRaidAlertsDB
+    local win=CreateFrame("Frame","ForeverRaidAlertsWindow",UIParent,"BackdropTemplate")
+    win:Hide()
+    win:SetFrameStrata("DIALOG")
+    win:SetSize(790,520); win:SetClampedToScreen(true); win:SetMovable(true); win:EnableMouse(true)
+    win:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Buttons\\WHITE8X8", edgeSize=1})
+    win:SetBackdropColor(.045,.056,.073,.98); win:SetBackdropBorderColor(.36,.40,.46,1)
+    table.insert(UISpecialFrames,"ForeverRaidAlertsWindow")
+    local drag=CreateFrame("Frame",nil,win)
+    drag:SetPoint("TOPLEFT",1,-1); drag:SetPoint("TOPRIGHT",-50,-1); drag:SetHeight(42)
+    drag:EnableMouse(true); drag:RegisterForDrag("LeftButton")
+    drag:SetScript("OnDragStart",function() win:StartMoving() end)
+    drag:SetScript("OnDragStop",function()
+        win:StopMovingOrSizing()
+        local x,y=win:GetCenter()
+        if x and y then
+            local s=win:GetScale()
+            db.windowX=x*s-UIParent:GetWidth()/2
+            db.windowY=y*s-UIParent:GetHeight()/2
+        end
+    end)
+    text(drag,"GameFontNormalLarge",L.title,16,12)
+    local close=CreateFrame("Button",nil,win,"UIPanelCloseButton")
+    close:SetPoint("TOPRIGHT",-4,-4)
+    local search=CreateFrame("EditBox",nil,win,"InputBoxTemplate")
+    search:SetSize(208,25); search:SetPoint("TOPLEFT",24,-66); search:SetAutoFocus(false)
+    text(win,"GameFontNormalSmall",L.search,20,47)
+    search:SetScript("OnEscapePressed",function(self) self:SetText(""); self:ClearFocus() end)
+
+    local nav=pane(win,16,98,214)
+    local detail=pane(win,278,92,464)
+    local heading=text(win,"GameFontNormalLarge","",278,52,460)
+    local selected=ns.ordered[1]
+    for _,boss in ipairs(ns.ordered) do if boss.id==db.lastBoss then selected=boss end end
+    local expanded=selected.raid.map
+    local refreshDetail, refreshNav
+    local function choose(boss)
+        selected=boss; expanded=boss.raid.map; db.lastBoss=boss.id
+        detail.scroll:SetVerticalScroll(0); refreshNav(); refreshDetail()
+    end
+    refreshNav=function()
+        nav:begin()
+        local q=string.lower(search:GetText() or "")
+        local y,prev=0,nil
+        for _,entry in ipairs(ns.ordered) do
+            local boss=entry
+            local raid=boss.raid
+            local match=q=="" or string.lower(raid.name.." "..boss.name):find(q,1,true)
+            if match then
+                if prev~=raid then
+                    local open=q~="" or expanded==raid.map
+                    nav:item("raid",0,y,209,(open and "− " or "+ ")..raid.name,function()
+                        if q~="" then
+                            expanded=raid.map
+                            search:SetText("")
+                        elseif expanded==raid.map then expanded=nil else expanded=raid.map end
+                        refreshNav()
+                    end)
+                    prev=raid; y=y+28
+                end
+                if q~="" or expanded==raid.map then
+                    nav:item("boss",12,y,197,boss.name,function() choose(boss) end,boss==selected)
+                    y=y+26
+                end
             end
         end
-        local lines = {selected.raid.name .. " / " .. selected.name}
-        if #selected.actions == 0 then
-            table.insert(lines, label("No local mechanic alerts in this build.", "本版尚无这场的扩展机制警报。"))
-        end
-        for _, action in ipairs(selected.actions) do
-            local owner = ns.Owner(selected, action)
-            local status = owner == "local" and label("Local", "本扩展")
-                or owner == "upstream" and label("DBM module present", "已检测到 DBM 首领模块")
-                or label("Unverified DBM version; local alert muted", "DBM 版本待核对，本条静默")
-            table.insert(lines, ("%s (%.1f–%.1f s) · %s"):format(ns.Label(action), action.low, action.high, status))
-        end
-        if selected.id == 3489 and ForeverRaidAlertsDB.fixateTrial then
-            table.insert(lines, ns.FixateArmed() and label("Fixate sound registered", "点名音效已注册")
-                or label("Fixate sound not registered", "点名音效尚未注册"))
-        end
-        info:SetText(table.concat(lines, "\n"))
+        if y==0 then nav:item("text",4,8,201,L.noResults); y=40 end
+        nav.content:SetHeight(math.max(1,y))
     end
-    trial:SetScript("OnClick", function(self)
-        ForeverRaidAlertsDB.fixateTrial = self:GetChecked() or nil
-        ns.SyncFixate()
-        refresh()
-    end)
-    selector:SetupMenu(function(_, root)
-        for _, boss in ipairs(ns.ordered) do
-            root:CreateRadio(boss.raid.name .. " / " .. boss.name, function() return selected == boss end,
-                function() selected = boss; refresh() end)
+    refreshDetail=function()
+        detail:begin()
+        local b=selected
+        heading:SetText(b.name)
+        local y=0
+        local function paragraph(value,kind)
+            local f=detail:item(kind or "text",0,y,451,value)
+            y=y+math.max(18,f:GetStringHeight())+6
         end
-    end)
-    toggle:SetScript("OnClick", function(self) ns.SetEnabled(selected, self:GetChecked()); refresh() end)
-    local function button(text, x, callback)
-        local b = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-        b:SetPoint("TOPLEFT", selector, "BOTTOMLEFT", x, -193 - maxActions * 26)
-        b:SetSize(145, 26)
-        b:SetText(text)
-        b:SetScript("OnClick", callback)
+        detail:item("check",0,y,448,L.enabled,function(val) ns.SetEnabled(b,val); refreshDetail() end,ns.Enabled(b))
+        y=y+34
+        if b.id==3486 then
+            paragraph(L.priority,"heading")
+            detail:item("check",0,y,448,L.mark,function(val) db.markTotems=val; if not val then ns.StopMarks() end end,db.markTotems)
+            y=y+27
+            paragraph(L.markHelp)
+            if db.markTotems and ns.markState then paragraph(L[ns.markState]) end
+            local order=db.order
+            for i=1,4 do
+                local rank=i
+                detail:item("text",8,y+5,225,rank..". "..L[order[rank]])
+                local function move(delta)
+                    local n=rank+delta
+                    order[n],order[rank]=order[rank],order[n]
+                    refreshDetail()
+                end
+                detail:item("button",280,y,78,L.up,rank>1 and function() move(-1) end or nil)
+                detail:item("button",366,y,78,L.down,rank<4 and function() move(1) end or nil)
+                y=y+28
+            end
+        end
+        if ns.tactics[b.id] then paragraph(L.notes,"heading"); paragraph(L[ns.tactics[b.id]]) end
+        paragraph(L.mechanics,"heading")
+        if b.id==3489 then
+            detail:item("check",0,y,352,L.fixate,function(val) db.fixateTrial=val; ns.SyncFixate(); refreshDetail() end,db.fixateTrial)
+            detail:item("button",364,y,84,L.preview,function()
+                ns.Preview(b,{key="FixatePreview",zh=L.fixate,en=L.fixate,at=5,spell=1308207,voice="runaway",voiceVersion=2})
+            end)
+            y=y+27
+            if db.fixateTrial then
+                local owner=ns.Owner(b,{gaps={r837=true}})
+                paragraph(owner=="upstream" and L.upstream or owner=="unknown" and L.unknown or ns.FixateArmed() and L.armed or L.idle)
+            end
+        end
+        if #b.actions==0 then paragraph(L.pending) end
+        for _,a in ipairs(b.actions) do
+            local action=a
+            paragraph(action.duration and L.enrage or ns.SpellName(action),"heading")
+            local source=ns.Owner(b,action)
+            local timing=action.duration and L.deadline or L.seconds:format(action.low,action.high)
+            paragraph(timing..(source=="local" and "" or "  ·  "..(source=="upstream" and L.upstream or L.unknown)))
+            detail:item("check",0,y,145,L.bar,function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
+            detail:item("check",150,y,194,L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
+            detail:item("button",364,y,84,L.preview,function() ns.Preview(b,action) end)
+            y=y+38
+        end
+        detail.content:SetHeight(math.max(1,y))
     end
-    button(label("Preview", "预览与试听"), 0, ns.Preview)
-    button(label("Reset to Defaults", "恢复本场默认"), 154, function()
-        ForeverRaidAlertsDB.muted[selected.id] = nil
-        if selected.id == 3489 then ForeverRaidAlertsDB.fixateTrial = nil end
-        ns.SetEnabled(selected, true)
-        refresh()
+    search:SetScript("OnTextChanged",function() nav.scroll:SetVerticalScroll(0); refreshNav() end)
+    local elapsed,previous=0,nil
+    win:SetScript("OnUpdate",function(_,dt)
+        elapsed=elapsed+dt
+        if elapsed<0.5 then return end
+        elapsed=0
+        local status=selected.id==3489 and ns.FixateArmed() or selected.id==3486 and ns.markState
+        if previous~=status then previous=status; refreshDetail() end
     end)
-    panel:SetScript("OnShow", refresh)
-    local category = Settings.RegisterCanvasLayoutCategory(panel, panel.name)
-    Settings.RegisterAddOnCategory(category)
-    panel:Hide()
-    SLASH_FOREVERRAIDALERTS1 = "/fra"
-    SlashCmdList.FOREVERRAIDALERTS = function() Settings.OpenToCategory(category:GetID()) end
+    local reset=button(win,L.reset,145,function()
+        db.muted[selected.id]=nil; db.hiddenBars[selected.id]=nil
+        if selected.id==3489 then db.fixateTrial=true end
+        if selected.id==3486 then db.markTotems=false; ns.StopMarks(); ns.ResetOrder() end
+        ns.SetEnabled(selected,true); refreshDetail()
+    end)
+    reset:SetPoint("BOTTOMRIGHT",-20,13)
+    local function open()
+        local s=math.min(1,(UIParent:GetWidth()-12)/790,(UIParent:GetHeight()-12)/520)
+        win:SetScale(math.max(.1,s))
+        win:ClearAllPoints(); win:SetPoint("CENTER",UIParent,"CENTER",(tonumber(db.windowX) or 0)/win:GetScale(),(tonumber(db.windowY) or 0)/win:GetScale())
+        local map=ns.Map()
+        if ns.raids[map] and selected.raid.map~=map then
+            for _,b in ipairs(ns.ordered) do if b.raid.map==map then selected=b; break end end
+        end
+        expanded=selected.raid.map
+        search:SetText(""); nav.scroll:SetVerticalScroll(0); detail.scroll:SetVerticalScroll(0)
+        refreshNav(); win:Show(); refreshDetail(); win:Raise()
+    end
+    local launcher=CreateFrame("Frame")
+    launcher.name=L.title
+    local launch=button(launcher,L.open,190,function()
+        if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
+        open()
+    end)
+    launch:SetPoint("TOPLEFT",16,-16)
+    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(launcher,L.title))
+    launcher:Hide()
+    SLASH_FOREVERRAIDALERTS1="/fra"; SlashCmdList.FOREVERRAIDALERTS=open
 end

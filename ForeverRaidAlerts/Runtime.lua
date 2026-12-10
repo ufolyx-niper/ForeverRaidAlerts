@@ -16,6 +16,7 @@ end
 ns.Map = mapNow
 
 function ns.Stop()
+    ns.StopMarks()
     local pull = active
     active = nil
     if pull then
@@ -40,11 +41,11 @@ end
 local function schedule(pull, action)
     if not permitted(pull, action) then return end
     local view = ns.Output(pull.boss, action)
-    view.timer:Start(action.at)
+    if ns.BarEnabled(pull.boss, action) then view.timer:Start(action.duration or action.at) end
     local job = {view = view, action = action}
     job.alarm = C_Timer.NewTimer(action.at, function()
         local inEncounter = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
-        if not job.retired and permitted(pull, action) and inEncounter and inEncounter() then
+        if not job.retired and permitted(pull, action) and ns.WarningEnabled(pull.boss, action) and inEncounter and inEncounter() then
             announce(view, action)
         end
         job.retired = true
@@ -68,12 +69,12 @@ function ns.StopPreview()
     end
 end
 
-function ns.Preview()
+function ns.Preview(boss, action)
     if active or InCombatLockdown() or not DBM:IsEnabled() then return end
     ns.StopPreview()
-    local action = {key = "Preview", en = "Preview", zh = "警报预览", spell = 1293569,
+    action = action or {key = "Preview", en = "Preview", zh = "警报预览", spell = 1293569,
                     at = 5, voice = "aesoon", voiceVersion = 2}
-    preview = ns.Output({id = 0, raid = {map = 0}}, action)
+    preview = ns.Output(boss or {id = 0, raid = {map = 0}}, action)
     preview.timer:Start(5)
     announce(preview, action)
 end
@@ -88,16 +89,35 @@ function ns.SetEnabled(boss, enabled)
     ns.SyncFixate()
 end
 
-function ns.ActionEnabled(boss, action)
+function ns.WarningEnabled(boss, action)
     local muted = ForeverRaidAlertsDB.muted[boss.id]
     return type(muted) ~= "table" or not muted[action.key]
 end
 
-function ns.SetActionEnabled(boss, action, enabled)
-    local muted = ForeverRaidAlertsDB.muted
-    if type(muted[boss.id]) ~= "table" then muted[boss.id] = {} end
-    muted[boss.id][action.key] = not enabled or nil
+function ns.BarEnabled(boss, action)
+    local t = ForeverRaidAlertsDB.hiddenBars[boss.id]
+    return type(t) ~= "table" or not t[action.key]
+end
+
+function ns.ActionEnabled(boss, action)
+    return ns.BarEnabled(boss, action) or ns.WarningEnabled(boss, action)
+end
+
+function ns.SetChannel(boss, action, channel, enabled)
+    local t = channel == "bar" and ForeverRaidAlertsDB.hiddenBars or ForeverRaidAlertsDB.muted
+    if type(t[boss.id]) ~= "table" then t[boss.id] = {} end
+    t[boss.id][action.key] = not enabled or nil
+    if channel == "bar" and not enabled and active and active.boss == boss then
+        for _,job in ipairs(active.jobs) do
+            if job.action == action then job.view.timer:Stop() end
+        end
+    end
     ns.RefreshOwnership()
+end
+
+function ns.SetActionEnabled(boss, action, enabled)
+    ns.SetChannel(boss, action, "bar", enabled)
+    ns.SetChannel(boss, action, "warning", enabled)
 end
 
 local function encounterStart(id)
@@ -112,6 +132,7 @@ local function encounterStart(id)
     ns.SyncFixate()
     if not boss or not DBM:IsEnabled() or not ns.Enabled(boss) then return end
     active = {boss = boss, jobs = {}}
+    ns.StartMarks()
     for _, action in ipairs(boss.actions) do schedule(active, action) end
 end
 
@@ -133,14 +154,30 @@ local function encounterEnd(id)
     end)
 end
 
+function ns.UpgradeSettings()
+    if type(ForeverRaidAlertsDB) ~= "table" then ForeverRaidAlertsDB = {} end
+    if type(ForeverRaidAlertsDB.disabled) ~= "table" then ForeverRaidAlertsDB.disabled = {} end
+    if type(ForeverRaidAlertsDB.muted) ~= "table" then ForeverRaidAlertsDB.muted = {} end
+    if type(ForeverRaidAlertsDB.hiddenBars) ~= "table" then ForeverRaidAlertsDB.hiddenBars = {} end
+    if (tonumber(ForeverRaidAlertsDB.version) or 0) < 2 then
+        for id, muted in pairs(ForeverRaidAlertsDB.muted) do
+            if type(muted) == "table" then
+                local bars = {}
+                for key, value in pairs(muted) do bars[key] = value end
+                ForeverRaidAlertsDB.hiddenBars[id] = bars
+            end
+        end
+        ForeverRaidAlertsDB.fixateTrial = true
+        ForeverRaidAlertsDB.version = 2
+    end
+end
+
 frame:SetScript("OnEvent", function(_, event, arg)
     if event == "ADDON_LOADED" then
         if arg == addon then
             if not DBM.IsForever or not DBM:IsForever() then return end
-            if type(ForeverRaidAlertsDB) ~= "table" then ForeverRaidAlertsDB = {} end
-            if type(ForeverRaidAlertsDB.disabled) ~= "table" then ForeverRaidAlertsDB.disabled = {} end
-            if type(ForeverRaidAlertsDB.muted) ~= "table" then ForeverRaidAlertsDB.muted = {} end
-            ForeverRaidAlertsDB.version = 1
+            ns.UpgradeSettings()
+            ns.InitTotems()
             for _, name in ipairs({"PLAYER_LOGIN", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD",
                                   "ZONE_CHANGED_NEW_AREA", "PLAYER_LEAVING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED"}) do
                 frame:RegisterEvent(name)
