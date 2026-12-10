@@ -1,0 +1,33 @@
+## Interface: 16001
+## Title: Forever Raid Alerts
+## Title-zhCN: Forever 团本警报
+## Version: 0.1.0
+## RequiredDeps: DBM-Core
+## SavedVariables: ForeverRaidAlertsDB
+Catalog.lua
+Raids/BarrowDeeps.lua
+Raids/HyjalSummit.lua
+Raids/OnyxiasLair.lua
+Raids/OnyxiasLair/Onyxia.lua
+Raids/HyjalSummit/Bandalar.lua
+Raids/HyjalSummit/OldGloomlurker.lua
+Raids/HyjalSummit/TimeLostBattalion.lua
+Raids/HyjalSummit/Sylvestris.lua
+Raids/HyjalSummit/Priestess.lua
+Raids/HyjalSummit/Restoration.lua
+Raids/HyjalSummit/Stillwind.lua
+Raids/HyjalSummit/AncientOfDecay.lua
+Raids/HyjalSummit/Gharalis.lua
+Raids/HyjalSummit/Kathris.lua
+Raids/HyjalSummit/Council.lua
+Raids/HyjalSummit/Nythus.lua
+Raids/HyjalSummit/WildKing.lua
+Raids/BarrowDeeps/WellOfSorrow.lua
+Raids/BarrowDeeps/Amethrax.lua
+Raids/BarrowDeeps/Tangleclaw.lua
+Raids/BarrowDeeps/Khalith.lua
+Raids/BarrowDeeps/Chillhowl.lua
+Presentation.lua
+Aura.lua
+Options.lua
+Runtime.lua

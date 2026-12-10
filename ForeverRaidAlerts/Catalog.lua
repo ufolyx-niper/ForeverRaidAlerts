@@ -1,0 +1,42 @@
+local _, ns = ...
+ns.raids = {}
+ns.ordered = {}
+function ns.Raid(map, en, zh, rows)
+    assert(not ns.raids[map], "Repeated raid")
+    local raid = {map = map, name = ns.chinese and zh or en, bosses = {}}
+    ns.raids[map] = raid
+    for _, row in ipairs(rows) do
+        local id, name, chinese, upstream = unpack(row)
+        assert(not raid.bosses[id], "Repeated encounter")
+        local boss = {raid = raid, id = id, name = ns.chinese and chinese or name,
+                      upstream = upstream, actions = {}}
+        raid.bosses[id] = boss
+        ns.ordered[#ns.ordered + 1] = boss
+    end
+end
+ns.chinese = GetLocale() == "zhCN"
+
+-- A bar ends two seconds before the earliest observed first Cast event.
+-- Times are measured from WCL fight zero and are estimates, never target signals.
+function ns.Openings(map, id, rows)
+    local boss = assert(ns.raids[map].bosses[id], "Unknown encounter")
+    assert(#boss.actions == 0, "Duplicate encounter description")
+    local seen = {}
+    for _, row in ipairs(rows) do
+        local spell, name, low, high, voice, version = unpack(row)
+        assert(not seen[spell] and low > 2 and high >= low and high - low <= 5, "Invalid prediction")
+        seen[spell] = true
+        table.insert(boss.actions, {
+            spell = spell, key = tostring(spell), name = name, low = low, high = high,
+            at = math.floor(low) - 2, voice = voice, voiceVersion = version,
+            gaps = map ~= 249 and {r837 = true} or {},
+        })
+    end
+end
+
+function ns.Label(action)
+    if not action.name then return ns.chinese and action.zh or action.en end
+    local spell = C_Spell.GetSpellName(action.spell)
+    if ns.chinese then return "预备：" .. (spell or ("技能 " .. action.spell)) end
+    return "Prepare: " .. (spell or action.name)
+end
