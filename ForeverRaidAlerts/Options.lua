@@ -243,5 +243,9 @@ function ns.InitOptions()
     launch:SetPoint("TOPLEFT",16,-16)
     Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(launcher,L.title))
     launcher:Hide()
-    SLASH_FOREVERRAIDALERTS1="/fra"; SlashCmdList.FOREVERRAIDALERTS=open
+    SLASH_FOREVERRAIDALERTS1="/fra"
+    SlashCmdList.FOREVERRAIDALERTS=function(message)
+        local count=(message or ""):match("^%s*totems%s+([24])%s*$")
+        if count then ns.BeginTotemWave(tonumber(count)) else open() end
+    end
 end

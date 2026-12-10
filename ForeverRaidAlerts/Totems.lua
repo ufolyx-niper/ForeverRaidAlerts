@@ -3,14 +3,6 @@ local boss = ns.raids[3052].bosses[3486]
 local ownership = {gaps={r837=true}}
 local elements = {[267487]="fire", [267489]="wind", [267488]="water", [267484]="earth"}
 local defaults = {"fire", "wind", "water", "earth"}
-local tokens = {"target", "focus", "mouseover", "player", "pet"}
-for i=1,40 do
-    tokens[#tokens+1]="nameplate"..i
-    tokens[#tokens+1]="raid"..i
-    tokens[#tokens+1]="raidpet"..i
-    tokens[#tokens+1]="raid"..i.."target"
-end
-
 function ns.ResetOrder()
     ForeverRaidAlertsDB.order = {unpack(defaults)}
 end
@@ -28,95 +20,172 @@ function ns.InitTotems()
     end
 end
 
-local ticker, owned, paused, pullOrder
-local function safe(value)
+-- DBM's Lorgus Jett opens ScanForMobs on a summon and expires the search.
+-- Here the rank depends on the whole wave, so collect before writing any icons.
+local icons = {8, 7, 4, 6}
+local waveSize = {[1298801]=2, [1302496]=4}
+local offsets = {0.35, 0.80, 1.50, 2.50}
+local listener, pull
+
+local function public(value)
     return not (issecretvalue and issecretvalue(value))
 end
 
 local function mayMark()
-    return ForeverRaidAlertsDB.markTotems == true and ns.engagedID == 3486 and ns.Map() == 3052
+    return ForeverRaidAlertsDB.markTotems == true and ns.engagedID == boss.id and ns.Map() == 3052
         and DBM:IsEnabled() and not DBM.Options.DontSetIcons and ns.Enabled(boss)
-        and ns.Owner(boss, ownership) == "local" and IsInRaid() and UnitIsGroupLeader("player")
+        and IsInRaid() and UnitIsGroupLeader("player") and ns.Owner(boss, ownership) == "local"
         and C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress()
 end
 
-local function scan()
-    if paused or not mayMark() then return end
-    ns.markState="unreadable"
-    local seen, occupied, candidates = {}, {}, {}
-    for _,unit in ipairs(tokens) do
+local function retire(p)
+    local wave = p.wave
+    if wave and wave.timer then wave.timer:Cancel() end
+    p.wave = nil
+end
+
+function ns.StopMarks()
+    if listener then listener:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED") end
+    if pull then retire(pull) end
+    pull = nil
+    ns.markState = nil
+end
+
+local function snapshot(p, wave)
+    local seen, occupied, byElement = {}, {}, {}
+    for _, unit in ipairs(p.tokens) do
         local exists = UnitExists(unit)
-        if not safe(exists) then return end
+        if not public(exists) then return nil, "unreadable" end
         if exists then
-            local guid, icon = UnitGUID(unit), GetRaidTargetIndex(unit)
-            if not safe(guid) or not safe(icon) then return end
-            if not guid then return end
+            local guid = UnitGUID(unit)
+            if not public(guid) or not guid then return nil, "unreadable" end
             if not seen[guid] then
                 seen[guid] = true
-                if icon then occupied[icon]=guid end
+                local icon = GetRaidTargetIndex(unit)
+                if not public(icon) then return nil, "unreadable" end
                 local key = guid:match("^Creature%-") and elements[DBM:GetCIDFromGUID(guid)]
-                if key then
-                    local dead = UnitIsDeadOrGhost(unit)
-                    if not safe(dead) then return end
-                    if not dead then
-                        if owned[guid] and icon ~= owned[guid] then paused=true; ns.markState="manual"; return end
-                        if candidates[key] then ns.markState="overlap"; return end
-                        candidates[key] = {guid=guid, unit=unit, icon=icon}
+                local dead = UnitIsDeadOrGhost(unit)
+                if not public(dead) then return nil, "unreadable" end
+                if not dead then
+                    if p.owned[guid] and p.owned[guid] ~= icon then return nil, "manual" end
+                    if icon then occupied[icon] = guid end
+                    if key and (wave.count == 4 or not p.used[guid]) then
+                        if byElement[key] then return nil, "overlap" end
+                        byElement[key] = {unit=unit, guid=guid, icon=icon}
                     end
                 end
             end
         end
     end
-    local picks = {}
-    for _,key in ipairs(pullOrder) do
-        if candidates[key] then picks[#picks+1]=candidates[key] end
-    end
-    if #picks < 2 then ns.markState="waiting"; return end
-    for rank=1,2 do
-        local dest, icon = picks[rank], 9-rank
-        local holder = occupied[icon]
-        if holder and not owned[holder] or dest.icon and not owned[dest.guid] then
-            paused=true; ns.markState="manual"; return
+    local picks, members = {}, {}
+    for _, key in ipairs(p.order) do
+        local target = byElement[key]
+        if target then
+            picks[#picks+1] = target
+            members[target.guid] = true
         end
     end
-    for rank=1,2 do
-        local dest, icon = picks[rank], 9-rank
-        local guid, current = UnitGUID(dest.unit), GetRaidTargetIndex(dest.unit)
-        if not safe(guid) or not safe(current) or guid ~= dest.guid then return end
-        if current and current ~= owned[guid] then return end
-        if current ~= icon then
-            if not mayMark() then return end
-            SetRaidTarget(dest.unit,icon)
-            local applied = GetRaidTargetIndex(dest.unit)
-            if not safe(applied) or applied ~= icon then paused=true; return end
-            for old,oldIcon in pairs(owned) do
-                if oldIcon == icon then owned[old]=nil end
-            end
-            owned[guid]=icon
-        end
+    if #picks ~= wave.count then return nil, "waiting" end
+    for rank, target in ipairs(picks) do
+        local holder = occupied[icons[rank]]
+        if target.icon and not p.owned[target.guid] then return nil, "manual" end
+        if holder and not p.owned[holder] then return nil, "manual" end
+        if holder and not members[holder] then return nil, "overlap" end
     end
-    ns.markState="marked"
+    return picks
 end
 
-function ns.StopMarks()
-    if ticker then ticker:Cancel(); ticker=nil end
-    owned,paused={},false
-    ns.markState=nil
+local function commit(p, wave, picks)
+    -- Claim first. No subsequent death, visibility change or delayed icon ack
+    -- may restart a partially written batch and promote its survivors.
+    retire(p)
+    if wave.count == 4 then p.quartet = true end
+    for _, target in ipairs(picks) do p.used[target.guid] = true end
+    local moved = {}
+    for rank, target in ipairs(picks) do
+        local guid, current, dead = UnitGUID(target.unit), GetRaidTargetIndex(target.unit), UnitIsDeadOrGhost(target.unit)
+        if not public(guid) or not public(current) or not public(dead) or guid ~= target.guid or dead or not mayMark() then
+            ns.markState = "unreadable"
+            return
+        end
+        local icon = icons[rank]
+        if current ~= target.icon and not (current == nil and target.icon and moved[target.icon]) then
+            p.paused = true; ns.markState = "manual"; return
+        end
+        if current ~= icon then
+            SetRaidTarget(target.unit, icon)
+            moved[icon] = true
+        end
+        -- A reserved icon may move from an old dead/offscreen unit to the new wave.
+        for old, assigned in pairs(p.owned) do
+            if assigned == icon then p.owned[old] = nil end
+        end
+        p.owned[guid] = icon
+    end
+    ns.markState = "marked"
+end
+
+local function attempt(p, wave, index)
+    wave.timer = C_Timer.NewTimer(math.max(0,wave.start+offsets[index]-GetTime()), function()
+        if pull ~= p or p.wave ~= wave then return end
+        if GetTime() > wave.start+3 then retire(p); return end
+        local ok = pcall(function()
+            if not mayMark() then ns.StopMarks(); return end
+            local picks, status = snapshot(p, wave)
+            if picks then commit(p, wave, picks); return end
+            ns.markState = status
+            if status == "manual" then p.paused = true end
+            repeat index=index+1 until not offsets[index] or wave.start+offsets[index]>GetTime()
+            if not p.paused and offsets[index] then attempt(p, wave, index)
+            else retire(p) end
+        end)
+        if not ok then retire(p); p.paused = true; ns.markState = "unreadable" end
+    end)
+end
+
+function ns.BeginTotemWave(count, castGUID)
+    local p = pull
+    if not p or p.paused or (count ~= 2 and count ~= 4) or not mayMark() then return end
+    if count == 4 and p.quartet then return end
+    if p.wave and p.wave.count == 4 and count == 2 then return end
+    local now = GetTime()
+    if p.lastCount == count and now - p.lastTime < 3 then return end
+    if public(castGUID) and type(castGUID)=="string" and castGUID~="" then
+        if p.casts[castGUID] then return end
+        p.casts[castGUID] = true
+    end
+    p.lastTime, p.lastCount = now, count
+    retire(p)
+    p.wave = {count=count,start=now}
+    ns.markState = "waiting"
+    attempt(p, p.wave, 1)
+end
+
+local function onCast(_, _, unit, castGUID, spell)
+    if not public(spell) or not waveSize[spell] or not public(unit) or not unit then return end
+    local ok, guid = pcall(UnitGUID,unit)
+    if ok and public(guid) and guid and guid:match("^Creature%-") and DBM:GetCIDFromGUID(guid) == 259904 then
+        ns.BeginTotemWave(waveSize[spell], castGUID)
+    end
 end
 
 function ns.StartMarks()
     ns.StopMarks()
-    if not ForeverRaidAlertsDB.markTotems or ns.engagedID ~= 3486 or ns.Map() ~= 3052
+    if not ForeverRaidAlertsDB.markTotems or ns.engagedID ~= boss.id or ns.Map() ~= 3052
         or not IsInRaid() or not UnitIsGroupLeader("player") then return end
-    pullOrder={unpack(ForeverRaidAlertsDB.order)}
-    ns.markState="waiting"
-    ticker=C_Timer.NewTicker(0.6,function()
-        if ns.engagedID ~= 3486 or ns.Map() ~= 3052 or not UnitIsGroupLeader("player") then
-            ns.StopMarks()
-        elseif not paused then
-            -- Some restricted clients reject a unit call outright.
-            local ok=pcall(scan)
-            if not ok then paused=true end
-        end
-    end)
+    local tokens = {"target", "focus", "mouseover", "player", "pet"}
+    for i=1,5 do tokens[#tokens+1] = "boss"..i end
+    for i=1,40 do tokens[#tokens+1] = "nameplate"..i end
+    for i=1,GetNumGroupMembers() do
+        tokens[#tokens+1] = "raid"..i
+        tokens[#tokens+1] = "raidpet"..i
+        tokens[#tokens+1] = "raid"..i.."target"
+    end
+    pull = {tokens=tokens, order={unpack(ForeverRaidAlertsDB.order)}, casts={}, used={}, owned={}}
+    if not listener then
+        listener = CreateFrame("Frame")
+        listener:SetScript("OnEvent", onCast)
+    end
+    listener:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
+    ns.markState = "waveIdle"
 end
