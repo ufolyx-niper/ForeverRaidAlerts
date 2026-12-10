@@ -76,6 +76,21 @@ function ns.CastOutput(boss, action, caster)
     return view.actions[key]
 end
 
+function ns.VanillaConflict()
+    local api=C_AddOns
+    if not ns.playerGUID or not (api and api.DoesAddOnExist and api.GetAddOnEnableState and api.IsAddOnLoaded) then return end
+    local pack="DBM-Raids-Vanilla"
+    local exists=api.DoesAddOnExist(pack)
+    if (issecretvalue and issecretvalue(exists)) or not exists then return end
+    local state=api.GetAddOnEnableState(pack,ns.playerGUID)
+    if issecretvalue and issecretvalue(state) then return end
+    if state==2 then return "vanillaEnabled" end
+    if state==0 then
+        local loaded=api.IsAddOnLoaded(pack)
+        if not (issecretvalue and issecretvalue(loaded)) and loaded then return "vanillaReload" end
+    end
+end
+
 function ns.Owner(boss, action)
     local api=C_AddOns
     local stock=DBM:GetModByName(boss.upstream)

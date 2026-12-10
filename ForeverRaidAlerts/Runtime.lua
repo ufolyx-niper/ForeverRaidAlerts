@@ -2,6 +2,25 @@ local addon, ns = ...
 local frame = CreateFrame("Frame")
 local active
 local generation, encounterMap = 0, nil
+local popupID="FOREVER_RAID_ALERTS_VANILLA_CONFLICT"
+local inWorld, reminded=false,false
+
+local function hideConflict()
+    if reminded and StaticPopup_Hide then StaticPopup_Hide(popupID) end
+end
+
+local function checkConflict()
+    if not inWorld or not ns.ready or not ns.raids[ns.Map()] or InCombatLockdown() or ns.engagedID
+        or (C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress and C_InstanceEncounter.IsEncounterInProgress()) then
+        hideConflict()
+        return
+    end
+    if reminded or not StaticPopupDialogs or not StaticPopup_Show then return end
+    local status=ns.VanillaConflict()
+    if not status then return end
+    StaticPopupDialogs[popupID]={text="%s",button1=OK,timeout=0,whileDead=false,hideOnEscape=true}
+    if StaticPopup_Show(popupID,ns.L.vanillaTitle.."\n\n"..ns.L[status]) then reminded=true end
+end
 
 local function cancelJob(job)
     job.retired = true
@@ -176,6 +195,7 @@ frame:SetScript("OnEvent", function(_, event, arg)
         if arg == addon then
             if not DBM.IsForever or not DBM:IsForever() then return end
             ns.UpgradeSettings()
+            frame:RegisterEvent("PLAYER_REGEN_DISABLED")
             ns.InitTotems()
             for _, name in ipairs({"PLAYER_LOGIN", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD",
                                   "ZONE_CHANGED_NEW_AREA", "PLAYER_LEAVING_WORLD", "PLAYER_REGEN_ENABLED"}) do
@@ -192,6 +212,7 @@ frame:SetScript("OnEvent", function(_, event, arg)
             if arg=="DBM-GUI" then ns.HookDBMSettings() end
             ns.RefreshOwnership()
             ns.SyncFixate()
+            if arg=="DBM-Raids-Vanilla" then checkConflict() end
         end
     elseif event == "PLAYER_LOGIN" then
         local guid = UnitGUID("player")
@@ -199,7 +220,11 @@ frame:SetScript("OnEvent", function(_, event, arg)
         ns.ready = true
         ns.HookDBMSettings()
         ns.SyncFixate()
+        checkConflict()
+    elseif event=="PLAYER_REGEN_DISABLED" then
+        hideConflict()
     elseif event == "ENCOUNTER_START" then
+        hideConflict()
         if issecretvalue and issecretvalue(arg) then
             encounterStart(-1) -- Unknown identity: retire old timers and disarm personal sounds.
         else
@@ -207,6 +232,7 @@ frame:SetScript("OnEvent", function(_, event, arg)
         end
     elseif event == "ENCOUNTER_END" then
         if not (issecretvalue and issecretvalue(arg)) then encounterEnd(arg) end
+        C_Timer.After(0,checkConflict)
     elseif event == "PLAYER_REGEN_ENABLED" then
         local inEncounter = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
         if ns.engagedID and inEncounter and not inEncounter() then
@@ -214,17 +240,21 @@ frame:SetScript("OnEvent", function(_, event, arg)
             ns.Stop()
         end
         ns.SyncFixate()
+        checkConflict()
     elseif event == "ZONE_CHANGED_NEW_AREA" then
         if encounterMap ~= mapNow() then
             ns.engagedID, encounterMap = nil, nil
             ns.Stop()
         end
         ns.SyncFixate()
+        checkConflict()
     else
+        inWorld=event=="PLAYER_ENTERING_WORLD"
         ns.engagedID, encounterMap = nil, nil
         ns.DisarmFixate()
         ns.Stop()
         if event == "PLAYER_ENTERING_WORLD" then ns.SyncFixate() end
+        checkConflict()
     end
 end)
 frame:RegisterEvent("ADDON_LOADED")

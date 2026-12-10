@@ -1,5 +1,8 @@
 local _, ns = ...
 local en = {
+    vanillaTitle="DBM-Raids-Vanilla conflict",
+    vanillaEnabled="DBM-Raids-Vanilla is enabled. Some Forever Raid Alerts warnings may be suppressed. Open Esc > AddOns, disable Raids (Vanilla), keep DBM-Core and any voice packs enabled, then reload the UI.",
+    vanillaReload="DBM-Raids-Vanilla is disabled but still loaded. Reload the UI to apply the change.",
     title="Forever Raid Alerts", open="Open settings", search="Search raids or bosses", noResults="No matching bosses",
     mechanics="Encounter alerts", notes="Tactics", preview="Listen", personal="Personal audio", bubble="Crushing Waters", muted="Sound is disabled in DBM", inCombat="Listen outside combat", defaultSound="DBM default warning sound", packSound="Voice pack: %s", enabled="Enable encounter alerts",
     reset="Reset encounter", bar="Timer bar", warning="Warning", pending="No verified alerts for this encounter yet.",
@@ -19,6 +22,9 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    vanillaTitle="团本警报冲突",
+    vanillaEnabled="已启用 DBM 团队副本（经典旧世），本插件的部分首领提醒可能静默。请在 Esc → 插件中停用「团队副本（经典旧世）」（DBM-Raids-Vanilla），保留 DBM-Core 和语音包，然后重载界面。",
+    vanillaReload="DBM 团队副本（经典旧世）已停用，仍在本次游戏中运行。请重载界面使更改生效。",
     title="永恒团本警报", open="打开设置", search="搜索团本或首领", noResults="没有匹配的首领",
     mechanics="首领提醒", notes="战术要点", preview="试听", personal="个人语音", bubble="水泡囚禁", muted="DBM 警报音已关闭或不可用", inCombat="脱战后可试听", defaultSound="当前使用 DBM 默认警报音", packSound="当前语音包：%s", enabled="启用本场提醒",
     reset="恢复本场默认", bar="计时条", warning="警报", pending="本场尚无已核实的提醒。",

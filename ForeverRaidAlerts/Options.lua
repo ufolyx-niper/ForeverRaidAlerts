@@ -156,6 +156,7 @@ function ns.InitOptions()
         if y==0 then nav:item("text",4,8,201,L.noResults); y=40 end
         nav.content:SetHeight(math.max(1,y))
     end
+    local lastConflict
     refreshDetail=function()
         detail:begin()
         local b=selected
@@ -164,6 +165,11 @@ function ns.InitOptions()
         local function paragraph(value,kind)
             local f=detail:item(kind or "text",0,y,451,value)
             y=y+math.max(18,f:GetStringHeight())+6
+        end
+        lastConflict=ns.VanillaConflict()
+        if lastConflict then
+            paragraph(L.vanillaTitle,"heading")
+            paragraph(L[lastConflict])
         end
         detail:item("check",0,y,448,L.enabled,function(val) ns.SetEnabled(b,val); refreshDetail() end,ns.Enabled(b))
         y=y+34
@@ -230,7 +236,10 @@ function ns.InitOptions()
         if elapsed<0.5 then return end
         elapsed=0
         local status=selected.id==3486 and ns.markState
-        if previous~=status then previous=status; refreshDetail() end
+        if previous~=status or (not InCombatLockdown() and ns.VanillaConflict()~=lastConflict) then
+            previous=status
+            refreshDetail()
+        end
     end)
     local reset=button(win,L.reset,145,function()
         db.muted[selected.id]=nil; db.hiddenBars[selected.id]=nil

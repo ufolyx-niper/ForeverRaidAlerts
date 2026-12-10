@@ -16,7 +16,11 @@
 
 雪人牵引时逆向移动，随后远离猛击范围。黑龙深呼吸后，确认地面起火才显示第二条提示。腐朽古树引导腐化时远离蘑菇。风图腾的引导提醒沿用该技能开关和团队集火顺序。读条上的动作文字及图标沿用 DBM 的显示设置。
 
-## Forever Raid Alerts 0.3.1
+0.3.2 会在进入这三个团本时检查当前角色是否启用了「DBM 团队副本（经典旧世）」。检测到冲突时，本次登录或重载后最多弹出一次提示；战斗中延后提醒。`/fra` 首领设置顶部也显示处理方法。已经停用但仍加载时，重载界面即可。
+
+## Forever Raid Alerts 0.3.2
+
+DBM-Raids-Vanilla is enabled: some Forever Raid Alerts warnings may be suppressed. The raid-entry reminder and settings panel identify the pack. Open Esc > AddOns, disable Raids (Vanilla), keep DBM-Core and any voice packs enabled, then reload the UI.
 
 Version 0.3.1 for WoW Forever adds alerts for Squall, Smash, Deep Breath, Heated Ground, Putrefaction and the wind totem channel. Each alert gives one short action and leaves kill order to the group.
 
