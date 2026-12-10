@@ -3,11 +3,13 @@ local _, ns = ...
 -- enumerates raid debuffs or compares a localized debuff/player name.
 ns.personalAuras={
     [3489]={spell=1308207, group=1308207, setting="fixateTrial", label="fixate", voice="runaway"},
-    [3483]={spell=1293537, group=1311134, setting="wellPersonal", label="wellPersonal", voice="targetyou"},
+    [3483]={spell=1293537, group=1311134, setting="wellPersonal", label="wellPersonal", voice="scatter"},
+    [3486]={spell=1301177, group=1301177, setting="bubblePersonal", label="bubble", voice="helpme"},
 }
 for id,rule in pairs(ns.personalAuras) do
     rule.boss=ns.raids[3052].bosses[id]
     rule.gaps={r837=true}
+    rule.personal=true
     rule.option="PrivateAuraSound"..rule.spell
 end
 
@@ -18,6 +20,7 @@ end
 function ns.FixateArmed() return ns.PersonalArmed(ns.personalAuras[3489]) end
 
 local function disarm(rule)
+    rule.media,rule.channel=nil,nil
     if rule.mod then
         rule.mod.Options[rule.option]=false
         rule.mod:DisableAuraSounds()
@@ -31,7 +34,6 @@ end
 local function sync(rule)
     local boss=rule.boss
     if not ForeverRaidAlertsDB[rule.setting] or not ns.Enabled(boss) or not DBM:IsEnabled()
-        or DBM.Options.DontPlayPrivateAuraSound or DBM.Options.DontPlaySpecialWarningSound
         or ns.Map()~=boss.raid.map or (ns.engagedID and ns.engagedID~=boss.id)
         or not C_UnitAuras or not C_UnitAuras.AddAuraSound or not C_UnitAuras.RemoveAuraSound
         or not C_ChatInfo or not C_ChatInfo.InChatMessagingLockdown
@@ -40,6 +42,10 @@ local function sync(rule)
         disarm(rule)
         return
     end
+    local media=ns.ResolveSound(rule)
+    local channel=DBM.Options.UseSoundChannel or "Master"
+    if not media then disarm(rule); return end
+    if rule.media~=media or rule.channel~=channel then disarm(rule) end
     if InCombatLockdown() or C_InstanceEncounter.IsEncounterInProgress() then
         if ns.engagedID~=boss.id then disarm(rule) end
         return
@@ -51,11 +57,27 @@ local function sync(rule)
         mod:AddAuraSoundOption(rule.spell,false,rule.group,1,1,rule.voice,2,0,nil,nil,"player")
         rule.mod=mod
     end
+    if rule.media==media and ns.PersonalArmed(rule) then return end
     rule.mod:DisableAuraSounds()
+    rule.media,rule.channel=media,channel
+    -- A concrete file or FileDataID prevents DBM from selecting a different
+    -- voice than the one resolved (and validated) by the Listen button.
+    rule.mod.Options[rule.option.."SWSound"]=media
     rule.mod.Options[rule.option]=true
     rule.mod:RegisterZoneAuraSounds(boss.raid.map)
 end
 
 function ns.SyncFixate()
     for _,rule in pairs(ns.personalAuras) do sync(rule) end
+end
+
+-- Several DBM GUI filters write option fields directly. Pick up the final
+-- settings on close, without scanning units or polling during encounters.
+local hookedPanel
+function ns.HookDBMSettings()
+    local panel=_G.DBM_GUI_OptionsFrame
+    if panel and panel~=hookedPanel then
+        panel:HookScript("OnHide",ns.SyncFixate)
+        hookedPanel=panel
+    end
 end

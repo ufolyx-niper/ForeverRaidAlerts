@@ -1,6 +1,6 @@
 local addon, ns = ...
 local frame = CreateFrame("Frame")
-local active, preview
+local active
 local generation, encounterMap = 0, nil
 
 local function cancelJob(job)
@@ -35,10 +35,7 @@ ns.Permitted = permitted
 
 local function announce(view, action)
     view.warning:Show()
-    local voice=ns.Voice(action)
-    if voice and view.warning.Play and not DBM.Options.HideDBMWarnings and not DBM.Options.DontPlaySpecialWarningSound then
-        view.warning:Play(voice)
-    end
+    ns.PlayAlertSound(action)
 end
 ns.Announce = announce
 
@@ -67,21 +64,10 @@ function ns.RefreshOwnership()
     end
 end
 
-function ns.StopPreview()
-    if preview then
-        preview.timer:Stop()
-        preview = nil
-    end
-end
-
-function ns.Preview(boss, action)
-    if active or InCombatLockdown() or not DBM:IsEnabled() then return end
-    ns.StopPreview()
-    action = action or {key = "Preview", en = "Preview", zh = "警报预览", spell = 1293569,
-                    at = 5, voice = "aesoon", voiceVersion = 2}
-    preview = ns.Output(boss or {id = 0, raid = {map = 0}}, action)
-    preview.timer:Start(5)
-    announce(preview, action)
+function ns.Listen(action)
+    if active or InCombatLockdown() then return "inCombat" end
+    if action.personal then ns.SyncFixate() end
+    return ns.PlayAlertSound(action)
 end
 
 function ns.Enabled(boss)
@@ -127,7 +113,6 @@ function ns.SetActionEnabled(boss, action, enabled)
 end
 
 local function encounterStart(id)
-    ns.StopPreview()
     local map = mapNow()
     local raid = ns.raids[map]
     local boss = raid and raid.bosses[id]
@@ -166,6 +151,7 @@ end
 function ns.UpgradeSettings()
     if type(ForeverRaidAlertsDB) ~= "table" then ForeverRaidAlertsDB = {} end
     if ForeverRaidAlertsDB.wellPersonal==nil then ForeverRaidAlertsDB.wellPersonal=true end
+    if ForeverRaidAlertsDB.bubblePersonal==nil then ForeverRaidAlertsDB.bubblePersonal=true end
     if type(ForeverRaidAlertsDB.disabled) ~= "table" then ForeverRaidAlertsDB.disabled = {} end
     if type(ForeverRaidAlertsDB.muted) ~= "table" then ForeverRaidAlertsDB.muted = {} end
     if type(ForeverRaidAlertsDB.hiddenBars) ~= "table" then ForeverRaidAlertsDB.hiddenBars = {} end
@@ -189,13 +175,18 @@ frame:SetScript("OnEvent", function(_, event, arg)
             ns.UpgradeSettings()
             ns.InitTotems()
             for _, name in ipairs({"PLAYER_LOGIN", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD",
-                                  "ZONE_CHANGED_NEW_AREA", "PLAYER_LEAVING_WORLD", "PLAYER_REGEN_DISABLED", "PLAYER_REGEN_ENABLED"}) do
+                                  "ZONE_CHANGED_NEW_AREA", "PLAYER_LEAVING_WORLD", "PLAYER_REGEN_ENABLED"}) do
                 frame:RegisterEvent(name)
             end
             ns.InitOptions()
-            hooksecurefunc(DBM, "Disable", function() ns.Stop(); ns.StopPreview(); ns.DisarmFixate() end)
+            ns.HookDBMSettings()
+            hooksecurefunc(DBM, "Disable", function() ns.Stop(); ns.DisarmFixate() end)
             hooksecurefunc(DBM, "Enable", ns.SyncFixate)
+            for _,method in ipairs({"CheckVoicePackVersion","RefreshGTFOAuraSounds"}) do
+                if DBM[method] then hooksecurefunc(DBM,method,ns.SyncFixate) end
+            end
         elseif ForeverRaidAlertsDB and DBM.IsForever and DBM:IsForever() and ns.ready then
+            if arg=="DBM-GUI" then ns.HookDBMSettings() end
             ns.RefreshOwnership()
             ns.SyncFixate()
         end
@@ -203,6 +194,7 @@ frame:SetScript("OnEvent", function(_, event, arg)
         local guid = UnitGUID("player")
         if not (issecretvalue and issecretvalue(guid)) then ns.playerGUID = guid end
         ns.ready = true
+        ns.HookDBMSettings()
         ns.SyncFixate()
     elseif event == "ENCOUNTER_START" then
         if issecretvalue and issecretvalue(arg) then
@@ -212,8 +204,6 @@ frame:SetScript("OnEvent", function(_, event, arg)
         end
     elseif event == "ENCOUNTER_END" then
         if not (issecretvalue and issecretvalue(arg)) then encounterEnd(arg) end
-    elseif event == "PLAYER_REGEN_DISABLED" then
-        ns.StopPreview()
     elseif event == "PLAYER_REGEN_ENABLED" then
         local inEncounter = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
         if ns.engagedID and inEncounter and not inEncounter() then
@@ -230,7 +220,6 @@ frame:SetScript("OnEvent", function(_, event, arg)
     else
         ns.engagedID, encounterMap = nil, nil
         ns.DisarmFixate()
-        ns.StopPreview()
         ns.Stop()
         if event == "PLAYER_ENTERING_WORLD" then ns.SyncFixate() end
     end

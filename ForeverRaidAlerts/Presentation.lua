@@ -34,12 +34,24 @@ function ns.Output(boss, action, caster)
         if action.kind=="info" or action.kind=="target" then
             item.warning=mod:NewAnnounce(key,3,action.spell,true,false,0)
         else
-            item.warning=mod:NewSpecialWarning(key,true,false,nil,1,action.voiceVersion or 2,nil,action.spell)
+            item.warning=mod:NewSpecialWarning(key,true,false,nil,1,nil,nil,action.spell)
+            -- Keep DBM's visual/flash settings; Audio.lua owns the single sound.
+            item.warning.sound=false
         end
         if action.kind=="target" then
-            item.target=mod:NewTargetNoFilterAnnounce(action.spell,3,nil,true,false,nil,nil,0)
+            local targetKey=key.."_target"
+            local message
+            if action.spell==1302770 then
+                message=ns.chinese and "雪球点名：%s，横移躲开" or "Snowball on %s: sidestep"
+            else
+                message=ns.SpellName(action) .. (ns.chinese and "点名：%s" or " on %s")
+            end
+            mod.localization:SetWarningLocalization({[targetKey]=message})
+            item.target=mod:NewAnnounce(targetKey,3,action.spell,true,false,0)
         end
-        if action.kind=="tank" or action.kind=="heal" or action.kind=="front" or action.kind=="tail" or action.kind=="smash" then
+        local category,cue=ns.SoundPolicy(action)
+        if action.kind=="tank" or action.kind=="heal" or action.kind=="front" or action.kind=="tail" or action.kind=="smash"
+            or (category=="raid" and cue and not ns.OnConfirmation(action)) then
             local observedKey=key.."_observed"
             mod.localization:SetWarningLocalization({[observedKey]=ns.SpellName(action)})
             item.observed=mod:NewAnnounce(observedKey,3,action.spell,true,false,0)

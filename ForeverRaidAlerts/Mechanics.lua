@@ -24,15 +24,16 @@ for _, boss in ipairs(ns.ordered) do
 end
 
 local roles = {tank="TANK", heal="HEALER", adds="DAMAGER", totems="DAMAGER"}
-local labels=ns.chinese and {info="团队通报",tank="坦克警报",heal="治疗警报",target="目标通报",kick="打断警报",front="站位提醒",tail="站位提醒",squall="跑位警报",smash="站位提醒",totems="转火提醒",four="四图腾提醒",adds="转火提醒",poison="毒性预警"}
+local labels=ns.chinese and {info="团队通报",tank="坦克减伤提醒",heal="治疗警报",target="目标通报",kick="打断警报",front="站位提醒",tail="站位提醒",squall="跑位警报",smash="站位提醒",totems="转火提醒",four="四图腾提醒",adds="转火提醒",poison="驱毒提醒"}
     or {info="Raid notice",tank="Tank warning",heal="Healer warning",target="Announce target",kick="Interrupt alert",front="Position warning",tail="Position warning",squall="Movement warning",smash="Position warning",totems="Switch warning",four="Four-totem alert",adds="Switch warning",poison="Poison warning"}
 function ns.AlertLabel(kind) return labels[kind] end
 function ns.Receives(kind)
     if kind=="poison" then
         if not DBMExtraGlobal or not DBMExtraGlobal.IsSpellKnown then return false end
-        for _,id in ipairs({526,8166,8946,2893,1152,4987}) do
+        for _,id in ipairs({526,8166,8946,2893,1152,4987,2782,115450,218164,360823,374251,365585,383013,88423,213644}) do
             local known=DBMExtraGlobal:IsSpellKnown(id)
-            if not (issecretvalue and issecretvalue(known)) and known then return true end
+            if not (issecretvalue and issecretvalue(known)) and known and
+                ((id~=88423 and id~=4987) or (DBM.IsHealer and DBM:IsHealer())) then return true end
         end
         return false
     end
@@ -52,19 +53,15 @@ function ns.Receives(kind)
 end
 
 local words = ns.chinese and {
-    tank="坦克准备减伤：%s",heal="准备抬团血：%s",front="避开龙头正面",tail="离开龙尾，站到侧面",
-    adds="准备转火泪怪",totems="准备集火图腾",four="四图腾出现，按标记集火",kick="打断：%s",
-    poison="准备驱毒：%s",squall="避开冰面",smash="牵引结束，离开首领正面",
+    tank="%s，开减伤",heal="%s，准备团疗",front="避开龙头正面",tail="离开龙尾，站到侧面",
+    adds="泪怪出现，转火",totems="图腾出现，按标记集火",four="四图腾出现",kick="打断%s",
+    poison="%s，驱毒",squall="避开冰面",smash="牵引结束，离开首领正面",
 } or {
     tank="Tank defensive: %s",heal="Prepare raid healing: %s",front="Avoid the front of Onyxia",tail="Move to the flank",
-    adds="Prepare to switch to tears",totems="Prepare to switch to totems",four="Four totems: follow raid marks",kick="Interrupt %s",
-    poison="Prepare to cleanse poison: %s",squall="Run clear of the ice",smash="Avoid the front after Squall",
+    adds="Switch to tears",totems="Attack the marked totem",four="Four totems active",kick="Interrupt %s",
+    poison="%s: cleanse poison",squall="Run clear of the ice",smash="Avoid the front after Squall",
 }
-local voices = {kick="kickcast",squall="justrun",smash="frontal",front="frontal",adds="mobsoon",heal="aesoon"}
 function ns.WarningText(action)
     local word=words[action.kind]
     return word and word:format(ns.SpellName(action)) or ns.SpellName(action)
-end
-function ns.Voice(action)
-    return action.voice or voices[action.kind]
 end

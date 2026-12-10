@@ -48,7 +48,7 @@ local function arm(lane, index, early, late, ordinalKnown)
         local duration=hi-lo>=.15 and ("v%.1f-%.1f"):format(lo,hi) or hi
         output(lane).timer:Start(duration)
     end
-    if lane.rule.kind~="kick" and lane.rule.kind~="target" and lane.rule.kind~="four" and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
+    if not ns.OnConfirmation(lane.action) and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
         lane.notice=C_Timer.NewTimer(math.max(.05,lo-2),function()
             if ticket==lane.ticket and warn(lane) then lane.warned=index end
         end)
@@ -167,7 +167,10 @@ local function startCast(lane,unit,guid,now,channel,key)
             -- The Blizzard function resolves the *cast target* from the caster token.
             local a=output(lane).target
             if a and a.SecretShowByUnit and UnitSpellTargetName and UnitSpellTargetClass then
-                a:SecretShowByUnit(unit)
+                local ok,name=pcall(UnitSpellTargetName,unit)
+                if ok and (not safe(name) or (name~=nil and name~="")) then
+                    pcall(a.SecretShowByUnit,a,unit)
+                end
             end
         end)
     end

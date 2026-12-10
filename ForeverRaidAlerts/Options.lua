@@ -111,6 +111,14 @@ function ns.InitOptions()
     local nav=pane(win,16,98,214)
     local detail=pane(win,278,92,464)
     local heading=text(win,"GameFontNormalLarge","",278,52,460)
+    local soundStatus=win:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
+    soundStatus:SetPoint("BOTTOMLEFT",278,19)
+    soundStatus:SetWidth(315)
+    soundStatus:SetJustifyH("LEFT")
+    local function listen(action)
+        local mode=ns.Listen(action)
+        soundStatus:SetText(mode=="voice" and L.packSound:format(DBM.Options.ChosenVoicePack2) or L[mode])
+    end
     local selected=ns.ordered[1]
     for _,boss in ipairs(ns.ordered) do if boss.id==db.lastBoss then selected=boss end end
     local expanded=selected.raid.map
@@ -183,14 +191,13 @@ function ns.InitOptions()
         paragraph(L.mechanics,"heading")
         local aura=ns.personalAuras[b.id]
         if aura then
-            detail:item("check",0,y,352,L[aura.label],function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,db[aura.setting])
-            detail:item("button",364,y,84,L.preview,function()
-                ns.Preview(b,{key="PersonalPreview",zh=L[aura.label],en=L[aura.label],at=5,spell=aura.spell,voice=aura.voice,voiceVersion=2})
-            end)
+            detail:item("heading",0,y+4,172,L[aura.label])
+            detail:item("check",180,y,175,L.personal,function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,db[aura.setting])
+            detail:item("button",364,y,84,L.preview,function() listen(aura) end)
             y=y+27
             if db[aura.setting] then
                 local owner=ns.Owner(b,{gaps={r837=true}})
-                paragraph(owner=="upstream" and L.upstream or owner=="unknown" and L.unknown or ns.PersonalArmed(aura) and L.armed or L.idle)
+                if owner~="local" then paragraph(owner=="upstream" and L.upstream or L.unknown) end
             end
         end
         if #b.actions==0 then paragraph(L.pending) end
@@ -203,7 +210,9 @@ function ns.InitOptions()
                 detail:item("check",0,y,145,L.bar,function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
             end
             detail:item("check",150,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
-            detail:item("button",364,y,84,L.preview,function() ns.Preview(b,action) end)
+            if ns.SoundPolicy(action)~="text" then
+                detail:item("button",364,y,84,L.preview,function() listen(action) end)
+            end
             y=y+38
         end
         detail.content:SetHeight(math.max(1,y))
@@ -214,8 +223,7 @@ function ns.InitOptions()
         elapsed=elapsed+dt
         if elapsed<0.5 then return end
         elapsed=0
-        local aura=ns.personalAuras[selected.id]
-        local status=aura and ns.PersonalArmed(aura) or selected.id==3486 and ns.markState
+        local status=selected.id==3486 and ns.markState
         if previous~=status then previous=status; refreshDetail() end
     end)
     local reset=button(win,L.reset,145,function()
@@ -227,6 +235,7 @@ function ns.InitOptions()
     end)
     reset:SetPoint("BOTTOMRIGHT",-20,13)
     local function open()
+        soundStatus:SetText(DBM:IsNoneValue(DBM.Options.ChosenVoicePack2) and L.defaultSound or "")
         local s=math.min(1,(UIParent:GetWidth()-12)/790,(UIParent:GetHeight()-12)/520)
         win:SetScale(math.max(.1,s))
         win:ClearAllPoints(); win:SetPoint("CENTER",UIParent,"CENTER",(tonumber(db.windowX) or 0)/win:GetScale(),(tonumber(db.windowY) or 0)/win:GetScale())
