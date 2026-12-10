@@ -14,7 +14,11 @@
 
 雪人投雪球时，能核实投掷读条且客户端提供施法目标时才通报名字，点名者横移。碎晶重拳和恐怖穿刺的减伤警报只给坦克职责；污染驱毒提示只给已学会相应驱毒技能的玩家。玩家在 DBM 的「倒数和语音包」选择语音包；没有可用的对应录音时使用自己的 DBM 警报音，静音设置仍然有效。试听验证声音，实战目标识别还需要团内验证。
 
-## Forever Raid Alerts 0.3.0
+雪人牵引时逆向移动，随后远离猛击范围。黑龙深呼吸后，确认地面起火才显示第二条提示。腐朽古树引导腐化时远离蘑菇。风图腾的引导提醒沿用该技能开关和团队集火顺序。读条上的动作文字及图标沿用 DBM 的显示设置。
+
+## Forever Raid Alerts 0.3.1
+
+Version 0.3.1 for WoW Forever adds alerts for Squall, Smash, Deep Breath, Heated Ground, Putrefaction and the wind totem channel. Each alert gives one short action and leaves kill order to the group.
 
 Deep Breath has no fixed cooldown timer. The addon warns when the cast begins. Deep Breath and ground Flame Breath are separate warnings. To run with independent raid content, disable DBM-Raids-Vanilla and keep DBM-Core enabled.
 

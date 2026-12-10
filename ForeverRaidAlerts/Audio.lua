@@ -4,7 +4,7 @@ local _, ns = ...
 -- target display (text only). Never assign a personal instruction by timer.
 local cues = {
     tank="defensive", heal="aesoon", kick="kickcast", front="frontal", tail="watchstep",
-    poison="dispelnow", squall="justrun", smash="frontal", totems="attacktotem",
+    poison="dispelnow", squall="justrun", smash="runaway", totems="attacktotem",
     four="phasechange", adds="killmob",
 }
 local raidCues = {
@@ -27,7 +27,7 @@ end
 
 function ns.OnConfirmation(action)
     local k=action.kind
-    return action.eventOnly or k=="kick" or k=="target" or k=="four" or k=="totems" or k=="adds" or k=="poison" or action.spell==1291019
+    return action.step~=nil or action.eventOnly or k=="kick" or k=="target" or k=="four" or k=="totems" or k=="adds" or k=="poison" or action.spell==1291019
 end
 
 -- The same resolver serves normal alerts, Listen, and native aura registration.

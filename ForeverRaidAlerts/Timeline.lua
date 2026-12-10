@@ -64,6 +64,7 @@ end
 
 local function reset(lane,model,now)
     cancel(lane)
+    lane.stepCast=nil
     if lane.targetJob then lane.targetJob:Cancel(); lane.targetJob=nil end
     if lane.castView then lane.castView.timer:Stop(); lane.castToken=nil end
     lane.model,lane.origin=model,now
@@ -225,6 +226,37 @@ local function eventNotice(lane,event,unit,guid,key,now,channel)
     end
 end
 
+local function stepEvent(lane,event,unit,guid,key,now)
+    if not alive(lane) then return end
+    local step=lane.action.step
+    local cast=lane.stepCast
+    local channel=event=="UNIT_SPELLCAST_CHANNEL_START"
+    if channel or event=="UNIT_SPELLCAST_START" then
+        if channel~=(step.channel==true) then return end
+        if cast and cast.guid==guid and ((key and cast.key==key) or now-cast.time<.6
+            or ((not key or not cast.key) and cast.active and now<cast.finish)) then return end
+        local id,finish=castInfo(unit,channel)
+        local duration=step.seconds
+        if safe(id) and id==lane.action.spell and safe(finish) and type(finish)=="number" and finish/1000>now then
+            duration=finish/1000-now
+        end
+        lane.stepCast={guid=guid,key=key,time=now,active=true,finish=now+(duration or 0)}
+        if lane.view then lane.view.timer:Stop() end
+        warn(lane)
+        if duration and ns.BarEnabled(lane.pull.boss,lane.action) then
+            lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
+            lane.castView.timer:Start(duration)
+        end
+        if channel and not lane.action.eventOnly then observed(lane,now,key,false) end
+    elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
+        if not step.channel and not lane.action.eventOnly then observed(lane,now,key,false) end
+    elseif cast and cast.guid==guid and (not cast.key or not key or cast.key==key) then
+        cast.active=false
+        if lane.castView then lane.castView.timer:Stop() end
+        if event=="UNIT_SPELLCAST_INTERRUPTED" then lane.stepCast=nil end
+    end
+end
+
 local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     if not current or not safe(unit) or type(unit)~="string" then return end
     if event=="NAME_PLATE_UNIT_ADDED" then
@@ -244,9 +276,12 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     end
     if event=="UNIT_SPELLCAST_CHANNEL_STOP" or event=="UNIT_SPELLCAST_INTERRUPTED" then castToken=stopToken end
     if not safe(spell) or spell==nil then
-        -- Upstream Chillhowl: the boss has exactly one channel. Still require
-        -- a publicly identified Chillhowl NPC below, even for this exception.
-        if event=="UNIT_SPELLCAST_CHANNEL_START" and current.boss.id==3491 then spell=1302882 else return end
+        -- These bosses have one documented channel. The normal source-NPC
+        -- check below still applies when the channel spell ID is hidden.
+        if event~="UNIT_SPELLCAST_CHANNEL_START" then return end
+        if current.boss.id==3491 then spell=1302882
+        elseif current.boss.id==3344 then spell=1258974
+        else return end
     end
     local inputs=current.listeners[spell]
     if not inputs then return end
@@ -254,6 +289,14 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then return end
     local cid=DBM:GetCIDFromGUID(guid)
     local now=GetTime()
+    -- Both bosses restart their only channel on multiple unit tokens. Suppress
+    -- that before processing either the action or any dependent phase clocks.
+    if event=="UNIT_SPELLCAST_CHANNEL_START" and
+        ((spell==1302882 and cid==259867) or (spell==1258974 and cid==250076)) then
+        local prior=current.channelStarts[guid]
+        if prior and now-prior<20 then return end
+        current.channelStarts[guid]=now
+    end
     local key
     if safe(castGUID) and type(castGUID)=="string" and castGUID~="" then key=castGUID
     elseif safe(castToken) then key=castToken end
@@ -269,6 +312,15 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
                     lane.phaseKey=key
                     reset(lane,input.phase,now)
                 end
+            elseif input.ground then
+                local cast=lane.stepCast
+                if event=="UNIT_SPELLCAST_SUCCEEDED" and cast and cast.guid==guid and
+                    now-cast.time>=5.8 and now-cast.time<=6.5 and alive(lane) then
+                    lane.stepCast=nil
+                    if ns.WarningEnabled(current.boss,lane.action) then output(lane).ground:Show() end
+                end
+            elseif lane.action.step and not input.phase then
+                stepEvent(lane,event,unit,guid,key,now)
             elseif lane.action.eventOnly then
                 eventNotice(lane,event,unit,guid,key,now,channel)
             elseif not input.phase then
@@ -292,7 +344,7 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
 end
 
 function ns.StartTimeline(pull)
-    pull.lanes,pull.listeners,pull.appearances={},{},{}
+    pull.lanes,pull.listeners,pull.appearances,pull.channelStarts={},{},{},{}
     local function listen(id,entry)
         pull.listeners[id]=pull.listeners[id] or {}
         table.insert(pull.listeners[id],entry)
@@ -305,6 +357,7 @@ function ns.StartTimeline(pull)
             local lane={action=action,rule=rule,pull=pull,seen=action.eventOnly and {} or nil}
             table.insert(pull.lanes,lane)
             listen(rule.spell,{lane=lane,cid=rule.npc})
+            if rule.spell==1297517 then listen(22191,{lane=lane,cid=rule.npc,ground=true}) end
             for spell,phase in pairs(rule.phases) do
                 for _,cid in ipairs(phase.sources) do listen(spell,{lane=lane,cid=cid,phase=phase.model}) end
             end
@@ -328,6 +381,7 @@ end
 
 local function clear(lane)
     cancel(lane)
+    lane.stepCast=nil
     lane.stageEpoch=(lane.stageEpoch or 0)+1
     if lane.targetJob then lane.targetJob:Cancel(); lane.targetJob=nil end
     if lane.castView then lane.castView.timer:Stop(); lane.castToken=nil end

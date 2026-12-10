@@ -49,6 +49,7 @@ ns.eventRules={
     },
     [3344]={
         {1258747,250076,"Mycosis","真菌感染",true,nil,0},
+        {1258974,250076,"Putrefaction","腐化",false,"watchstep",8},
         {1315458,274411,"Spore Explosion","孢子爆炸",false,nil,0},
     },
     [3345]={

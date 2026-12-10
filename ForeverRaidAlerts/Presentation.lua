@@ -31,6 +31,11 @@ function ns.Output(boss, action, caster)
             timer = mod:NewTimer(action.duration or action.at or 5, key, action.spell, true, false, 2),
         }
         local item=view.actions[key]
+        if action.spell==1297517 then
+            local groundKey=key.."_ground"
+            mod.localization:SetWarningLocalization({[groundKey]=ns.chinese and "地面燃烧，避开火区" or "Heated Ground: Move off it"})
+            item.ground=mod:NewAnnounce(groundKey,3,22191,true,false,0)
+        end
         if action.kind=="info" or action.kind=="target" then
             item.warning=mod:NewAnnounce(key,3,action.spell,true,false,0)
         else
@@ -64,7 +69,7 @@ function ns.CastOutput(boss, action, caster)
     local view,prefix=ns.Display(boss)
     local key=prefix.."_"..action.key.."_"..caster.."_cast"
     if not view.actions[key] then
-        local name=ns.SpellName(action)
+        local name=action.step and ns.WarningText(action) or ns.SpellName(action)
         view.mod.localization:SetTimerLocalization({[key]=(ns.chinese and "施法：" or "Casting: ")..name})
         view.actions[key]={timer=view.mod:NewTimer(2,key,action.spell,true,false,3)}
     end

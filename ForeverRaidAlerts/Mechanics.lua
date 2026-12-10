@@ -1,5 +1,14 @@
 local _, ns = ...
 
+-- Each step has its own combat signal. The CD window only prepares a bar.
+local steps={
+    [1302882]={channel=true, seconds=10, zh="牵引，逆向移动，避开冰面", en="Walk against the pull"},
+    [1304936]={seconds=1, zh="猛击，远离雪人", en="Move beyond 20 yards"},
+    [1297517]={seconds=5, zh="深呼吸，离开吐息路线", en="Move out of the breath path"},
+    [1258974]={channel=true, seconds=8, zh="腐化，远离即将爆炸的蘑菇", en="Move away from fungi"},
+    [1298962]={channel=true, zh="风图腾正在强化长老", en="Wind Totem powers up the Elder"},
+}
+
 -- Saved switches are keyed by encounter and numeric spell ID in both languages.
 -- Lanes with multiple casters share the switch but not their clocks or DBM bar IDs.
 for _, boss in ipairs(ns.ordered) do
@@ -17,6 +26,7 @@ for _, boss in ipairs(ns.ordered) do
                 boss.actions[#boss.actions+1]=action
             end
             action.kind=profile.kind
+            action.step=steps[action.spell]
             action.lanes=action.lanes or {}
             action.lanes[#action.lanes+1]=profile
         end
@@ -30,7 +40,7 @@ for _,boss in ipairs(ns.ordered) do
         local action=byID[id]
         if not action then
             action={key=tostring(id),spell=id,name=en,fallbackZh=zh,derived=true,optional=optional,
-                eventOnly=true,kind=cue and "danger" or "info",voice=cue,seconds=seconds,
+                eventOnly=true,kind=cue and "danger" or "info",voice=cue,seconds=seconds,step=steps[id],
                 gaps=boss.raid.map~=249 and {r837=true} or {},lanes={}}
             byID[id]=action
             table.insert(boss.actions,action)
@@ -82,14 +92,14 @@ end
 local words = ns.chinese and {
     tank="%s，开减伤",heal="%s，准备团疗",front="避开龙头正面",tail="离开龙尾，站到侧面",
     adds="泪怪出现，转火",totems="图腾出现，按标记集火",four="四图腾出现",kick="打断%s",
-    poison="%s，驱毒",squall="避开冰面",smash="牵引结束，离开首领正面",
+    poison="%s，驱毒",
 } or {
     tank="Tank defensive: %s",heal="Prepare raid healing: %s",front="Avoid the front of Onyxia",tail="Move to the flank",
     adds="Switch to tears",totems="Attack the marked totem",four="Four totems active",kick="Interrupt %s",
-    poison="%s: cleanse poison",squall="Run clear of the ice",smash="Avoid the front after Squall",
+    poison="%s: cleanse poison",
 }
 function ns.WarningText(action)
-    if action.spell==1297517 then return ns.chinese and "深呼吸，离开吐息路线" or "Deep Breath incoming. Move out of the breath path." end
+    if action.step then return ns.chinese and action.step.zh or action.step.en end
     if action.spell==22686 then return ns.chinese and "低沉咆哮，准备应对恐惧" or "Bellowing Roar soon. Fear incoming." end
     if action.spell==1298428 then return ns.chinese and "冲击新星，远离巢穴守卫" or "Lair guard casting Blast Nova. Move away from the guard." end
     local word=words[action.kind]
