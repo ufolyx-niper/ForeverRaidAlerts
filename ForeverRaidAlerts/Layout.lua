@@ -242,11 +242,13 @@ end
 
 function ns.OpenLayout()
     if locked() then return false end
+    if editing then return true end
     ns.InitLayout()
     if not toolbar then return false end
     ns.ClearAnchors()
+    returnToSettings=settings:IsShown()
     settings:Hide()
-    editing,returnToSettings=true,true
+    editing=true
     toolbar:SetScale(math.min(1,UIParent:GetWidth()/510))
     useCustom:SetChecked(config().enabled~=false)
     toolbar:Show()

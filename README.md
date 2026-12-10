@@ -20,7 +20,9 @@
 
 0.3.2 会在进入这三个团本时检查当前角色是否启用了「DBM 团队副本（经典旧世）」。检测到冲突时，本次登录或重载后最多弹出一次提示；战斗中延后提醒。`/fra` 首领设置顶部也显示处理方法。已经停用但仍加载时，重载界面即可。
 
-## Forever Raid Alerts 0.4.0
+布局编辑快捷命令：`/fra layout`。
+
+## Forever Raid Alerts 0.4.1
 
 **Alert Layout.** Open `/fra` and choose **Edit Layout** outside combat. Drag each box to move it. Use + and - to change its size. **Preview Sequence** shows Deep Breath and Heated Ground. **Done** locks the layout. Clear **Use custom positions** for the DBM display. **Restore Default Layout** returns both alerts to their default positions and sizes.
 

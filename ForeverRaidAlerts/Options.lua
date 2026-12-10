@@ -88,7 +88,7 @@ function ns.InitOptions()
     win:SetBackdropColor(.045,.056,.073,.98); win:SetBackdropBorderColor(.36,.40,.46,1)
     table.insert(UISpecialFrames,"ForeverRaidAlertsWindow")
     local drag=CreateFrame("Frame",nil,win)
-    drag:SetPoint("TOPLEFT",1,-1); drag:SetPoint("TOPRIGHT",-50,-1); drag:SetHeight(42)
+    drag:SetPoint("TOPLEFT",1,-1); drag:SetHeight(42)
     drag:EnableMouse(true); drag:RegisterForDrag("LeftButton")
     drag:SetScript("OnDragStart",function() win:StartMoving() end)
     drag:SetScript("OnDragStop",function()
@@ -120,6 +120,7 @@ function ns.InitOptions()
         if not ns.OpenLayout() then soundStatus:SetText(L.layoutLocked) end
     end)
     layoutButton:SetPoint("TOPRIGHT",-44,-8)
+    drag:SetPoint("TOPRIGHT",layoutButton,"TOPLEFT",-8,7)
     local function listen(action)
         local mode=ns.Listen(action)
         soundStatus:SetText(mode=="voice" and L.packSound:format(DBM.Options.ChosenVoicePack2) or L[mode])
@@ -279,6 +280,10 @@ function ns.InitOptions()
     launcher:Hide()
     SLASH_FOREVERRAIDALERTS1="/fra"
     SlashCmdList.FOREVERRAIDALERTS=function(message)
+        if (message or ""):lower():match("^%s*layout%s*$") then
+            if not ns.OpenLayout() then print(L.title.."  "..L.layoutLocked) end
+            return
+        end
         local count=(message or ""):match("^%s*totems%s+([24])%s*$")
         if count then ns.BeginTotemWave(tonumber(count)) else open() end
     end
