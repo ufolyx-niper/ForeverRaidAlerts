@@ -1,5 +1,8 @@
 local _, ns = ...
 local en = {
+    auditUnidentified="Encounter not identified. Use /fra status list for earlier records.",auditRegistration="Cast monitoring could not register its events.",
+    auditList="Saved encounter diagnostics",auditPull="Last identified pull: %s",auditMissing="No saved record for this boss.",
+    auditUsage="/fra status list  ·  /fra status 1084",
     crystalSkills="Geode Pulse %d / Crystal Breaker %d / Amethyst Attunement %d / Amethyst Expulsion %d",
     crystalNoRequests="No timer was requested.",
     crystalTitle="Last identified Amethrax pull",crystalOld="Older pull: no cast diagnostics collected.",crystalOff="Not monitored.",
@@ -58,6 +61,9 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    auditUnidentified="本场未识别出首领。输入 /fra status list 可查之前的记录。",auditRegistration="施法诊断未能注册监听事件。",
+    auditList="已记录的首领",auditPull="最近识别到的战斗：%s",auditMissing="没有该首领的诊断记录。",
+    auditUsage="/fra status list  ·  /fra status 1084",
     crystalSkills="晶簇脉冲 %d／碎晶重拳 %d／紫晶共鸣 %d／紫晶迸发 %d",
     crystalNoRequests="本场没有申请计时条。",
     crystalTitle="最近识别到的水晶巨人战斗",crystalOld="旧记录，当时未采集施法诊断。",crystalOff="本场未启动施法观测。",

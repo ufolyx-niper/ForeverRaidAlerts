@@ -315,6 +315,12 @@ function ns.InitOptions()
         if command=="marks" then ns.PrintElderHistory();return end
         if command=="bar" then ns.TestBar();return end
         if command=="status" then print(L.title.."  "..ns.FieldStatus());return end
+        local audit=(message or ""):lower():match("^%s*status%s+(%S+)%s*$")
+        if audit then
+            local id=audit:match("^%d+$") and tonumber(audit)
+            print(L.title.."  "..((audit=="list" or id) and ns.FieldStatus(id or "list") or L.auditUsage))
+            return
+        end
         if (message or ""):lower():match("^%s*layout%s*$") then
             if not ns.OpenLayout() then print(L.title.."  "..L.layoutLocked) end
             return

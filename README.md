@@ -1,5 +1,7 @@
 # 永恒团本警报
 
+0.6.6：黑龙和海加尔山 13 场首领也会记录施法诊断。打完输入 `/fra status` 看最近一场；`/fra status list` 列出已记录的首领，`/fra status 1084` 单查奥妮克希亚。每个首领保留最近一次识别到的战斗。原始事件次数可能含重复送达，个人减益的触发与施法事件分别处理。
+
 0.6.5：水晶巨人战后输入 `/fra status`。最近识别到的一场会单独保留，列出施法事件送达次数、能否确认首领和姓名板、技能编号是否可读，以及 DBM 实际返回的计时条数量。来源无法核实时会单列；同一次施法可能经多个单位入口送达。DBM 创建了条但屏幕上没看到时，脱战输入 `/fra bar` 检查显示位置。
 
 0.6.4：班达拉、加拉利斯首领页新增「记录三人点名观测（仅团长）」，默认开启，从下一次识别到该首领战起生效。只在团长本机保存公开可见的点名和图标读数，不发聊天、不写队友标记。输入 /fra targets 查看最近 12 次观测；/fra targets 1 查最近一场明细，2 查上一场。观测组按首次见到减益的 1.5 秒窗口归组，不能代替真正的施法波次。问号表示无法确认，0 表示读到未标记。每场最多保存 64 项公开减益。
@@ -42,9 +44,11 @@
 
 脱战输入 `/fra bar`，或点「计时条测试（8 秒）」，可以检查 DBM 是否创建了测试条。`/fra status` 或「战斗状态」显示最近一场的地图、首领、接管情况、计时条申请／创建次数和已确认的时间轴事件数。DBM 返回条对象不代表屏幕上一定看得见。错过开战且无法确认开场时间时，插件只根据后续已核实的战斗信号工作。
 
-## Forever Raid Alerts 0.6.5
+## Forever Raid Alerts 0.6.6
 
-`/fra status` shows what the addon recorded during the latest identified Amethrax pull. Counts are event deliveries, not unique casts. Boss source, spell ID availability and timer creation are shown separately. A created timer does not confirm a visible bar. If no bar appeared, run `/fra bar` outside combat.
+`/fra status list` lists each boss with a saved record. `/fra status 1084` shows the last identified pull for Onyxia. Diagnostics cover Onyxia and all 13 Hyjal encounters, in addition to Amethrax.
+
+`/fra status` shows the latest encounter summary. Counts are event deliveries, not unique casts. Boss source, spell ID availability and timer creation are shown separately for supported encounters. A created timer does not confirm a visible bar. If no bar appeared, run `/fra bar` outside combat.
 
 `/fra status` shows the recorded encounter and instance IDs and how many DBM bars were requested and created. `/fra bar` starts an 8-second test timer outside combat.
 

@@ -63,7 +63,7 @@ end
 ns.Map = mapNow
 
 function ns.Stop()
-    ns.StopAmethraxAudit(false)
+    ns.StopCastAudit(false)
     ns.StopTargetAudit("stopped")
     if testTimer then testTimer:Stop() end
     ns.LockLayout()
@@ -215,15 +215,20 @@ function ns.TestBar()
         ((DBM.Options.HideDBMBars or DBM.Options.DontShowBossTimers) and ("  "..ns.L.barsHidden) or ""))
 end
 
-function ns.FieldStatus()
+function ns.FieldStatus(id)
+    if id=="list" then return ns.CastAuditList() end
     local s=ForeverRaidAlertsDB.lastPull
-    if type(s)~="table" then return ns.L.noPull.."  "..ns.L[ns.MarkStatus()]..ns.AmethraxStatus(nil) end
+    if id then
+        s=ns.SavedCastAudit(id)
+        if not s then return ns.L.auditMissing end
+    end
+    if type(s)~="table" then return ns.L.noPull.."  "..ns.L[ns.MarkStatus()]..ns.CastAuditStatus(nil) end
     local count=ns.StatCount
     return ns.L.pullStatus:format(count(s.map),count(s.id)).."  "..(ns.L[s.route] or ns.L.unknown).."  "..
         ns.L.barStats:format(count(s.requests),count(s.created)).."  "..(count(s.errors)>0 and (ns.L.barError.."  ") or "")..
         ns.L.castStats:format(count(s.signals)).."  "..
         (s.recovered and ns.L.recoveredPull.."  " or "")..(s.late and ns.L.latePull.."  " or "")..
-        (s.id==3486 and ns.L[s.mark or "waveIdle"] or "")..ns.AmethraxStatus(s)
+        (s.id==3486 and ns.L[s.mark or "waveIdle"] or "")..ns.CastAuditStatus(s)
 end
 
 local function encounterStart(id,startedAt,recovered)
@@ -239,7 +244,7 @@ local function encounterStart(id,startedAt,recovered)
     if raid then
         ForeverRaidAlertsDB.lastPull=stats
         stats.route=not boss and "noIdentity" or not DBM:IsEnabled() and "dbmOff" or not ns.Enabled(boss) and "bossOff" or ns.Owner(boss,boss.actions[1] or {})
-        ns.StartAmethraxAudit(stats)
+        ns.StartCastAudit(stats)
     end
     if map==3052 and id==3486 then ns.RecordElder(ns.MarkStatus()) end
     ns.SyncFixate()
@@ -253,16 +258,8 @@ local function encounterStart(id,startedAt,recovered)
     end
 end
 
--- Only identified encounter bosses on boss unit tokens; never target/nameplate adds.
-local recoveryBoss={
-    [3052]={[259904]=3486,[259866]=3483},
-    [2981]={[249790]=3337,[250070]=3338,[250081]=3339,[250080]=3339,
-        [257638]=3340,[250071]=3340,[249787]=3341,[253861]=3342,[250074]=3343,
-        [250076]=3344,[250075]=3345,[250077]=3346,
-        [250078]=3348,[250079]=3349},
-}
 local function identifiedBoss()
-    local roster=recoveryBoss[mapNow()]
+    local roster=ns.recoveryBoss[mapNow()]
     if not roster or not ns.InEncounter() then return end
     local found
     for slot=1,5 do
@@ -296,7 +293,7 @@ local function encounterEnd(id)
             if active then active.ending = false end
         else
             ns.StopTargetAudit("ended")
-            ns.StopAmethraxAudit(true)
+            ns.StopCastAudit(true)
             ns.engagedID, encounterMap = nil, nil
             ns.Stop()
             ns.InitLayout()
@@ -379,7 +376,7 @@ frame:SetScript("OnEvent", function(_, event, arg)
         hideConflict()
         if issecretvalue and issecretvalue(arg) then
             if active and not active.ending then return end
-            pendingStart=recoveryBoss[mapNow()] and GetTime() or nil
+            pendingStart=ns.recoveryBoss[mapNow()] and GetTime() or nil
             local boss=identifiedBoss()
             if boss then
                 encounterStart(boss,pendingStart,true)

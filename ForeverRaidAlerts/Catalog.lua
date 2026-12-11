@@ -55,3 +55,12 @@ function ns.Label(action)
     if not action.name then return ns.SpellName(action) end
     return (ns.chinese and "预备：" or "Prepare: ") .. ns.SpellName(action)
 end
+
+-- Only identified encounter bosses on boss unit tokens; never target/nameplate adds.
+ns.recoveryBoss={
+    [3052]={[259904]=3486,[259866]=3483},
+    [2981]={[249790]=3337,[250070]=3338,[250081]=3339,[250080]=3339,
+        [257638]=3340,[250071]=3340,[249787]=3341,[253861]=3342,[250074]=3343,
+        [250076]=3344,[250075]=3345,[250077]=3346,
+        [250078]=3348,[250079]=3349},
+}
