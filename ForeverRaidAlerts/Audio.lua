@@ -5,7 +5,7 @@ local _, ns = ...
 local cues = {
     tank="defensive", heal="aesoon", kick="kickcast", front="frontal", tail="watchstep",
     poison="dispelnow", squall="justrun", smash="runaway", totems="attacktotem",
-    four="phasechange", adds="killmob",
+    four="phasechange", adds="killmob", souls="killmob",
 }
 local raidCues = {
     [1250316]="mobsoon", [1250381]=false, [1271848]=false, [1315307]=false,
@@ -27,7 +27,8 @@ end
 
 function ns.OnConfirmation(action)
     local k=action.kind
-    return action.step~=nil or action.eventOnly or k=="kick" or k=="target" or k=="four" or k=="totems" or k=="adds" or k=="poison" or action.spell==1291019
+    return action.step~=nil or action.eventOnly or k=="kick" or k=="target" or k=="four" or k=="totems" or k=="adds" or k=="poison"
+        or action.spell==1291019 or action.spell==1250316 or action.spell==1306438 or action.spell==1250387
 end
 
 -- The same resolver serves normal alerts, Listen, and native aura registration.

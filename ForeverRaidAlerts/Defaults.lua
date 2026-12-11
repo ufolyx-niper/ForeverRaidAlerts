@@ -17,15 +17,16 @@ local policies={
     [3337]={
         ["1250316"]={barMode="prediction", bar=true, warning=true},
         ["1250381"]={barMode="prediction", bar=true, warning=true},
-        ["1250387"]={barMode="cast", bar=true, warning=true},
+        ["1250387"]={barMode="prediction", bar=true, warning=false},
         ["1250494"]={barMode="cast", bar=true, warning=false},
+        ["personal1250387"]={bar=false, warning=true},
     },
     [3338]={
         ["1271848"]={barMode="prediction", bar=true, warning=true},
         ["1315307"]={barMode="prediction", bar=true, warning=true},
         ["1271868"]={barMode="channel", bar=false, warning=false},
         ["1289927"]={bar=false, warning=true},
-        ["1306438"]={bar=false, warning=true},
+        ["1306438"]={barMode="prediction", barAudience="tankHealer", bar=true, warning=true},
     },
     [3339]={
         ["1290729"]={barMode="prediction", bar=true, warning=true},
@@ -83,10 +84,11 @@ local policies={
     [3345]={
         ["1263086"]={barMode="prediction", bar=true, warning=true},
         ["1263129"]={barMode="prediction", bar=true, warning=false},
-        ["1263726"]={barMode="cast", bar=true, warning=false},
+        ["1263726"]={barMode="prediction", bar=true, warning=false},
         ["1287664"]={bar=false, warning=true},
         ["1287735"]={bar=false, warning=false},
-        ["1298627"]={bar=false, warning=true},
+        ["1298627"]={bar=false, warning=false},
+        ["personal1298627"]={bar=false, warning=true},
     },
     [3346]={
         ["1269546"]={barMode="prediction", bar=true, warning=true},
@@ -96,6 +98,8 @@ local policies={
         ["1270427"]={bar=false, warning=false},
         ["1270498"]={barMode="cast", bar=true, warning=false},
         ["1289433"]={bar=false, warning=false},
+        ["1269555"]={bar=false, warning=true},
+        ["npc256819"]={barMode="addsEstimate", barAudience="damage", bar=true, warning=true},
     },
     [3347]={
         ["1280634"]={barMode="prediction", bar=true, warning=true},
@@ -172,5 +176,5 @@ for _,boss in ipairs(ns.ordered) do
     local rules=policies[boss.id] or {}
     for _,action in ipairs(boss.actions) do action.policy=rules[action.key] end
     local aura=ns.personalAuras[boss.id]
-    if aura then aura.policy=rules[tostring(aura.spell)] end
+    if aura then aura.policy=rules[aura.policyKey or tostring(aura.spell)] end
 end

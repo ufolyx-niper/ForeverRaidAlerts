@@ -172,10 +172,10 @@ function ns.InitOptions()
             local f=detail:item(kind or "text",0,y,451,value)
             y=y+math.max(18,f:GetStringHeight())+6
         end
-        lastConflict=ns.VanillaConflict()
+        lastConflict=ns.ConflictText(b.raid.map)
         if lastConflict then
             paragraph(L.vanillaTitle,"heading")
-            paragraph(L[lastConflict])
+            paragraph(lastConflict)
         end
         detail:item("check",0,y,448,L.enabled,function(val) ns.SetEnabled(b,val); refreshDetail() end,ns.Enabled(b))
         y=y+34
@@ -200,9 +200,9 @@ function ns.InitOptions()
             end
         end
         if ns.tactics[b.id] then paragraph(L.notes,"heading"); paragraph(L[ns.tactics[b.id]]) end
-        paragraph(L.mechanics,"heading")
         local aura=ns.personalAuras[b.id]
         if aura then
+            paragraph(L.personalAlerts,"heading")
             detail:item("heading",0,y+4,172,L[aura.label])
             local personalEnabled=ns.WarningEnabled(b,aura)
             detail:item("check",180,y,175,L.personal,function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,personalEnabled)
@@ -211,29 +211,39 @@ function ns.InitOptions()
             if personalEnabled then
                 local owner=ns.Owner(b,{gaps={r837=true}})
                 if owner~="local" then paragraph(owner=="upstream" and L.upstream or L.unknown) end
+                if owner=="local" and ns.Map()==b.raid.map and not ns.PersonalArmed(aura) then paragraph(L.personalPending) end
             end
         end
         if #b.actions==0 then paragraph(L.pending) end
-        for _,a in ipairs(b.actions) do
-            local action=a
+        local function actionRow(action)
             local name=action.duration and L.enrage or ns.SpellName(action)
             if action.presence then
                 local titles=ns.chinese and {[11262]="雏龙",[267197]="巢穴守卫"}
                     or {[11262]="Whelps",[267197]="Lair guards"}
-                name=titles[action.presence]
+                name=titles[action.presence] or name
             end
             paragraph(name,"heading")
             local source=ns.Owner(b,action)
             if source~="local" then paragraph(source=="upstream" and L.upstream or L.unknown) end
             local barMode=action.policy and action.policy.barMode
             if barMode then
-                detail:item("check",0,y,145,L[barMode],function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
+                detail:item("check",0,y,145,action.policy.barAudience=="tankHealer" and L.tankHealBar or L[barMode],function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
             end
             detail:item("check",barMode and 150 or 0,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
             if ns.SoundPolicy(action)~="text" then
                 detail:item("button",364,y,84,L.preview,function() listen(action) end)
             end
             y=y+38
+        end
+        for _,section in ipairs({"roleAlerts","raidAlerts"}) do
+            local started=false
+            for _,action in ipairs(b.actions) do
+                local group=ns.RoleAlert(action) and "roleAlerts" or "raidAlerts"
+                if group==section then
+                    if not started then paragraph(L[section],"heading");started=true end
+                    actionRow(action)
+                end
+            end
         end
         detail.content:SetHeight(math.max(1,y))
     end
@@ -244,7 +254,7 @@ function ns.InitOptions()
         if elapsed<0.5 then return end
         elapsed=0
         local status=selected.id==3486 and ns.markState
-        if previous~=status or (not InCombatLockdown() and ns.VanillaConflict()~=lastConflict) then
+        if previous~=status or (not InCombatLockdown() and ns.ConflictText(selected.raid.map)~=lastConflict) then
             previous=status
             refreshDetail()
         end

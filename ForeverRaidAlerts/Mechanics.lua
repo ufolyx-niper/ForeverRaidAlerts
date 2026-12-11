@@ -50,20 +50,30 @@ for _,boss in ipairs(ns.ordered) do
 end
 
 local appearances={
+    {3346,256819,"Fragmented Souls","碎裂之魂"},
     {1084,11262,"Whelps spawning","雏龙出现"},
     {1084,267197,"Lair guards spawning","巢穴守卫出现"},
 }
 for _,row in ipairs(appearances) do
-    local boss=assert(ns.raids[row[1]==1084 and 249 or 3052].bosses[row[1]])
+    local boss=assert(ns.raids[row[1]==1084 and 249 or 2981].bosses[row[1]])
     local cid=row[2]
-    table.insert(boss.actions,{key="npc"..cid,zh=row[4],en=row[3],derived=true,kind="info",presence=cid,
+    table.insert(boss.actions,{key="npc"..cid,zh=row[4],en=row[3],derived=true,kind=cid==256819 and "souls" or "info",presence=cid,
         gaps=boss.raid.map~=249 and {r837=true} or {},lanes={}})
 end
 
-local roles = {tank="TANK", heal="HEALER", adds="DAMAGER", totems="DAMAGER"}
+local roles = {tank="TANK", heal="HEALER", adds="DAMAGER", totems="DAMAGER",souls="DAMAGER"}
+function ns.RoleAlert(action)
+    return roles[action.kind] or (action.policy and action.policy.barAudience) or action.kind=="kick" or action.kind=="poison" or action.kind=="front" or action.kind=="tail"
+end
+function ns.ReceivesBar(action)
+    local audience=action.policy and action.policy.barAudience
+    if audience=="tankHealer" then return ns.Receives("tank") or ns.Receives("heal") end
+    if audience=="damage" then return ns.Receives("adds") end
+    return true
+end
 local labels=ns.chinese and {info="团队通报",tank="坦克减伤提醒",heal="治疗警报",target="目标通报",kick="打断警报",front="站位提醒",tail="站位提醒",squall="跑位警报",smash="站位提醒",totems="转火提醒",four="四图腾提醒",adds="转火提醒",poison="驱毒提醒"}
     or {info="Raid notice",tank="Tank warning",heal="Healer warning",target="Announce target",kick="Interrupt alert",front="Position warning",tail="Position warning",squall="Movement warning",smash="Position warning",totems="Switch warning",four="Four-totem alert",adds="Switch warning",poison="Poison warning"}
-function ns.AlertLabel(kind) return labels[kind] end
+function ns.AlertLabel(kind) return labels[kind=="souls" and "adds" or kind] end
 function ns.Receives(kind)
     if kind=="poison" then
         if not DBMExtraGlobal or not DBMExtraGlobal.IsSpellKnown then return false end
@@ -99,6 +109,7 @@ local words = ns.chinese and {
     poison="%s: cleanse poison",
 }
 function ns.WarningText(action)
+    if action.kind=="souls" then return ns.chinese and "碎裂之魂出现，转火" or "Soul fragments appearing. Switch targets." end
     if action.step then return ns.chinese and action.step.zh or action.step.en end
     if action.spell==22686 then return ns.chinese and "低沉咆哮，准备应对恐惧" or "Bellowing Roar soon. Fear incoming." end
     if action.spell==1298428 then return ns.chinese and "冲击新星，远离巢穴守卫" or "Lair guard casting Blast Nova. Move away from the guard." end

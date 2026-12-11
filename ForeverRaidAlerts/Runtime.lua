@@ -3,23 +3,50 @@ local frame = CreateFrame("Frame")
 local active
 local generation, encounterMap = 0, nil
 local popupID="FOREVER_RAID_ALERTS_VANILLA_CONFLICT"
-local inWorld, reminded=false,false
+local inWorld, visibleConflict=false,nil
+local reminded={}
 
 local function hideConflict()
-    if reminded and StaticPopup_Hide then StaticPopup_Hide(popupID) end
+    if visibleConflict then
+        reminded[visibleConflict]=nil
+        visibleConflict=nil
+        if StaticPopup_Hide then StaticPopup_Hide(popupID) end
+    end
 end
 
 local function checkConflict()
-    if not inWorld or not ns.ready or not ns.raids[ns.Map()] or InCombatLockdown() or ns.engagedID
+    if not inWorld or not ns.ready or InCombatLockdown() or ns.engagedID
         or (C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress and C_InstanceEncounter.IsEncounterInProgress()) then
         hideConflict()
         return
     end
-    if reminded or not StaticPopupDialogs or not StaticPopup_Show then return end
-    local status=ns.VanillaConflict()
-    if not status then return end
-    StaticPopupDialogs[popupID]={text="%s",button1=OK,timeout=0,whileDead=false,hideOnEscape=true}
-    if StaticPopup_Show(popupID,ns.L.vanillaTitle.."\n\n"..ns.L[status]) then reminded=true end
+    local map=ns.Map()
+    if not ns.raids[map] then
+        local _,kind=GetInstanceInfo()
+        if kind~="none" then hideConflict();return end
+        map=nil
+    end
+    local message,bossOnly=ns.ConflictText(map)
+    local key=message and ((map or "login").."|"..message)
+    if visibleConflict~=key then hideConflict() end
+    if not key or reminded[key] or not StaticPopupDialogs or not StaticPopup_Show then return end
+    StaticPopupDialogs[popupID]={
+        text="%s",button1=bossOnly and ns.L.openDBM or ns.L.openAddons,button2=ns.L.later,timeout=0,whileDead=false,hideOnEscape=true,
+        OnAccept=function()
+            visibleConflict=nil
+            if InCombatLockdown() then return end
+            if bossOnly then
+                if DBM.LoadGUI then DBM:LoadGUI() else print(message) end
+                return
+            end
+            if not AddonList and C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn,"Blizzard_AddOnList") end
+            if AddonList and ShowUIPanel then ShowUIPanel(AddonList) else print(message) end
+        end,
+        OnCancel=function() visibleConflict=nil end,
+    }
+    if StaticPopup_Show(popupID,"|cffffb026"..ns.L.vanillaTitle.."|r\n\n"..message) then
+        visibleConflict=key;reminded[key]=true
+    end
 end
 
 local function cancelJob(job)
@@ -63,7 +90,7 @@ ns.Announce = announce
 local function schedule(pull, action)
     if not permitted(pull, action) then return end
     local view = ns.Output(pull.boss, action)
-    if ns.BarEnabled(pull.boss, action) then view.timer:Start(action.duration or action.at) end
+    if ns.LiveBarEnabled(pull.boss, action) then view.timer:Start(action.duration or action.at) end
     local job = {view = view, action = action}
     job.alarm = C_Timer.NewTimer(action.at, function()
         local inEncounter = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
@@ -123,6 +150,10 @@ end
 
 function ns.ActionEnabled(boss, action)
     return ns.BarEnabled(boss, action) or ns.WarningEnabled(boss, action)
+end
+
+function ns.LiveBarEnabled(boss, action)
+    return ns.BarEnabled(boss,action) and ns.ReceivesBar(action)
 end
 
 function ns.SetChannel(boss, action, channel, enabled)
@@ -229,7 +260,10 @@ frame:SetScript("OnEvent", function(_, event, arg)
             if arg=="DBM-GUI" then ns.HookDBMSettings() end
             ns.RefreshOwnership()
             ns.SyncFixate()
-            if arg=="DBM-Raids-Vanilla" then checkConflict() end
+            if arg=="DBM-Raids-Vanilla" or arg=="DBM-Raids-Forever" then
+                checkConflict()
+                C_Timer.After(0,checkConflict)
+            end
         end
     elseif event == "PLAYER_LOGIN" then
         local guid = UnitGUID("player")

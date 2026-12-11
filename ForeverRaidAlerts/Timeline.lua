@@ -1,6 +1,7 @@
 local _, ns = ...
 local frame
 local current
+local clear
 local events={"UNIT_SPELLCAST_START","UNIT_SPELLCAST_CHANNEL_START","UNIT_SPELLCAST_SUCCEEDED",
               "UNIT_SPELLCAST_STOP","UNIT_SPELLCAST_INTERRUPTED","UNIT_SPELLCAST_CHANNEL_STOP"}
 
@@ -44,7 +45,7 @@ local function arm(lane, index, early, late, ordinalKnown)
     local lo,hi=math.max(.1,early-now),math.max(.1,late-now)
     local ticket=lane.ticket
     lane.pending={index=index,early=early,late=late,ordinalKnown=ordinalKnown}
-    if ns.BarEnabled(lane.pull.boss,lane.action) then
+    if ns.LiveBarEnabled(lane.pull.boss,lane.action) then
         local duration=hi-lo>=.15 and ("v%.1f-%.1f"):format(lo,hi) or hi
         output(lane).timer:Start(duration)
     end
@@ -176,7 +177,7 @@ local function startCast(lane,unit,guid,now,channel,key)
         end)
     end
     -- If the CD is not predictable, a verified live cast still has a real bar.
-    if not lane.pending and safe(ends) and type(ends)=="number" and ends/1000>now and ns.BarEnabled(lane.pull.boss,lane.action) then
+    if not lane.pending and safe(ends) and type(ends)=="number" and ends/1000>now and ns.LiveBarEnabled(lane.pull.boss,lane.action) then
         if not safe(token) or token==nil or lane.castToken==token then return end
         lane.castToken=token
         lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
@@ -225,7 +226,7 @@ local function eventNotice(lane,event,unit,guid,key,now,channel)
             if inWave then lane.warnedWave=wave end
         end
     end
-    if duration>0 and ns.BarEnabled(lane.pull.boss,lane.action) then
+    if duration>0 and ns.LiveBarEnabled(lane.pull.boss,lane.action) then
         lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
         lane.castView.timer:Start(duration)
         lane.barGUID,lane.barKey=guid,key
@@ -249,7 +250,7 @@ local function stepEvent(lane,event,unit,guid,key,now)
         lane.stepCast={guid=guid,key=key,time=now,active=true,finish=now+(duration or 0)}
         if lane.view then lane.view.timer:Stop() end
         warn(lane)
-        if duration and ns.BarEnabled(lane.pull.boss,lane.action) then
+        if duration and ns.LiveBarEnabled(lane.pull.boss,lane.action) then
             lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
             lane.castView.timer:Start(duration)
         end
@@ -266,6 +267,57 @@ local function stepEvent(lane,event,unit,guid,key,now)
     end
 end
 
+local function possession(event,unit,guid,spell,now)
+    if not UnitCanAttack then return end
+    if event=="UNIT_TARGETABLE_CHANGED" then
+        local ok,attackable=pcall(UnitCanAttack,"player",unit)
+        if ok and safe(attackable) and attackable==false and not current.absentGUID then
+            current.absentGUID=guid
+            for _,lane in ipairs(current.lanes) do if lane.rule.npc==250075 then clear(lane) end end
+        end
+        return
+    end
+    if current.absentGUID~=guid then return end
+    if event=="UNIT_SPELLCAST_SUCCEEDED" and safe(spell) and spell==1287664 then
+        current.possessionAt=current.possessionAt or now
+        return
+    end
+    local recognizedSuccess=false
+    if event=="UNIT_SPELLCAST_SUCCEEDED" and safe(spell) and spell then
+        for _,input in ipairs(current.listeners[spell] or {}) do
+            if input.cid==250075 and not input.phase then recognizedSuccess=true;break end
+        end
+    end
+    if event=="UNIT_SPELLCAST_START" or recognizedSuccess then
+        local ok,attackable=pcall(UnitCanAttack,"player",unit)
+        if ok and safe(attackable) and attackable==true then
+            for _,lane in ipairs(current.lanes) do
+                if lane.rule.npc==250075 then
+                    local phase=lane.rule.phases[1287664]
+                    local model=phase and phase.model
+                    if model and current.possessionAt then reset(lane,model,current.possessionAt)
+                    else reset(lane,{windows={},recast=model and model.recast},now) end
+                end
+            end
+            current.absentGUID,current.possessionAt=nil,nil
+        end
+    end
+end
+
+local function forecastSouls(lane,event,guid,key,now)
+    if not alive(lane) or not ns.ReceivesBar(lane.action) then return end
+    if event=="UNIT_SPELLCAST_INTERRUPTED" then
+        if lane.source==guid and (not key or not lane.sourceKey or key==lane.sourceKey or key==lane.restartKey) then
+            clear(lane)
+            lane.source=nil
+        end
+    elseif event=="UNIT_SPELLCAST_START" then
+        if lane.source==guid and now-lane.sourceTime<8 then lane.restartKey=key;return end
+        lane.source,lane.sourceKey,lane.sourceTime,lane.restartKey=guid,key,now,nil
+        if ns.LiveBarEnabled(current.boss,lane.action) then output(lane).timer:Start(8) end
+    end
+end
+
 local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     if not current or not safe(unit) or type(unit)~="string" then return end
     if event=="NAME_PLATE_UNIT_ADDED" then
@@ -273,35 +325,59 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
         if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then return end
         local group=current.appearances[DBM:GetCIDFromGUID(guid)]
         if not group or group.seen[guid] or not ns.Permitted(current,group.action)
-            or not ns.WarningEnabled(current.boss,group.action) or not C_InstanceEncounter
+            or not ns.Receives(group.action.kind) or not C_InstanceEncounter
             or not C_InstanceEncounter.IsEncounterInProgress or not C_InstanceEncounter.IsEncounterInProgress() then return end
         group.seen[guid]=true
         local now=GetTime()
-        if not group.last or now-group.last>=4 then
+        local forecast=group.forecast
+        local wave=forecast and forecast.source and now-forecast.sourceTime>=7 and now-forecast.sourceTime<=14
+        if wave and forecast.view then forecast.view.timer:Stop() end
+        if not ns.WarningEnabled(current.boss,group.action) then return end
+        if (wave and group.wave~=forecast.sourceTime) or (not wave and (not group.last or now-group.last>=4)) then
             ns.Announce(ns.Output(current.boss,group.action),group.action)
             group.last=now
+            if wave then group.wave=forecast.sourceTime end
         end
         return
     end
     if event=="UNIT_SPELLCAST_CHANNEL_STOP" or event=="UNIT_SPELLCAST_INTERRUPTED" then castToken=stopToken end
-    if not safe(spell) or spell==nil then
+    local trackingPhase=current.boss.id==3345 and (event=="UNIT_TARGETABLE_CHANGED" or current.absentGUID)
+    if not trackingPhase and (not safe(spell) or spell==nil) then
         -- These bosses have one documented channel. The normal source-NPC
         -- check below still applies when the channel spell ID is hidden.
         if event~="UNIT_SPELLCAST_CHANNEL_START" then return end
         if current.boss.id==3491 then spell=1302882
         elseif current.boss.id==3344 then spell=1258974
+        elseif current.boss.id==3337 then spell=1250316
         else return end
     end
-    local inputs=current.listeners[spell]
-    if not inputs then return end
+    local inputs=safe(spell) and spell and current.listeners[spell]
+    if not inputs and not trackingPhase then return end
     local ok,guid=pcall(UnitGUID,unit)
     if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then return end
     local cid=DBM:GetCIDFromGUID(guid)
     local now=GetTime()
+    if trackingPhase and cid==250075 then
+        possession(event,unit,guid,spell,now)
+        if current.absentGUID then
+            -- The revive signal itself can arrive while the boss still cannot
+            -- be attacked. Deliver the confirmed notice without arming his CDs.
+            if inputs and event=="UNIT_SPELLCAST_SUCCEEDED" and spell==1287664 and current.absentGUID==guid then
+                for _,input in ipairs(inputs) do
+                    if input.cid==cid and not input.phase and input.lane.action.eventOnly then
+                        local key=safe(castGUID) and castGUID or nil
+                        eventNotice(input.lane,event,unit,guid,key,now,false)
+                    end
+                end
+            end
+            return
+        end
+    end
+    if not inputs then return end
     -- Both bosses restart their only channel on multiple unit tokens. Suppress
     -- that before processing either the action or any dependent phase clocks.
     if event=="UNIT_SPELLCAST_CHANNEL_START" and
-        ((spell==1302882 and cid==259867) or (spell==1258974 and cid==250076)) then
+        ((spell==1302882 and cid==259867) or (spell==1258974 and cid==250076) or (spell==1250316 and cid==249790)) then
         local prior=current.channelStarts[guid]
         if prior and now-prior<20 then return end
         current.channelStarts[guid]=now
@@ -315,8 +391,10 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
         if input.cid==cid and ns.Permitted(current,lane.action) then
             local channel=event=="UNIT_SPELLCAST_CHANNEL_START"
             local success=event=="UNIT_SPELLCAST_SUCCEEDED"
-            local signal=(spell==1302882 and channel) or (spell~=1302882 and success)
-            if input.phase and signal then
+            local channelSignal=spell==1302882 or spell==1250316
+            local signal=(channelSignal and channel) or (not channelSignal and success)
+            if input.souls then forecastSouls(lane,event,guid,key,now)
+            elseif input.phase and signal then
                 if not (lane.phase==spell and (current.boss.id==1084 or (key and key==lane.phaseKey) or now-lane.origin<2.5)) then
                     lane.phase=spell
                     lane.phaseKey=key
@@ -365,6 +443,12 @@ function ns.StartTimeline(pull)
     local now=GetTime()
     for _,action in ipairs(pull.boss.actions) do
         if action.presence then pull.appearances[action.presence]={action=action,seen={}} end
+        if action.kind=="souls" then
+            local lane={action=action,pull=pull,rule={npc=250077,kind="souls"}}
+            pull.appearances[action.presence].forecast=lane
+            table.insert(pull.lanes,lane)
+            listen(1270498,{lane=lane,cid=250077,souls=true})
+        end
         for _,rule in ipairs(action.lanes or {}) do
             local lane={action=action,rule=rule,pull=pull,seen=action.eventOnly and {} or nil}
             table.insert(pull.lanes,lane)
@@ -379,6 +463,7 @@ function ns.StartTimeline(pull)
     if #pull.lanes==0 and not next(pull.appearances) then return end
     if not frame then frame=CreateFrame("Frame"); frame:SetScript("OnEvent",dispatch) end
     if next(pull.appearances) then frame:RegisterEvent("NAME_PLATE_UNIT_ADDED") end
+    if pull.boss.id==3345 then frame:RegisterEvent("UNIT_TARGETABLE_CHANGED") end
     for _,event in ipairs(events) do frame:RegisterEvent(event) end
 end
 
@@ -391,7 +476,7 @@ function ns.HideTimelineBars(pull,action)
     end
 end
 
-local function clear(lane)
+clear=function(lane)
     if lane.action.step then ns.ClearAnchors(lane.action) end
     cancel(lane)
     lane.stepCast=nil
@@ -407,6 +492,6 @@ end
 function ns.EndTimeline(pull)
     if current~=pull then return end
     current=nil
-    if frame then frame:UnregisterEvent("NAME_PLATE_UNIT_ADDED"); for _,event in ipairs(events) do frame:UnregisterEvent(event) end end
+    if frame then frame:UnregisterEvent("UNIT_TARGETABLE_CHANGED");frame:UnregisterEvent("NAME_PLATE_UNIT_ADDED"); for _,event in ipairs(events) do frame:UnregisterEvent(event) end end
     for _,lane in ipairs(pull.lanes or {}) do clear(lane) end
 end

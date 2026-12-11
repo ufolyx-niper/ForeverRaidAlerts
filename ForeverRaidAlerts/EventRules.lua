@@ -2,13 +2,11 @@
 local _,ns=...
 ns.eventRules={
     [3337]={
-        {1250387,249790,"Heaven's Wrath","天降怒火",nil,0},
         {1250494,249790,"Wild Slash","野性挥砍",nil,0},
     },
     [3338]={
         {1271868,257495,"Writhing Agony","扭曲痛苦",nil,0},
         {1289927,250070,"Renewing Fog","复苏迷雾",nil,0},
-        {1306438,250070,"Mournful Blow","哀伤重击",nil,0},
     },
     [3339]={
         {1290793,250081,"Chaos Brand","混沌烙印",nil,0},
@@ -53,7 +51,6 @@ ns.eventRules={
         {1315458,274411,"Spore Explosion","孢子爆炸",nil,0},
     },
     [3345]={
-        {1263726,250075,"Rotting Spit","腐烂喷吐",nil,0},
         {1287664,250075,"Unstable Possession","不稳定附身",nil,0},
         {1287735,254472,"Piercing Wail","刺耳哀嚎",nil,0},
         {1298627,250075,"Reeking Miasma","恶臭瘴气",nil,0},

@@ -2,12 +2,15 @@ local _, ns = ...
 -- Let Blizzard match each aura against the local player. The addon never
 -- enumerates raid debuffs or compares a localized debuff/player name.
 ns.personalAuras={
+    [3337]={map=2981,spell=1250387,policyKey="personal1250387",group=1250387,setting="wrathPersonal",label="wrathPersonal",voice="runout"},
+    [3345]={map=2981,spell=1298627,policyKey="personal1298627",group=1298627,setting="miasmaPersonal",label="miasmaPersonal",voice="scatter"},
+    [3346]={map=2981,spell=1269555,aliases={1269555,1286298,1286299},group=1269555,setting="ripPersonal",label="ripPersonal",voice="targetyou"},
     [3489]={spell=1308207, group=1308207, setting="fixateTrial", label="fixate", voice="runaway"},
     [3483]={spell=1293537, group=1311134, setting="wellPersonal", label="wellPersonal", voice="scatter"},
     [3486]={spell=1301177, group=1301177, setting="bubblePersonal", label="bubble", voice="helpme"},
 }
 for id,rule in pairs(ns.personalAuras) do
-    rule.boss=ns.raids[3052].bosses[id]
+    rule.boss=ns.raids[rule.map or 3052].bosses[id]
     rule.gaps={r837=true}
     rule.personal=true
     rule.option="PrivateAuraSound"..rule.spell
@@ -54,7 +57,7 @@ local function sync(rule)
     if not rule.mod then
         local mod=ns.Display(boss).mod
         if not (mod.AddAuraSoundOption and mod.RegisterZoneAuraSounds and mod.DisableAuraSounds) then return end
-        mod:AddAuraSoundOption(rule.spell,false,rule.group,1,1,rule.voice,2,0,nil,nil,"player")
+        mod:AddAuraSoundOption(rule.aliases or rule.spell,false,rule.group,1,1,rule.voice,2,0,nil,nil,"player")
         rule.mod=mod
     end
     if rule.media==media and ns.PersonalArmed(rule) then return end

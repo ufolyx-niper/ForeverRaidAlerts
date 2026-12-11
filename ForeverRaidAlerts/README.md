@@ -12,29 +12,31 @@
 
 0.3.0 按副本、遭遇、法术和施法者 NPC 编号匹配战斗事件。开怪或确认转阶段可启动第一根预估条。后续 CD 从确认的实际施法重新计算。窗口到点不会触发下一轮。打断技在确认当前目标或焦点的真实读条时提示；用于推算下一次打断窗口时还需要能关联到同一次读条的施法成功或中断事件。出现时点不稳定、客户端未提供可信信号、或目标受保护时，部分后续条会缺席。设置页只列机制、计时条和警报开关，不列开怪秒数。
 
-长老图腾复苏重建图腾计时；水晶巨人的调谐及排放分别管理拳和脉冲。猎手切换武器、荒野之王变形时只重排相关技能。双蜘蛛追踪、长老水泡和悲伤之井点名的音效只绑定玩家本人；单目标通报通过客户端的施法目标显示接口。计时推算不会决定谁被点名。黑龙在 r837 的 Forever 模块下也有专用提醒。空中深呼吸从实际读条开始提醒，地面吐息单独处理。要独立使用本包的团本提醒，请启用 DBM-Core，停用 DBM-Raids-Vanilla，然后重载界面。19 场有机制规则，深穴最后三场仍待可验证资料。真实游戏的事件可见性、声音和图标尚待实测。
+长老图腾复苏重建图腾计时；水晶巨人的调谐及排放分别管理拳和脉冲。猎手切换武器、荒野之王变形时只重排相关技能。双蜘蛛追踪、长老水泡和悲伤之井点名的音效只绑定玩家本人；单目标通报通过客户端的施法目标显示接口。计时推算不会决定谁被点名。黑龙在 r837 的 Forever 模块下也有专用提醒。空中深呼吸从实际读条开始提醒，地面吐息单独处理。19 场有机制规则，深穴最后三场仍待可验证资料。真实游戏的事件可见性、声音和图标尚待实测。
 
 雪人投雪球时，能核实投掷读条且客户端提供施法目标时才通报名字，点名者横移。碎晶重拳和恐怖穿刺的减伤警报只给坦克职责；污染驱毒提示只给已学会相应驱毒技能的玩家。玩家在 DBM 的「倒数和语音包」选择语音包；没有可用的对应录音时使用自己的 DBM 警报音，静音设置仍然有效。试听验证声音，实战目标识别还需要团内验证。
 
 雪人牵引时逆向移动，随后远离猛击范围。黑龙深呼吸后，确认地面起火才显示第二条提示。腐朽古树引导腐化时远离蘑菇。风图腾的引导提醒沿用该技能开关和团队集火顺序。读条上的动作文字及图标沿用 DBM 的显示设置。
 
-0.3.2 会在进入这三个团本时检查当前角色是否启用了「DBM 团队副本（经典旧世）」。检测到冲突时，本次登录或重载后最多弹出一次提示；战斗中延后提醒。`/fra` 首领设置顶部也显示处理方法。已经停用但仍加载时，重载界面即可。
+登录时若官方团本包已启用，会弹出「团本警报冲突」。点「打开插件列表」可在游戏里处理。r840 的深穴和海加尔由「团队副本（无限）」负责，黑龙由「团队副本（经典旧世）」负责。使用官方 r840 时，停用「团队副本（无限）」后重载，由本插件负责深穴和海加尔。保留「团队副本（经典旧世）」，在 /dbm 的奥妮克希亚首领页取消「开启」，本插件在黑龙模块加载并确认已关闭后接管这一场。DBM-Core、状态条、语音包、「地下城（经典旧世）」和「地下城（无限）」均可继续启用。进本仅提示与当前地图相关的包，战斗中延后显示。旧版单团本包仍按旧地图清单处理。
 
 布局编辑快捷命令：`/fra layout`。
 
 0.5.0 的首领设置会标明「技能预估条」「狂暴预估条」「施法读条」或「引导读条」。没有预测依据的瞬发技能只显示警报选项。升级后保留已手动设置的有效开关，未调整的技能使用新默认；需要重新采用建议值时点「恢复本场默认」。
 
-## Forever Raid Alerts 0.5.0
+0.6.0 首领页按个人、职责、团队分组。天降怒火、恶臭瘴气和灵魂撕裂默认给本人播音。哀伤重击的预估条给坦克和治疗，灵魂束缚的出怪预估和实际转火提醒给输出。女妖阶段确认首领离场时停止其旧条。
+
+## Forever Raid Alerts 0.6.0
 
 Some instant spells have a predictive timing model, so they still show a forecast bar. For some spells, the model covers only the first cast or a phase transition. Existing explicit on/off settings are kept where supported. Bars and warnings are set separately.
 
 **Alert Layout.** Open `/fra` and choose **Edit Layout** outside combat. Drag each box to move it. Use + and - to change its size. **Preview Sequence** shows Deep Breath and Heated Ground. **Done** locks the layout. Clear **Use custom positions** for the DBM display. **Restore Default Layout** returns both alerts to their default positions and sizes.
 
-DBM-Raids-Vanilla is enabled: some Forever Raid Alerts warnings may be suppressed. The raid-entry reminder and settings panel identify the pack. Open Esc > AddOns, disable Raids (Vanilla), keep DBM-Core and any voice packs enabled, then reload the UI.
+Starting with r840, Raids (Forever) covers Barrow Deeps and Hyjal. Raids (Vanilla) covers Onyxia. For r840, disable Raids (Forever) to use this addon in Barrow Deeps and Hyjal. In /dbm, disable only the Onyxia mod. Raids (Vanilla) and both dungeon packs can stay enabled. Keep DBM-Core and your voice packs enabled.
 
 Version 0.3.1 for WoW Forever adds alerts for Squall, Smash, Deep Breath, Heated Ground, Putrefaction and the wind totem channel. Each alert gives one short action and leaves kill order to the group.
 
-Deep Breath has no fixed cooldown timer. The addon warns when the cast begins. Deep Breath and ground Flame Breath are separate warnings. To run with independent raid content, disable DBM-Raids-Vanilla and keep DBM-Core enabled.
+Deep Breath has no fixed cooldown timer. The addon warns when the cast begins. Deep Breath and ground Flame Breath are separate warnings.
 
 ### Settings
 
