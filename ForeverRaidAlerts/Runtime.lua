@@ -292,8 +292,7 @@ local function encounterEnd(id)
         else
             ns.engagedID, encounterMap = nil, nil
             ns.Stop()
-              ns.InitLayout()
-            ns.DisarmFixate()
+            ns.InitLayout()
             ns.SyncFixate()
         end
     end)
@@ -363,11 +362,13 @@ frame:SetScript("OnEvent", function(_, event, arg)
         ns.SyncFixate()
         checkConflict()
     elseif event=="PLAYER_REGEN_DISABLED" then
+        ns.CancelAuraRetry()
         ns.LockLayout()
         hideConflict()
     elseif event=="INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
         recover()
     elseif event == "ENCOUNTER_START" then
+        ns.CancelAuraRetry()
         hideConflict()
         if issecretvalue and issecretvalue(arg) then
             if active and not active.ending then return end

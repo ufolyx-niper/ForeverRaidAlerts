@@ -18,7 +18,7 @@ end
 
 function ns.PersonalArmed(rule)
     local handles=rule.mod and rule.mod.paSounds and rule.mod.paSounds[rule.spell]
-    return handles and #handles>0 or false
+    return handles and #handles==(rule.aliases and #rule.aliases or 1) or false
 end
 function ns.FixateArmed() return ns.PersonalArmed(ns.personalAuras[3489]) end
 
@@ -30,7 +30,16 @@ local function disarm(rule)
     end
 end
 
+local retryTimer
+local retryDelay,missingRetries=1,0
+
+function ns.CancelAuraRetry()
+    if retryTimer then retryTimer:Cancel();retryTimer=nil end
+    retryDelay,missingRetries=1,0
+end
+
 function ns.DisarmFixate()
+    ns.CancelAuraRetry()
     for _,rule in pairs(ns.personalAuras) do disarm(rule) end
 end
 
@@ -51,17 +60,17 @@ local function sync(rule)
     if not media then disarm(rule); return end
     if rule.media~=media or rule.channel~=channel then disarm(rule) end
     if InCombatLockdown() or ns.InEncounter() then
-        if not pendingHyjal and ns.engagedID~=boss.id then disarm(rule) end
+        -- Preserve eligible handles already armed before a trash pull or an unknown Hyjal pull.
         return
     end
-    if C_ChatInfo.InChatMessagingLockdown() then return end
+    if rule.media==media and ns.PersonalArmed(rule) then return end
+    if C_ChatInfo.InChatMessagingLockdown() then return "locked" end
     if not rule.mod then
         local mod=ns.Display(boss).mod
         if not (mod.AddAuraSoundOption and mod.RegisterZoneAuraSounds and mod.DisableAuraSounds) then return end
         mod:AddAuraSoundOption(rule.aliases or rule.spell,false,rule.group,1,1,rule.voice,2,0,nil,nil,"player")
         rule.mod=mod
     end
-    if rule.media==media and ns.PersonalArmed(rule) then return end
     rule.mod:DisableAuraSounds()
     rule.media,rule.channel=media,channel
     -- A concrete file or FileDataID prevents DBM from selecting a different
@@ -69,10 +78,36 @@ local function sync(rule)
     rule.mod.Options[rule.option.."SWSound"]=media
     rule.mod.Options[rule.option]=true
     rule.mod:RegisterZoneAuraSounds(boss.raid.map)
+    if not ns.PersonalArmed(rule) then return "missing" end
+end
+
+local function reconcile(fromTimer)
+    local locked,missing=false,false
+    for _,rule in pairs(ns.personalAuras) do
+        local result=sync(rule)
+        locked=locked or result=="locked"
+        missing=missing or result=="missing"
+    end
+    if not locked and not missing then ns.CancelAuraRetry();return end
+    if not fromTimer then missingRetries=0 end
+    if fromTimer and missing then missingRetries=missingRetries+1 end
+    if not locked and missingRetries>=3 then ns.CancelAuraRetry();return end
+    if retryTimer then return end
+    local timer
+    timer=C_Timer.NewTimer(retryDelay,function()
+        if retryTimer~=timer then return end
+        retryTimer=nil
+        -- Regen/end/world/settings events restart the cycle. Never rebuild or
+        -- remove a valid registration from a retry that raced combat entry.
+        if InCombatLockdown() or ns.InEncounter()~=false then ns.CancelAuraRetry();return end
+        reconcile(true)
+    end)
+    retryTimer=timer
+    retryDelay=math.min(8,retryDelay*2)
 end
 
 function ns.SyncFixate()
-    for _,rule in pairs(ns.personalAuras) do sync(rule) end
+    reconcile(false)
 end
 
 -- Several DBM GUI filters write option fields directly. Pick up the final
