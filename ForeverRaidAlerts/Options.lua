@@ -179,6 +179,12 @@ function ns.InitOptions()
         end
         detail:item("check",0,y,448,L.enabled,function(val) ns.SetEnabled(b,val); refreshDetail() end,ns.Enabled(b))
         y=y+34
+        if ns.targetAuditSpells[b.id] then
+            detail:item("check",0,y,448,L.auditEnable,function(val) ns.SetTargetAudit(b.id,val);refreshDetail() end,ns.TargetAuditEnabled(b.id))
+            y=y+27
+            detail:item("button",0,y,230,L.auditTitle,function() ns.PrintTargetAudit() end)
+            y=y+27
+        end
         if b.id==3486 then
             paragraph(L.priority,"heading")
             detail:item("check",0,y,448,L.mark,function(val)
@@ -268,6 +274,7 @@ function ns.InitOptions()
         db.muted[selected.id]=nil; db.hiddenBars[selected.id]=nil
         local aura=ns.personalAuras[selected.id]
         if aura then db[aura.setting]=aura.policy and aura.policy.warning or false end
+        if ns.targetAuditSpells[selected.id] then ns.SetTargetAudit(selected.id,true) end
         if selected.id==3486 then ns.SetTotemMarking(false); ns.ResetOrder() end
         ns.SetEnabled(selected,true); refreshDetail()
     end)
@@ -302,6 +309,9 @@ function ns.InitOptions()
     SLASH_FOREVERRAIDALERTS1="/fra"
     SlashCmdList.FOREVERRAIDALERTS=function(message)
         local command=(message or ""):lower():match("^%s*(%S+)%s*$")
+        if command=="targets" then ns.PrintTargetAudit();return end
+        local targetIndex=(message or ""):lower():match("^%s*targets%s+(%d+)%s*$")
+        if targetIndex then ns.PrintTargetAudit(tonumber(targetIndex));return end
         if command=="marks" then ns.PrintElderHistory();return end
         if command=="bar" then ns.TestBar();return end
         if command=="status" then print(L.title.."  "..ns.FieldStatus());return end

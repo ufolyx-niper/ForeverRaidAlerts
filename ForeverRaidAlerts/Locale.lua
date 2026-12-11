@@ -1,5 +1,10 @@
 local _, ns = ...
 local en = {
+    auditPrivate="Private aura",auditSpellLock="Spell aura restricted",auditIdentity="Unit identity unavailable",auditVisibility="Unit visibility unavailable",auditSecretData="Secret aura data",auditIconUnknown="Marker read unavailable",auditNoAPI="Required API missing",auditQueryError="Unit query failed",
+    auditEnable="Record 3-player target observations (raid leader only)",auditTitle="Target observation history",auditEmpty="No observations recorded",
+    auditSummary="Samples %s, restricted %s, unavailable %s, applications seen %s",auditFull=" (record limit)",
+    auditSight="Group %s %s %s, seen %.1f-%.1fs, first clear sample (ms) %s, icon %s to %s, observed changes %s",
+    auditHint="Read-only. Local groups, cast waves unverified. No icons sent. /fra targets 1 for latest details.",
     historyTitle="Elder mark history",manualWave="Manual wave",autoWave="Auto wave",scanStopped="Scan stopped before confirmation",windowExpired="Scan window expired",waveIncomplete="Full wave not visible",historyEmpty="No Elder pulls recorded",noWave="No summon signal recorded",waveHistory="Wave %d, %d totems",
     barError="DBM timer error",
     statusButton="Pull status",recoveredPull="Identified by boss unit",
@@ -42,6 +47,11 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    auditPrivate="该技能为私有减益",auditSpellLock="本场技能减益受限",auditIdentity="单位身份不可用",auditVisibility="单位可见性不足",auditSecretData="减益数据受保护",auditIconUnknown="图标读数不可用",auditNoAPI="缺少所需接口",auditQueryError="单位查询失败",
+    auditEnable="记录三人点名观测（仅团长）",auditTitle="点名观测历史",auditEmpty="暂无点名观测记录",
+    auditSummary="采样 %s 次，受限 %s 次，信息不足 %s 次，观察到 %s 项减益",auditFull="（达到记录上限）",
+    auditSight="观测组 %s %s %s，可见 %.1f 至 %.1f 秒，首次查无此减益（毫秒）%s，图标 %s 到 %s，已见变更 %s 次",
+    auditHint="只读观测，写标 0 次。观测组需对照战斗日志确认波次。/fra targets 1 查看最近一场明细。",
     historyTitle="长老历场标记记录",manualWave="手工确认波次",autoWave="检测到召唤",scanStopped="本波识别结束，未确认图标",windowExpired="识别时限已过",waveIncomplete="识别时限内未找到整波图腾",historyEmpty="暂无长老记录",noWave="本场没有记录到图腾波次",waveHistory="第 %d 波，%d 根图腾",
     barError="DBM 创建计时条时报错",
     statusButton="战斗状态",recoveredPull="通过首领单位识别",

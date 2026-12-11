@@ -63,6 +63,7 @@ end
 ns.Map = mapNow
 
 function ns.Stop()
+    ns.StopTargetAudit("stopped")
     if testTimer then testTimer:Stop() end
     ns.LockLayout()
     ns.ClearAnchors()
@@ -241,6 +242,7 @@ local function encounterStart(id,startedAt,recovered)
     ns.SyncFixate()
     if not boss or not DBM:IsEnabled() or not ns.Enabled(boss) then return end
     active = {boss = boss, jobs = {},stats=stats,startedAt=startedAt}
+    ns.StartTargetAudit(id,startedAt)
     ns.StartMarks()
     ns.StartTimeline(active)
     for _, action in ipairs(boss.actions) do
@@ -290,6 +292,7 @@ local function encounterEnd(id)
         if ns.InEncounter() and mapNow() == encounterMap then
             if active then active.ending = false end
         else
+            ns.StopTargetAudit("ended")
             ns.engagedID, encounterMap = nil, nil
             ns.Stop()
             ns.InitLayout()
