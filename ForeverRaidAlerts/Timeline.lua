@@ -6,9 +6,13 @@ local events={"UNIT_SPELLCAST_START","UNIT_SPELLCAST_CHANNEL_START","UNIT_SPELLC
               "UNIT_SPELLCAST_STOP","UNIT_SPELLCAST_INTERRUPTED","UNIT_SPELLCAST_CHANNEL_STOP"}
 
 local function safe(v) return not (issecretvalue and issecretvalue(v)) end
+local function castKey(guid,token)
+    if safe(guid) and type(guid)=="string" and guid~="" then return guid end
+    if safe(token) and (type(token)=="number" or (type(token)=="string" and token~="")) then return token end
+end
 local function alive(lane)
     return current==lane.pull and ns.Permitted(lane.pull,lane.action)
-        and C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress and C_InstanceEncounter.IsEncounterInProgress()
+        and ns.InEncounter()
 end
 
 local function cancel(lane)
@@ -47,7 +51,7 @@ local function arm(lane, index, early, late, ordinalKnown)
     lane.pending={index=index,early=early,late=late,ordinalKnown=ordinalKnown}
     if ns.LiveBarEnabled(lane.pull.boss,lane.action) then
         local duration=hi-lo>=.15 and ("v%.1f-%.1f"):format(lo,hi) or hi
-        output(lane).timer:Start(duration)
+        ns.StartBar(lane.pull,output(lane).timer,duration)
     end
     if not ns.OnConfirmation(lane.action) and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
         lane.notice=C_Timer.NewTimer(math.max(.05,lo-2),function()
@@ -63,8 +67,9 @@ local function arm(lane, index, early, late, ordinalKnown)
     end)
 end
 
-local function reset(lane,model,now)
+local function reset(lane,model,now,skipFirst)
     cancel(lane)
+    if skipFirst then model={windows={},recast=model.recast} end
     lane.stepCast=nil
     if lane.targetJob then lane.targetJob:Cancel(); lane.targetJob=nil end
     if lane.castView then lane.castView.timer:Stop(); lane.castToken=nil end
@@ -74,7 +79,7 @@ local function reset(lane,model,now)
     lane.stageEpoch=(lane.stageEpoch or 0)+1
     lane.expired,lane.warned,lane.lastEvent,lane.lastIndex=nil,nil,nil,0
     local first=model.windows[1]
-    if first then arm(lane,1,now+first[1],now+first[2],true) end
+    if first and not skipFirst then arm(lane,1,now+first[1],now+first[2],true) end
 end
 
 local function identifiesOccurrence(lane,w,now)
@@ -106,6 +111,7 @@ local function observed(lane, now, key, canAlert)
     if (key and lane.lastCastKey==key) or (lane.lastEvent and now-lane.lastEvent<2.5) then return end
     lane.lastCastKey=key
     lane.lastEvent=now
+    lane.pull.stats.signals=(lane.pull.stats.signals or 0)+1
     local hit
     if identifiesOccurrence(lane,lane.pending,now) then hit=lane.pending
     elseif identifiesOccurrence(lane,lane.expired,now) then hit=lane.expired end
@@ -181,7 +187,7 @@ local function startCast(lane,unit,guid,now,channel,key)
         if not safe(token) or token==nil or lane.castToken==token then return end
         lane.castToken=token
         lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
-        lane.castView.timer:Start(ends/1000-now)
+        ns.StartBar(lane.pull,lane.castView.timer,ends/1000-now)
     end
 end
 
@@ -228,7 +234,7 @@ local function eventNotice(lane,event,unit,guid,key,now,channel)
     end
     if duration>0 and ns.LiveBarEnabled(lane.pull.boss,lane.action) then
         lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
-        lane.castView.timer:Start(duration)
+        ns.StartBar(lane.pull,lane.castView.timer,duration)
         lane.barGUID,lane.barKey=guid,key
     end
 end
@@ -252,7 +258,7 @@ local function stepEvent(lane,event,unit,guid,key,now)
         warn(lane)
         if duration and ns.LiveBarEnabled(lane.pull.boss,lane.action) then
             lane.castView=ns.CastOutput(lane.pull.boss,lane.action,lane.rule.npc)
-            lane.castView.timer:Start(duration)
+            ns.StartBar(lane.pull,lane.castView.timer,duration)
         end
         if channel and not lane.action.eventOnly then observed(lane,now,key,false) end
     elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
@@ -314,7 +320,7 @@ local function forecastSouls(lane,event,guid,key,now)
     elseif event=="UNIT_SPELLCAST_START" then
         if lane.source==guid and now-lane.sourceTime<8 then lane.restartKey=key;return end
         lane.source,lane.sourceKey,lane.sourceTime,lane.restartKey=guid,key,now,nil
-        if ns.LiveBarEnabled(current.boss,lane.action) then output(lane).timer:Start(8) end
+        if ns.LiveBarEnabled(current.boss,lane.action) then ns.StartBar(current,output(lane).timer,8) end
     end
 end
 
@@ -325,8 +331,7 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
         if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then return end
         local group=current.appearances[DBM:GetCIDFromGUID(guid)]
         if not group or group.seen[guid] or not ns.Permitted(current,group.action)
-            or not ns.Receives(group.action.kind) or not C_InstanceEncounter
-            or not C_InstanceEncounter.IsEncounterInProgress or not C_InstanceEncounter.IsEncounterInProgress() then return end
+            or not ns.Receives(group.action.kind) or not ns.InEncounter() then return end
         group.seen[guid]=true
         local now=GetTime()
         local forecast=group.forecast
@@ -354,7 +359,24 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     local inputs=safe(spell) and spell and current.listeners[spell]
     if not inputs and not trackingPhase then return end
     local ok,guid=pcall(UnitGUID,unit)
-    if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then return end
+    if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then
+        -- A known spell on boss1 of these single-boss encounters can re-anchor
+        -- its own lane without ever using a protected target or fabricated GUID.
+        if ok and inputs and unit=="boss1" and event=="UNIT_SPELLCAST_SUCCEEDED" and ns.InEncounter()
+            and (current.boss.id==3486 or current.boss.id==3483) and (not safe(guid) or guid==nil) then
+            local expected=current.boss.id==3486 and 259904 or 259866
+            for _,input in ipairs(inputs) do
+                local lane=input.lane
+                if input.cid==expected and not input.phase and not lane.action.eventOnly and alive(lane) then
+                    observed(lane,GetTime(),castKey(castGUID,castToken),true)
+                elseif input.cid==expected and input.phase and alive(lane) and
+                    (lane.phase~=spell or GetTime()-lane.origin>=2.5) then
+                    lane.phase=spell;reset(lane,input.phase,GetTime())
+                end
+            end
+        end
+        return
+    end
     local cid=DBM:GetCIDFromGUID(guid)
     local now=GetTime()
     if trackingPhase and cid==250075 then
@@ -383,9 +405,7 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
         current.channelStarts[guid]=now
         if spell==1258974 and current.boss.id==3344 then current.sporeWaveAt=now end
     end
-    local key
-    if safe(castGUID) and type(castGUID)=="string" and castGUID~="" then key=castGUID
-    elseif safe(castToken) then key=castToken end
+    local key=castKey(castGUID,castToken)
     for _,input in ipairs(inputs) do
         local lane=input.lane
         if input.cid==cid and ns.Permitted(current,lane.action) then
@@ -457,7 +477,7 @@ function ns.StartTimeline(pull)
             for spell,phase in pairs(rule.phases) do
                 for _,cid in ipairs(phase.sources) do listen(spell,{lane=lane,cid=cid,phase=phase.model}) end
             end
-            reset(lane,rule.fallback,now)
+            reset(lane,rule.fallback,pull.startedAt or now,not pull.startedAt)
         end
     end
     if #pull.lanes==0 and not next(pull.appearances) then return end

@@ -1,5 +1,13 @@
 local _, ns = ...
 local en = {
+    barError="DBM timer error",
+    statusButton="Pull status",recoveredPull="Identified by boss unit",
+    markConfirmed="Wave marks confirmed",markUnconfirmed="Wave marks sent; confirmation unavailable",
+    castStats="Confirmed timeline events: %d",barsHidden="DBM bar display is disabled",
+    barStats="DBM bars: %d requested, %d created",testBar="Test timer (8 sec)",testLocked="Test the timer outside combat.",
+    dbmOff="DBM disabled",bossOff="Encounter alerts disabled",noIdentity="Encounter not identified",["local"]="Local alerts",
+    noPull="Pull: none recorded",pullStatus="Instance %d / encounter %d",latePull="Pull start unknown",
+    marksOff="Marking: off",needLeader="Marking requires the raid leader.",iconsOff="DBM icons: disabled",
     onyxiaInstructions="DBM's Onyxia mod is enabled. In /dbm, disable only the Onyxia mod. Raids (Vanilla) and both dungeon packs can stay enabled.",openDBM="Open DBM",
     tankHealBar="Tank/healer timer",personalPending="Personal audio is not armed. Check your DBM sound settings outside combat.",
     addsEstimate="Adds (estimate)",
@@ -33,6 +41,14 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    barError="DBM 创建计时条时报错",
+    statusButton="战斗状态",recoveredPull="通过首领单位识别",
+    markConfirmed="已确认本波图腾标记",markUnconfirmed="已发送标记，未确认实际图标",
+    castStats="已确认时间轴事件 %d 次",barsHidden="DBM 已关闭计时条显示",
+    barStats="计时条申请 %d 次，DBM 创建 %d 次",testBar="计时条测试（8 秒）",testLocked="请在脱战后测试计时条。",
+    dbmOff="DBM 已关闭",bossOff="本场提醒已关闭",noIdentity="未识别首领",["local"]="本插件负责提醒",
+    noPull="尚无战斗记录",pullStatus="地图 %d，首领 %d",latePull="开战时间未知",
+    marksOff="自动标记未开启",needLeader="自动标记需要当前角色担任团长。",iconsOff="DBM 设置已禁止标记。",
     onyxiaInstructions="DBM 的奥妮克希亚首领模块已启用。请在 /dbm 的奥妮克希亚首领页取消「开启」。可以保留团队副本（经典旧世）和两个地下城包。",openDBM="打开 DBM 设置",
     tankHealBar="坦克／治疗预估条",personalPending="个人语音尚未就绪，请脱战后检查 DBM 声音设置。",
     addsEstimate="小怪出现预估条",

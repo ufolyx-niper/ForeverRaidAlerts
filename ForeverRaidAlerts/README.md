@@ -26,7 +26,13 @@
 
 0.6.0 首领页按个人、职责、团队分组。天降怒火、恶臭瘴气和灵魂撕裂默认给本人播音。哀伤重击的预估条给坦克和治疗，灵魂束缚的出怪预估和实际转火提醒给输出。女妖阶段确认首领离场时停止其旧条。
 
-## Forever Raid Alerts 0.6.0
+图腾由勾选「自动标记可识别的图腾」的团长负责。战斗中勾选后从下一次可确认的召唤开始监听。技能编号受保护时，可在确认波次后使用 `/fra totems 2` 或 `/fra totems 4`。设置页会区分已发送和已确认的标记。
+
+脱战输入 `/fra bar`，或点「计时条测试（8 秒）」，可以检查 DBM 是否创建了测试条。`/fra status` 或「战斗状态」显示最近一场的地图、首领、接管情况、计时条申请／创建次数和已确认的时间轴事件数。DBM 返回条对象不代表屏幕上一定看得见。错过开战且无法确认开场时间时，插件只根据后续已核实的战斗信号工作。
+
+## Forever Raid Alerts 0.6.1
+
+`/fra status` shows the recorded encounter and instance IDs and how many DBM bars were requested and created. `/fra bar` starts an 8-second test timer outside combat.
 
 Some instant spells have a predictive timing model, so they still show a forecast bar. For some spells, the model covers only the first cast or a phase transition. Existing explicit on/off settings are kept where supported. Bars and warnings are set separately.
 

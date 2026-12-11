@@ -40,7 +40,7 @@ local function sync(rule)
         or ns.Map()~=boss.raid.map or (ns.engagedID and ns.engagedID~=boss.id)
         or not C_UnitAuras or not C_UnitAuras.AddAuraSound or not C_UnitAuras.RemoveAuraSound
         or not C_ChatInfo or not C_ChatInfo.InChatMessagingLockdown
-        or not C_InstanceEncounter or not C_InstanceEncounter.IsEncounterInProgress
+        or ns.InEncounter()==nil
         or ns.Owner(boss,rule)~="local" then
         disarm(rule)
         return
@@ -49,7 +49,7 @@ local function sync(rule)
     local channel=DBM.Options.UseSoundChannel or "Master"
     if not media then disarm(rule); return end
     if rule.media~=media or rule.channel~=channel then disarm(rule) end
-    if InCombatLockdown() or C_InstanceEncounter.IsEncounterInProgress() then
+    if InCombatLockdown() or ns.InEncounter() then
         if ns.engagedID~=boss.id then disarm(rule) end
         return
     end

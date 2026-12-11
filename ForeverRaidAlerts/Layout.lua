@@ -19,7 +19,7 @@ end
 
 local function locked()
     return InCombatLockdown() or ns.engagedID or
-        (C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress and C_InstanceEncounter.IsEncounterInProgress())
+        ns.InEncounter()
 end
 
 local function place(box)

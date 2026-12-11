@@ -1,4 +1,10 @@
 local _, ns = ...
+function ns.InEncounter()
+    local check=C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress or IsEncounterInProgress
+    if not check then return nil end
+    local ok,value=pcall(check)
+    if ok and not (issecretvalue and issecretvalue(value)) and type(value)=="boolean" then return value end
+end
 ns.raids = {}
 ns.ordered = {}
 function ns.Raid(map, en, zh, rows)

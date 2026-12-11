@@ -1,6 +1,7 @@
 local addon, ns = ...
 local frame = CreateFrame("Frame")
 local active
+local pendingStart,testTimer
 local generation, encounterMap = 0, nil
 local popupID="FOREVER_RAID_ALERTS_VANILLA_CONFLICT"
 local inWorld, visibleConflict=false,nil
@@ -15,8 +16,7 @@ local function hideConflict()
 end
 
 local function checkConflict()
-    if not inWorld or not ns.ready or InCombatLockdown() or ns.engagedID
-        or (C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress and C_InstanceEncounter.IsEncounterInProgress()) then
+    if not inWorld or not ns.ready or InCombatLockdown() or ns.engagedID or ns.InEncounter() then
         hideConflict()
         return
     end
@@ -57,11 +57,13 @@ end
 
 local function mapNow()
     local _, kind, _, _, _, _, _, map = GetInstanceInfo()
+    if issecretvalue and (issecretvalue(map) or issecretvalue(kind)) then return end
     if kind == "raid" then return map end
 end
 ns.Map = mapNow
 
 function ns.Stop()
+    if testTimer then testTimer:Stop() end
     ns.LockLayout()
     ns.ClearAnchors()
     ns.StopMarks()
@@ -90,11 +92,13 @@ ns.Announce = announce
 local function schedule(pull, action)
     if not permitted(pull, action) then return end
     local view = ns.Output(pull.boss, action)
-    if ns.LiveBarEnabled(pull.boss, action) then view.timer:Start(action.duration or action.at) end
+    if not pull.startedAt then return end
+    local elapsed=math.max(0,GetTime()-pull.startedAt)
+    if elapsed>=action.at then return end
+    if ns.LiveBarEnabled(pull.boss, action) then ns.StartBar(pull,view.timer,(action.duration or action.at)-elapsed) end
     local job = {view = view, action = action}
-    job.alarm = C_Timer.NewTimer(action.at, function()
-        local inEncounter = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
-        if not job.retired and permitted(pull, action) and ns.WarningEnabled(pull.boss, action) and inEncounter and inEncounter() then
+    job.alarm = C_Timer.NewTimer(action.at-elapsed, function()
+        if not job.retired and permitted(pull, action) and ns.WarningEnabled(pull.boss, action) and ns.InEncounter() then
             announce(view, action)
         end
         job.retired = true
@@ -176,7 +180,47 @@ function ns.SetActionEnabled(boss, action, enabled)
     ns.SetChannel(boss, action, "warning", enabled)
 end
 
-local function encounterStart(id)
+function ns.StartBar(pull,timer,duration)
+    local stats=pull.stats
+    stats.requests=stats.requests+1
+    local ok,bar=pcall(timer.Start,timer,duration)
+    if not ok then
+        stats.errors=(stats.errors or 0)+1
+        return
+    end
+    if bar then stats.created=stats.created+1 end
+    return bar
+end
+
+function ns.TestBar()
+    if InCombatLockdown() or ns.engagedID or ns.InEncounter() then print(ns.L.testLocked);return end
+    if not DBM:IsEnabled() then print(ns.L.dbmOff);return end
+    if not testTimer then
+        local boss=ns.raids[3052].bosses[3486]
+        local view,prefix=ns.Display(boss)
+        local key=prefix.."_bar_test"
+        view.mod.localization:SetTimerLocalization({[key]=ns.L.testBar})
+        testTimer=view.mod:NewTimer(8,key,1298801,true,false,2)
+    end
+    testTimer:Stop()
+    local stats={requests=0,created=0}
+    ns.StartBar({stats=stats},testTimer,8)
+    print(ns.L.testBar.."  "..ns.L.barStats:format(stats.requests,stats.created)..
+        (stats.errors and ("  "..ns.L.barError) or "")..
+        ((DBM.Options.HideDBMBars or DBM.Options.DontShowBossTimers) and ("  "..ns.L.barsHidden) or ""))
+end
+
+function ns.FieldStatus()
+    local s=ForeverRaidAlertsDB.lastPull
+    if type(s)~="table" then return ns.L.noPull.."  "..ns.L[ns.MarkStatus()] end
+    return ns.L.pullStatus:format(s.map or 0,s.id or 0).."  "..(ns.L[s.route] or ns.L.unknown).."  "..
+        ns.L.barStats:format(s.requests or 0,s.created or 0).."  "..(s.errors and (ns.L.barError.."  ") or "")..
+        ns.L.castStats:format(s.signals or 0).."  "..
+        (s.recovered and ns.L.recoveredPull.."  " or "")..(s.late and ns.L.latePull.."  " or "")..
+        (s.id==3486 and ns.L[s.mark or "waveIdle"] or "")
+end
+
+local function encounterStart(id,startedAt,recovered)
     local map = mapNow()
     local raid = ns.raids[map]
     local boss = raid and raid.bosses[id]
@@ -184,14 +228,37 @@ local function encounterStart(id)
     ns.Stop()
     generation = generation + 1
     ns.engagedID, encounterMap = id, map
+    local stats={id=id,map=map,requests=0,created=0,late=not startedAt,recovered=recovered}
+    if raid then
+        ForeverRaidAlertsDB.lastPull=stats
+        stats.route=not boss and "noIdentity" or not DBM:IsEnabled() and "dbmOff" or not ns.Enabled(boss) and "bossOff" or ns.Owner(boss,boss.actions[1] or {})
+    end
     ns.SyncFixate()
     if not boss or not DBM:IsEnabled() or not ns.Enabled(boss) then return end
-    active = {boss = boss, jobs = {}}
+    active = {boss = boss, jobs = {},stats=stats,startedAt=startedAt}
     ns.StartMarks()
     ns.StartTimeline(active)
     for _, action in ipairs(boss.actions) do
         if not action.lanes then schedule(active, action) end
     end
+end
+
+local recoveryBoss={[259904]=3486,[259866]=3483}
+local function identifiedBoss()
+    if mapNow()~=3052 or not ns.InEncounter() then return end
+    local ok,guid=pcall(UnitGUID,"boss1")
+    if not ok or (issecretvalue and issecretvalue(guid)) or type(guid)~="string" or not guid:match("^Creature%-") then return end
+    return recoveryBoss[DBM:GetCIDFromGUID(guid)]
+end
+
+local function recover()
+    if active then return end
+    local id=identifiedBoss()
+    if not id or (ns.engagedID and ns.engagedID~=-1 and ns.engagedID~=id) then return end
+    if ns.engagedID==id and (not DBM:IsEnabled() or not ns.Enabled(ns.raids[3052].bosses[id])) then return end
+    local epoch=pendingStart
+    pendingStart=nil
+    encounterStart(id,epoch and GetTime()-epoch<=3 and epoch or nil,true)
 end
 
 local function encounterEnd(id)
@@ -200,8 +267,7 @@ local function encounterEnd(id)
     if active then active.ending = true end
     C_Timer.After(0, function()
         if epoch ~= generation or ns.engagedID ~= id then return end
-        local progress = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
-        if progress and progress() and mapNow() == encounterMap then
+        if ns.InEncounter() and mapNow() == encounterMap then
             if active then active.ending = false end
         else
             ns.engagedID, encounterMap = nil, nil
@@ -244,6 +310,7 @@ frame:SetScript("OnEvent", function(_, event, arg)
             if not DBM.IsForever or not DBM:IsForever() then return end
             ns.UpgradeSettings()
             frame:RegisterEvent("PLAYER_REGEN_DISABLED")
+            frame:RegisterEvent("INSTANCE_ENCOUNTER_ENGAGE_UNIT")
             ns.InitTotems()
             for _, name in ipairs({"PLAYER_LOGIN", "ENCOUNTER_START", "ENCOUNTER_END", "PLAYER_ENTERING_WORLD",
                                   "ZONE_CHANGED_NEW_AREA", "PLAYER_LEAVING_WORLD", "PLAYER_REGEN_ENABLED"}) do
@@ -275,26 +342,37 @@ frame:SetScript("OnEvent", function(_, event, arg)
     elseif event=="PLAYER_REGEN_DISABLED" then
         ns.LockLayout()
         hideConflict()
+    elseif event=="INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
+        recover()
     elseif event == "ENCOUNTER_START" then
         hideConflict()
         if issecretvalue and issecretvalue(arg) then
-            encounterStart(-1) -- Unknown identity: retire old timers and disarm personal sounds.
+            pendingStart=mapNow()==3052 and GetTime() or nil
+            local boss=identifiedBoss()
+            if boss then
+                encounterStart(boss,pendingStart,true)
+                pendingStart=nil
+            else encounterStart(-1,nil) end
         else
-            encounterStart(arg)
+            pendingStart=nil
+            encounterStart(arg,GetTime())
         end
     elseif event == "ENCOUNTER_END" then
-        if not (issecretvalue and issecretvalue(arg)) then encounterEnd(arg) end
+        pendingStart=nil
+        if issecretvalue and issecretvalue(arg) then
+            if ns.engagedID then encounterEnd(ns.engagedID) end
+        else encounterEnd(arg) end
         C_Timer.After(0,checkConflict)
     elseif event == "PLAYER_REGEN_ENABLED" then
         ns.InitLayout()
-        local inEncounter = C_InstanceEncounter and C_InstanceEncounter.IsEncounterInProgress
-        if ns.engagedID and inEncounter and not inEncounter() then
+        if ns.engagedID and ns.InEncounter()==false then
             ns.engagedID, encounterMap = nil, nil
             ns.Stop()
         end
         ns.SyncFixate()
         checkConflict()
     elseif event == "ZONE_CHANGED_NEW_AREA" then
+        pendingStart=nil
         if encounterMap ~= mapNow() then
             ns.engagedID, encounterMap = nil, nil
             ns.Stop()
@@ -302,11 +380,12 @@ frame:SetScript("OnEvent", function(_, event, arg)
         ns.SyncFixate()
         checkConflict()
     else
+        pendingStart=nil
         inWorld=event=="PLAYER_ENTERING_WORLD"
         ns.engagedID, encounterMap = nil, nil
         ns.DisarmFixate()
         ns.Stop()
-        if event == "PLAYER_ENTERING_WORLD" then ns.SyncFixate() end
+        if event == "PLAYER_ENTERING_WORLD" then ns.SyncFixate();recover() end
         checkConflict()
     end
 end)

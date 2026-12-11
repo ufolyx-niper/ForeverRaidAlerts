@@ -181,10 +181,13 @@ function ns.InitOptions()
         y=y+34
         if b.id==3486 then
             paragraph(L.priority,"heading")
-            detail:item("check",0,y,448,L.mark,function(val) db.markTotems=val; if not val then ns.StopMarks() end end,db.markTotems)
+            detail:item("check",0,y,448,L.mark,function(val)
+                ns.SetTotemMarking(val)
+                refreshDetail()
+            end,db.markTotems)
             y=y+27
             paragraph(L.markHelp)
-            if db.markTotems and ns.markState then paragraph(L[ns.markState]) end
+            paragraph(L[ns.MarkStatus()])
             local order=db.order
             for i=1,4 do
                 local rank=i
@@ -267,6 +270,10 @@ function ns.InitOptions()
         ns.SetEnabled(selected,true); refreshDetail()
     end)
     reset:SetPoint("BOTTOMRIGHT",-20,13)
+    local testBar=button(win,L.testBar,160,ns.TestBar)
+    testBar:SetPoint("BOTTOMLEFT",16,13)
+    local pullStatus=button(win,L.statusButton,88,function() print(L.title.."  "..ns.FieldStatus()) end)
+    pullStatus:SetPoint("LEFT",testBar,"RIGHT",6,0)
     local function open()
         ns.LockLayout()
         soundStatus:SetText(DBM:IsNoneValue(DBM.Options.ChosenVoicePack2) and L.defaultSound or "")
@@ -292,6 +299,9 @@ function ns.InitOptions()
     launcher:Hide()
     SLASH_FOREVERRAIDALERTS1="/fra"
     SlashCmdList.FOREVERRAIDALERTS=function(message)
+        local command=(message or ""):lower():match("^%s*(%S+)%s*$")
+        if command=="bar" then ns.TestBar();return end
+        if command=="status" then print(L.title.."  "..ns.FieldStatus());return end
         if (message or ""):lower():match("^%s*layout%s*$") then
             if not ns.OpenLayout() then print(L.title.."  "..L.layoutLocked) end
             return
