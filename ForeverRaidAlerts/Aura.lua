@@ -3,7 +3,7 @@ local _, ns = ...
 -- enumerates raid debuffs or compares a localized debuff/player name.
 ns.personalAuras={
     [3337]={map=2981,spell=1250387,policyKey="personal1250387",group=1250387,setting="wrathPersonal",label="wrathPersonal",voice="runout"},
-    [3345]={map=2981,spell=1298627,policyKey="personal1298627",group=1298627,setting="miasmaPersonal",label="miasmaPersonal",voice="scatter"},
+    [3345]={map=2981,spell=1298627,policyKey="personal1298627",group=1298627,setting="miasmaPersonal",label="miasmaPersonal",voice="movetopool"},
     [3346]={map=2981,spell=1269555,aliases={1269555,1286298,1286299},group=1269555,setting="ripPersonal",label="ripPersonal",voice="targetyou"},
     [3489]={spell=1308207, group=1308207, setting="fixateTrial", label="fixate", voice="runaway"},
     [3483]={spell=1293537, group=1311134, setting="wellPersonal", label="wellPersonal", voice="scatter"},
@@ -36,8 +36,9 @@ end
 
 local function sync(rule)
     local boss=rule.boss
+    local pendingHyjal=ns.engagedID==-1 and boss.raid.map==2981
     if not ns.WarningEnabled(boss,rule) or not ns.Enabled(boss) or not DBM:IsEnabled()
-        or ns.Map()~=boss.raid.map or (ns.engagedID and ns.engagedID~=boss.id)
+        or ns.Map()~=boss.raid.map or (ns.engagedID and not pendingHyjal and ns.engagedID~=boss.id)
         or not C_UnitAuras or not C_UnitAuras.AddAuraSound or not C_UnitAuras.RemoveAuraSound
         or not C_ChatInfo or not C_ChatInfo.InChatMessagingLockdown
         or ns.InEncounter()==nil
@@ -50,7 +51,7 @@ local function sync(rule)
     if not media then disarm(rule); return end
     if rule.media~=media or rule.channel~=channel then disarm(rule) end
     if InCombatLockdown() or ns.InEncounter() then
-        if ns.engagedID~=boss.id then disarm(rule) end
+        if not pendingHyjal and ns.engagedID~=boss.id then disarm(rule) end
         return
     end
     if C_ChatInfo.InChatMessagingLockdown() then return end

@@ -129,7 +129,10 @@ end
 
 function ns.SetEnabled(boss, enabled)
     ForeverRaidAlertsDB.disabled[boss.id] = not enabled or nil
-    if not enabled and active and active.boss == boss then ns.Stop() end
+    if not enabled and active and active.boss == boss then
+        if boss.id==3486 then ns.NoteMarkState("bossOff") end
+        ns.Stop()
+    end
     ns.SyncFixate()
 end
 
@@ -225,6 +228,7 @@ local function encounterStart(id,startedAt,recovered)
     local raid = ns.raids[map]
     local boss = raid and raid.bosses[id]
     if active and boss == active.boss and not active.ending then return end
+    if not active and id==3486 and encounterMap==3052 and ns.engagedID==id and ns.InEncounter() then return end
     ns.Stop()
     generation = generation + 1
     ns.engagedID, encounterMap = id, map
@@ -233,6 +237,7 @@ local function encounterStart(id,startedAt,recovered)
         ForeverRaidAlertsDB.lastPull=stats
         stats.route=not boss and "noIdentity" or not DBM:IsEnabled() and "dbmOff" or not ns.Enabled(boss) and "bossOff" or ns.Owner(boss,boss.actions[1] or {})
     end
+    if map==3052 and id==3486 then ns.RecordElder(ns.MarkStatus()) end
     ns.SyncFixate()
     if not boss or not DBM:IsEnabled() or not ns.Enabled(boss) then return end
     active = {boss = boss, jobs = {},stats=stats,startedAt=startedAt}
@@ -243,19 +248,34 @@ local function encounterStart(id,startedAt,recovered)
     end
 end
 
-local recoveryBoss={[259904]=3486,[259866]=3483}
+-- Only identified encounter bosses on boss unit tokens; never target/nameplate adds.
+local recoveryBoss={
+    [3052]={[259904]=3486,[259866]=3483},
+    [2981]={[249790]=3337,[250070]=3338,[250081]=3339,[250080]=3339,
+        [257638]=3340,[250071]=3340,[249787]=3341,[253861]=3342,[250074]=3343,
+        [250076]=3344,[250075]=3345,[250077]=3346,
+        [250078]=3348,[250079]=3349},
+}
 local function identifiedBoss()
-    if mapNow()~=3052 or not ns.InEncounter() then return end
-    local ok,guid=pcall(UnitGUID,"boss1")
-    if not ok or (issecretvalue and issecretvalue(guid)) or type(guid)~="string" or not guid:match("^Creature%-") then return end
-    return recoveryBoss[DBM:GetCIDFromGUID(guid)]
+    local roster=recoveryBoss[mapNow()]
+    if not roster or not ns.InEncounter() then return end
+    local found
+    for slot=1,5 do
+        local ok,guid=pcall(UnitGUID,"boss"..slot)
+        if ok and not (issecretvalue and issecretvalue(guid)) and type(guid)=="string" and guid:match("^Creature%-") then
+            local id=roster[DBM:GetCIDFromGUID(guid)]
+            if id and found and found~=id then return end
+            found=id or found
+        end
+    end
+    return found
 end
 
 local function recover()
     if active then return end
     local id=identifiedBoss()
     if not id or (ns.engagedID and ns.engagedID~=-1 and ns.engagedID~=id) then return end
-    if ns.engagedID==id and (not DBM:IsEnabled() or not ns.Enabled(ns.raids[3052].bosses[id])) then return end
+    if ns.engagedID==id and (not DBM:IsEnabled() or not ns.Enabled(ns.raids[mapNow()].bosses[id])) then return end
     local epoch=pendingStart
     pendingStart=nil
     encounterStart(id,epoch and GetTime()-epoch<=3 and epoch or nil,true)
@@ -318,7 +338,10 @@ frame:SetScript("OnEvent", function(_, event, arg)
             end
             ns.InitOptions()
             ns.HookDBMSettings()
-            hooksecurefunc(DBM, "Disable", function() ns.Stop(); ns.DisarmFixate() end)
+            hooksecurefunc(DBM, "Disable", function()
+                if ns.engagedID==3486 then ns.NoteMarkState("dbmOff") end
+                ns.Stop(); ns.DisarmFixate()
+            end)
             hooksecurefunc(DBM, "Enable", ns.SyncFixate)
             for _,method in ipairs({"CheckVoicePackVersion","RefreshGTFOAuraSounds"}) do
                 if DBM[method] then hooksecurefunc(DBM,method,ns.SyncFixate) end
@@ -347,7 +370,8 @@ frame:SetScript("OnEvent", function(_, event, arg)
     elseif event == "ENCOUNTER_START" then
         hideConflict()
         if issecretvalue and issecretvalue(arg) then
-            pendingStart=mapNow()==3052 and GetTime() or nil
+            if active and not active.ending then return end
+            pendingStart=recoveryBoss[mapNow()] and GetTime() or nil
             local boss=identifiedBoss()
             if boss then
                 encounterStart(boss,pendingStart,true)
@@ -361,6 +385,12 @@ frame:SetScript("OnEvent", function(_, event, arg)
         pendingStart=nil
         if issecretvalue and issecretvalue(arg) then
             if ns.engagedID then encounterEnd(ns.engagedID) end
+        elseif ns.engagedID==-1 then
+            if arg==3486 and encounterMap==3052 and not ForeverRaidAlertsDB.lastPull.elderRecorded then
+                ns.RecordElder("noIdentity")
+                ForeverRaidAlertsDB.lastPull.elderRecorded=true
+            end
+            encounterEnd(-1)
         else encounterEnd(arg) end
         C_Timer.After(0,checkConflict)
     elseif event == "PLAYER_REGEN_ENABLED" then

@@ -1,5 +1,6 @@
 local _, ns = ...
 local en = {
+    historyTitle="Elder mark history",manualWave="Manual wave",autoWave="Auto wave",scanStopped="Scan stopped before confirmation",windowExpired="Scan window expired",waveIncomplete="Full wave not visible",historyEmpty="No Elder pulls recorded",noWave="No summon signal recorded",waveHistory="Wave %d, %d totems",
     barError="DBM timer error",
     statusButton="Pull status",recoveredPull="Identified by boss unit",
     markConfirmed="Wave marks confirmed",markUnconfirmed="Wave marks sent; confirmation unavailable",
@@ -15,7 +16,7 @@ local en = {
     packReload="%s is disabled but still loaded until reload.",reloadInstructions="Reload the UI to apply the change.",
     packInstructions="Disable the conflicting raid pack marked above in Esc > AddOns, then reload the UI. Keep DBM-Core, dungeon packs and voice packs enabled.",
     openAddons="Open AddOns",later="Later",roleAlerts="Role alerts",raidAlerts="Raid alerts",personalAlerts="Personal alerts",
-    wrathPersonal="Heaven's Wrath",miasmaPersonal="Reeking Miasma",ripPersonal="Soul Rip",soulsTimer="Soul fragments",
+    wrathPersonal="Heaven's Wrath",miasmaPersonal="Reeking Miasma: enter the water",ripPersonal="Soul Rip",soulsTimer="Soul fragments",
     prediction="Cast predictions", estimate="Enrage estimate", cast="Cast bars", channel="Channel bars",
     layoutEdit="Edit Layout", layoutAction="Action Alert", layoutFollow="Follow-up Alert",
     layoutCustom="Use custom positions", layoutHint="Drag each box to move it. Use + and - to change its size.",
@@ -41,6 +42,7 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    historyTitle="长老历场标记记录",manualWave="手工确认波次",autoWave="检测到召唤",scanStopped="本波识别结束，未确认图标",windowExpired="识别时限已过",waveIncomplete="识别时限内未找到整波图腾",historyEmpty="暂无长老记录",noWave="本场没有记录到图腾波次",waveHistory="第 %d 波，%d 根图腾",
     barError="DBM 创建计时条时报错",
     statusButton="战斗状态",recoveredPull="通过首领单位识别",
     markConfirmed="已确认本波图腾标记",markUnconfirmed="已发送标记，未确认实际图标",
@@ -56,7 +58,7 @@ local zh = {
     packReload="%s 已停用，重载后生效。",reloadInstructions="请重载界面。",
     packInstructions="请在插件列表中停用标为「已启用，相关首领提醒会让位」的团本包，然后重载。保留 DBM-Core、地下城模块和语音包。",
     openAddons="打开插件列表",later="稍后",roleAlerts="职责提醒",raidAlerts="团队提醒",personalAlerts="个人提醒",
-    wrathPersonal="天降怒火",miasmaPersonal="恶臭瘴气",ripPersonal="灵魂撕裂",soulsTimer="碎裂之魂出现",
+    wrathPersonal="天降怒火",miasmaPersonal="恶臭瘴气：离开人群，入水清除",ripPersonal="灵魂撕裂",soulsTimer="碎裂之魂出现",
     prediction="技能预估条", estimate="狂暴预估条", cast="施法读条", channel="引导读条",
     layoutEdit="调整提示布局", layoutAction="行动提示", layoutFollow="后续提示",
     layoutCustom="使用自定义提示位置", layoutHint="拖动提示框调整位置，点击 + 或 - 调整大小。",

@@ -186,6 +186,8 @@ function ns.InitOptions()
                 refreshDetail()
             end,db.markTotems)
             y=y+27
+            detail:item("button",0,y,210,L.historyTitle,ns.PrintElderHistory)
+            y=y+27
             paragraph(L.markHelp)
             paragraph(L[ns.MarkStatus()])
             local order=db.order
@@ -266,7 +268,7 @@ function ns.InitOptions()
         db.muted[selected.id]=nil; db.hiddenBars[selected.id]=nil
         local aura=ns.personalAuras[selected.id]
         if aura then db[aura.setting]=aura.policy and aura.policy.warning or false end
-        if selected.id==3486 then db.markTotems=false; ns.StopMarks(); ns.ResetOrder() end
+        if selected.id==3486 then ns.SetTotemMarking(false); ns.ResetOrder() end
         ns.SetEnabled(selected,true); refreshDetail()
     end)
     reset:SetPoint("BOTTOMRIGHT",-20,13)
@@ -300,6 +302,7 @@ function ns.InitOptions()
     SLASH_FOREVERRAIDALERTS1="/fra"
     SlashCmdList.FOREVERRAIDALERTS=function(message)
         local command=(message or ""):lower():match("^%s*(%S+)%s*$")
+        if command=="marks" then ns.PrintElderHistory();return end
         if command=="bar" then ns.TestBar();return end
         if command=="status" then print(L.title.."  "..ns.FieldStatus());return end
         if (message or ""):lower():match("^%s*layout%s*$") then

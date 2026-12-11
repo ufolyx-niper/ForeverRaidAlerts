@@ -124,6 +124,13 @@ local function observed(lane, now, key, canAlert)
     lane.expired=nil
     local ordinalKnown=(hit and hit.ordinalKnown) or earlyFirst or false
     local band=(ordinalKnown and lane.model.after and lane.model.after[index]) or lane.model.recast
+    if lane.rule.spell==1263726 then
+        -- Public r840 measurements are from SUCCESS, after the three-second cast.
+        -- Stage transitions still clear this single window. It never advances itself.
+        lane.model={windows={},recast={12.8,16.4}}
+        lane.origin=now
+        band=lane.model.recast
+    end
     if band then
         arm(lane,index+1,now+band[1],now+band[2],ordinalKnown)
     else
@@ -278,6 +285,7 @@ local function possession(event,unit,guid,spell,now)
     if event=="UNIT_TARGETABLE_CHANGED" then
         local ok,attackable=pcall(UnitCanAttack,"player",unit)
         if ok and safe(attackable) and attackable==false and not current.absentGUID then
+            current.spitCast=nil
             current.absentGUID=guid
             for _,lane in ipairs(current.lanes) do if lane.rule.npc==250075 then clear(lane) end end
         end
@@ -324,6 +332,38 @@ local function forecastSouls(lane,event,guid,key,now)
     end
 end
 
+-- Gharalis: only his own public boss-unit identity is accepted. A STOP can
+-- precede SUCCEEDED, but a cancelled or interrupted cast alone never arms a bar.
+local function timedSpit(event,unit,guid,spell,key,now)
+    if unit~="boss1" then return end
+    local cast=current.spitCast
+    if event=="UNIT_TARGETABLE_CHANGED" or (cast and cast.guid~=guid) then
+        current.spitCast=nil
+        return
+    end
+    if event=="UNIT_SPELLCAST_INTERRUPTED" then current.spitCast=nil;return end
+    local attackable=UnitCanAttack and UnitCanAttack("player",unit)
+    if not safe(attackable) or not attackable then current.spitCast=nil;return end
+    if safe(spell) and spell and spell~=1263726 then current.spitCast=nil;return end
+    if event=="UNIT_SPELLCAST_START" then
+        if not cast or cast.stopped or now-cast.start>=3.5 then
+            current.spitCast={guid=guid,start=now,key=key}
+        elseif key then cast.key=key end
+    elseif cast and (not key or not cast.key or key==cast.key) then
+        if event=="UNIT_SPELLCAST_STOP" then
+            cast.stopped=now
+        elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
+            current.spitCast=nil
+            local elapsed=(cast.stopped or now)-cast.start
+            if (not safe(spell) or not spell) and elapsed>2.5 and elapsed<3.5
+                and (not cast.stopped or now-cast.stopped<=0.25) then
+                local lane=current.spitLane
+                if lane and alive(lane) then observed(lane,now,key,true) end
+            end
+        end
+    end
+end
+
 local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     if not current or not safe(unit) or type(unit)~="string" then return end
     if event=="NAME_PLATE_UNIT_ADDED" then
@@ -347,7 +387,8 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     end
     if event=="UNIT_SPELLCAST_CHANNEL_STOP" or event=="UNIT_SPELLCAST_INTERRUPTED" then castToken=stopToken end
     local trackingPhase=current.boss.id==3345 and (event=="UNIT_TARGETABLE_CHANGED" or current.absentGUID)
-    if not trackingPhase and (not safe(spell) or spell==nil) then
+    local trackSpit=current.boss.id==3345 and unit=="boss1" and current.spitLane
+    if not trackSpit and not trackingPhase and (not safe(spell) or spell==nil) then
         -- These bosses have one documented channel. The normal source-NPC
         -- check below still applies when the channel spell ID is hidden.
         if event~="UNIT_SPELLCAST_CHANNEL_START" then return end
@@ -357,9 +398,10 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
         else return end
     end
     local inputs=safe(spell) and spell and current.listeners[spell]
-    if not inputs and not trackingPhase then return end
+    if not inputs and not trackingPhase and not trackSpit then return end
     local ok,guid=pcall(UnitGUID,unit)
     if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then
+        if trackSpit then current.spitCast=nil end
         -- A known spell on boss1 of these single-boss encounters can re-anchor
         -- its own lane without ever using a protected target or fabricated GUID.
         if ok and inputs and unit=="boss1" and event=="UNIT_SPELLCAST_SUCCEEDED" and ns.InEncounter()
@@ -379,6 +421,7 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     end
     local cid=DBM:GetCIDFromGUID(guid)
     local now=GetTime()
+    if trackSpit and (cid~=250075 or event=="UNIT_TARGETABLE_CHANGED") then current.spitCast=nil end
     if trackingPhase and cid==250075 then
         possession(event,unit,guid,spell,now)
         if current.absentGUID then
@@ -394,6 +437,9 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
             end
             return
         end
+    end
+    if trackSpit and cid==250075 and not current.absentGUID then
+        timedSpit(event,unit,guid,spell,castKey(castGUID,castToken),now)
     end
     if not inputs then return end
     -- Both bosses restart their only channel on multiple unit tokens. Suppress
@@ -472,6 +518,7 @@ function ns.StartTimeline(pull)
         for _,rule in ipairs(action.lanes or {}) do
             local lane={action=action,rule=rule,pull=pull,seen=action.eventOnly and {} or nil}
             table.insert(pull.lanes,lane)
+            if rule.spell==1263726 and pull.boss.id==3345 then pull.spitLane=lane end
             listen(rule.spell,{lane=lane,cid=rule.npc})
             if rule.spell==1297517 then listen(22191,{lane=lane,cid=rule.npc,ground=true}) end
             for spell,phase in pairs(rule.phases) do

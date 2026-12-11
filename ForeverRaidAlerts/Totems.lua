@@ -44,8 +44,46 @@ local function mayMark()
         and ns.InEncounter()
 end
 
+local function history()
+    local db=ForeverRaidAlertsDB
+    if type(db.elderHistory)~="table" then db.elderHistory={} end
+    return db.elderHistory
+end
+
+function ns.RecordElder(reason)
+    local rows=history()
+    while #rows>=12 do table.remove(rows,1) end
+    rows[#rows+1]={stamp=date and date("%m-%d %H:%M") or "",initial=reason,last=reason,waves={}}
+end
+
+local function elderRecord()
+    if ns.engagedID~=3486 then return end
+    local rows=history()
+    return rows[#rows]
+end
+
+function ns.PrintElderHistory()
+    local rows=history()
+    print(ns.L.historyTitle)
+    if #rows==0 then print(ns.L.historyEmpty) end
+    for i=#rows,1,-1 do
+        local record=rows[i]
+        if type(record)=="table" and type(record.waves)=="table" then
+            print(("%s  %s  /  %s"):format(tostring(record.stamp or ""),ns.L[record.initial] or ns.L.unknown,ns.L[record.last] or ns.L.unknown))
+            if #record.waves==0 then print(ns.L.noWave) end
+            for j,wave in ipairs(record.waves) do
+                if type(wave)=="table" then
+                    print(ns.L.waveHistory:format(j+(tonumber(record.dropped) or 0),tonumber(wave.count) or 0).." ("..(wave.automatic and ns.L.autoWave or ns.L.manualWave).."): "..(ns.L[wave.state] or ns.L.unknown))
+                end
+            end
+        end
+    end
+end
+
 local function status(state)
     ns.markState=state
+    local record=elderRecord()
+    if record then record.last=state end
     local last=ForeverRaidAlertsDB.lastPull
     if ns.engagedID==3486 and last and last.id==3486 then last.mark=state end
 end
@@ -63,7 +101,10 @@ function ns.MarkStatus()
     return pull and ns.markState or "waveIdle"
 end
 
-local function retire(p)
+ns.NoteMarkState=status
+
+local function retire(p,reason)
+    if reason and p.wave and p.wave.result.state=="waiting" then p.wave.result.state=reason end
     local wave = p.wave
     if wave and wave.timer then wave.timer:Cancel() end
     p.wave = nil
@@ -72,7 +113,7 @@ end
 function ns.StopMarks()
     if listener then listener:UnregisterEvent("UNIT_SPELLCAST_SUCCEEDED") end
     if pull then
-        retire(pull)
+        retire(pull,"scanStopped")
         if pull.verify then pull.verify:Cancel() end
     end
     pull = nil
@@ -136,12 +177,12 @@ local function commit(p, wave, picks)
     for rank, target in ipairs(picks) do
         local guid, current, dead = UnitGUID(target.unit), iconOn(target.unit), UnitIsDeadOrGhost(target.unit)
         if not public(guid) or not public(current) or not public(dead) or guid ~= target.guid or dead or not mayMark() then
-            status("unreadable")
+            wave.result.state="unreadable";status("unreadable")
             return
         end
         local icon = icons[rank]
         if current ~= target.icon and not (current == nil and target.icon and moved[target.icon]) then
-            p.paused = true; status("manual"); return
+            p.paused = true; wave.result.state="manual";status("manual"); return
         end
         if current ~= icon then
             SetRaidTarget(target.unit, icon)
@@ -153,6 +194,7 @@ local function commit(p, wave, picks)
             if old~=guid and assigned == icon then p.owned[old] = nil end
         end
     end
+    wave.result.state="marked"
     status("marked")
     p.verify=C_Timer.NewTimer(.4,function()
         if pull~=p or p.wave then return end
@@ -164,36 +206,43 @@ local function commit(p, wave, picks)
             end
             return true
         end)
-        status(ok and confirmed and "markConfirmed" or "markUnconfirmed")
+        wave.result.state=ok and confirmed and "markConfirmed" or "markUnconfirmed"
+        status(wave.result.state)
     end)
 end
 
 local function attempt(p, wave, index)
     wave.timer = C_Timer.NewTimer(math.max(0,wave.start+offsets[index]-GetTime()), function()
         if pull ~= p or p.wave ~= wave then return end
-        if GetTime() > wave.start+5 then retire(p); return end
+        if GetTime() > wave.start+5 then wave.result.state="windowExpired";status("windowExpired");retire(p); return end
         local ok = pcall(function()
-            if not mayMark() then ns.StopMarks(); return end
+            if not mayMark() then wave.result.state=ns.MarkStatus();status(wave.result.state);ns.StopMarks(); return end
             local picks, reason = snapshot(p, wave)
             if picks then commit(p, wave, picks); return end
+            wave.result.state=reason
             status(reason)
             if reason == "manual" then p.paused = true end
             repeat index=index+1 until not offsets[index] or wave.start+offsets[index]>GetTime()
             if not p.paused and offsets[index] then attempt(p, wave, index)
-            else retire(p) end
+            else
+                if reason=="waiting" then wave.result.state="waveIncomplete"; status("waveIncomplete") end
+                retire(p)
+            end
         end)
         if not ok then
             -- commit retires its wave before writing. A failed write may be
             -- partial; a failed read before commit must not lock later waves.
             if p.wave~=wave then p.paused=true end
-            retire(p);status("unreadable")
+            wave.result.state="unreadable";retire(p);status("unreadable")
         end
     end)
 end
 
-function ns.BeginTotemWave(count, castGUID)
+function ns.BeginTotemWave(count, castGUID, automatic)
     local p = pull
-    if not p or p.paused or (count ~= 2 and count ~= 4) or not mayMark() then return end
+    if not p or (count~=2 and count~=4) then return end
+    if not mayMark() then status(ns.MarkStatus()); return end
+    if p.paused then return end
     if count == 4 and p.quartet then return end
     if p.wave and p.wave.count == 4 and count == 2 then return end
     local now = GetTime()
@@ -204,9 +253,15 @@ function ns.BeginTotemWave(count, castGUID)
     end
     p.lastTime, p.lastCount = now, count
     if p.verify then p.verify:Cancel();p.verify=nil end
-    retire(p)
+    retire(p,"scanStopped")
     p.order={unpack(ForeverRaidAlertsDB.order)}
-    p.wave = {count=count,start=now}
+    local record=elderRecord()
+    local result={count=count,state="waiting",automatic=automatic==true}
+    if record then
+        if #record.waves>=32 then table.remove(record.waves,1);record.dropped=(record.dropped or 0)+1 end
+        table.insert(record.waves,result)
+    end
+    p.wave = {count=count,start=now,result=result}
     status("waiting")
     attempt(p, p.wave, 1)
 end
@@ -218,7 +273,7 @@ local function onCast(_, _, unit, castGUID, spell)
     local known=public(guid)
     if (known and type(guid)=="string" and guid:match("^Creature%-") and DBM:GetCIDFromGUID(guid)==259904)
         or (unit=="boss1" and (not known or guid==nil) and ns.InEncounter()) then
-        ns.BeginTotemWave(waveSize[spell], castGUID)
+        ns.BeginTotemWave(waveSize[spell], castGUID,true)
     end
 end
 
