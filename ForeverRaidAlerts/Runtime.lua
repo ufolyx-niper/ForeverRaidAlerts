@@ -63,6 +63,7 @@ end
 ns.Map = mapNow
 
 function ns.Stop()
+    ns.StopAmethraxAudit(false)
     ns.StopTargetAudit("stopped")
     if testTimer then testTimer:Stop() end
     ns.LockLayout()
@@ -216,12 +217,13 @@ end
 
 function ns.FieldStatus()
     local s=ForeverRaidAlertsDB.lastPull
-    if type(s)~="table" then return ns.L.noPull.."  "..ns.L[ns.MarkStatus()] end
-    return ns.L.pullStatus:format(s.map or 0,s.id or 0).."  "..(ns.L[s.route] or ns.L.unknown).."  "..
-        ns.L.barStats:format(s.requests or 0,s.created or 0).."  "..(s.errors and (ns.L.barError.."  ") or "")..
-        ns.L.castStats:format(s.signals or 0).."  "..
+    if type(s)~="table" then return ns.L.noPull.."  "..ns.L[ns.MarkStatus()]..ns.AmethraxStatus(nil) end
+    local count=ns.StatCount
+    return ns.L.pullStatus:format(count(s.map),count(s.id)).."  "..(ns.L[s.route] or ns.L.unknown).."  "..
+        ns.L.barStats:format(count(s.requests),count(s.created)).."  "..(count(s.errors)>0 and (ns.L.barError.."  ") or "")..
+        ns.L.castStats:format(count(s.signals)).."  "..
         (s.recovered and ns.L.recoveredPull.."  " or "")..(s.late and ns.L.latePull.."  " or "")..
-        (s.id==3486 and ns.L[s.mark or "waveIdle"] or "")
+        (s.id==3486 and ns.L[s.mark or "waveIdle"] or "")..ns.AmethraxStatus(s)
 end
 
 local function encounterStart(id,startedAt,recovered)
@@ -237,6 +239,7 @@ local function encounterStart(id,startedAt,recovered)
     if raid then
         ForeverRaidAlertsDB.lastPull=stats
         stats.route=not boss and "noIdentity" or not DBM:IsEnabled() and "dbmOff" or not ns.Enabled(boss) and "bossOff" or ns.Owner(boss,boss.actions[1] or {})
+        ns.StartAmethraxAudit(stats)
     end
     if map==3052 and id==3486 then ns.RecordElder(ns.MarkStatus()) end
     ns.SyncFixate()
@@ -293,6 +296,7 @@ local function encounterEnd(id)
             if active then active.ending = false end
         else
             ns.StopTargetAudit("ended")
+            ns.StopAmethraxAudit(true)
             ns.engagedID, encounterMap = nil, nil
             ns.Stop()
             ns.InitLayout()
