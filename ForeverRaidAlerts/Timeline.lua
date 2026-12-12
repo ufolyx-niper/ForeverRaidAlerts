@@ -53,8 +53,8 @@ local function arm(lane, index, early, late, ordinalKnown)
         local duration=hi-lo>=.15 and ("v%.1f-%.1f"):format(lo,hi) or hi
         ns.StartBar(lane.pull,output(lane).timer,duration)
     end
-    local wideDragonWindow=lane.pull.boss.id==1084 and hi-lo>8
-    if not wideDragonWindow and not ns.OnConfirmation(lane.action) and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
+    local wideWindow=(lane.pull.boss.id==1084 or lane.pull.boss.raid.map==2981) and hi-lo>8
+    if not wideWindow and not ns.OnConfirmation(lane.action) and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
         lane.notice=C_Timer.NewTimer(math.max(.05,lo-2),function()
             if ticket==lane.ticket and warn(lane) then lane.warned=index end
         end)
@@ -109,7 +109,7 @@ local function canKick(unit,guid)
 end
 
 local function observed(lane, now, key, canAlert)
-    if (key and lane.lastCastKey==key) or (lane.lastEvent and now-lane.lastEvent<2.5) then return end
+    if (key and lane.lastCastKey==key) or (lane.lastEvent and now-lane.lastEvent<(lane.rule.spell==1250316 and 20 or 2.5)) then return end
     lane.lastCastKey=key
     lane.lastEvent=now
     if lane.pull.boss.id==1084 and lane.pull.stats.castAudit then
@@ -296,6 +296,7 @@ local function possession(event,unit,guid,spell,now)
         if ok and safe(attackable) and attackable==false and not current.absentGUID then
             current.spitCast=nil
             current.absentGUID=guid
+            if current.hyjalCasts then current.hyjalCasts[250075]=nil end
             for _,lane in ipairs(current.lanes) do if lane.rule.npc==250075 then clear(lane) end end
         end
         return
@@ -386,7 +387,29 @@ local function onyxiaPhase(id,now)
     end
 end
 
+local function cancelCaution(pull)
+    if pull.cautionJob then pull.cautionJob:Cancel();pull.cautionJob=nil end
+end
+local function caution(pull,now)
+    local action=pull.emoteCaution
+    if not action or pull.cautionJob or not ns.Permitted(pull,action) or not ns.WarningEnabled(pull.boss,action)
+        or (pull.deepConfirmedAt and now-pull.deepConfirmedAt<2)
+        or (pull.cautionAt and now-pull.cautionAt<3) then return end
+    local job
+    job=C_Timer.NewTimer(.25,function()
+        if pull.cautionJob~=job then return end
+        pull.cautionJob=nil
+        if current~=pull or not ns.InEncounter() or not ns.Permitted(pull,action) or not ns.WarningEnabled(pull.boss,action) then return end
+        pull.cautionAt=GetTime()
+        ns.Announce(ns.Output(pull.boss,action),action)
+        local d=pull.stats.castAudit
+        if d and d.monitored then d.cautions=(d.cautions or 0)+1 end
+    end)
+    pull.cautionJob=job
+end
 local function deepStart(lane,unit,guid,key,now,fromEmote)
+    cancelCaution(current)
+    current.deepConfirmedAt=now
     if not alive(lane) then return end
     if lane.deepAt and now-lane.deepAt<7.5 then
         local cast=lane.stepCast
@@ -404,6 +427,13 @@ local function deepStart(lane,unit,guid,key,now,fromEmote)
     end
 end
 
+local function phaseSignal(input,spell,key,now)
+    local lane=input.lane
+    if lane.phase==spell and ((key and key==lane.phaseKey) or now-lane.origin<(spell==1250316 and 20 or 2.5)) then return end
+    lane.phase,lane.phaseKey=spell,key
+    reset(lane,input.phase,now)
+end
+
 local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken,...)
     if current and current.onyChat and current.onyChat[event] then
         if not ns.InEncounter() or ns.Map()~=249 then return end
@@ -414,6 +444,15 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken,...)
         end
         local senderGUID
         if event~="RAID_BOSS_EMOTE" then senderGUID=select(7,...) end
+        if d and d.monitored then
+            d.chatKinds[event]=(d.chatKinds[event] or 0)+1
+        end
+        if not safe(unit) then
+            if event~="CHAT_MSG_MONSTER_YELL" and not ns.OnyxiaForeignAuthor(castGUID,senderGUID) then
+                caution(current,GetTime())
+            end
+            return
+        end
         local id,reason=ns.OnyxiaChat(event,unit,castGUID,senderGUID)
         if d and d.monitored and reason=="source" then d.chatSourceSkipped=(d.chatSourceSkipped or 0)+1 end
         if id then
@@ -446,6 +485,15 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken,...)
         return
     end
     if event=="UNIT_SPELLCAST_CHANNEL_STOP" or event=="UNIT_SPELLCAST_INTERRUPTED" then castToken=stopToken end
+    local slotCID
+    if current.hyjalCasts then
+        local id,cid=ns.HyjalSignal(current,event,unit,spell,castKey(castGUID,castToken),GetTime(),castToken)
+        if id then
+            local d=current.stats.castAudit
+            if d and d.monitored and (not safe(spell) or spell==nil) then d.recoveredSpell=(d.recoveredSpell or 0)+1 end
+            spell,slotCID=id,cid
+        end
+    end
     local onySpell,onyGUID
     if current.onyChat and ns.InEncounter() then
         onySpell,onyGUID=ns.OnyxiaSignal(current,event,unit,spell,castKey(castGUID,castToken),GetTime())
@@ -468,6 +516,24 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken,...)
     if not onySpell then ok,guid=pcall(UnitGUID,unit) end
     if not onySpell and (not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-")) then
         if trackSpit then current.spitCast=nil end
+        if ok and slotCID and inputs and (not safe(guid) or guid==nil or guid=="") and current.boss.id~=3345 and ns.InEncounter() then
+            local key=castKey(castGUID,castToken)
+            local now=GetTime()
+            local eligible=false
+            if (event=="UNIT_SPELLCAST_CHANNEL_START" and spell==1250316) or
+                (event=="UNIT_SPELLCAST_SUCCEEDED" and spell~=1250316) then
+                for _,input in ipairs(inputs) do
+                    local lane=input.lane
+                    if input.cid==slotCID and not lane.action.eventOnly and not input.souls and not input.ground and alive(lane) then
+                        if input.phase then eligible=true;phaseSignal(input,spell,key,now)
+                        elseif lane.rule.kind~="kick" then eligible=true;observed(lane,now,key,false) end
+                    end
+                end
+            end
+            local d=current.stats.castAudit
+            if d and d.monitored and eligible then d.slotEvents=(d.slotEvents or 0)+1 end
+            return
+        end
         -- A known spell on boss1 of these single-boss encounters can re-anchor
         -- its own lane without ever using a protected target or fabricated GUID.
         if ok and inputs and unit=="boss1" and event=="UNIT_SPELLCAST_SUCCEEDED" and ns.InEncounter()
@@ -536,11 +602,7 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken,...)
             elseif input.phase and current.onyChat then
                 -- Onyxia's two ground clocks are switched together above.
             elseif input.phase and signal then
-                if not (lane.phase==spell and (current.boss.id==1084 or (key and key==lane.phaseKey) or now-lane.origin<2.5)) then
-                    lane.phase=spell
-                    lane.phaseKey=key
-                    reset(lane,input.phase,now)
-                end
+                phaseSignal(input,spell,key,now)
             elseif input.ground then
                 local cast=lane.stepCast
                 local anchor=cast and (cast.groundAt or cast.time)
@@ -587,6 +649,7 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken,...)
 end
 
 function ns.StartTimeline(pull)
+    if pull.boss.raid.map==2981 then pull.hyjalCasts={} end
     pull.lanes,pull.listeners,pull.appearances,pull.channelStarts={},{},{},{}
     local function listen(id,entry)
         pull.listeners[id]=pull.listeners[id] or {}
@@ -595,6 +658,7 @@ function ns.StartTimeline(pull)
     current=pull
     local now=GetTime()
     for _,action in ipairs(pull.boss.actions) do
+        if action.kind=="emoteCaution" then pull.emoteCaution=action end
         if action.presence then pull.appearances[action.presence]={action=action,seen={}} end
         if action.kind=="souls" then
             local lane={action=action,pull=pull,rule={npc=250077,kind="souls"}}
@@ -618,7 +682,7 @@ function ns.StartTimeline(pull)
     if not frame then frame=CreateFrame("Frame"); frame:SetScript("OnEvent",dispatch) end
     if pull.boss.id==1084 and pull.boss.raid.map==249 then
         local audit=pull.stats.castAudit
-        if audit and audit.monitored then audit.onyxiaVersion=1;audit.emoteRoutes=0 end
+        if audit and audit.monitored then audit.onyxiaVersion=2;audit.emoteRoutes=0;audit.chatKinds={} end
         pull.onyChat={}
         for _,event in ipairs(ns.onyxiaChatEvents) do
             local ok,registered=pcall(frame.RegisterEvent,frame,event)
@@ -651,6 +715,7 @@ clear=function(lane)
     if lane.castView then lane.castView.timer:Stop(); lane.castToken=nil end
 end
 function ns.RefreshTimeline(pull)
+    if pull.cautionJob and not ns.Permitted(pull,pull.emoteCaution) then cancelCaution(pull) end
     for _,lane in ipairs(pull.lanes or {}) do
         if not ns.Permitted(pull,lane.action) then clear(lane) end
     end
@@ -658,6 +723,7 @@ end
 function ns.EndTimeline(pull)
     if current~=pull then return end
     current=nil
+    cancelCaution(pull)
     for event in pairs(pull.onyChat or {}) do frame:UnregisterEvent(event) end
     if frame then frame:UnregisterEvent("UNIT_TARGETABLE_CHANGED");frame:UnregisterEvent("NAME_PLATE_UNIT_ADDED"); for _,event in ipairs(events) do frame:UnregisterEvent(event) end end
     for _,lane in ipairs(pull.lanes or {}) do clear(lane) end

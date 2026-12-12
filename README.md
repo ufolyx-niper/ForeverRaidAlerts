@@ -1,5 +1,7 @@
 # 永恒团本警报
 
+0.6.8：黑龙战中，收到正文受保护的怪物表情时，默认提示留意吐息路线。可在奥妮克希亚设置里单独关闭。只有确认深呼吸才显示深呼吸读条。战后输入 `/fra status 1084` 可分别查看喊话、表情、预警和确认次数。海加尔山新增四项本人减益提醒，按实际施法或阶段变化更新部分技能计时条。
+
 0.6.7：奥妮克希亚深呼吸可由已核实的系统表情或真实读条触发；同一次只提示一次。起飞时停止地面条，确认地面火息或扫尾后，按对应地面阶段的记录范围重开下一根。看不到可识别施法时，条不会自己循环。`/fra status 1084` 可查看深呼吸首报来自表情还是读条、地面技能确认次数，以及系统喊话／表情是否收到。
 
 0.6.6：黑龙和海加尔山 13 场首领也会记录施法诊断。打完输入 `/fra status` 看最近一场；`/fra status list` 列出已记录的首领，`/fra status 1084` 单查奥妮克希亚。每个首领保留最近一次识别到的战斗。原始事件次数可能含重复送达，个人减益的触发与施法事件分别处理。
@@ -46,7 +48,9 @@
 
 脱战输入 `/fra bar`，或点「计时条测试（8 秒）」，可以检查 DBM 是否创建了测试条。`/fra status` 或「战斗状态」显示最近一场的地图、首领、接管情况、计时条申请／创建次数和已确认的时间轴事件数。DBM 返回条对象不代表屏幕上一定看得见。错过开战且无法确认开场时间时，插件只根据后续已核实的战斗信号工作。
 
-## Forever Raid Alerts 0.6.7
+## Forever Raid Alerts 0.6.8
+
+Confirmed Hyjal cooldowns now read boss unit slots through a read-only alias. Timers rearm only on an actual cast or phase change. Lunar Mark and Umbral Mark alerts use native player audio. Signals that the game hides or that cannot be verified may remain silent.
 
 The addon recognizes public boss emotes, actual cast information and confirmed spell events. Ground cooldown windows restart only after an identified attack. If all usable signals are hidden, the next bar may not appear.
 

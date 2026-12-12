@@ -8,6 +8,20 @@ local function public(v) return not (issecretvalue and issecretvalue(v)) end
 local function dragonName(v)
     return v=="Onyxia" or v=="奥妮克希亚"
 end
+
+-- This separate setting responds to the public event kind only. It never
+-- identifies a spell, advances a clock or claims an unknown sender is Onyxia.
+table.insert(ns.raids[249].bosses[1084].actions,{
+    key="protectedEmote",kind="emoteCaution",en="Protected creature emotes",zh="怪物表情预警（可能非吐息）",
+    derived=true,voice="watchstep",lanes={},gaps={},
+})
+function ns.OnyxiaForeignAuthor(author,guid)
+    if public(author) and type(author)=="string" and author~="" and not dragonName(author) then return true end
+    if public(guid) and type(guid)=="string" and guid~="" then
+        return not guid:match("^Creature%-") or DBM:GetCIDFromGUID(guid)~=10184
+    end
+    return false
+end
 local function withoutPunctuation(text)
     text=text:gsub("|c%x%x%x%x%x%x%x%x",""):gsub("|r",""):match("^%s*(.-)%s*$")
     while true do

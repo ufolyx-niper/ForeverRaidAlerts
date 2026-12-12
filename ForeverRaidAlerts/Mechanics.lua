@@ -109,6 +109,7 @@ local words = ns.chinese and {
     poison="%s: cleanse poison",
 }
 function ns.WarningText(action)
+    if action.kind=="emoteCaution" then return ns.chinese and "怪物动作，留意吐息路线" or "Creature emote: watch the breath path" end
     if action.kind=="souls" then return ns.chinese and "碎裂之魂出现，转火" or "Soul fragments appearing. Switch targets." end
     if action.step then return ns.chinese and action.step.zh or action.step.en end
     if action.spell==22686 then return ns.chinese and "低沉咆哮，准备应对恐惧" or "Bellowing Roar soon. Fear incoming." end

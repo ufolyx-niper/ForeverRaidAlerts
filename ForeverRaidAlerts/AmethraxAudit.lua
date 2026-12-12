@@ -6,10 +6,6 @@ local crystalKeys={[1305867]="pulse",[1322304]="breaker",[1304518]="attune",[130
 local catalog={}
 -- These are confirmed encounter actors for observation only. They never
 -- identify a pull, change its owner or turn a hidden event into a warning.
-local additional={
-    [1084]={10184},[3484]={259907},[3339]={261790},[3342]={254160,254161},[3345]={254472},
-    [3347]={250082,250083,250084,250085},
-}
 for _,boss in ipairs(ns.ordered) do
     local map=boss.raid.map
     if map==249 or map==2981 or (map==3052 and boss.id==3484) then
@@ -18,7 +14,7 @@ for _,boss in ipairs(ns.ordered) do
         for cid,id in pairs(ns.recoveryBoss[map] or {}) do
             if id==boss.id then entry.casters[cid]={} end
         end
-        for _,cid in ipairs(additional[boss.id] or {}) do entry.casters[cid]={} end
+        for _,cid in ipairs(ns.additionalActors[boss.id] or {}) do entry.casters[cid]={} end
         for _,a in ipairs(boss.actions) do
             for _,lane in ipairs(a.lanes or {}) do
                 local spells=entry.casters[lane.npc]
@@ -171,6 +167,18 @@ local function skillDetails(entry,d)
     return table.concat(parts)
 end
 
+local function onyxiaDetails(id,d)
+    if id~=1084 or (d.onyxiaVersion~=1 and d.onyxiaVersion~=2) then return "" end
+    local lines=L.onySignals:format(number(d.deepEmote),number(d.deepCast),number(d.frontConfirmed),number(d.tailConfirmed)).."\n"..
+        L.onyChatStats:format(number(d.emoteRoutes),number(d.chatEvents),number(d.chatHidden),number(d.chatSourceSkipped)).."\n"
+    if d.onyxiaVersion==2 and type(d.chatKinds)=="table" then
+        local k=d.chatKinds
+        lines=lines..L.onyKinds:format(number(k.CHAT_MSG_MONSTER_EMOTE),number(k.CHAT_MSG_RAID_BOSS_EMOTE),
+            number(k.RAID_BOSS_EMOTE),number(k.CHAT_MSG_MONSTER_YELL),number(d.cautions)).."\n"
+    end
+    return lines
+end
+
 function ns.CastAuditStatus(last)
     local entry=type(last)=="table" and catalog[last.id]
     if not entry and type(last)=="table" and (last.map==249 or last.map==2981) then
@@ -202,8 +210,9 @@ function ns.CastAuditStatus(last)
         L.crystalIDs:format(number(d.readable),number(d.secret),number(d.missing),number(d.invalid),number(d.matched))..
         " · "..(d.plate==true and L.crystalPlate or L.crystalNoPlate).."\n"..
         skillDetails(entry,d)..
-        (stats.id==1084 and (d.onyxiaVersion==1) and (L.onySignals:format(number(d.deepEmote),number(d.deepCast),number(d.frontConfirmed),number(d.tailConfirmed)).."\n"..
-            L.onyChatStats:format(number(d.emoteRoutes),number(d.chatEvents),number(d.chatHidden),number(d.chatSourceSkipped)).."\n") or "")..
+        (stats.map==2981 and (number(d.recoveredSpell)>0 or number(d.slotEvents)>0) and
+            (L.hyjalSignals:format(number(d.recoveredSpell),number(d.slotEvents)).."\n") or "")..
+        onyxiaDetails(stats.id,d)..
         L.barStats:format(number(stats.requests),number(stats.created)).." · "..
         (number(stats.created)>0 and L.crystalVisibility or number(stats.requests)>0 and L.crystalNoBars or L.crystalNoRequests)..
         (number(stats.errors)>0 and (" · "..L.barError) or "")

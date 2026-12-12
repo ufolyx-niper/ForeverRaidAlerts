@@ -2,6 +2,10 @@ local _, ns = ...
 -- Let Blizzard match each aura against the local player. The addon never
 -- enumerates raid debuffs or compares a localized debuff/player name.
 ns.personalAuras={
+    [3339]={map=2981,spell=1290793,policyKey="personal1290793",group=1290793,setting="brandPersonal",label="brandPersonal",voice="runout"},
+    [3340]={map=2981,spell=1272973,policyKey="personal1272973",group=1272973,setting="ruinPersonal",label="ruinPersonal",voice="targetyou"},
+    [3341]={map=2981,spell=1271351,aliases={1271351,1271352},policyKey="personal1271351",group=1271351,setting="eclipsePersonal",label="eclipsePersonal",voice="targetyou"},
+    [3348]={map=2981,spell=1334278,policyKey="personal1334278",group=1334278,setting="embracePersonal",label="embracePersonal",voice="helpme"},
     [3337]={map=2981,spell=1250387,policyKey="personal1250387",group=1250387,setting="wrathPersonal",label="wrathPersonal",voice="runout"},
     [3345]={map=2981,spell=1298627,policyKey="personal1298627",group=1298627,setting="miasmaPersonal",label="miasmaPersonal",voice="movetopool"},
     [3346]={map=2981,spell=1269555,aliases={1269555,1286298,1286299},group=1269555,setting="ripPersonal",label="ripPersonal",voice="targetyou"},

@@ -13,6 +13,7 @@ local policies={
         ["1298437"]={barMode="cast", bar=true, warning=false},
         ["npc11262"]={bar=false, warning=true},
         ["npc267197"]={bar=false, warning=true},
+        ["protectedEmote"]={bar=false, warning=true},
     },
     [3337]={
         ["1250316"]={barMode="prediction", bar=true, warning=true},
@@ -39,6 +40,7 @@ local policies={
         ["1291148"]={barMode="channel", bar=false, warning=false},
         ["1313148"]={bar=false, warning=false},
         ["1313152"]={bar=false, warning=false},
+        ["personal1290793"]={bar=false, warning=true},
     },
     [3340]={
         ["1272758"]={barMode="prediction", bar=true, warning=false},
@@ -48,15 +50,17 @@ local policies={
         ["1272959"]={bar=false, warning=false},
         ["1272973"]={bar=false, warning=false},
         ["1272982"]={bar=false, warning=false},
+        ["personal1272973"]={bar=false, warning=true},
     },
     [3341]={
-        ["1271351"]={barMode="prediction", bar=true, warning=true},
+        ["1271351"]={barMode="prediction", bar=true, warning=false},
         ["1286114"]={barMode="prediction", bar=true, warning=true},
-        ["1271352"]={barMode="prediction", bar=true, warning=true},
+        ["1271352"]={barMode="prediction", bar=true, warning=false},
         ["1271357"]={bar=false, warning=false},
         ["1271567"]={bar=false, warning=false},
         ["1288388"]={barMode="cast", bar=true, warning=true},
         ["1293989"]={barMode="cast", bar=true, warning=true},
+        ["personal1271351"]={bar=false, warning=true},
     },
     [3342]={
         ["1288490"]={barMode="prediction", bar=true, warning=true},
@@ -117,6 +121,7 @@ local policies={
         ["1270643"]={barMode="cast", bar=true, warning=true},
         ["1270648"]={bar=false, warning=true},
         ["1334278"]={bar=false, warning=false},
+        ["personal1334278"]={bar=false, warning=true},
     },
     [3349]={
         ["1269045"]={barMode="prediction", bar=true, warning=true},

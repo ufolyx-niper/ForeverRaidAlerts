@@ -1,5 +1,8 @@
 local _, ns = ...
 local en = {
+    onyKinds="Event deliveries: monster emote %d, boss chat emote %d, boss emote %d, yell %d. Unconfirmed notices: %d",
+    hyjalSignals="Public cast evidence: %d recovered spell IDs, %d boss-slot timing deliveries",
+    brandPersonal="Chaos Brand",ruinPersonal="Ruination",eclipsePersonal="Lunar / Umbral Mark",embracePersonal="Crushing Embrace",
     onyChatStats="Emote listeners: %d/3; boss chat/emote deliveries: %d; protected text: %d; source rejected: %d",
     onySignals="Deep Breath emotes: %d / Deep Breath casts (deduplicated): %d / Flame Breath confirmations: %d / Tail confirmations: %d",
     auditUnidentified="Encounter not identified. Use /fra status list for earlier records.",auditRegistration="Cast monitoring could not register its events.",
@@ -63,6 +66,9 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    onyKinds="送达分类：怪物表情 %d、首领聊天表情 %d、首领表情 %d、喊话 %d。未确认动作预警 %d 次。",
+    hyjalSignals="公开施法信息补全 %d 次，首领单位关联到计时的事件 %d 次",
+    brandPersonal="混沌烙印",ruinPersonal="毁灭诅咒",eclipsePersonal="月之／暗影印记",embracePersonal="碾压之拥",
     onyChatStats="系统表情监听 %d/3；喊话／表情送达 %d 次，文本受保护 %d 次，来源未通过 %d 次",
     onySignals="有效深呼吸首报：系统表情 %d、读条 %d；已确认地面火息 %d、扫尾 %d",
     auditUnidentified="本场未识别出首领。输入 /fra status list 可查之前的记录。",auditRegistration="施法诊断未能注册监听事件。",

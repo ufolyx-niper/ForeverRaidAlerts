@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Forever Raid Alerts
 ## Title-zhCN: 永恒团本警报
-## Version: 0.6.7
+## Version: 0.6.8
 ## RequiredDeps: DBM-Core
 ## SavedVariables: ForeverRaidAlertsDB
 Catalog.lua
@@ -35,6 +35,7 @@ Audio.lua
 Layout.lua
 Presentation.lua
 Compatibility.lua
+HyjalSignals.lua
 Timeline.lua
 Aura.lua
 Defaults.lua

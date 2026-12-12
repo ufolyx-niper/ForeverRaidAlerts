@@ -6,6 +6,17 @@ function ns.InEncounter()
     if ok and not (issecretvalue and issecretvalue(value)) and type(value)=="boolean" then return value end
 end
 ns.raids = {}
+-- Additional actors are scoped to an already identified encounter. Never
+-- recover a pull from these IDs alone (e.g. council members elsewhere).
+ns.additionalActors={
+    [1084]={10184},[3484]={259907},[3339]={261790},[3342]={254160,254161},[3345]={254472},
+    [3347]={250082,250083,250084,250085},
+}
+function ns.IsHyjalActor(id,cid)
+    if ns.recoveryBoss[2981][cid]==id then return true end
+    for _,other in ipairs(ns.additionalActors[id] or {}) do if cid==other then return true end end
+    return false
+end
 ns.ordered = {}
 function ns.Raid(map, en, zh, rows)
     assert(not ns.raids[map], "Repeated raid")
