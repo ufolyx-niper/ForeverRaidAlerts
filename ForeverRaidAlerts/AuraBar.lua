@@ -1,0 +1,432 @@
+local _, ns = ...
+
+-- Debuff icon bars. The game draws every icon, stack count and remaining time; this file only creates the containers
+-- and names the unit, the filters and the layout. Constraints:
+--  * Nothing is read back from a container or a button. The only query on a container is HasAuraGroup (configuration).
+--  * Every interface call is inside pcall. Entry points, event callbacks, timer callbacks and initializeFrame are
+--    wrapped as a whole, and the top level of this file cannot raise.
+--  * No sound, text, instruction or recorder row is derived from anything shown here.
+
+local MAPS = { [2981] = true, [3052] = true, [249] = true }
+local ORDER = { "self", "co1", "co2" }
+local YOFF = { self = 0, co1 = 0, co2 = -38 }
+local SIZE, SPACING, LINE = 36, 2, 302       -- 8 icons of 36 with 7 gaps of 2
+local MAX_ERRORS, MAX_REDO, MAX_CREATE = 5, 5, 3
+local PRIORITY = { off = 1, away = 2, noapi = 3, suspended = 4, waiting = 5, nounit = 6, failed = 7, degraded = 8, ready = 9 }
+-- Container methods used by the configuration; one missing method makes the whole feature unavailable.
+local REQUIRED = { "SetEnabled", "Hide", "Show", "ClearAllPoints", "SetParent", "SetSize", "SetPoint", "SetUnit",
+    "SetFlowLayoutAxis", "SetFlowLayoutAnchorPoint", "SetFlowLayoutGrowthDirection", "SetFlowLayoutMaximumLineSize",
+    "HasAuraGroup", "SetAuraGroupCandidateFilters", "AddAuraGroup" }
+
+-- Per row: state, container, enabled/shown (what this file last wrote), cleanup (deactivation still owed), dirty (roster may
+-- have changed), unready (a button lacks a required region), redo (rounds used), fails (creation failures in a row), dead.
+local rows = {}
+for _, name in ipairs(ORDER) do rows[name] = { name = name, state = "off", dirty = true, fails = 0, redo = 0 } end
+local buttons = setmetatable({}, { __mode = "k" })     -- button -> { row, icon, cooldown, iconBound, cdBound, ... }
+local errors, apiDead, apiChecked, timerPending, lastRole = 0, false, false, false, nil
+local enums
+
+-- Only the step name is recorded, never a value; at most MAX_ERRORS rows per login.
+local function noteError(step)
+    if errors >= MAX_ERRORS then return end
+    errors = errors + 1
+    if ns.Rec then pcall(ns.Rec, "aurabar", "error", step) end
+end
+local function guard(step, fn, ...)
+    local ok = pcall(fn, ...)
+    if not ok then noteError(step) end
+    return ok
+end
+
+-- Enum values are taken once at load, inside pcall; a missing one makes the feature unavailable (noapi).
+do
+    local ok, e = pcall(function()
+        local axis = AnchorUtil.FlowLayoutAxis.Horizontal
+        local right = AnchorUtil.FlowDirection.Right
+        local down = AnchorUtil.FlowDirection.Down
+        if axis == nil or right == nil or down == nil then return nil end
+        return { axis = axis, right = right, down = down }
+    end)
+    if ok then enums = e end
+end
+
+local function opt(key)
+    local t = ns.db and ns.db.auraBar
+    if type(t) ~= "table" then return nil end
+    return t[key]
+end
+
+-- off: switch or master switch off. away: not one of the three raid maps.
+local function wanted(r)
+    if not ns.db or not ns.db.enabled then return false, "off" end
+    if opt(r.name == "self" and "self" or "cotank") == false then return false, "off" end
+    local map = ns.CurrentMap()
+    if not (map and MAPS[map]) then return false, "away" end
+    return true
+end
+
+-- Restricted: anything that cannot be confirmed counts as restricted (a missing, throwing or protected answer included).
+local function selfRestricted()
+    local ok, r = pcall(InCombatLockdown)
+    if not ok or ns.pub(r) ~= false then return true end
+    local chat = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
+    if type(chat) == "function" then
+        local okc, v = pcall(chat)
+        if not okc or ns.pub(v) ~= false then return true end
+    end
+    local secret = C_Secrets and C_Secrets.ShouldAurasBeSecret
+    if type(secret) ~= "function" then return true end
+    local oks, s = pcall(secret)
+    return not oks or ns.pub(s) ~= false
+end
+local function coRestricted()
+    if selfRestricted() then return true end
+    local fn = ns.AuraRestricted
+    if type(fn) ~= "function" then return true end
+    local ok, r = pcall(fn)
+    return not ok or r ~= false
+end
+
+-- Container method call; what was written is remembered here, never read from the container.
+local function cm(r, name, ...)
+    local c = r.container
+    c[name](c, ...)
+    if name == "SetEnabled" then r.enabled = ((...) == true)
+    elseif name == "Show" then r.shown = true
+    elseif name == "Hide" then r.shown = false end
+end
+
+-- 4.2: both calls run on their own; a failure of either leaves the cleanup owed for the next refresh.
+local function deactivate(r, force)
+    if not r.container then r.cleanup = false; return end
+    if not force and r.enabled == false and r.shown == false and not r.cleanup then return end
+    local ok1 = pcall(cm, r, "SetEnabled", false)
+    local ok2 = pcall(cm, r, "Hide")
+    r.cleanup = not (ok1 and ok2)
+    if r.cleanup then noteError("deactivate") end
+end
+
+local function fail(r, step)
+    noteError(step)
+    deactivate(r, true)
+    r.state, r.unit = "failed", nil
+end
+
+local function markDirty()
+    rows.co1.dirty, rows.co2.dirty = true, true
+end
+
+local refresh
+
+-- One ordinary refresh one frame later.
+local function schedule()
+    if timerPending then return end
+    timerPending = true
+    local ok = pcall(C_Timer.After, 0, function()
+        timerPending = false
+        refresh("timer")
+    end)
+    if not ok then timerPending = false; noteError("timer") end
+end
+
+------------------------------------------------------------------ buttons (4.5)
+
+local function stepSize(button, e)
+    button:SetSize(SIZE, SIZE)
+    e.sized = true
+end
+local function stepIcon(button, e)
+    if not e.icon then e.icon = button:CreateTexture(nil, "ARTWORK") end
+    e.icon:SetAllPoints(button)
+    button:SetIcon(e.icon)
+    e.iconBound = true
+end
+local function stepCooldown(button, e)
+    if not e.cooldown then e.cooldown = CreateFrame("Cooldown", nil, button, "CooldownFrameTemplate") end
+    local cd = e.cooldown
+    cd:SetAllPoints(button)
+    cd:SetReverse(true)
+    cd:SetDrawEdge(false)
+    cd:SetDrawBling(false)
+    cd:SetHideCountdownNumbers(not e.fallback)
+    cd:Show()
+    button:SetDurationCooldown(cd)
+    e.cdBound = true
+end
+local function stepLayer(button, e)
+    -- a child of the cooldown frame is drawn above the cooldown sweep
+    local layer = CreateFrame("Frame", nil, e.cooldown or button)
+    e.layer = layer
+    layer:SetAllPoints(button)
+end
+local function stepCount(button, e)
+    local fs = (e.layer or button):CreateFontString(nil, "OVERLAY")
+    fs:SetFont(ns.FontPath(), 14, "OUTLINE")
+    fs:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
+    fs:Show()
+    e.count = fs
+    button:SetApplicationCount(fs, {})
+end
+local function stepTime(button, e)
+    local fs = (e.layer or button):CreateFontString(nil, "OVERLAY")
+    fs:SetFont(ns.FontPath(), 13, "OUTLINE")
+    fs:SetPoint("CENTER", button, "CENTER", 0, 0)
+    e.time = fs
+    local binding = C_DurationUtil.CreateDurationTextBinding()
+    binding:SetFontString(fs)
+    local curve = C_CurveUtil.CreateColorCurve()
+    curve:SetType(Enum.LuaCurveType.Step)
+    curve:ClearPoints()
+    curve:AddPoint(0, CreateColor(1, 1, 1, 1))
+    binding:SetTextColorCurve(curve, Enum.DurationTextBindingProperty.RemainingDuration)
+    local formatter = C_StringUtil.CreateNumericRuleFormatter()
+    formatter:SetBreakpoints({ { threshold = 0.01, format = "" }, { threshold = 0.011, format = "%d" } })
+    binding:SetFormatter(formatter)
+    button:SetDurationText(fs, { binding = binding })
+end
+
+-- Steps 1 and 2 (size, icon and cooldown bindings) are required and flagged; 3 to 7 are decoration, each on its own.
+-- Only the first call for a button does anything: recovery of a cached button belongs to the refresh (redoRow), which is
+-- limited to unrestricted moments and to MAX_REDO rounds per row.
+local function initButton(rowName, button)
+    if type(button) ~= "table" or buttons[button] then return end
+    local e = { row = rowName }
+    buttons[button] = e
+    guard("size", stepSize, button, e)
+    guard("icon", stepIcon, button, e)
+    guard("cooldown", stepCooldown, button, e)
+    guard("layer", stepLayer, button, e)
+    guard("count", stepCount, button, e)
+    if not guard("time", stepTime, button, e) and e.cooldown then
+        -- fallback: the cooldown frame's own countdown numbers (whether they show is untested)
+        guard("fallback", function() e.fallback = true; e.cooldown:SetHideCountdownNumbers(false) end)
+    end
+    guard("motion", function() button:SetMouseMotionEnabled(true) end)
+    if not (e.sized and e.iconBound and e.cdBound) then
+        local r = rows[rowName]
+        if r then
+            r.unready = true      -- a health flag only; the row state is decided in the refresh
+            if r.redo < MAX_REDO then schedule() end
+        end
+    end
+end
+
+-- Repeats the missing required steps of the cached buttons of one row. Returns whether something is still missing.
+local function redoRow(r)
+    local missing = false
+    for button, e in pairs(buttons) do
+        if e.row == r.name then
+            if not e.sized then guard("redo_size", stepSize, button, e) end
+            if not e.iconBound then guard("redo_icon", stepIcon, button, e) end
+            if not e.cdBound then guard("redo_cooldown", stepCooldown, button, e) end
+            if not (e.sized and e.iconBound and e.cdBound) then missing = true end
+        end
+    end
+    r.unready = missing
+    return missing
+end
+
+------------------------------------------------------------------ configuration (4.1)
+
+local function sortValues()
+    local method, direction = 1, 1
+    pcall(function()
+        local m, d = AuraContainerSortMethod, AuraContainerSortDirection
+        if type(m) == "table" and m.Default ~= nil then method = m.Default end
+        if type(d) == "table" and d.Normal ~= nil then direction = d.Normal end
+    end)
+    return method, direction
+end
+
+local function apiPresent()
+    if type(C_AddOns) ~= "table" or type(C_AddOns.LoadAddOn) ~= "function" then return false end
+    return enums ~= nil
+end
+
+-- Creates the container of a row once. Returns false when the row is not usable now (its state is set here).
+local function ensureContainer(r)
+    if r.container then return true end
+    local ok, c = pcall(function()
+        local okl, loaded = pcall(C_AddOns.IsAddOnLoaded, "Blizzard_AuraContainer")
+        if not (okl and ns.pub(loaded) == true) then C_AddOns.LoadAddOn("Blizzard_AuraContainer") end
+        return CreateFrame("AuraContainer", nil, UIParent, "CustomAuraContainerTemplate")
+    end)
+    if not ok or not c then
+        noteError("create")
+        r.fails = r.fails + 1
+        if r.fails >= MAX_CREATE then r.dead = true; r.state = "noapi" else r.state = "failed" end
+        return false
+    end
+    r.fails = 0
+    r.container = c
+    for _, name in ipairs(REQUIRED) do
+        local okm, f = pcall(function() return c[name] end)
+        if not okm or type(f) ~= "function" then
+            apiDead = true
+            deactivate(r, true)      -- kept, never used again
+            r.state = "noapi"
+            return false
+        end
+    end
+    return true
+end
+
+local function configure(r, unit)
+    if not ensureContainer(r) then return false end
+    local anchor = ns.Anchor(r.name == "self" and "aura" or "cotank")
+    local function step(name, fn)
+        if pcall(fn) then return true end
+        fail(r, name)
+        return false
+    end
+    local boss = opt("bossOnly") ~= false
+    local filters = boss and { isBossOrRoleAura = true } or { isFromPlayerOrPlayerPet = false }
+    local key = "FRA2_" .. r.name
+    local method, direction = sortValues()
+    local name = r.name
+    local options = {
+        maxFrameCount = 8, sortMethod = method, sortDirection = direction,
+        initializeFrame = function(button) pcall(initButton, name, button) end,
+        candidateFilters = filters,
+        layout = { elementWidth = SIZE, elementHeight = SIZE, elementSpacing = SPACING, lineSpacing = SPACING },
+    }
+    r.unit = nil
+    local c = r.container
+    return step("disable", function() cm(r, "SetEnabled", false); cm(r, "Hide") end)
+        and step("place", function()
+            if not anchor then error("no anchor") end
+            cm(r, "ClearAllPoints"); cm(r, "SetParent", anchor); cm(r, "SetSize", SIZE, SIZE)
+            cm(r, "SetPoint", "TOPLEFT", anchor, "TOPLEFT", 0, YOFF[name])
+        end)
+        and step("unit", function()
+            cm(r, "SetUnit", unit); cm(r, "SetFlowLayoutAxis", enums.axis); cm(r, "SetFlowLayoutAnchorPoint", "TOPLEFT")
+            cm(r, "SetFlowLayoutGrowthDirection", enums.right, enums.down); cm(r, "SetFlowLayoutMaximumLineSize", LINE)
+        end)
+        and step("group", function()
+            if c:HasAuraGroup(key) then c:SetAuraGroupCandidateFilters(key, filters)
+            else c:AddAuraGroup(key, "HARMFUL", options) end
+        end)
+        and step("show", function() cm(r, "Show"); cm(r, "SetEnabled", true) end)
+        and step("preview", function() if ns.unlocked then cm(r, "Hide") end end)
+end
+
+------------------------------------------------------------------ the refresh (4)
+
+local function stepRow(r)
+    local want, why = wanted(r)
+    if not want then
+        deactivate(r)
+        r.state, r.unit = why, nil
+        return
+    end
+    if not apiChecked then
+        apiChecked = true
+        if not apiPresent() then apiDead = true end
+    end
+    if apiDead or r.dead then
+        deactivate(r)
+        r.state = "noapi"
+        return
+    end
+    local isSelf = r.name == "self"
+    if isSelf and selfRestricted() or (not isSelf and coRestricted()) then
+        if isSelf then
+            if r.state ~= "ready" then r.state = "waiting" end
+        elseif r.dirty then
+            deactivate(r)
+            r.state = (r.state == "ready" or r.state == "suspended") and "suspended" or "waiting"
+        elseif r.state ~= "ready" and r.state ~= "nounit" then
+            r.state = "waiting"
+        end
+        return
+    end
+    local unit = "player"
+    if not isSelf then
+        local ok, list = pcall(ns.CoTanks)
+        if not ok or type(list) ~= "table" then
+            noteError("cotanks")
+            deactivate(r)
+            r.state, r.unit = "failed", nil
+            return
+        end
+        unit = list[r.name == "co1" and 1 or 2]
+        if type(unit) ~= "string" then
+            deactivate(r)
+            r.state, r.unit, r.dirty = "nounit", nil, false
+            return
+        end
+    end
+    local retry = r.unready and r.redo < MAX_REDO      -- flagged before this refresh began
+    if configure(r, unit) then
+        r.state, r.unit, r.dirty = "ready", unit, false
+        if retry then
+            r.redo = r.redo + 1
+            if redoRow(r) and r.redo < MAX_REDO then schedule() end
+        end
+    end
+end
+
+-- A ready row is shown when the positions are locked and hidden while they are unlocked (the samples take its place).
+local function reconcile(r)
+    if not r.container or r.state ~= "ready" or r.enabled ~= true then return end
+    if ns.unlocked then
+        if r.shown ~= false and not pcall(cm, r, "Hide") then fail(r, "preview") end
+    elseif r.shown ~= true and not pcall(cm, r, "Show") then
+        fail(r, "show")
+    end
+end
+
+refresh = function(why)
+    local ok = pcall(function()
+        if not ns.db then return end
+        local role = ns.db.role
+        if role ~= lastRole then lastRole = role; markDirty() end     -- any change of the effective role, whoever made it
+        for _, name in ipairs(ORDER) do
+            if rows[name].cleanup then guard("cleanup", deactivate, rows[name], true) end
+        end
+        for _, name in ipairs(ORDER) do guard("row", stepRow, rows[name]) end
+        for _, name in ipairs(ORDER) do guard("show", reconcile, rows[name]) end
+        if ns.OptionsRefresh then guard("options", ns.OptionsRefresh) end
+    end)
+    if not ok then noteError("refresh") end
+end
+ns.AuraBarRefresh = refresh
+
+------------------------------------------------------------------ status for the settings page
+
+local function display(r)
+    if r.state == "ready" and r.unready then return "degraded" end
+    return r.state
+end
+
+-- name: "self", "co1", "co2" or "cotank" (the two rows of the other tank's bar combined)
+function ns.AuraBarStatus(name)
+    if name ~= "cotank" then
+        local r = rows[name]
+        return r and display(r) or "off"
+    end
+    return ns.AuraBarCombine(display(rows.co1), display(rows.co2))
+end
+
+-- The combined state of the two other tank rows (a = co1, b = co2); a pure function of the two display states.
+function ns.AuraBarCombine(a, b)
+    if a == b then return a end
+    if b == "nounit" then return a end       -- a free second slot is the normal case
+    return (PRIORITY[a] or 0) <= (PRIORITY[b] or 0) and a or b
+end
+
+------------------------------------------------------------------ events
+
+local function on(event, fn)
+    pcall(ns.On, event, function() guard("event", fn) end)
+end
+on("PLAYER_REGEN_ENABLED", function() refresh("regen") end)
+on("ZONE_CHANGED_NEW_AREA", function() refresh("zone") end)
+on("GROUP_ROSTER_UPDATE", function() markDirty(); refresh("roster") end)
+on("PLAYER_ROLES_ASSIGNED", function() markDirty(); refresh("roles") end)
+-- Own frame: registering an event the client does not know raises. The event arguments are not read.
+pcall(function()
+    local f = CreateFrame("Frame")
+    f:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+    f:SetScript("OnEvent", function() pcall(C_Timer.After, 0, function() refresh("restriction") end) end)
+end)

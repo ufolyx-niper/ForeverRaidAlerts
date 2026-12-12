@@ -54,6 +54,7 @@ local function restricted()
     if unknown then return true, "waiting" end
     return false
 end
+ns.AuraRestricted = restricted
 
 local function call(fn, ...)
     if type(fn) ~= "function" then return false end

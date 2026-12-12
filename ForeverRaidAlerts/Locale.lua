@@ -36,7 +36,7 @@ local zh = {
     logTitle = "最近一场记录（Ctrl+A 全选，Ctrl+C 复制）", noLog = "还没有记录。打过一场首领战后再看。",
     close = "关闭",
     dungeons = "五人本候选技能",
-    statusLine = "本版所有提醒均为未实战，包括预计条与大字、本人音效、换坦提示音、团本首领读条显示；班达拉尔与腐朽古树的预计条按本机日志校准。",
+    statusLine = "本版所有提醒均为未实战，包括预计条与大字、本人音效、换坦提示音、减益图标栏、团本首领读条显示；班达拉尔与腐朽古树的预计条按本机日志校准。",
     role = "我的职责", role_auto = "自动（取团队职责）", role_TANK = "坦克", role_HEALER = "治疗", role_DAMAGER = "输出", role_NONE = "全部职责",
     trial_raidcast = "团本：显示首领读条（技能名、图标、目标，未实战）",
     anchor_brief = "要点卡",
@@ -56,6 +56,13 @@ local zh = {
     pvSample = "样例条", pvCastSample = "样例：首领读条", pvCastText = "样例：读条文字",
     secBlocks = "提醒位置", secStyle = "样式", secTiming = "计时条", secRecord = "战斗记录", secRole = "职责",
     channel_Master = "主音量", channel_SFX = "音效", channel_Dialog = "对话",
+    anchor_aura = "本人减益栏", anchor_cotank = "另一名坦克减益栏", pvOtherTank = "另一名坦克",
+    secAuraBar = "减益图标栏", auraBarSelf = "显示本人减益栏", auraBarCotank = "显示另一名坦克减益栏",
+    auraBarBossOnly = "只显示首领或职责相关的减益（关闭后显示除玩家和宠物施加以外的全部减益）",
+    auraBarNote = "图标、层数和剩余时间由游戏绘制。插件无法按层数发出提醒。只在三座团本内显示。",
+    ab_off = "已关闭", ab_away = "不在团本内", ab_noapi = "客户端缺少所需接口", ab_suspended = "名单有变，等待重新绑定",
+    ab_waiting = "等待限制解除", ab_nounit = "需要坦克职责和另一名坦克", ab_failed = "配置失败，将重试",
+    ab_degraded = "部分图标未就绪", ab_ready = "已就绪",
 }
 local en = {
     title = "Forever Raid Alerts",
@@ -93,7 +100,7 @@ local en = {
     logTitle = "Last recording (Ctrl+A to select all, Ctrl+C to copy)", noLog = "No recording yet. Check again after a boss fight.",
     close = "Close",
     dungeons = "Five-man candidate spells",
-    statusLine = "All alerts in this version are untested in real raids, including expected bars and large text, personal sounds, tank swap sounds and the raid boss cast display. The expected bars for Bandalar and Ancient of Decay are calibrated against local logs.",
+    statusLine = "All alerts in this version are untested in real raids, including expected bars and large text, personal sounds, tank swap sounds, debuff icons and the raid boss cast display. The expected bars for Bandalar and Ancient of Decay are calibrated against local logs.",
     role = "My role", role_auto = "Automatic (group role)", role_TANK = "Tank", role_HEALER = "Healer", role_DAMAGER = "Damage", role_NONE = "All roles",
     trial_raidcast = "Raids: show boss casts (name, icon, target, untested in real raids)",
     anchor_brief = "Briefing card",
@@ -113,6 +120,13 @@ local en = {
     pvSample = "Sample bar", pvCastSample = "Sample: boss cast", pvCastText = "Sample: cast text",
     secBlocks = "Alert positions", secStyle = "Style", secTiming = "Timer bars", secRecord = "Encounter recordings", secRole = "Role",
     channel_Master = "Master", channel_SFX = "Effects", channel_Dialog = "Dialogue",
+    anchor_aura = "Your debuffs", anchor_cotank = "Other tank's debuffs", pvOtherTank = "Other tank",
+    secAuraBar = "Debuff icons", auraBarSelf = "Show your debuffs", auraBarCotank = "Show the other tank's debuffs",
+    auraBarBossOnly = "Boss or role debuffs only (off: every debuff not applied by players or pets)",
+    auraBarNote = "Icons, stack counts and remaining time are drawn by the game. The addon cannot alert at a stack count. Shown in the three raids only.",
+    ab_off = "Off", ab_away = "Not in a raid", ab_noapi = "API missing", ab_suspended = "Roster changed, rebinding later",
+    ab_waiting = "Waiting for restrictions to clear", ab_nounit = "No other tank", ab_failed = "Setup failed, will retry",
+    ab_degraded = "Some icons not ready", ab_ready = "Ready",
 }
 ns.locales = { zhCN = zh, enUS = en }
 ns.L = (GetLocale() == "zhCN" or GetLocale() == "zhTW") and zh or en

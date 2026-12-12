@@ -112,7 +112,7 @@ ns.ShowLog = showLog
 
 local PAGES = { "home", "boss", "look", "sound", "data" }
 local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
-local ANCHORS = { "text", "bars", "cast", "brief" }     -- "emph" follows "bars" while it has its own group
+local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank" }     -- "emph" follows "bars" while it has its own group
 
 -- Mechanism rows of one encounter: each mechanism followed by its followers, then the spells.
 local function expand(b)
@@ -218,11 +218,12 @@ local function build()
             ns.db.enabled = v
             if not v then ns.MasterOff() end
             ns.AuraRefresh("toggle")
+            ns.AuraBarRefresh("toggle")
         end, 470), 4, 38)
         W.collectFile = pg.add(label(c, ns.L.collectFile, 500), 28, 44)
         local row, bt = cycle(c, ns.L.role, function() return { "auto", "TANK", "HEALER", "DAMAGER" } end,
             function() return ns.db.role end,
-            function(v) ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role") end,
+            function(v) ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role"); ns.AuraBarRefresh("role") end,
             function(v) return ns.L["role_" .. tostring(v)] or v end)
         pg.add(row, 4, 34)
         ns.optRole = bt
@@ -380,7 +381,8 @@ local function build()
             for _, k in ipairs({ "barWidth", "emphSeparate", "snap", "font", "texture", "emphasize", "lead" }) do
                 ns.db[k] = d[k]
             end
-            ns.ApplyLayout(); ns.ApplyStyle(); ns.OptionsRefresh()
+            ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
+            ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.OptionsRefresh()
         end)
         W.resetPage:SetPoint("LEFT", W.unlock, "RIGHT", 8, 0)
         pg.add(brow, 4, 36)
@@ -405,6 +407,25 @@ local function build()
         W.snap = pg.add(check(c, ns.L.snap, function() return ns.db.snap end, function(v) ns.db.snap = v end, 470), 4, 28)
         W.emphSeparate = pg.add(check(c, ns.L.emphSeparate, function() return ns.db.emphSeparate end,
             function(v) ns.db.emphSeparate = v; ns.ApplyLayout() end, 470), 4, 34)
+
+        pg.add(header(c, ns.L.secAuraBar), 4, 24)
+        local function barCheck(key, text, row, cb)
+            local box = check(c, text, function() return ns.db.auraBar[key] ~= false end, function(v)
+                ns.db.auraBar[key] = v
+                ns.AuraBarRefresh("toggle")
+            end, row and 330 or 470)
+            if row then
+                local st = label(box, "", 160); st:SetPoint("LEFT", box, "LEFT", 366, 0)
+                table.insert(refreshers, function() st:SetText(ns.L["ab_" .. ns.AuraBarStatus(row)] or ns.AuraBarStatus(row)) end)
+                W[cb .. "Status"] = st
+            end
+            W[cb] = box
+            return box
+        end
+        pg.add(barCheck("self", ns.L.auraBarSelf, "self", "auraBarSelf"), 4, 28)
+        pg.add(barCheck("cotank", ns.L.auraBarCotank, "cotank", "auraBarCotank"), 4, 28)
+        pg.add(barCheck("bossOnly", ns.L.auraBarBossOnly, nil, "auraBarBossOnly"), 4, 46)
+        W.auraBarNote = pg.add(label(c, ns.L.auraBarNote, 500), 24, 44)
 
         pg.add(header(c, ns.L.secStyle), 4, 24)
         local row, bt = cycle(c, ns.L.font, function() return { "standard", "name", "damage" } end,
@@ -549,6 +570,7 @@ function ns.OptionsInit()
         ns.db.enabled = not on
         if on then ns.MasterOff() end
         ns.AuraRefresh("enabled")
+        ns.AuraBarRefresh("enabled")
         print(ns.L.title .. ": " .. (on and ns.L.collectOn or ns.L.collectOff))
         if on then print(ns.L.title .. ": " .. ns.L.collectFile) end
     end

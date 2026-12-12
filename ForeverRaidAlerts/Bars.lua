@@ -100,6 +100,8 @@ function ns.ApplyLayout()
         makeAnchor("text", 600, 60)
         makeAnchor("brief", 300, 40)       -- fixed width, never follows barWidth
         makeAnchor("cast", 220, BAR_H)
+        makeAnchor("aura", 302, 36)        -- debuff icon bars: fixed size, 8 icons of 36 with gaps of 2
+        makeAnchor("cotank", 302, 74)      -- two rows
         ns.TextInit(anchors.text, anchors.cast)
     end
     for name, f in pairs(anchors) do
@@ -107,7 +109,7 @@ function ns.ApplyLayout()
         f:SetScale(a.scale)
         f:ClearAllPoints()
         f:SetPoint("CENTER", UIParent, "CENTER", a.x / a.scale, a.y / a.scale)
-        if name ~= "text" and name ~= "brief" then f:SetWidth(ns.db.barWidth) end
+        if name ~= "text" and name ~= "brief" and name ~= "aura" and name ~= "cotank" then f:SetWidth(ns.db.barWidth) end
     end
     if castBar then castBar:SetWidth(ns.db.barWidth) end
     if castSample then castSample:SetWidth(ns.db.barWidth) end
@@ -219,6 +221,76 @@ local function ensureSamples()
     castSample:Hide()
 end
 
+-- Unlock samples of the debuff icon bars: plain frames, no container. One row of three for "aura", two for "cotank".
+local auraSamples = nil
+local auraSamplesFailed = false      -- one failed construction is not repeated
+local AURA_SAMPLE_ICON, AURA_SAMPLE_COUNTS = 136243, { "1", "3", "12" }
+
+-- Built in a local table and published only when complete. A failure hides whatever was made and leaves no samples.
+local function ensureAuraSamples()
+    if auraSamples or auraSamplesFailed then return end
+    local built = { frames = {}, fonts = {} }
+    local made = {}
+    local okb = pcall(function()
+        local font = ns.FontPath()
+        local function text(parent, size, point, rel, x, y, str)
+            local fs = parent:CreateFontString(nil, "OVERLAY")
+            fs:SetFont(font, size, "OUTLINE")
+            fs:SetPoint(point, parent, rel, x, y)
+            fs:SetText(str)
+            built.fonts[#built.fonts + 1] = { fs = fs, size = size }
+        end
+        local function row(anchor, y)
+            for i = 1, 3 do
+                local f = CreateFrame("Frame", nil, anchor)
+                made[#made + 1] = f
+                f:SetSize(36, 36)
+                f:SetPoint("TOPLEFT", anchor, "TOPLEFT", (i - 1) * 38, y)
+                local t = f:CreateTexture(nil, "ARTWORK")
+                t:SetAllPoints(f)
+                t:SetTexture(AURA_SAMPLE_ICON)
+                text(f, 14, "BOTTOMRIGHT", "BOTTOMRIGHT", -1, 1, AURA_SAMPLE_COUNTS[i])
+                text(f, 13, "CENTER", "CENTER", 0, 0, "8")
+                f:Hide()
+                built.frames[#built.frames + 1] = f
+            end
+        end
+        row(anchors.aura, 0)
+        row(anchors.cotank, 0)
+        row(anchors.cotank, -38)
+        local label = anchors.cotank:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+        made[#made + 1] = label
+        label:SetPoint("BOTTOMLEFT", anchors.cotank, "TOPLEFT", 0, 2)
+        label:SetText(ns.L.pvOtherTank)
+        label:Hide()
+        built.label = label
+    end)
+    if okb and built.label then
+        auraSamples = built
+    else
+        auraSamplesFailed = true
+        for _, f in ipairs(made) do pcall(f.Hide, f) end
+    end
+end
+
+-- Nothing from the samples may reach the lock, the layout or the start of an encounter.
+local function refreshAuraSamples()
+    pcall(function()
+        if not ns.unlocked then
+            if auraSamples then
+                for _, f in ipairs(auraSamples.frames) do f:Hide() end
+                auraSamples.label:Hide()
+            end
+            return
+        end
+        if not anchors.aura then return end
+        ensureAuraSamples()
+        if not auraSamples then return end
+        for _, f in ipairs(auraSamples.frames) do f:Show() end
+        auraSamples.label:Show()
+    end)
+end
+
 local function anyPreview()
     for _, b in pairs(active) do
         if b.preview then return true end
@@ -227,6 +299,7 @@ local function anyPreview()
 end
 
 refreshSamples = function()
+    refreshAuraSamples()
     if not ns.unlocked then
         if samples then
             for i = 1, 3 do samples[i]:Hide() end
@@ -425,6 +498,7 @@ function ns.SetUnlocked(on)
         refreshSamples()
         ns.ApplyLayout()
     end
+    if ns.AuraBarRefresh then ns.AuraBarRefresh("unlock") end     -- containers hide while the samples show, and come back at a lock
     if ns.OptionsRefresh then ns.OptionsRefresh() end     -- the unlock button in the settings window follows every change
     return true
 end
@@ -434,6 +508,9 @@ function ns.ApplyStyle()
     if not ns.db then return end
     if ns.TextStyle then ns.TextStyle(ns.FontPath()) end
     for _, b in ipairs(every) do styleBar(b) end
+    if auraSamples then
+        for _, t in ipairs(auraSamples.fonts) do pcall(t.fs.SetFont, t.fs, ns.FontPath(), t.size, "OUTLINE") end
+    end
 end
 
 function ns.Preview()

@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.3.2"
+ns.version = "1.3.3"
 ns.bosses = {}
 ns.zones = {}
 
@@ -46,6 +46,8 @@ ns.defaults = {
         text = { x = 0, y = 260, scale = 1.0 },
         brief = { x = -420, y = 60, scale = 1.0 },
         cast = { x = 0, y = 138, scale = 1.0 },     -- where the cast bar sat in 1.2.0: 122 below the centre of the text block
+        aura = { x = -300, y = -60, scale = 1.0 },      -- debuff icons on you
+        cotank = { x = -300, y = -130, scale = 1.0 },   -- debuff icons on the other tank
     },
     schema = 2,              -- layout of this table; saves from 1.2.0 and earlier have no such key
     emphSeparate = false,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
@@ -60,6 +62,7 @@ ns.defaults = {
     role = "auto",           -- "auto" (group role), "TANK", "HEALER" or "DAMAGER"
     briefSeconds = 12,       -- automatic display of the briefing card at a pull; 0 = never automatic
     dbmNotice = true,        -- one chat notice per login when the DBM-Raids-Forever module is loaded
+    auraBar = { self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
     trial = { raidcast = true },
     aura = {},
@@ -131,6 +134,7 @@ function ns.ResetAll()
     if ns.ApplyLayout then ns.ApplyLayout() end
     ns.ApplyStyle()
     if ns.AuraRefresh then ns.AuraRefresh("reset") end
+    if ns.AuraBarRefresh then ns.AuraBarRefresh("reset") end
     if ns.BriefRefresh then ns.BriefRefresh() end
     if ns.OptionsRefresh then ns.OptionsRefresh() end
 end
@@ -242,11 +246,13 @@ ns.On("ENCOUNTER_END", function(_, id, name, difficulty, size, success)
     -- unreadable id on either side: end conservatively, outputs are cleared
     stop((e and e.id ~= nil and id ~= nil) and "encounter_end" or "encounter_end_unverified", ns.pub(success))
     ns.AuraRefresh("encounter_end")
+    if ns.AuraBarRefresh then ns.AuraBarRefresh("encounter_end") end
 end)
 
 ns.On("PLAYER_ENTERING_WORLD", function()
     if ns.enc then stop("left") end
     ns.AuraRefresh("world")
+    if ns.AuraBarRefresh then ns.AuraBarRefresh("world") end
 end)
 
 -- One chat notice per login when the DBM-Raids-Forever module is loaded. Only the load state is queried.
@@ -268,6 +274,7 @@ ns.On("ADDON_LOADED", function(_, name)
     ns.ApplyLayout()
     ns.ApplyStyle()
     ns.OptionsInit()
+    if ns.AuraBarRefresh then ns.AuraBarRefresh("init") end
     if (UnitAffectingCombat and UnitAffectingCombat("player")) and IsEncounterInProgress and IsEncounterInProgress() then
         ns.RecorderNote("interrupted")
     end
