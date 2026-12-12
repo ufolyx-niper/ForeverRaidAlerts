@@ -1,333 +1,320 @@
-local _, ns = ...
-local L = ns.L
+local ADDON, ns = ...
 
-local function text(parent, font, value, x, y, width)
-    local f = parent:CreateFontString(nil, "OVERLAY", font)
-    f:SetPoint("TOPLEFT", x, -y)
-    f:SetJustifyH("LEFT")
-    if width then f:SetWidth(width) end
-    f:SetText(value)
-    return f
-end
+local win, logWin
+local refreshers = {}
 
-local function button(parent, title, width, click)
-    local b = CreateFrame("Button",nil,parent,"UIPanelButtonTemplate")
-    b:SetSize(width,24)
-    b:SetText(title)
-    b:SetScript("OnClick",click)
+local function button(parent, text, w, fn)
+    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    b:SetSize(w or 120, 22)
+    b:SetText(text)
+    b:SetScript("OnClick", fn)
     return b
 end
 
--- Each pane recycles its rows as the selected raid, boss or search changes.
-local function pane(parent, left, top, width)
-    local sc = CreateFrame("ScrollFrame",nil,parent,"UIPanelScrollFrameTemplate")
-    sc:SetPoint("TOPLEFT",left,-top)
-    sc:SetPoint("BOTTOMLEFT",left,52)
-    sc:SetWidth(width)
-    local content = CreateFrame("Frame",nil,sc)
-    content:SetSize(width,1)
-    sc:SetScrollChild(content)
-    local pools,counts={},{}
-    local p={scroll=sc,width=width,content=content}
-    function p:begin()
-        for _,pool in pairs(pools) do for _,item in ipairs(pool) do item:Hide() end end
-        counts={}
-    end
-    function p:item(kind,x,y,w,title,click,checked)
-        local pool=pools[kind] or {}
-        pools[kind]=pool
-        local n=(counts[kind] or 0)+1
-        counts[kind]=n
-        local item=pool[n]
-        if not item then
-            if kind=="check" then item=CreateFrame("CheckButton",nil,content,"UICheckButtonTemplate")
-            elseif kind=="button" then item=button(content,"",w,nil)
-            elseif kind=="raid" or kind=="boss" then
-                item=CreateFrame("Button",nil,content)
-                item.fill=item:CreateTexture(nil,"BACKGROUND")
-                item.fill:SetAllPoints()
-                local hover=item:CreateTexture(nil,"HIGHLIGHT")
-                hover:SetAllPoints(); hover:SetColorTexture(.35,.41,.49,.32)
-                item.caption=text(item,kind=="raid" and "GameFontNormal" or "GameFontHighlightSmall","",7,5,w-12)
-            else item=content:CreateFontString(nil,"OVERLAY",kind=="heading" and "GameFontNormal" or "GameFontHighlightSmall")
-                item:SetJustifyH("LEFT")
-            end
-            pool[n]=item
-        end
-        item:ClearAllPoints()
-        item:SetPoint("TOPLEFT",content,"TOPLEFT",x,-y)
-        if kind=="check" then
-            item:SetSize(24,24); item:SetHitRectInsets(0,24-w,0,0)
-            item.Text:SetWidth(w-30); item.Text:SetJustifyH("LEFT"); item.Text:SetText(title); item:SetChecked(checked)
-            item:SetScript("OnClick",function(self) click(self:GetChecked() and true or false) end)
-        elseif kind=="raid" or kind=="boss" then
-            item:SetSize(w,24); item.caption:SetText(title)
-            if checked then item.fill:SetColorTexture(.32,.25,.11,.85)
-            elseif kind=="raid" then item.fill:SetColorTexture(.11,.14,.18,1)
-            else item.fill:SetColorTexture(.06,.08,.10,.9) end
-            item:SetScript("OnClick",click)
-        elseif kind=="button" then
-            item:SetSize(w,24); item:SetText(title); item:SetScript("OnClick",click)
-            item:SetEnabled(click~=nil)
-        else
-            item:SetWidth(w); item:SetText(title)
-        end
-        item:Show()
-        return item
-    end
-    return p
+local function check(parent, text, get, set)
+    local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    c:SetSize(24, 24)
+    c.label = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
+    c.label:SetText(text or "")
+    c:SetScript("OnClick", function(self) set(self:GetChecked() and true or false); ns.OptionsRefresh() end)
+    table.insert(refreshers, function() c:SetChecked(get() and true or false) end)
+    return c
 end
 
-function ns.InitOptions()
-    local db=ForeverRaidAlertsDB
-    local win=CreateFrame("Frame","ForeverRaidAlertsWindow",UIParent,"BackdropTemplate")
-    win:Hide()
-    win:SetFrameStrata("DIALOG")
-    win:SetSize(790,520); win:SetClampedToScreen(true); win:SetMovable(true); win:EnableMouse(true)
-    win:SetBackdrop({bgFile="Interface\\Buttons\\WHITE8X8", edgeFile="Interface\\Buttons\\WHITE8X8", edgeSize=1})
-    win:SetBackdropColor(.045,.056,.073,.98); win:SetBackdropBorderColor(.36,.40,.46,1)
-    table.insert(UISpecialFrames,"ForeverRaidAlertsWindow")
-    local drag=CreateFrame("Frame",nil,win)
-    drag:SetPoint("TOPLEFT",1,-1); drag:SetHeight(42)
-    drag:EnableMouse(true); drag:RegisterForDrag("LeftButton")
-    drag:SetScript("OnDragStart",function() win:StartMoving() end)
-    drag:SetScript("OnDragStop",function()
-        win:StopMovingOrSizing()
-        local x,y=win:GetCenter()
-        if x and y then
-            local s=win:GetScale()
-            db.windowX=x*s-UIParent:GetWidth()/2
-            db.windowY=y*s-UIParent:GetHeight()/2
-        end
-    end)
-    text(drag,"GameFontNormalLarge",L.title,16,12)
-    local close=CreateFrame("Button",nil,win,"UIPanelCloseButton")
-    close:SetPoint("TOPRIGHT",-4,-4)
-    local search=CreateFrame("EditBox",nil,win,"InputBoxTemplate")
-    search:SetSize(208,25); search:SetPoint("TOPLEFT",24,-66); search:SetAutoFocus(false)
-    text(win,"GameFontNormalSmall",L.search,20,47)
-    search:SetScript("OnEscapePressed",function(self) self:SetText(""); self:ClearFocus() end)
+local function header(parent, text)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    fs:SetText(text)
+    return fs
+end
 
-    local nav=pane(win,16,98,214)
-    local detail=pane(win,278,92,464)
-    local heading=text(win,"GameFontNormalLarge","",278,52,460)
-    local soundStatus=win:CreateFontString(nil,"OVERLAY","GameFontHighlightSmall")
-    soundStatus:SetPoint("BOTTOMLEFT",278,19)
-    soundStatus:SetWidth(315)
-    soundStatus:SetJustifyH("LEFT")
-    ns.InitLayout(win)
-    local layoutButton=button(win,L.layoutEdit,145,function()
-        if not ns.OpenLayout() then soundStatus:SetText(L.layoutLocked) end
+local function label(parent, text)
+    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    fs:SetText(text or "")
+    fs:SetJustifyH("LEFT")
+    return fs
+end
+
+-- label  [-] value [+]
+local function stepper(parent, text, get, set, step, lo, hi, fmt)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(520, 24)
+    local l = label(row, text); l:SetPoint("LEFT", 0, 0)
+    local value = label(row, "")
+    local function apply(d)
+        local v = math.max(lo, math.min(hi, get() + d))
+        v = math.floor(v / step + 0.5) * step
+        set(v); ns.OptionsRefresh()
+    end
+    local minus = button(row, "-", 24, function() apply(-step) end)
+    local plus = button(row, "+", 24, function() apply(step) end)
+    minus:SetPoint("LEFT", 330, 0)
+    value:SetPoint("LEFT", minus, "RIGHT", 8, 0)
+    value:SetWidth(44); value:SetJustifyH("CENTER")
+    plus:SetPoint("LEFT", value, "RIGHT", 8, 0)
+    table.insert(refreshers, function() value:SetText(string.format(fmt or "%g", get())) end)
+    row.plus = plus
+    return row
+end
+
+function ns.OptionsRefresh()
+    if not win then return end
+    for i = 1, #refreshers do refreshers[i]() end
+end
+
+local function showLog()
+    if not logWin then
+        logWin = CreateFrame("Frame", "FRA2LogWindow", UIParent, "BackdropTemplate")
+        logWin:SetSize(700, 460)
+        logWin:SetPoint("CENTER")
+        logWin:SetFrameStrata("DIALOG")
+        logWin:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+        logWin:SetBackdropColor(0, 0, 0, 0.92)
+        logWin:EnableMouse(true)
+        local t = header(logWin, ns.L.logTitle); t:SetPoint("TOPLEFT", 12, -10)
+        local close = CreateFrame("Button", nil, logWin, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 0, 0)
+        local sc = CreateFrame("ScrollFrame", nil, logWin, "UIPanelScrollFrameTemplate")
+        sc:SetPoint("TOPLEFT", 12, -32); sc:SetPoint("BOTTOMRIGHT", -30, 12)
+        local eb = CreateFrame("EditBox", nil, sc)
+        eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetFontObject(ChatFontNormal); eb:SetWidth(640)
+        eb:SetScript("OnEscapePressed", function() logWin:Hide() end)
+        sc:SetScrollChild(eb)
+        logWin.eb = eb
+    end
+    local s = ns.LastSession()
+    logWin.eb:SetText(s and ns.SessionText(s) or ns.L.noLog)
+    logWin:Show()
+    logWin.eb:SetFocus()
+    logWin.eb:HighlightText()
+end
+ns.ShowLog = showLog
+
+local function build()
+    win = CreateFrame("Frame", "FRA2Options", UIParent, "BackdropTemplate")
+    win:SetSize(600, 560)
+    win:SetPoint("CENTER")
+    win:SetFrameStrata("HIGH")
+    win:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    win:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
+    win:EnableMouse(true); win:SetMovable(true); win:RegisterForDrag("LeftButton")
+    win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
+    win:SetScript("OnHide", function() if ns.unlocked then ns.SetUnlocked(false) end end)
+    local title = header(win, ns.L.title .. "  " .. ns.version); title:SetPoint("TOPLEFT", 14, -12)
+    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 0, 0)
+
+    local sc = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+    sc:SetPoint("TOPLEFT", 12, -36); sc:SetPoint("BOTTOMRIGHT", -30, 12)
+    local c = CreateFrame("Frame", nil, sc); c:SetSize(540, 10); sc:SetScrollChild(c)
+
+    local y = -4
+    local function place(obj, x, h) obj:SetPoint("TOPLEFT", c, "TOPLEFT", x or 0, y); y = y - (h or 26) end
+
+    -- fixed status line: every alert of this version is untested in real raids
+    local status = label(c, ns.L.statusLine)
+    status:SetWidth(530); status:SetTextColor(1, 0.82, 0.2)
+    place(status, 4, 44)
+    place(label(c, ns.L.testNote:format(ns.version)), 4, 20)
+    local function cycle(text, values, get, set, show, w, lx)
+        local l = label(c, text); l:SetPoint("TOPLEFT", c, "TOPLEFT", lx or 24, y - 4)
+        local bt = button(c, "", w or 170, function()
+            local list = values()
+            local i = 0
+            for k, v in ipairs(list) do if v == get() then i = k end end
+            set(list[i % #list + 1]); ns.OptionsRefresh()
+        end)
+        bt:SetPoint("TOPLEFT", c, "TOPLEFT", 334, y)
+        table.insert(refreshers, function() bt:SetText(show(get())) end)
+        y = y - 28
+        return bt
+    end
+    ns.optRole = cycle(ns.L.role, function() return { "auto", "TANK", "HEALER", "DAMAGER" } end,
+        function() return ns.db.role end,
+        function(v) ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end end,
+        function(v) return ns.L["role_" .. tostring(v)] or v end, nil, 4)
+    place(check(c, ns.L.enabled, function() return ns.db.enabled end, function(v)
+        ns.db.enabled = v
+        if not v then ns.MasterOff() end
+        ns.AuraRefresh("toggle")
+    end))
+
+    local unlock = button(c, ns.L.unlock, 150, function()
+        if ns.db.enabled then ns.SetUnlocked(not ns.unlocked) else print(ns.L.title .. ": " .. ns.L.collectBlocked) end
+        ns.OptionsRefresh()
     end)
-    layoutButton:SetPoint("TOPRIGHT",-44,-8)
-    drag:SetPoint("TOPRIGHT",layoutButton,"TOPLEFT",-8,7)
-    local function listen(action)
-        local mode=ns.Listen(action)
-        soundStatus:SetText(mode=="voice" and L.packSound:format(DBM.Options.ChosenVoicePack2) or L[mode])
+    table.insert(refreshers, function() unlock:SetText(ns.unlocked and ns.L.lock or ns.L.unlock) end)
+    unlock:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y)
+    local pv = button(c, ns.L.preview, 80, function() ns.Preview() end); pv:SetPoint("LEFT", unlock, "RIGHT", 6, 0)
+    local ra = button(c, ns.L.resetAll, 120, function() ns.ResetAll() end); ra:SetPoint("LEFT", pv, "RIGHT", 6, 0)
+    local lg = button(c, ns.L.openLog, 150, showLog); lg:SetPoint("LEFT", ra, "RIGHT", 6, 0)
+    y = y - 34
+
+    place(header(c, ns.L.secLayout), 4, 22)
+    for _, name in ipairs({ "bars", "emph", "text", "brief" }) do
+        local row = stepper(c, ns.L["anchor_" .. name] .. " " .. ns.L.scale,
+            function() return ns.db.anchors[name].scale end,
+            function(v) ns.db.anchors[name].scale = v; ns.ApplyLayout() end, 0.1, 0.6, 2.0, "%.1f")
+        local r = button(row, ns.L.reset, 80, function() ns.ResetAnchor(name); ns.OptionsRefresh() end)
+        r:SetPoint("LEFT", row.plus, "RIGHT", 10, 0)
+        place(row, 4)
     end
-    local selected=ns.ordered[1]
-    for _,boss in ipairs(ns.ordered) do if boss.id==db.lastBoss then selected=boss end end
-    local expanded=selected.raid.map
-    local refreshDetail, refreshNav
-    local function choose(boss)
-        selected=boss; expanded=boss.raid.map; db.lastBoss=boss.id
-        detail.scroll:SetVerticalScroll(0); refreshNav(); refreshDetail()
+    place(stepper(c, ns.L.barWidth, function() return ns.db.barWidth end, function(v) ns.db.barWidth = v; ns.ApplyLayout() end, 10, 140, 400, "%d"), 4)
+    place(stepper(c, ns.L.emphasize, function() return ns.db.emphasize end, function(v) ns.db.emphasize = v end, 1, 0, 15, "%d"), 4)
+    place(stepper(c, ns.L.lead, function() return ns.db.lead end, function(v) ns.db.lead = v end, 5, 0, 60, "%d"), 4)
+    place(stepper(c, ns.L.briefSeconds, function() return ns.db.briefSeconds end, function(v) ns.db.briefSeconds = v end, 1, 0, 60, "%d"), 4)
+    place(check(c, ns.L.dbmNotice, function() return ns.db.dbmNotice end, function(v) ns.db.dbmNotice = v end), 4)
+    local channels = { "Master", "SFX", "Dialog" }
+    local chLabel = label(c, ns.L.channel); chLabel:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y - 4)
+    local ch = button(c, "", 90, function()
+        local i = 1
+        for k, v in ipairs(channels) do if v == ns.db.channel then i = k end end
+        ns.db.channel = channels[i % #channels + 1]
+        ns.AuraRefresh("channel"); ns.OptionsRefresh()
+    end)
+    ch:SetPoint("TOPLEFT", c, "TOPLEFT", 334, y)
+    table.insert(refreshers, function() ch:SetText(ns.db.channel) end)
+    y = y - 32
+
+    place(header(c, ns.L.secTrial), 4, 22)
+    for _, key in ipairs({ "raidcast", "resync", "dgid", "dgcast", "dgaura" }) do
+        place(check(c, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v)
+            ns.db.trial[key] = v and true or false
+            if key == "dgaura" then ns.AuraRefresh("trial") end
+            if ns.CastEnd and not v then
+                if key == "dgcast" then ns.CastEnd("switched_off", "dungeon")
+                elseif key == "raidcast" then ns.CastEnd("switched_off", "raid") end
+            end
+        end), 4)
     end
-    refreshNav=function()
-        nav:begin()
-        local q=string.lower(search:GetText() or "")
-        local y,prev=0,nil
-        for _,entry in ipairs(ns.ordered) do
-            local boss=entry
-            local raid=boss.raid
-            local match=q=="" or string.lower(raid.name.." "..boss.name):find(q,1,true)
-            if match then
-                if prev~=raid then
-                    local open=q~="" or expanded==raid.map
-                    nav:item("raid",0,y,209,(open and "− " or "+ ")..raid.name,function()
-                        if q~="" then
-                            expanded=raid.map
-                            search:SetText("")
-                        elseif expanded==raid.map then expanded=nil else expanded=raid.map end
-                        refreshNav()
+    -- settings that belong to the cast display trial
+    place(check(c, ns.L.castText, function() return ns.db.castText end, function(v)
+        ns.db.castText = v
+        if not v then ns.CastTextHide() end
+    end), 20)
+    ns.optCastSound = cycle(ns.L.castSound, function() return { "builtin", "kick", "off" } end,
+        function() return ns.db.castSound end, function(v) ns.db.castSound = v end,
+        function(v) return ns.L["castSound_" .. v] or v end)
+    place(label(c, ns.L.castSoundNote), 24, 18)
+    ns.optVoice = cycle(ns.L.voice, function()
+            local list = { "auto", "none" }
+            for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
+            return list
+        end,
+        function() return ns.db.voice end, function(v) ns.db.voice = v end,
+        function(v)
+            if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent() or ns.L.voice_nonefound) end
+            if v == "none" then return ns.L.voice_none end
+            return v
+        end)
+
+    place(header(c, ns.L.secMech), 4, 22)
+    local hb = label(c, ns.L.colBar); hb:SetPoint("TOPLEFT", c, "TOPLEFT", 330, y + 20)
+    local ht = label(c, ns.L.colText); ht:SetPoint("TOPLEFT", c, "TOPLEFT", 390, y + 20)
+    local hs = label(c, ns.L.colSound); hs:SetPoint("TOPLEFT", c, "TOPLEFT", 450, y + 20)
+    local ids = {}
+    for id, b in pairs(ns.bosses) do if not b.hidden and not b.shared then ids[#ids + 1] = id end end
+    table.sort(ids, function(a, b2)
+        local x, z = ns.bosses[a], ns.bosses[b2]
+        if (x.dungeon and 1 or 0) ~= (z.dungeon and 1 or 0) then return not x.dungeon end
+        return a < b2
+    end)
+    for _, id in ipairs(ids) do
+        local b = ns.bosses[id]
+        place(label(c, "|cffffd100" .. ns.BossName(b) .. "|r" .. (b.dungeon and ("  (" .. ns.L.dungeons .. ")") or "")), 8, 18)
+        local list = {}
+        for _, m in ipairs(b.mechs or {}) do
+            list[#list + 1] = m
+            for _, f in ipairs(m.follow or {}) do list[#list + 1] = f end
+        end
+        for _, m in ipairs(b.spells or {}) do list[#list + 1] = m end
+        for _, m in ipairs(list) do
+            local l = label(c, ns.SpellName(m)); l:SetPoint("TOPLEFT", c, "TOPLEFT", 20, y - 5)
+            local x = 330
+            for _, chan in ipairs({ "bar", "text", "sound" }) do
+                if not (b.dungeon and chan == "bar" and m.on ~= "START") then
+                    local cb = check(c, nil, function() return ns.MechOn(b, m, chan) end, function(v)
+                        ns.SetMech(b, m, chan, v)
+                        if chan == "bar" and not v then
+                            if ns.BarStop(m.key, "switched_off") then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
+                            if ns.BarsStopPrefix("cast:" .. m.key .. ":", "switched_off") > 0 then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
+                        end
+                        for _, other in pairs(ns.bosses) do
+                            if other.shared == b.id then ns.SetMech(other, m, chan, v) end
+                        end
                     end)
-                    prev=raid; y=y+28
+                    cb:SetPoint("TOPLEFT", c, "TOPLEFT", x, y)
                 end
-                if q~="" or expanded==raid.map then
-                    nav:item("boss",12,y,197,boss.name,function() choose(boss) end,boss==selected)
-                    y=y+26
-                end
+                x = x + 60
             end
+            y = y - 24
         end
-        if y==0 then nav:item("text",4,8,201,L.noResults); y=40 end
-        nav.content:SetHeight(math.max(1,y))
     end
-    local lastConflict
-    refreshDetail=function()
-        detail:begin()
-        local b=selected
-        heading:SetText(b.name)
-        local y=0
-        local function paragraph(value,kind)
-            local f=detail:item(kind or "text",0,y,451,value)
-            y=y+math.max(18,f:GetStringHeight())+6
-        end
-        lastConflict=ns.ConflictText(b.raid.map)
-        if lastConflict then
-            paragraph(L.vanillaTitle,"heading")
-            paragraph(lastConflict)
-        end
-        detail:item("check",0,y,448,L.enabled,function(val) ns.SetEnabled(b,val); refreshDetail() end,ns.Enabled(b))
-        y=y+34
-        if ns.targetAuditSpells[b.id] then
-            detail:item("check",0,y,448,L.auditEnable,function(val) ns.SetTargetAudit(b.id,val);refreshDetail() end,ns.TargetAuditEnabled(b.id))
-            y=y+27
-            detail:item("button",0,y,230,L.auditTitle,function() ns.PrintTargetAudit() end)
-            y=y+27
-        end
-        if b.id==3486 then
-            paragraph(L.priority,"heading")
-            detail:item("check",0,y,448,L.mark,function(val)
-                ns.SetTotemMarking(val)
-                refreshDetail()
-            end,db.markTotems)
-            y=y+27
-            detail:item("button",0,y,210,L.historyTitle,ns.PrintElderHistory)
-            y=y+27
-            paragraph(L.markHelp)
-            paragraph(L[ns.MarkStatus()])
-            local order=db.order
-            for i=1,4 do
-                local rank=i
-                detail:item("text",8,y+5,225,rank..". "..L[order[rank]])
-                local function move(delta)
-                    local n=rank+delta
-                    order[n],order[rank]=order[rank],order[n]
-                    refreshDetail()
-                end
-                detail:item("button",280,y,78,L.up,rank>1 and function() move(-1) end or nil)
-                detail:item("button",366,y,78,L.down,rank<4 and function() move(1) end or nil)
-                y=y+28
-            end
-        end
-        if ns.tactics[b.id] then paragraph(L.notes,"heading"); paragraph(L[ns.tactics[b.id]]) end
-        if b.personalAlerts then paragraph(L.personalAlerts,"heading") end
-        for _,aura in ipairs(b.personalAlerts or {}) do
-            local heading=detail:item("heading",0,y+4,172,aura.title or L[aura.label])
-            local personalEnabled=ns.WarningEnabled(b,aura)
-            detail:item("check",180,y,175,L.personal,function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,personalEnabled)
-            detail:item("button",364,y,84,L.preview,function() listen(aura) end)
-            y=y+math.max(27,(heading:GetStringHeight() or 16)+8)
-            if personalEnabled then
-                local owner=ns.Owner(b,aura)
-                if owner~="local" then paragraph(owner=="upstream" and L.upstream or L.unknown) end
-                if owner=="local" and ns.Map()==b.raid.map and not ns.PersonalArmed(aura) then paragraph(L.personalPending) end
-            end
-        end
-        if #b.actions==0 then paragraph(L.pending) end
-        local function actionRow(action)
-            local name=action.duration and L.enrage or ns.SpellName(action)
-            if action.presence then
-                local titles=ns.chinese and {[11262]="雏龙",[267197]="巢穴守卫"}
-                    or {[11262]="Whelps",[267197]="Lair guards"}
-                name=titles[action.presence] or name
-            end
-            paragraph(name,"heading")
-            local source=ns.Owner(b,action)
-            if source~="local" then paragraph(source=="upstream" and L.upstream or L.unknown) end
-            local barMode=action.policy and action.policy.barMode
-            if barMode then
-                detail:item("check",0,y,145,action.policy.barAudience=="tankHealer" and L.tankHealBar or L[barMode],function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
-            end
-            if not action.timerOnly then
-                detail:item("check",barMode and 150 or 0,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
-            end
-            if ns.SoundPolicy(action)~="text" then
-                detail:item("button",364,y,84,L.preview,function() listen(action) end)
-            end
-            y=y+38
-        end
-        for _,section in ipairs({"roleAlerts","raidAlerts"}) do
-            local started=false
-            for _,action in ipairs(b.actions) do
-                local group=ns.RoleAlert(action) and "roleAlerts" or "raidAlerts"
-                if group==section then
-                    if not started then paragraph(L[section],"heading");started=true end
-                    actionRow(action)
-                end
-            end
-        end
-        detail.content:SetHeight(math.max(1,y))
+
+    y = y - 6
+    place(header(c, ns.L.secAura), 4, 22)
+    for _, a in ipairs(ns.auraList) do
+        local k = ns.AuraKey(a)
+        local m = { spell = a.spell }
+        local text = ns.SpellName(m) .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
+        local cb = check(c, text, function() return ns.db.aura[k] ~= false end, function(v)
+            if v then ns.db.aura[k] = nil else ns.db.aura[k] = false end
+            ns.AuraRefresh("toggle")
+        end)
+        cb:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y)
+        local st = label(c, ""); st:SetPoint("TOPLEFT", c, "TOPLEFT", 360, y - 5)
+        table.insert(refreshers, function() st:SetText(ns.L["st_" .. ns.AuraStatus(a)] or ns.AuraStatus(a)) end)
+        y = y - 24
     end
-    search:SetScript("OnTextChanged",function() nav.scroll:SetVerticalScroll(0); refreshNav() end)
-    local elapsed,previous=0,nil
-    win:SetScript("OnUpdate",function(_,dt)
-        elapsed=elapsed+dt
-        if elapsed<0.5 then return end
-        elapsed=0
-        local status=selected.id==3486 and ns.markState
-        if previous~=status or (not InCombatLockdown() and ns.ConflictText(selected.raid.map)~=lastConflict) then
-            previous=status
-            refreshDetail()
-        end
-    end)
-    local reset=button(win,L.reset,145,function()
-        db.muted[selected.id]=nil; db.hiddenBars[selected.id]=nil
-        for _,aura in ipairs(selected.personalAlerts or {}) do
-            db[aura.setting]=aura.policy and aura.policy.warning or false
-        end
-        if ns.targetAuditSpells[selected.id] then ns.SetTargetAudit(selected.id,true) end
-        if selected.id==3486 then ns.SetTotemMarking(false); ns.ResetOrder() end
-        ns.SetEnabled(selected,true); refreshDetail()
-    end)
-    reset:SetPoint("BOTTOMRIGHT",-20,13)
-    local testBar=button(win,L.testBar,160,ns.TestBar)
-    testBar:SetPoint("BOTTOMLEFT",16,13)
-    local pullStatus=button(win,L.statusButton,88,function() print(L.title.."  "..ns.FieldStatus()) end)
-    pullStatus:SetPoint("LEFT",testBar,"RIGHT",6,0)
-    local function open()
-        ns.LockLayout()
-        soundStatus:SetText(DBM:IsNoneValue(DBM.Options.ChosenVoicePack2) and L.defaultSound or "")
-        local s=math.min(1,(UIParent:GetWidth()-12)/790,(UIParent:GetHeight()-12)/520)
-        win:SetScale(math.max(.1,s))
-        win:ClearAllPoints(); win:SetPoint("CENTER",UIParent,"CENTER",(tonumber(db.windowX) or 0)/win:GetScale(),(tonumber(db.windowY) or 0)/win:GetScale())
-        local map=ns.Map()
-        if ns.raids[map] and selected.raid.map~=map then
-            for _,b in ipairs(ns.ordered) do if b.raid.map==map then selected=b; break end end
-        end
-        expanded=selected.raid.map
-        search:SetText(""); nav.scroll:SetVerticalScroll(0); detail.scroll:SetVerticalScroll(0)
-        refreshNav(); win:Show(); refreshDetail(); win:Raise()
+    c:SetHeight(-y + 20)
+    win:Hide()
+end
+
+function ns.OpenOptions()
+    if not win then build() end
+    ns.AuraRefresh("open")
+    ns.OptionsRefresh()
+    win:Show()
+end
+
+function ns.OptionsInit()
+    local launcher = CreateFrame("Frame")
+    launcher.name = ns.L.title
+    local t = launcher:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+    t:SetPoint("TOPLEFT", 16, -16); t:SetText(ns.L.title .. "  " .. ns.version)
+    local d = launcher:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    d:SetPoint("TOPLEFT", 16, -44); d:SetText(ns.L.testNote:format(ns.version) .. "  /fra")
+    local b = button(launcher, ns.L.openPanel, 180, function() ns.OpenOptions() end)
+    b:SetPoint("TOPLEFT", 16, -72)
+    if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
+        Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(launcher, ns.L.title))
+    elseif InterfaceOptions_AddCategory then
+        InterfaceOptions_AddCategory(launcher)
     end
-    local launcher=CreateFrame("Frame")
-    launcher.name=L.title
-    local launch=button(launcher,L.open,190,function()
-        if SettingsPanel and SettingsPanel:IsShown() then HideUIPanel(SettingsPanel) end
-        open()
-    end)
-    launch:SetPoint("TOPLEFT",16,-16)
-    Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(launcher,L.title))
-    launcher:Hide()
-    SLASH_FOREVERRAIDALERTS1="/fra"
-    SlashCmdList.FOREVERRAIDALERTS=function(message)
-        local command=(message or ""):lower():match("^%s*(%S+)%s*$")
-        if command=="targets" then ns.PrintTargetAudit();return end
-        local targetIndex=(message or ""):lower():match("^%s*targets%s+(%d+)%s*$")
-        if targetIndex then ns.PrintTargetAudit(tonumber(targetIndex));return end
-        if command=="marks" then ns.PrintElderHistory();return end
-        if command=="bar" then ns.TestBar();return end
-        if command=="status" then print(L.title.."  "..ns.FieldStatus());return end
-        local audit=(message or ""):lower():match("^%s*status%s+(%S+)%s*$")
-        if audit then
-            local id=audit:match("^%d+$") and tonumber(audit)
-            print(L.title.."  "..((audit=="list" or id) and ns.FieldStatus(id or "list") or L.auditUsage))
-            return
-        end
-        if (message or ""):lower():match("^%s*layout%s*$") then
-            if not ns.OpenLayout() then print(L.title.."  "..L.layoutLocked) end
-            return
-        end
-        local count=(message or ""):match("^%s*totems%s+([24])%s*$")
-        if count then ns.BeginTotemWave(tonumber(count)) else open() end
+    -- Everything on screen goes: cast display, bars (previews included), large text, briefing cards, unlock samples.
+    function ns.MasterOff()
+        if ns.CastEnd then ns.CastEnd("disabled") end
+        ns.BarsClear("disabled"); ns.TextClear()
+        if ns.unlocked then ns.SetUnlocked(false) end
+        if ns.BriefMasterOff then ns.BriefMasterOff() end
+        if ns.OptionsRefresh then ns.OptionsRefresh() end
+    end
+    -- Collect-only mode is the master switch turned off: nothing is shown or played, the recorder keeps running.
+    function ns.SetCollectOnly(on)
+        ns.db.enabled = not on
+        if on then ns.MasterOff() end
+        ns.AuraRefresh("enabled")
+        print(ns.L.title .. ": " .. (on and ns.L.collectOn or ns.L.collectOff))
+        if on then print(ns.L.title .. ": " .. ns.L.collectFile) end
+    end
+    SLASH_FRA1 = "/fra"
+    SlashCmdList.FRA = function(msg)
+        local rest
+        msg, rest = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
+        if msg == "test" then ns.Preview()
+        elseif msg == "log" then showLog()
+        elseif msg == "brief" then ns.BriefManual()
+        elseif msg == "collect" then ns.SetCollectOnly(not (rest == "off"))
+        elseif msg == "unlock" then
+            if ns.db.enabled then ns.SetUnlocked(not ns.unlocked) else print(ns.L.title .. ": " .. ns.L.collectBlocked) end
+        else ns.OpenOptions() end
     end
 end

@@ -1,0 +1,554 @@
+local _, ns = ...
+
+local last = {}        -- dedupe stamps
+local owned = {}      -- casts taken by recognition by id, see ownedById
+local castBars = {}    -- unit token -> { id = bar id, key = mechanism key, spell = readable id or nil }
+local auraProbe, auraEvents = 0, 0
+local function isSecret(v) return issecretvalue ~= nil and issecretvalue(v) end
+
+-- ---------------------------------------------------------------------------------------------
+-- Encounter timeline sampling (record only). Nothing here raises an alert or takes part in any decision.
+-- Per argument one letter: s protected, n number, t table, b boolean, x anything else. Contents are
+-- recorded only for numbers that are not protected, and for a fixed list of fields of a table that
+-- the client says the addon may access. The table is never iterated and its key names are never used.
+local TL_MAX = 200
+local TL_FIELDS = { "id", "duration", "state", "source", "severity", "spellID", "iconFileID" }
+local tlEvents = {
+    { "ENCOUNTER_TIMELINE_EVENT_ADDED", "ADDED" },
+    { "ENCOUNTER_TIMELINE_EVENT_STATE_CHANGED", "STATE" },
+    { "ENCOUNTER_TIMELINE_EVENT_REMOVED", "REMOVED" },
+    { "ENCOUNTER_WARNING", "WARNING" },
+}
+local tlShort, tlReg = {}, {}
+local tlRows, tlCut = 0, false
+
+local function tlKind(v)
+    if isSecret(v) then return "s" end             -- before type() or any comparison
+    local t = type(v)
+    if t == "number" then return "n", v end
+    if t == "table" then return "t" end
+    if t == "boolean" then return "b" end
+    return "x"
+end
+
+-- Only called with an argument that is not protected and is a table.
+local function tlFields(t)
+    if not canaccesstable then return nil end
+    local can = canaccesstable(t)
+    if isSecret(can) or can ~= true then return nil end
+    local out = {}
+    for i = 1, #TL_FIELDS do
+        local name = TL_FIELDS[i]
+        local v = t[name]
+        if isSecret(v) then out[i] = name .. "=s"
+        elseif type(v) == "number" then out[i] = name .. "=" .. tostring(v)
+        else out[i] = name .. "=x" end
+    end
+    return out
+end
+
+local function onTimeline(event, ...)
+    if not ns.enc then return end
+    local short = tlShort[event]
+    if not short then return end
+    if tlRows >= TL_MAX then
+        if not tlCut then tlCut = true; ns.Rec("TL", "truncated") end
+        return
+    end
+    tlRows = tlRows + 1
+    local ok, line = pcall(function(...)
+        local bits, more = {}, {}
+        for i = 1, select("#", ...) do
+            local k, num = tlKind((select(i, ...)))
+            bits[i] = k
+            if num ~= nil then more[#more + 1] = tostring(num) end
+            if k == "t" then
+                local f = tlFields((select(i, ...)))
+                if f then for j = 1, #f do more[#more + 1] = f[j] end end
+            end
+        end
+        local row = table.concat(bits)
+        if #more > 0 then row = row .. "|" .. table.concat(more, "|") end
+        return row
+    end, ...)
+    ns.Rec("TL", short, ok and line or "error")
+end
+
+for i, d in ipairs(tlEvents) do
+    tlShort[d[1]] = d[2]
+    tlReg[d[1]] = pcall(ns.On, d[1], onTimeline) and true or false
+end
+
+function ns.SignalsReset()
+    if ns.CastEnd then ns.CastEnd("reset") end
+    for i = #owned, 1, -1 do owned[i] = nil end
+    last = {}
+    castBars = {}
+    auraProbe, auraEvents = 0, 0
+    tlRows, tlCut = 0, false
+    local bits = {}
+    for i, d in ipairs(tlEvents) do bits[i] = tlReg[d[1]] and "1" or "0" end
+    ns.Rec("probe", "timeline", table.concat(bits))
+end
+
+local function friendlyToken(unit)
+    return unit == "player" or unit == "pet" or unit == "vehicle"
+        or unit:find("^raid") or unit:find("^party") or unit:find("^arena")
+end
+
+local function dedupe(key, window)
+    local now = GetTime()
+    local t = last[key]
+    if t and now - t < window then return true end
+    last[key] = now
+    return false
+end
+
+-- Is this cast start the same cast already seen on another unit token?
+-- "dup": yes (same cast id, same token again, or the two tokens are the same unit)
+-- "new": a different cast     "unknown": the client does not let us tell
+local recent = {}
+local function identity(key, unit, guid, window)
+    local now = GetTime()
+    local verdict = "new"
+    for i = #recent, 1, -1 do
+        local r = recent[i]
+        if now - r.t >= 5 then
+            table.remove(recent, i)
+        elseif r.key == key and now - r.t < window and verdict ~= "dup" then
+            if guid and r.guid then
+                if guid == r.guid then verdict = "dup" end
+            elseif r.unit == unit then
+                verdict = "dup"
+            else
+                local same
+                if UnitIsUnit then      -- may raise for restricted unit pairs
+                    local okU, v = pcall(UnitIsUnit, unit, r.unit)
+                    if okU then same = ns.pub(v) end
+                end
+                if same == true then verdict = "dup" elseif same == nil then verdict = "unknown" end
+            end
+        end
+    end
+    if verdict ~= "dup" then recent[#recent + 1] = { t = now, unit = unit, guid = guid, key = key } end
+    return verdict
+end
+
+-- The token now points at another unit (or at nothing): what was seen on it says nothing about the new one.
+local function forgetToken(unit)
+    for i = #recent, 1, -1 do if recent[i].unit == unit then table.remove(recent, i) end end
+end
+
+local function castTimes(unit, channel)
+    local fn = channel and UnitChannelInfo or UnitCastingInfo
+    if not fn then return nil end
+    local ok, _, _, _, startMS, endMS = pcall(fn, unit)
+    if not ok then return nil end
+    startMS, endMS = ns.pub(startMS), ns.pub(endMS)
+    if startMS and endMS and endMS > startMS then return (endMS - startMS) / 1000 end
+    return nil
+end
+
+local function isDungeon()
+    local e = ns.enc
+    return e and e.boss and e.boss.dungeon
+end
+
+-- Diagnostics (1.0.1): which kind of unit token an event arrived on.
+local function tokenClass(unit)
+    if issecretvalue and issecretvalue(unit) then return "secret" end   -- before any comparison
+    if unit == nil then return "nil" end
+    if type(unit) ~= "string" then return "nonstring" end
+    if unit == "player" or unit == "pet" or unit == "vehicle" then return "self" end
+    if unit:find("^raid") or unit:find("^party") or unit:find("^arena") then return "group" end
+    if unit:find("^nameplate") then return "nameplate" end
+    if unit:find("^boss") then return "boss" end
+    if unit == "target" or unit == "focus" then return unit end
+    return "other"
+end
+
+local function safe(fn, ...)
+    if not fn then return "na" end
+    local ok, v = pcall(fn, ...)
+    if not ok then return "err" end
+    return ns.Enc(v)
+end
+
+-- exists / attackable / level / is player / casting / channelling, each as readable value, "?" (protected) or "err"
+local function probeUnit(u)
+    local ok, ex = pcall(UnitExists, u)
+    if not ok then return "err" end
+    ex = ns.pub(ex)
+    if ex == nil then return "?" end
+    if not ex then return "0" end
+    return table.concat({ "1", safe(UnitCanAttack, "player", u), safe(UnitLevel, u), safe(UnitIsPlayer, u),
+        safe(UnitCastingInfo, u), safe(UnitChannelInfo, u) }, "/")
+end
+
+local function snapshot(tag)
+    local plates = "na"
+    if C_NamePlate and C_NamePlate.GetNamePlates then
+        local ok, n = pcall(function() return #C_NamePlate.GetNamePlates() end)
+        plates = ok and ns.Enc(n) or "err"
+    end
+    ns.Rec("units", tag, probeUnit("target"), probeUnit("boss1"), probeUnit("nameplate1"), plates)
+end
+local function safeSnapshot(tag) pcall(snapshot, tag) end
+
+local castEvents = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_STOP",
+    "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED" }
+
+function ns.DiagStart()
+    local reg = {}
+    for i, ev in ipairs(castEvents) do reg[i] = ns.Enc(ns.EventRegistered(ev)) end
+    ns.Rec("diag", "registered", table.concat(reg, ""))     -- one digit per cast event, in the order above
+    safeSnapshot("start")
+    for i = 1, 12 do ns.After(i * 5, function() safeSnapshot(i * 5) end) end
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Display pass-through for the current target's cast (rule: "显示直通"). The values below may be
+-- protected. The only operations used on them are: issecretvalue, handing them unchanged to the
+-- listed display call, and passing them as %s arguments to string.format. Nothing is compared,
+-- stored in saved data or written to the recording; the recording gets one success digit per item.
+-- One slot for the whole addon: { mode = "dungeon"|"raid", unit, channel, guid, serial, t }.
+-- guid is a readable cast id or nil (it is stored only after ns.pub and a type check).
+local slot
+local serialNo = 0
+local function present(v) return isSecret(v) or v ~= nil end     -- secret check first: no comparison on a secret
+
+-- mode: "dungeon", "raid" or nil (any mode)
+function ns.CastEnd(reason, mode)
+    if not slot then return end
+    if mode and slot.mode ~= mode then return end
+    slot = nil
+    ns.CastBarHide()
+    ns.CastTextHide()
+    ns.Out("generic", 0, "bar", "end", "-", reason)
+end
+
+-- Casts that recognition by id has taken, kept for 3 s. The same cast can arrive on the target token
+-- with an unreadable spell id; it is matched by its readable cast id, or by the unit being the same.
+local function ownedById(unit, guid)
+    local now = GetTime()
+    for i = #owned, 1, -1 do
+        local o = owned[i]
+        if now - o.t > 3 then
+            table.remove(owned, i)
+        elseif guid and o.guid then
+            if guid == o.guid then return true end
+        else
+            local ok, same = pcall(UnitIsUnit, unit, o.unit)
+            if ok and ns.pub(same) == true then return true end
+        end
+    end
+    return false
+end
+
+-- An owned cast stops being owned when it ends and when the token it was seen on may point at another
+-- unit. With both cast ids readable only the same cast id ends it; otherwise an end event on its token,
+-- or on a token that is the same unit.
+local function ownedEnd(unit, guid)
+    for i = #owned, 1, -1 do
+        local o = owned[i]
+        local gone
+        if guid and o.guid then
+            gone = guid == o.guid          -- readable cast ids decide: an end of another cast changes nothing
+        elseif o.unit == unit then
+            gone = true
+        else
+            local ok, same = pcall(UnitIsUnit, unit, o.unit)
+            gone = ok and ns.pub(same) == true
+        end
+        if gone then table.remove(owned, i) end
+    end
+end
+local function ownedForget(unit)
+    for i = #owned, 1, -1 do
+        if owned[i].unit == unit then table.remove(owned, i) end
+    end
+end
+
+local function unitClass(unit)
+    local c = tokenClass(unit)
+    if c == "target" or c == "nameplate" or c == "boss" then return c end
+    return "other"
+end
+
+-- Shows the cast of `unit` in the single slot. mode "dungeon": unit is "target", sound plays.
+-- mode "raid": any unit token, no sound. The caller has already applied the occupancy rules of its mode.
+local function castStart(mode, unit, spellID, channel, guid)
+    local now = GetTime()
+    local b = ns.CastBarShow()
+    if not b then return end
+    serialNo = serialNo + 1
+    local serial = serialNo
+    slot = { mode = mode, unit = unit, serial = serial, channel = channel, guid = guid, t = now }
+    local flags = { "0", "0", "0", "0", "0" }
+    local name, haveName
+    pcall(function()
+        local v = C_Spell.GetSpellName(spellID)
+        if present(v) then b.name:SetText(v); name, haveName = v, true; flags[1] = "1" end
+    end)
+    pcall(function()
+        local v = C_Spell.GetSpellTexture(spellID)
+        if present(v) then b.icon:SetTexture(v); b.icon:Show(); flags[2] = "1" end
+    end)
+    pcall(function()
+        if not b.SetTimerDuration then return end
+        local v
+        if channel then v = UnitChannelDuration(unit) else v = UnitCastingDuration(unit) end
+        if present(v) then
+            b:SetTimerDuration(v, nil, Enum.StatusBarTimerDirection[channel and "RemainingTime" or "ElapsedTime"])
+            flags[3] = "1"
+        end
+    end)
+    pcall(function()
+        if not b.shield.SetAlphaFromBoolean then return end
+        local v
+        if channel then v = select(7, UnitChannelInfo(unit)) else v = select(8, UnitCastingInfo(unit)) end
+        if present(v) then b.shield:SetAlphaFromBoolean(v); flags[4] = "1" end
+    end)
+    if ns.db.castText then
+        -- start from the unnamed text, then the name alone, then name and target; each step is isolated
+        ns.CastTextShow(ns.L.genericCast)
+        if haveName then
+            pcall(function() ns.CastTextShow(name) end)
+            pcall(function()
+                if not UnitSpellTargetName then return end
+                local t = UnitSpellTargetName(unit)
+                if present(t) then ns.CastTextShow(string.format("%s → %s", name, t)); flags[5] = "1" end
+            end)
+        end
+        ns.Out("generic", 0, "text", "show", "anon")
+    else
+        ns.CastTextHide()
+    end
+    if mode == "raid" then
+        ns.Out("generic", 0, "bar", "start", "anon", table.concat(flags) .. "|raid|" .. unitClass(unit))
+    else
+        ns.Out("generic", 0, "bar", "start", "anon", table.concat(flags))
+        local snd = ns.CastSound()
+        if snd ~= "off" then ns.Out("generic", 0, "sound", snd, "anon") end
+    end
+    -- the safety timeout closes only the display that created it
+    ns.After(30, function() if slot and slot.serial == serial then ns.CastEnd("timeout") end end)
+end
+
+-- Five-man start on the target token: an ongoing cast can report its start again.
+local function targetCastStart(spellID, channel, guid)
+    local now = GetTime()
+    if slot and slot.channel == channel and now - slot.t < 1.5 and not (guid and slot.guid and guid ~= slot.guid) then return end
+    castStart("dungeon", "target", spellID, channel, guid)
+end
+
+-- Raid start on any token. unit, guid, hostile and level have been through ns.pub.
+local RAID_MAPS = { [2981] = true, [3052] = true, [249] = true }
+local function raidMap(map) return type(map) == "number" and RAID_MAPS[map] == true end
+
+local function raidCastStart(unit, spellID, channel, guid, hostile, level)
+    if hostile == nil or level == nil then ns.Rec("rule", "raidcast", "unreadable"); return end
+    if not (hostile == true and level == -1) then return end
+    if not ns.TrialOn("raidcast") then ns.Rec("shadow", "raidcast", unit); return end
+    if slot then
+        if slot.mode == "raid" and slot.unit == unit then
+            -- same token: only a repeated notice of the same cast (same kind, both cast ids readable and equal) is dropped
+            if slot.channel == channel and guid and slot.guid and guid == slot.guid then
+                ns.Rec("rule", "raidcast", "repeat")
+                return
+            end
+        else
+            ns.Rec("rule", "raidcast", "busy")
+            return
+        end
+    end
+    castStart("raid", unit, spellID, channel, guid)
+end
+
+-- End events. A cast ends on STOP / SUCCEEDED / INTERRUPTED, a channel only on CHANNEL_STOP (an instant
+-- used during a channel brings the other three). When both cast ids are readable and differ, the event
+-- belongs to an earlier cast and is ignored. When a cast id is unreadable an old end event cannot be told
+-- from a current one and counts as belonging to the display; the 30 s timeout and the next start cover this.
+local function slotEndEvent(mode, short, guid)
+    if not slot or slot.mode ~= mode then return end
+    if guid and slot.guid and guid ~= slot.guid then return end
+    if slot.channel then
+        if short == "CHANNEL_STOP" then ns.CastEnd(short, mode) end
+    elseif short == "STOP" or short == "SUCCEEDED" or short == "INTERRUPTED" then
+        ns.CastEnd(short, mode)
+    end
+end
+
+local function onCast(event, unit, castGUID, spellID)
+    local e = ns.enc
+    if not e then return end
+    pcall(function() ns.Count(event:sub(16) .. ":" .. tokenClass(unit)) end)      -- before any filter
+    unit = ns.pub(unit)
+    if type(unit) ~= "string" or friendlyToken(unit) then return end
+    local short = event:sub(16)   -- strip "UNIT_SPELLCAST_"
+    local guid = ns.pub(castGUID)
+    if type(guid) ~= "string" then guid = nil end
+    -- raid display: an end event on the occupying token is handled before any hostility filter
+    if slot and slot.mode == "raid" and slot.unit == unit then slotEndEvent("raid", short, guid) end
+    if UnitIsPlayer and ns.pub(UnitIsPlayer(unit)) == true then ns.Count("drop:player"); return end
+    local rawHostile, rawLevel = UnitCanAttack("player", unit), UnitLevel(unit)
+    local rawClass
+    if UnitClassification then rawClass = UnitClassification(unit) end      -- assigned, never tested
+    local hostile = ns.pub(rawHostile)
+    if hostile == false then ns.Count("drop:nothostile"); return end
+    local level = ns.pub(rawLevel)
+    local spell = ns.pub(spellID)
+    local dur
+    if short == "START" then dur = castTimes(unit, false) elseif short == "CHANNEL_START" then dur = castTimes(unit, true) end
+    -- 1. raw record, no pairing
+    ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
+
+    if not ns.db.enabled then return end
+    -- raid first display (trial "raidcast"): before the boss check, so encounters without a script are covered
+    if raidMap(e.map) and (short == "START" or short == "CHANNEL_START") then
+        raidCastStart(unit, spellID, short == "CHANNEL_START", guid, hostile, level)
+    end
+    local boss = e.boss
+    if not boss then return end
+
+    local handled = false
+    if short ~= "START" and short ~= "CHANNEL_START" then ownedEnd(unit, guid) end
+    -- 2. recognition by readable spell id (trial)
+    if boss.bySpell and spell and hostile then
+        local m = boss.bySpell[spell]
+        if m and m.on == short then
+            local who = identity("id" .. spell .. short, unit, guid, 3)
+            -- a cast that recognition by id owns (shown now or already shown under another token) is never shown again by pass-through
+            if ns.TrialOn("dgid") then
+                handled = true
+                owned[#owned + 1] = { t = GetTime(), unit = unit, guid = guid }
+            end
+            if who ~= "dup" then
+                if ns.TrialOn("dgid") then
+                    -- identity unknown: the unit still gets its own bar, text and sound are not repeated
+                    if who == "unknown" then ns.Rec("rule", m.key, "dedupe_unknown", unit) end
+                    local barId = ns.FireSpell(boss, m, unit, dur, who == "unknown")
+                    if barId then castBars[unit] = { id = barId, key = m.key, spell = spell, guid = guid } end
+                else
+                    ns.Rec("shadow", "id", m.key, short, unit)
+                end
+            end
+        elseif not m then
+            -- readable but unlisted: nothing to do, the raw row already has it
+        end
+    end
+    -- A bar ends only on an end event from the unit token it was opened on, and, when both ids are
+    -- readable, only for the same spell.
+    local cb = castBars[unit]
+    if cb and (short == "STOP" or short == "SUCCEEDED" or short == "INTERRUPTED") then
+        -- when both cast ids are readable, an end event of an earlier cast does not close the current bar
+        local sameCast = cb.guid == nil or guid == nil or guid == cb.guid
+        if sameCast and (cb.spell == nil or spell == nil or spell == cb.spell) then
+            castBars[unit] = nil
+            if ns.BarStop(cb.id, short) then ns.Out(cb.key, 0, "bar", "end", "-", short) end
+        end
+    end
+
+    -- 2b. the current target's cast, shown by display pass-through (trial "dgcast", five-man encounters)
+    if unit == "target" and boss.dungeon and hostile then
+        if short == "START" or short == "CHANNEL_START" then
+            if not handled and ownedById(unit, guid) then handled = true end
+            if not handled then
+                if ns.TrialOn("dgcast") then targetCastStart(spellID, short == "CHANNEL_START", guid)
+                else ns.Rec("shadow", "generic", unit) end
+            end
+        else
+            slotEndEvent("dungeon", short, guid)
+        end
+    end
+
+    -- 3. resync by anonymous channel start (trial)
+    if short == "CHANNEL_START" and boss.resync and level == -1 and hostile then
+        if dedupe("resync", 20) then
+            ns.Rec("rule", "resync", "dedupe")
+        elseif ns.TrialOn("resync") then
+            ns.TimelineSignal(boss.byKey[boss.resync], false)
+        else
+            local verdict, round = ns.TimelineSignal(boss.byKey[boss.resync], true)
+            ns.Rec("shadow", "resync", boss.resync, verdict, round)
+        end
+    end
+end
+
+for _, ev in ipairs(castEvents) do
+    ns.On(ev, onCast)
+end
+
+-- The "target" token now points at something else: its end events no longer belong to the bar.
+ns.On("PLAYER_TARGET_CHANGED", function()
+    forgetToken("target")
+    ownedForget("target")     -- only what was seen on the target token; name plate tokens still point at their units
+    if slot and slot.unit == "target" then ns.CastEnd("retarget") end
+    local cb = castBars.target
+    if not ns.enc or not cb then return end
+    castBars.target = nil
+    if ns.BarStop(cb.id, "retarget") then ns.Out(cb.key, 0, "bar", "cancel", "-", "retarget") end
+end)
+
+ns.On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
+    unit = ns.pub(unit)
+    if type(unit) ~= "string" then return end
+    forgetToken(unit)
+    ownedForget(unit)
+    if slot and slot.unit == unit then ns.CastEnd("unit_gone") end
+    local cb = castBars[unit]
+    if not ns.enc or not cb then return end
+    castBars[unit] = nil
+    if ns.BarStop(cb.id, "unit_gone") then ns.Out(cb.key, 0, "bar", "cancel", "-", "unit_gone") end
+end)
+
+ns.On("UNIT_TARGETABLE_CHANGED", function(_, unit)
+    if not ns.enc then return end
+    unit = ns.pub(unit)
+    if type(unit) ~= "string" or friendlyToken(unit) then return end
+    ns.Rec("TARGETABLE", unit, UnitCanAttack("player", unit), UnitLevel(unit))
+end)
+
+-- Only whether the event arrived and whether its text is readable; never the text itself.
+ns.On("CHAT_MSG_MONSTER_YELL", function(_, text, name)
+    if not ns.enc then return end
+    ns.Rec("YELL", ns.readable(text), ns.readable(name))
+end)
+
+-- Probe: can the addon see the player's own listed debuffs during the encounter?
+ns.On("UNIT_AURA", function(_, unit)
+    if not ns.enc or ns.pub(unit) ~= "player" then return end
+    if auraProbe >= 50 or auraEvents >= 300 then return end
+    auraEvents = auraEvents + 1
+    local get = C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+    if not get then return end
+    local map = ns.enc.map
+    for _, a in ipairs(ns.auraList or {}) do
+        if a.map == map then
+            local ok, data = pcall(get, a.spell)
+            if not ok then
+                auraProbe = auraProbe + 1
+                ns.Rec("probe", "aura", a.spell, "error")
+            elseif issecretvalue and issecretvalue(data) then
+                auraProbe = auraProbe + 1
+                ns.Rec("probe", "aura", a.spell, "secret")
+            elseif type(data) == "table" then
+                auraProbe = auraProbe + 1
+                -- which fields an addon could use to recognise the debuff; the table itself may be inaccessible
+                local can = true
+                if canaccesstable then
+                    local okc, v = pcall(canaccesstable, data)
+                    can = okc and v == true
+                end
+                local okf, f1, f2, f3
+                if can then
+                    okf, f1, f2, f3 = pcall(function()
+                        return ns.readable(data.spellId), ns.readable(data.applications), ns.readable(data.expirationTime)
+                    end)
+                end
+                if can and okf then ns.Rec("probe", "aura", a.spell, "present", f1, f2, f3)
+                else ns.Rec("probe", "aura", a.spell, "inaccessible") end
+            end
+        end
+    end
+end)

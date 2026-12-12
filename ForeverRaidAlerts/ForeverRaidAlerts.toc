@@ -1,47 +1,23 @@
 ## Interface: 16001
 ## Title: Forever Raid Alerts
 ## Title-zhCN: 永恒团本警报
-## Version: 0.6.11
-## RequiredDeps: DBM-Core
-## SavedVariables: ForeverRaidAlertsDB
-Catalog.lua
+## Notes: Raid briefing cards, expected-timing bars, boss cast display, sounds for debuffs on you, and an encounter recorder.
+## Notes-zhCN: 团本开打前要点卡、预计计时条、首领读条显示、本人减益声音和首领战记录器。
+## Version: 1.2.0
+## Author: ufolyx-niper
+## SavedVariables: FRA2DB, ForeverRaidAlertsDB
+Core.lua
 Locale.lua
-Raids/BarrowDeeps.lua
-Raids/HyjalSummit.lua
-Raids/OnyxiasLair.lua
-Raids/OnyxiasLair/Onyxia.lua
-Raids/HyjalSummit/Bandalar.lua
-Raids/HyjalSummit/OldGloomlurker.lua
-Raids/HyjalSummit/TimeLostBattalion.lua
-Raids/HyjalSummit/Sylvestris.lua
-Raids/HyjalSummit/Priestess.lua
-Raids/HyjalSummit/Restoration.lua
-Raids/HyjalSummit/Stillwind.lua
-Raids/HyjalSummit/AncientOfDecay.lua
-Raids/HyjalSummit/Gharalis.lua
-Raids/HyjalSummit/Kathris.lua
-Raids/HyjalSummit/Council.lua
-Raids/HyjalSummit/Nythus.lua
-Raids/HyjalSummit/WildKing.lua
-Raids/BarrowDeeps/WellOfSorrow.lua
-Raids/BarrowDeeps/Amethrax.lua
-Raids/BarrowDeeps/Tangleclaw.lua
-Raids/BarrowDeeps/Khalith.lua
-Raids/BarrowDeeps/Chillhowl.lua
-Profiles.lua
-EventRules.lua
-Mechanics.lua
-Audio.lua
-Layout.lua
-Presentation.lua
-Compatibility.lua
-HyjalSignals.lua
+Recorder.lua
+Bars.lua
+Alerts.lua
+Brief.lua
+AuraSounds.lua
 Timeline.lua
-LandedEffects.lua
-Aura.lua
-Defaults.lua
-Totems.lua
-TargetAudit.lua
+Signals.lua
+Data/Bandalar.lua
+Data/Decay.lua
+Data/Hyjal.lua
+Data/Dungeons.lua
+Data/AuraList.lua
 Options.lua
-AmethraxAudit.lua
-Runtime.lua

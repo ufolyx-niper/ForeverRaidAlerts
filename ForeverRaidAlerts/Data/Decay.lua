@@ -1,0 +1,41 @@
+local _, ns = ...
+-- Times from 11 pulls on 2026-12-11. Putrefaction = boss SPELL_AURA_APPLIED 1258974: first 23.642-28.916, gaps 48.43-53.39.
+-- Rounded outward to 0.1 s. Rotting Breath cast success: first 15.42-15.88, second 32.84-37.29.
+-- brief and act: see Bandalar.lua (source 证据/机制表/3344.md sections 2 and 4).
+local function T(zh, en) return { zh = zh, en = en } end
+local LOG = "WoWCombatLog-121126_210430.txt"
+ns.Boss({
+    id = 3344, map = 2981, zh = "腐朽古树", en = "Ancient of Decay", resync = "putre",
+    brief = {
+        TANK = {
+            T("腐烂吐息会叠层，换坦层数按团队约定。", "Rotting Breath stacks. Swap tanks at the stack count your raid agreed on."),
+            T("首领背对团队，不要让人站在首领正面。", "Face the boss away from the raid and keep players out of the front."),
+            T("腐烂打击没有读条，减伤随时备好。", "Putrid Strike has no cast. Keep a defensive cooldown ready."),
+        },
+        HEALER = {
+            T("真菌感染每 12 秒左右点 3 人，不驱散会持续掉血直到死亡，疾病驱散人员随时待命。", "Mycosis marks 3 players about every 12 seconds. Without a dispel the damage continues until death. Keep disease dispellers ready."),
+            T("蘑菇波每约 52 秒一次，波前把全团抬满，爆炸在波开始后 6 到 13 秒之间。", "A mushroom wave comes about every 52 seconds. Raise the raid to full health before it. The explosions land 6 to 13 seconds after the wave starts."),
+            T("吐息两层的坦克挨打击时重点抬坦克。", "Focus the tank with two Rotting Breath stacks when Putrid Strike hits."),
+        },
+        DAMAGER = {
+            T("点到真菌感染，立刻走向约定的驱散侧。", "If marked by Mycosis, go to the agreed dispel side at once."),
+            T("蘑菇波来时走出蘑菇范围，不要站在读条的蘑菇旁边。", "When the mushroom wave comes, move out of the mushroom area. Do not stand next to casting mushrooms."),
+            T("不要站在首领正面。", "Do not stand in front of the boss."),
+        },
+    },
+    mechs = {
+        { key = "putre", spell = 1258974, zh = "腐化", en = "Putrefaction", kind = "cycle",
+          first = { 23.6, 29.0 }, gap = { 48.4, 53.4 }, bar = true, text = true, sound = false, sev = 2,
+          src = LOG, n = "local log",
+          act = { ALL = T("走出蘑菇范围", "Move out of the mushroom area"), HEALER = T("抬满全团", "Raise the raid to full health") },
+          follow = {
+              { key = "spore", zh = "孢子爆炸", en = "Spore Explosion", off = { 5.8, 13.1 }, bar = true, text = true, sound = false, sev = 2,
+                src = LOG, n = "local log",
+                act = { ALL = T("远离读条的蘑菇", "Stay away from casting mushrooms") } },
+          } },
+        { key = "breath", spell = 1258572, zh = "腐烂吐息", en = "Rotting Breath", kind = "list",
+          times = { { 15.4, 15.9 }, { 32.8, 37.3 } }, bar = true, text = false, sound = false, sev = 1,
+          role = { TANK = true, HEALER = true },
+          src = LOG, n = "local log" },
+    },
+})

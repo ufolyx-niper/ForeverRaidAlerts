@@ -1,0 +1,234 @@
+local ADDON, ns = ...
+ns.version = "1.2.0"
+ns.bosses = {}
+ns.zones = {}
+
+local issecret = issecretvalue or function() return false end
+
+-- Returns v only when it is a normal readable value. Secret values are never compared here.
+function ns.pub(v)
+    if issecret(v) then return nil end
+    return v
+end
+function ns.readable(v)
+    if issecret(v) then return false end
+    return v ~= nil
+end
+
+local frame = CreateFrame("Frame")
+local handlers = {}
+function ns.On(event, fn)
+    if not handlers[event] then
+        handlers[event] = {}
+        frame:RegisterEvent(event)
+    end
+    table.insert(handlers[event], fn)
+end
+function ns.EventRegistered(event)
+    local ok, v = pcall(frame.IsEventRegistered, frame, event)
+    if not ok then return "err" end
+    return ns.pub(v)
+end
+frame:SetScript("OnEvent", function(_, event, ...)
+    local list = handlers[event]
+    if not list then return end
+    for i = 1, #list do list[i](event, ...) end
+end)
+
+ns.defaults = {
+    enabled = true,
+    emphasize = 5,
+    channel = "Master",
+    lead = 0,
+    anchors = {
+        bars = { x = 300, y = 120, scale = 1.0 },
+        emph = { x = 0, y = 180, scale = 1.2 },
+        text = { x = 0, y = 260, scale = 1.0 },
+        brief = { x = -420, y = 60, scale = 1.0 },
+    },
+    barWidth = 220,
+    voice = "auto",          -- "auto", "none" or the id of an installed voice pack
+    castSound = "builtin",   -- sound at a target cast start: "builtin", "kick" (voice pack clip) or "off"
+    castText = true,
+    role = "auto",           -- "auto" (group role), "TANK", "HEALER" or "DAMAGER"
+    briefSeconds = 12,       -- automatic display of the briefing card at a pull; 0 = never automatic
+    dbmNotice = true,        -- one chat notice per login when the DBM-Raids-Forever module is loaded
+    mech = {},
+    trial = { raidcast = true },
+    aura = {},
+    sessions = {},
+}
+
+local function copy(v)
+    if type(v) ~= "table" then return v end
+    local t = {}
+    for k, x in pairs(v) do t[k] = copy(x) end
+    return t
+end
+ns.copy = copy
+
+local function fill(dst, src)
+    for k, v in pairs(src) do
+        if type(v) == "table" then
+            if type(dst[k]) ~= "table" then dst[k] = {} end
+            fill(dst[k], v)
+        elseif dst[k] == nil then
+            dst[k] = v
+        end
+    end
+end
+
+function ns.InitDB()
+    if type(FRA2DB) ~= "table" then FRA2DB = {} end
+    fill(FRA2DB, ns.defaults)
+    ns.db = FRA2DB
+end
+
+function ns.ResetAnchor(name)
+    ns.db.anchors[name] = copy(ns.defaults.anchors[name])
+    if ns.ApplyLayout then ns.ApplyLayout() end
+end
+
+function ns.ResetAll()
+    local sessions = ns.db.sessions
+    for k in pairs(ns.db) do ns.db[k] = nil end
+    fill(ns.db, ns.defaults)
+    ns.db.sessions = sessions
+    if ns.CastEnd then ns.CastEnd("reset") end     -- the trial switch is off again
+    if ns.ApplyLayout then ns.ApplyLayout() end
+    if ns.AuraRefresh then ns.AuraRefresh("reset") end
+    if ns.BriefRefresh then ns.BriefRefresh() end
+    if ns.OptionsRefresh then ns.OptionsRefresh() end
+end
+
+-- Per-mechanism channel switch: channel is "bar", "text" or "sound".
+function ns.MechOn(boss, mech, channel)
+    local key = boss.id .. ":" .. mech.key .. ":" .. channel
+    local v = ns.db.mech[key]
+    if v == nil then return mech[channel] and true or false end
+    return v
+end
+function ns.SetMech(boss, mech, channel, on)
+    ns.db.mech[boss.id .. ":" .. mech.key .. ":" .. channel] = on and true or false
+end
+function ns.TrialOn(key)
+    return ns.db.trial[key] == true
+end
+
+function ns.Boss(def)
+    ns.bosses[def.id] = def
+    ns.zones[def.map] = true
+    def.byKey = {}
+    for _, m in ipairs(def.mechs or {}) do
+        def.byKey[m.key] = m
+        for _, f in ipairs(m.follow or {}) do def.byKey[f.key] = f end
+    end
+    def.bySpell = {}
+    for _, m in ipairs(def.spells or {}) do def.bySpell[m.spell] = m; def.byKey[m.key] = m end
+end
+
+function ns.RoleOK(mech)
+    if not mech.role then return true end
+    local role = ns.Role()
+    if role == "NONE" then return true end
+    return mech.role[role] == true
+end
+
+-- Encounter session. Every timer carries the token of the session that created it.
+ns.token = 0
+ns.enc = nil
+
+function ns.Now()
+    return ns.enc and (GetTime() - ns.enc.t0) or 0
+end
+
+function ns.After(sec, fn)
+    local token = ns.token
+    C_Timer.After(sec > 0 and sec or 0, function()
+        if ns.enc and ns.token == token then fn() end
+    end)
+end
+
+-- Client return values are checked before any comparison, table lookup or storage.
+function ns.CurrentMap()
+    local _, _, _, _, _, _, _, map = GetInstanceInfo()
+    map = ns.pub(map)
+    if type(map) ~= "number" then return nil end
+    return map
+end
+function ns.Role()
+    local set = ns.db and ns.db.role
+    if set == "TANK" or set == "HEALER" or set == "DAMAGER" then return set end
+    local role = UnitGroupRolesAssigned and ns.pub(UnitGroupRolesAssigned("player")) or nil
+    if role == "TANK" or role == "HEALER" or role == "DAMAGER" then return role end
+    return "NONE"
+end
+
+local function stop(reason, success)
+    if not ns.enc then return end
+    local boss = ns.enc.boss        -- taken before ns.enc is cleared
+    if ns.CastEnd then ns.CastEnd("encounter") end      -- before the recorder closes, so the end row is kept
+    ns.RecorderEnd(reason, success)
+    ns.token = ns.token + 1
+    ns.enc = nil
+    ns.BarsClear("end")
+    ns.TextClear()
+    ns.BriefOnEnd(boss, reason, success)
+end
+ns.StopEncounter = stop
+
+ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
+    if ns.enc then stop("restart") end
+    ns.token = ns.token + 1
+    id = ns.pub(id)
+    ns.enc = { id = id, t0 = GetTime(), wall = time(), difficulty = ns.pub(difficulty), size = ns.pub(size), map = ns.CurrentMap() }
+    local boss = type(id) == "number" and ns.bosses[id] or nil
+    if boss and boss.map ~= ns.enc.map then boss = nil end   -- route only inside the registered instance
+    ns.enc.boss = boss
+    ns.RecorderStart()
+    ns.SignalsReset()
+    pcall(ns.DiagStart)      -- record-only; a failing probe must never stop the timeline below
+    if ns.db.enabled and ns.enc.boss then ns.TimelineStart(ns.enc.boss) end
+    ns.BriefOnStart(ns.enc.boss)
+end)
+
+ns.On("ENCOUNTER_END", function(_, id, name, difficulty, size, success)
+    id = ns.pub(id)
+    local e = ns.enc
+    if e and e.id ~= nil and id ~= nil and id ~= e.id then
+        -- a late end event of another encounter must not close this one
+        ns.Rec("rule", "stale_end", id)
+        return
+    end
+    -- unreadable id on either side: end conservatively, outputs are cleared
+    stop((e and e.id ~= nil and id ~= nil) and "encounter_end" or "encounter_end_unverified", ns.pub(success))
+    ns.AuraRefresh("encounter_end")
+end)
+
+ns.On("PLAYER_ENTERING_WORLD", function()
+    if ns.enc then stop("left") end
+    ns.AuraRefresh("world")
+end)
+
+-- One chat notice per login when the DBM-Raids-Forever module is loaded. Only the load state is queried.
+local noticeDone = false
+ns.On("PLAYER_LOGIN", function()
+    if noticeDone then return end
+    noticeDone = true
+    if not ns.db or ns.db.dbmNotice ~= true or not ns.db.enabled then return end   -- silent in collect-only mode
+    if not (C_AddOns and C_AddOns.IsAddOnLoaded) then return end
+    local okLoaded, loaded = pcall(C_AddOns.IsAddOnLoaded, "DBM-Raids-Forever")
+    if okLoaded and ns.pub(loaded) == true then
+        print(ns.L.title .. "：" .. ns.L.dbmNoticeMsg)
+    end
+end)
+
+ns.On("ADDON_LOADED", function(_, name)
+    if name ~= ADDON then return end
+    ns.InitDB()
+    ns.ApplyLayout()
+    ns.OptionsInit()
+    if (UnitAffectingCombat and UnitAffectingCombat("player")) and IsEncounterInProgress and IsEncounterInProgress() then
+        ns.RecorderNote("interrupted")
+    end
+end)
