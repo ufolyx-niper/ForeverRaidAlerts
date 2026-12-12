@@ -140,7 +140,7 @@ local policies={
     [3483]={
         ["1293569"]={barMode="prediction", bar=true, warning=true},
         ["1293400"]={barMode="prediction", bar=true, warning=true},
-        ["Enrage"]={barMode="estimate", bar=true, warning=true},
+        ["Enrage"]={barMode="estimate", bar=true, warning=false},
         ["1293599"]={bar=false, warning=false},
         ["1293604"]={bar=false, warning=false},
         ["1311134"]={barMode="cast", bar=true, warning=false},

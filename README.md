@@ -1,5 +1,7 @@
 # 永恒团本警报
 
+0.6.9：三个团本统一使用「预计」计时条。有连续多轮实战记录的技能可在缺失施法事件时显示后续倒数，预计时间临近或到点都不播音、不点名。班达拉尔按约 60.7 秒的周期显示下一轮；确认自然之力后重新校时。阶段、施法条、打断和个人点名仍须有相应的实战信号。
+
 0.6.8：黑龙战中，收到正文受保护的怪物表情时，默认提示留意吐息路线。可在奥妮克希亚设置里单独关闭。只有确认深呼吸才显示深呼吸读条。战后输入 `/fra status 1084` 可分别查看喊话、表情、预警和确认次数。海加尔山新增四项本人减益提醒，按实际施法或阶段变化更新部分技能计时条。
 
 0.6.7：奥妮克希亚深呼吸可由已核实的系统表情或真实读条触发；同一次只提示一次。起飞时停止地面条，确认地面火息或扫尾后，按对应地面阶段的记录范围重开下一根。看不到可识别施法时，条不会自己循环。`/fra status 1084` 可查看深呼吸首报来自表情还是读条、地面技能确认次数，以及系统喊话／表情是否收到。
@@ -28,7 +30,7 @@
 
 熊怪长老默认按火、风、水、土集火。团长可启用按波标记。两根用骷髅和叉号，四根依次用骷髅、叉号、三角、方块。图腾死亡后保留其他标记。请预留这四个图标，视野外的占用无法检查。客户端不给出召唤信号时，团长可在新一波出现时输入 `/fra totems 2` 或 `/fra totems 4` 确认根数；单位仍需能被识别。
 
-0.3.0 按副本、遭遇、法术和施法者 NPC 编号匹配战斗事件。开怪或确认转阶段可启动第一根预估条。后续 CD 从确认的实际施法重新计算。窗口到点不会触发下一轮。打断技在确认当前目标或焦点的真实读条时提示；用于推算下一次打断窗口时还需要能关联到同一次读条的施法成功或中断事件。出现时点不稳定、客户端未提供可信信号、或目标受保护时，部分后续条会缺席。设置页只列机制、计时条和警报开关，不列开怪秒数。
+0.3.0 按副本、遭遇、法术和施法者 NPC 编号匹配战斗事件。开怪或确认转阶段可启动第一根预估条。打断技在确认当前目标或焦点的真实读条时提示；用于推算下一次打断窗口时还需要能关联到同一次读条的施法成功或中断事件。出现时点不稳定、客户端未提供可信信号、或目标受保护时，部分后续条会缺席。设置页只列机制、计时条和警报开关，不列开怪秒数。
 
 长老图腾复苏重建图腾计时；水晶巨人的调谐及排放分别管理拳和脉冲。猎手切换武器、荒野之王变形时只重排相关技能。双蜘蛛追踪、长老水泡和悲伤之井点名的音效只绑定玩家本人；单目标通报通过客户端的施法目标显示接口。计时推算不会决定谁被点名。黑龙在 r837 的 Forever 模块下也有专用提醒。空中深呼吸从实际读条开始提醒，地面吐息单独处理。19 场有机制规则，深穴最后三场仍待可验证资料。真实游戏的事件可见性、声音和图标尚待实测。
 
@@ -48,11 +50,11 @@
 
 脱战输入 `/fra bar`，或点「计时条测试（8 秒）」，可以检查 DBM 是否创建了测试条。`/fra status` 或「战斗状态」显示最近一场的地图、首领、接管情况、计时条申请／创建次数和已确认的时间轴事件数。DBM 返回条对象不代表屏幕上一定看得见。错过开战且无法确认开场时间时，插件只根据后续已核实的战斗信号工作。
 
-## Forever Raid Alerts 0.6.8
+## Forever Raid Alerts 0.6.9
 
-Confirmed Hyjal cooldowns now read boss unit slots through a read-only alias. Timers rearm only on an actual cast or phase change. Lunar Mark and Umbral Mark alerts use native player audio. Signals that the game hides or that cannot be verified may remain silent.
+Silent Estimated bars for supported skills now continue through verified rounds or phases, even when cast events are missing. Bandalar estimates each round from the pull, and a real Force of Nature cast recalibrates the timing. An estimate that expires never triggers audio or personal instructions. This version has not been validated in a live encounter. Lunar Mark and Umbral Mark alerts use native player audio. Signals that the game hides or that cannot be verified may remain silent.
 
-The addon recognizes public boss emotes, actual cast information and confirmed spell events. Ground cooldown windows restart only after an identified attack. If all usable signals are hidden, the next bar may not appear.
+The addon recognizes public boss emotes, actual cast information and confirmed spell events. If all usable signals are hidden, the next bar may not appear.
 
 `/fra status list` lists each boss with a saved record. `/fra status 1084` shows the last identified pull for Onyxia. Diagnostics cover Onyxia and all 13 Hyjal encounters, in addition to Amethrax.
 
@@ -78,9 +80,9 @@ Type `/fra` to open the independent, draggable settings window. The native AddOn
 
 - **Spider:** Personal Fixate alerts are on by default. Existing explicit on/off settings are kept where supported. Alerts use the selected DBM voice pack. Native raid behaviour awaits field testing.
 - **Elder:** Default order is Fire, Wind, Water, Earth. Each summon wave is marked once. Two totems receive Skull and Cross. Four receive Skull, Cross, Triangle and Square. Surviving totems keep their marks. Reserve these icons; icons on units out of sight cannot be checked. If the cast is hidden, the raid leader can confirm a new wave with `/fra totems 2` or `/fra totems 4`.
-- **Well of Sorrow:** Estimated 4-minute enrage bar, with a warning at 3:50.
+- **Well of Sorrow:** The Well of Sorrow now shows a four-minute enrage bar, which is visual only.
 
-The settings panel contains only timer and alert switches. Observed cast IDs and caster NPC IDs resync the next DBM timers. When a cooldown window expires, the addon waits for a confirmed cast or phase change before starting the next one. Some spells occur once per encounter, and a phase change cancels or resets only the skills that belong to that phase. Personal Fixate, Crushing Waters and Power Overwhelming audio alerts are on by default. A player caught in Crushing Waters should call for help; marked Well players should spread. Listen works outside combat regardless of role. It uses the selected DBM voice pack or the configured default warning sound. Protected spell-target notices are text only. Snowball targets should sidestep; they are announced only when the client exposes the cast target. Personal alerts use the native player aura, target alerts use the display the client supports, interrupt alerts fire only for casts by an identified target or focus, and totem marks stay fixed for each wave. This addon does not claim parity with retail DBM and has not been verified in game testing.
+The settings panel contains only timer and alert switches. Observed cast IDs and caster NPC IDs resync the next DBM timers. Some spells occur once per encounter, and a phase change cancels or resets only the skills that belong to that phase. Personal Fixate, Crushing Waters and Power Overwhelming audio alerts are on by default. A player caught in Crushing Waters should call for help; marked Well players should spread. Listen works outside combat regardless of role. It uses the selected DBM voice pack or the configured default warning sound. Protected spell-target notices are text only. Snowball targets should sidestep; they are announced only when the client exposes the cast target. Personal alerts use the native player aura, target alerts use the display the client supports, interrupt alerts fire only for casts by an identified target or focus, and totem marks stay fixed for each wave. This addon does not claim parity with retail DBM and has not been verified in game testing.
 
 ### Installation
 

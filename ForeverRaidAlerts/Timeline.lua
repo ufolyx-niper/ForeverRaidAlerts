@@ -17,7 +17,6 @@ end
 
 local function cancel(lane)
     lane.ticket=(lane.ticket or 0)+1
-    if lane.notice then lane.notice:Cancel(); lane.notice=nil end
     if lane.expiry then lane.expiry:Cancel(); lane.expiry=nil end
     if lane.view then lane.view.timer:Stop() end
     lane.pending=nil
@@ -26,7 +25,7 @@ local function output(lane)
     lane.view=lane.view or ns.Output(lane.pull.boss,lane.action,lane.rule.npc)
     return lane.view
 end
-local function warn(lane, completed)
+local function warn(lane,completed)
     if alive(lane) and ns.WarningEnabled(lane.pull.boss,lane.action) and ns.Receives(lane.rule.kind) then
         local view=output(lane)
         if completed and view.observed then view.observed:Show() else ns.Announce(view,lane.action) end
@@ -36,7 +35,33 @@ end
 
 -- Each lane owns exactly one pending window. A trusted cast or phase transition
 -- invalidates both callbacks before creating the replacement.
-local function arm(lane, index, early, late, ordinalKnown)
+local arm
+local function nextEstimate(lane,index)
+    local origin=lane.forecastOrigin
+    if not origin or current~=lane.pull or not ns.Permitted(lane.pull,lane.action) then return end
+    local running=ns.InEncounter()
+    if running==false or (running==nil and not lane.pull.startedAt) then return end
+    local model=lane.model
+    if not model.forecast then return end
+    local offset=GetTime()-origin
+    if model.period then
+        local first=model.forecast[1][1]
+        index=math.max(index,math.floor((offset-first)/model.period)+2)
+        local due=origin+first+(index-1)*model.period
+        arm(lane,index,due,due,false)
+        return
+    end
+    local window=model.forecast[index]
+    while window and window[2]<=offset do
+        index=index+1
+        window=model.forecast[index]
+    end
+    if window and (not model.forecastLimit or origin+window[2]<lane.origin+model.forecastLimit) then
+        arm(lane,index,origin+window[1],origin+window[2],false)
+    end
+end
+
+arm=function(lane, index, early, late, ordinalKnown)
     cancel(lane)
     if not ns.Permitted(lane.pull,lane.action) then return end
     local now=GetTime()
@@ -53,18 +78,11 @@ local function arm(lane, index, early, late, ordinalKnown)
         local duration=hi-lo>=.15 and ("v%.1f-%.1f"):format(lo,hi) or hi
         ns.StartBar(lane.pull,output(lane).timer,duration)
     end
-    local wideWindow=(lane.pull.boss.id==1084 or lane.pull.boss.raid.map==2981) and hi-lo>8
-    if not wideWindow and not ns.OnConfirmation(lane.action) and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
-        lane.notice=C_Timer.NewTimer(math.max(.05,lo-2),function()
-            if ticket==lane.ticket and warn(lane) then lane.warned=index end
-        end)
-    end
     lane.expiry=C_Timer.NewTimer(hi+.15,function()
         if ticket~=lane.ticket then return end
-        -- A CD being ready is not a cast. Retain its observation context, but
-        -- do not advance the counter, emit a cast alert or start another bar.
         lane.expired=lane.pending
         cancel(lane)
+        nextEstimate(lane,index+1)
     end)
 end
 
@@ -79,7 +97,8 @@ local function reset(lane,model,now,skipFirst)
     lane.warnToken,lane.warnedCastKey=nil,nil
     lane.stageEpoch=(lane.stageEpoch or 0)+1
     lane.expired,lane.warned,lane.lastEvent,lane.lastIndex=nil,nil,nil,0
-    local first=model.windows[1]
+    lane.forecastOrigin=not skipFirst and model.forecast and now or nil
+    local first=(model.forecast or model.windows)[1]
     if first and not skipFirst then arm(lane,1,now+first[1],now+first[2],true) end
 end
 
@@ -123,14 +142,40 @@ local function observed(lane, now, key, canAlert)
     local hit
     if identifiesOccurrence(lane,lane.pending,now) then hit=lane.pending
     elseif identifiesOccurrence(lane,lane.expired,now) then hit=lane.expired end
+    local bandalar=lane.pull.boss.id==3337
+    if bandalar and lane.rule.spell==1250316 then
+        -- Every genuine channel establishes a fresh origin, including on late joins.
+        lane.model=lane.rule.fallback
+        lane.forecastOrigin=now-lane.model.forecast[1][1]
+    end
+    local forecast=lane.model.forecast
+    local matched
+    if bandalar and lane.forecastOrigin and lane.model.period then
+        local offset=now-lane.forecastOrigin-forecast[1][1]
+        matched=math.max(1,math.floor(offset/lane.model.period+.5)+1)
+    elseif lane.forecastOrigin and forecast then
+        local offset=now-lane.forecastOrigin
+        for i,window in ipairs(forecast) do
+            if offset>=window[1]-3 and offset<=window[2]+3 then
+                if matched then matched=nil; break end
+                matched=i
+            end
+        end
+        if matched then
+            local window=forecast[matched]
+            lane.forecastOrigin=now-(window[1]+window[2])/2
+        else
+            lane.forecastOrigin=nil
+        end
+    end
     local earlyFirst=lane.lastIndex==0 and lane.model.firstOnlyBefore and now-lane.origin<lane.model.firstOnlyBefore
-    local index=hit and hit.index or lane.lastIndex+1
+    local index=matched or (hit and hit.ordinalKnown and hit.index) or lane.lastIndex+1
     lane.lastIndex=index
     if canAlert and lane.rule.kind~="target" and (not key or key~=lane.warnedCastKey) and (not hit or lane.warned~=index) then
         warn(lane,not (lane.pull.boss.id==1084 and lane.rule.spell==15847))
     end
     lane.expired=nil
-    local ordinalKnown=(hit and hit.ordinalKnown) or earlyFirst or false
+    local ordinalKnown=matched~=nil or (hit and hit.ordinalKnown) or earlyFirst or false
     local band=(ordinalKnown and lane.model.after and lane.model.after[index]) or lane.model.recast
     if lane.rule.spell==1263726 then
         -- Public r840 measurements are from SUCCESS, after the three-second cast.
@@ -139,10 +184,14 @@ local function observed(lane, now, key, canAlert)
         lane.origin=now
         band=lane.model.recast
     end
-    if band then
+    if bandalar and lane.forecastOrigin then
+        cancel(lane)
+        nextEstimate(lane,index+1)
+    elseif band then
         arm(lane,index+1,now+band[1],now+band[2],ordinalKnown)
     else
         cancel(lane)
+        nextEstimate(lane,index+1)
     end
 end
 

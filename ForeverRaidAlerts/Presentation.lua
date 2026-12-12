@@ -17,7 +17,7 @@ function ns.Output(boss, action, caster)
     local key = prefix .. "_" .. action.key .. (caster and "_"..caster or "")
     if not view.actions[key] then
         local text = action.kind and ns.WarningText(action) or ns.Label(action)
-        local timerText = action.duration and ns.L.enrage or ns.SpellName(action)
+        local timerText = (ns.chinese and "预计 · " or "Estimated · ") .. (action.duration and ns.L.enrage or ns.SpellName(action))
         if caster and #action.lanes>1 and not action.eventOnly then
             local source = caster==254160 and (ns.chinese and "艾兰德拉" or "Aelandra")
                 or (ns.chinese and "希兰德里斯" or "Sylandris")

@@ -96,13 +96,12 @@ local function schedule(pull, action)
     local view = ns.Output(pull.boss, action)
     if not pull.startedAt then return end
     local elapsed=math.max(0,GetTime()-pull.startedAt)
-    if elapsed>=action.at then return end
-    if ns.LiveBarEnabled(pull.boss, action) then ns.StartBar(pull,view.timer,(action.duration or action.at)-elapsed) end
+    local duration=(action.duration or action.low or action.at)-elapsed
+    if duration<=0 then return end
+    if ns.LiveBarEnabled(pull.boss, action) then ns.StartBar(pull,view.timer,duration) end
     local job = {view = view, action = action}
-    job.alarm = C_Timer.NewTimer(action.at-elapsed, function()
-        if not job.retired and permitted(pull, action) and ns.WarningEnabled(pull.boss, action) and ns.InEncounter() then
-            announce(view, action)
-        end
+    job.alarm = C_Timer.NewTimer(duration, function()
+        if not job.retired then job.view.timer:Stop() end
         job.retired = true
     end)
     table.insert(pull.jobs, job)
@@ -139,7 +138,7 @@ function ns.SetEnabled(boss, enabled)
 end
 
 function ns.WarningEnabled(boss, action)
-    if not action.policy then return false end
+    if action.timerOnly or not action.policy then return false end
     if action.personal then
         local saved=ForeverRaidAlertsDB[action.setting]
         if type(saved)=="boolean" then return saved end

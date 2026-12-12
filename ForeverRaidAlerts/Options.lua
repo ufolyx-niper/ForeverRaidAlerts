@@ -240,7 +240,9 @@ function ns.InitOptions()
             if barMode then
                 detail:item("check",0,y,145,action.policy.barAudience=="tankHealer" and L.tankHealBar or L[barMode],function(val) ns.SetChannel(b,action,"bar",val) end,ns.BarEnabled(b,action))
             end
-            detail:item("check",barMode and 150 or 0,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
+            if not action.timerOnly then
+                detail:item("check",barMode and 150 or 0,y,194,ns.AlertLabel(action.kind) or L.warning,function(val) ns.SetChannel(b,action,"warning",val) end,ns.WarningEnabled(b,action))
+            end
             if ns.SoundPolicy(action)~="text" then
                 detail:item("button",364,y,84,L.preview,function() listen(action) end)
             end

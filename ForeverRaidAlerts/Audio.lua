@@ -19,7 +19,7 @@ local raidCues = {
 }
 
 function ns.SoundPolicy(action)
-    if action.kind=="target" then return "text" end
+    if action.timerOnly or action.kind=="target" then return "text" end
     if action.personal then return "personal",action.voice end
     if action.kind=="info" then return "raid",raidCues[action.spell] end
     return "special",cues[action.kind] or action.voice
