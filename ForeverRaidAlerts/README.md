@@ -1,5 +1,7 @@
 # 永恒团本警报
 
+0.6.7：奥妮克希亚深呼吸可由已核实的系统表情或真实读条触发；同一次只提示一次。起飞时停止地面条，确认地面火息或扫尾后，按对应地面阶段的记录范围重开下一根。看不到可识别施法时，条不会自己循环。`/fra status 1084` 可查看深呼吸首报来自表情还是读条、地面技能确认次数，以及系统喊话／表情是否收到。
+
 0.6.6：黑龙和海加尔山 13 场首领也会记录施法诊断。打完输入 `/fra status` 看最近一场；`/fra status list` 列出已记录的首领，`/fra status 1084` 单查奥妮克希亚。每个首领保留最近一次识别到的战斗。原始事件次数可能含重复送达，个人减益的触发与施法事件分别处理。
 
 0.6.5：水晶巨人战后输入 `/fra status`。最近识别到的一场会单独保留，列出施法事件送达次数、能否确认首领和姓名板、技能编号是否可读，以及 DBM 实际返回的计时条数量。来源无法核实时会单列；同一次施法可能经多个单位入口送达。DBM 创建了条但屏幕上没看到时，脱战输入 `/fra bar` 检查显示位置。
@@ -44,7 +46,9 @@
 
 脱战输入 `/fra bar`，或点「计时条测试（8 秒）」，可以检查 DBM 是否创建了测试条。`/fra status` 或「战斗状态」显示最近一场的地图、首领、接管情况、计时条申请／创建次数和已确认的时间轴事件数。DBM 返回条对象不代表屏幕上一定看得见。错过开战且无法确认开场时间时，插件只根据后续已核实的战斗信号工作。
 
-## Forever Raid Alerts 0.6.6
+## Forever Raid Alerts 0.6.7
+
+The addon recognizes public boss emotes, actual cast information and confirmed spell events. Ground cooldown windows restart only after an identified attack. If all usable signals are hidden, the next bar may not appear.
 
 `/fra status list` lists each boss with a saved record. `/fra status 1084` shows the last identified pull for Onyxia. Diagnostics cover Onyxia and all 13 Hyjal encounters, in addition to Amethrax.
 

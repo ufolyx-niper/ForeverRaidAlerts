@@ -53,7 +53,8 @@ local function arm(lane, index, early, late, ordinalKnown)
         local duration=hi-lo>=.15 and ("v%.1f-%.1f"):format(lo,hi) or hi
         ns.StartBar(lane.pull,output(lane).timer,duration)
     end
-    if not ns.OnConfirmation(lane.action) and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
+    local wideDragonWindow=lane.pull.boss.id==1084 and hi-lo>8
+    if not wideDragonWindow and not ns.OnConfirmation(lane.action) and ns.WarningEnabled(lane.pull.boss,lane.action) and early-now>1 then
         lane.notice=C_Timer.NewTimer(math.max(.05,lo-2),function()
             if ticket==lane.ticket and warn(lane) then lane.warned=index end
         end)
@@ -111,6 +112,13 @@ local function observed(lane, now, key, canAlert)
     if (key and lane.lastCastKey==key) or (lane.lastEvent and now-lane.lastEvent<2.5) then return end
     lane.lastCastKey=key
     lane.lastEvent=now
+    if lane.pull.boss.id==1084 and lane.pull.stats.castAudit then
+        local field=lane.rule.spell==18435 and "frontConfirmed" or lane.rule.spell==15847 and "tailConfirmed"
+        if field then
+            local d=lane.pull.stats.castAudit
+            d[field]=(d[field] or 0)+1
+        end
+    end
     lane.pull.stats.signals=(lane.pull.stats.signals or 0)+1
     local hit
     if identifiesOccurrence(lane,lane.pending,now) then hit=lane.pending
@@ -119,7 +127,7 @@ local function observed(lane, now, key, canAlert)
     local index=hit and hit.index or lane.lastIndex+1
     lane.lastIndex=index
     if canAlert and lane.rule.kind~="target" and (not key or key~=lane.warnedCastKey) and (not hit or lane.warned~=index) then
-        warn(lane,true)
+        warn(lane,not (lane.pull.boss.id==1084 and lane.rule.spell==15847))
     end
     lane.expired=nil
     local ordinalKnown=(hit and hit.ordinalKnown) or earlyFirst or false
@@ -149,10 +157,10 @@ local function castInfo(unit, channel)
     return spell,finish,blocked,token
 end
 
-local function startCast(lane,unit,guid,now,channel,key)
+local function startCast(lane,unit,guid,now,channel,key,handledWarning)
     local id,ends,blocked,token=castInfo(unit,channel)
     if not safe(id) or id~=lane.action.spell then return end
-    if safe(token) and token~=nil and output(lane).observed and token~=lane.warnToken then
+    if not handledWarning and safe(token) and token~=nil and output(lane).observed and token~=lane.warnToken then
         local wanted=lane.pending or lane.expired
         if not wanted or lane.warned~=wanted.index or now>wanted.late+3 then
             -- Only a real cast start may call for an immediate defensive/dodge.
@@ -255,7 +263,8 @@ local function stepEvent(lane,event,unit,guid,key,now)
         if channel~=(step.channel==true) then return end
         if cast and cast.guid==guid and ((key and cast.key==key) or now-cast.time<.6
             or ((not key or not cast.key) and cast.active and now<cast.finish)) then return end
-        local id,finish=castInfo(unit,channel)
+        local id,finish
+        if unit then id,finish=castInfo(unit,channel) end
         local duration=step.seconds
         if safe(id) and id==lane.action.spell and safe(finish) and type(finish)=="number" and finish/1000>now then
             duration=finish/1000-now
@@ -364,7 +373,58 @@ local function timedSpit(event,unit,guid,spell,key,now)
     end
 end
 
-local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
+local function onyxiaPhase(id,now)
+    if current.onyPhase==id or current.onyPhase==22686 then return end
+    current.onyPhase=id
+    if id~=18392 or (current.onyCast and current.onyCast.id~=1297517) then current.onyCast=nil end
+    for _,input in ipairs(current.listeners[id] or {}) do
+        if input.phase then
+            local lane=input.lane
+            lane.phase=id
+            reset(lane,input.phase,now)
+        end
+    end
+end
+
+local function deepStart(lane,unit,guid,key,now,fromEmote)
+    if not alive(lane) then return end
+    if lane.deepAt and now-lane.deepAt<7.5 then
+        local cast=lane.stepCast
+        if cast and guid and not cast.guid then
+            cast.guid,cast.key,cast.groundAt=guid,key,now
+        end
+        return
+    end
+    lane.deepAt=now
+    stepEvent(lane,"UNIT_SPELLCAST_START",unit,guid,key,now,false)
+    local d=current.stats.castAudit
+    if d then
+        local field=fromEmote and "deepEmote" or "deepCast"
+        d[field]=(d[field] or 0)+1
+    end
+end
+
+local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken,...)
+    if current and current.onyChat and current.onyChat[event] then
+        if not ns.InEncounter() or ns.Map()~=249 then return end
+        local d=current.stats.castAudit
+        if d and d.monitored then
+            d.chatEvents=(d.chatEvents or 0)+1
+            if not safe(unit) then d.chatHidden=(d.chatHidden or 0)+1 end
+        end
+        local senderGUID
+        if event~="RAID_BOSS_EMOTE" then senderGUID=select(7,...) end
+        local id,reason=ns.OnyxiaChat(event,unit,castGUID,senderGUID)
+        if d and d.monitored and reason=="source" then d.chatSourceSkipped=(d.chatSourceSkipped or 0)+1 end
+        if id then
+            local now=GetTime()
+            if id==1297517 then
+                onyxiaPhase(18392,now)
+                for _,input in ipairs(current.listeners[id] or {}) do deepStart(input.lane,nil,nil,nil,now,true) end
+            else onyxiaPhase(id,now) end
+        end
+        return
+    end
     if not current or not safe(unit) or type(unit)~="string" then return end
     if event=="NAME_PLATE_UNIT_ADDED" then
         local ok,guid=pcall(UnitGUID,unit)
@@ -386,6 +446,11 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
         return
     end
     if event=="UNIT_SPELLCAST_CHANNEL_STOP" or event=="UNIT_SPELLCAST_INTERRUPTED" then castToken=stopToken end
+    local onySpell,onyGUID
+    if current.onyChat and ns.InEncounter() then
+        onySpell,onyGUID=ns.OnyxiaSignal(current,event,unit,spell,castKey(castGUID,castToken),GetTime())
+        if onySpell then spell=onySpell end
+    end
     local trackingPhase=current.boss.id==3345 and (event=="UNIT_TARGETABLE_CHANGED" or current.absentGUID)
     local trackSpit=current.boss.id==3345 and unit=="boss1" and current.spitLane
     if not trackSpit and not trackingPhase and (not safe(spell) or spell==nil) then
@@ -399,8 +464,9 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
     end
     local inputs=safe(spell) and spell and current.listeners[spell]
     if not inputs and not trackingPhase and not trackSpit then return end
-    local ok,guid=pcall(UnitGUID,unit)
-    if not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-") then
+    local ok,guid=true,onyGUID
+    if not onySpell then ok,guid=pcall(UnitGUID,unit) end
+    if not onySpell and (not ok or not safe(guid) or type(guid)~="string" or not guid:match("^Creature%-")) then
         if trackSpit then current.spitCast=nil end
         -- A known spell on boss1 of these single-boss encounters can re-anchor
         -- its own lane without ever using a protected target or fabricated GUID.
@@ -419,8 +485,15 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
         end
         return
     end
-    local cid=DBM:GetCIDFromGUID(guid)
+    local cid=onySpell and 10184 or DBM:GetCIDFromGUID(guid)
     local now=GetTime()
+    if current.onyChat and cid==10184 then
+        if spell==1297517 and event=="UNIT_SPELLCAST_START" then onyxiaPhase(18392,now)
+        elseif event=="UNIT_SPELLCAST_SUCCEEDED" then
+            if spell==18392 or spell==22686 then onyxiaPhase(spell,now)
+            elseif current.onyPhase==18392 and (spell==18435 or spell==15847) then onyxiaPhase(22686,now) end
+        end
+    end
     if trackSpit and (cid~=250075 or event=="UNIT_TARGETABLE_CHANGED") then current.spitCast=nil end
     if trackingPhase and cid==250075 then
         possession(event,unit,guid,spell,now)
@@ -460,6 +533,8 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
             local channelSignal=spell==1302882 or spell==1250316
             local signal=(channelSignal and channel) or (not channelSignal and success)
             if input.souls then forecastSouls(lane,event,guid,key,now)
+            elseif input.phase and current.onyChat then
+                -- Onyxia's two ground clocks are switched together above.
             elseif input.phase and signal then
                 if not (lane.phase==spell and (current.boss.id==1084 or (key and key==lane.phaseKey) or now-lane.origin<2.5)) then
                     lane.phase=spell
@@ -468,20 +543,32 @@ local function dispatch(_,event,unit,castGUID,spell,castToken,stopToken)
                 end
             elseif input.ground then
                 local cast=lane.stepCast
-                if event=="UNIT_SPELLCAST_SUCCEEDED" and cast and cast.guid==guid and
-                    now-cast.time>=5.8 and now-cast.time<=6.5 and alive(lane) then
+                local anchor=cast and (cast.groundAt or cast.time)
+                if event=="UNIT_SPELLCAST_SUCCEEDED" and cast and guid and cast.guid==guid and
+                    now-anchor>=5.8 and now-anchor<=6.5 and alive(lane) then
                     lane.stepCast=nil
                     if ns.WarningEnabled(current.boss,lane.action) and not ns.ShowAnchored(lane.action,true) then
                         output(lane).ground:Show()
                     end
                 end
+            elseif spell==1297517 and current.onyChat and event=="UNIT_SPELLCAST_START" then
+                deepStart(lane,unit,guid,key,now,false)
             elseif lane.action.step and not input.phase then
                 stepEvent(lane,event,unit,guid,key,now)
-            elseif lane.action.eventOnly then
+            elseif lane.action.eventOnly and guid then
                 eventNotice(lane,event,unit,guid,key,now,channel)
-            elseif not input.phase then
+            elseif not input.phase and not lane.action.eventOnly then
                 if event=="UNIT_SPELLCAST_START" or channel then
-                    startCast(lane,unit,guid,now,channel,key)
+                    if current.onyChat and spell==18435 and event=="UNIT_SPELLCAST_START" and
+                        (not lane.frontAt or now-lane.frontAt>3) then
+                        lane.frontAt=now
+                        local wanted=lane.pending or lane.expired
+                        if not wanted or lane.warned~=wanted.index or now>wanted.late+3 then
+                            if warn(lane) then lane.warned=wanted and wanted.index or lane.lastIndex+1 end
+                        end
+                        lane.warnedCastKey=key
+                    end
+                    startCast(lane,unit,guid,now,channel,key,current.onyChat and spell==18435)
                 end
                 if lane.rule.kind=="kick" then
                     local attempt=lane.attempt
@@ -529,6 +616,18 @@ function ns.StartTimeline(pull)
     end
     if #pull.lanes==0 and not next(pull.appearances) then return end
     if not frame then frame=CreateFrame("Frame"); frame:SetScript("OnEvent",dispatch) end
+    if pull.boss.id==1084 and pull.boss.raid.map==249 then
+        local audit=pull.stats.castAudit
+        if audit and audit.monitored then audit.onyxiaVersion=1;audit.emoteRoutes=0 end
+        pull.onyChat={}
+        for _,event in ipairs(ns.onyxiaChatEvents) do
+            local ok,registered=pcall(frame.RegisterEvent,frame,event)
+            if ok and registered~=false then
+                pull.onyChat[event]=true
+                if audit and audit.monitored and event~="CHAT_MSG_MONSTER_YELL" then audit.emoteRoutes=audit.emoteRoutes+1 end
+            end
+        end
+    end
     if next(pull.appearances) then frame:RegisterEvent("NAME_PLATE_UNIT_ADDED") end
     if pull.boss.id==3345 then frame:RegisterEvent("UNIT_TARGETABLE_CHANGED") end
     for _,event in ipairs(events) do frame:RegisterEvent(event) end
@@ -559,6 +658,7 @@ end
 function ns.EndTimeline(pull)
     if current~=pull then return end
     current=nil
+    for event in pairs(pull.onyChat or {}) do frame:UnregisterEvent(event) end
     if frame then frame:UnregisterEvent("UNIT_TARGETABLE_CHANGED");frame:UnregisterEvent("NAME_PLATE_UNIT_ADDED"); for _,event in ipairs(events) do frame:UnregisterEvent(event) end end
     for _,lane in ipairs(pull.lanes or {}) do clear(lane) end
 end

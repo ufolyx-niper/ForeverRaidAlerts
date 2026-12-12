@@ -1,5 +1,7 @@
 local _, ns = ...
 local en = {
+    onyChatStats="Emote listeners: %d/3; boss chat/emote deliveries: %d; protected text: %d; source rejected: %d",
+    onySignals="Deep Breath emotes: %d / Deep Breath casts (deduplicated): %d / Flame Breath confirmations: %d / Tail confirmations: %d",
     auditUnidentified="Encounter not identified. Use /fra status list for earlier records.",auditRegistration="Cast monitoring could not register its events.",
     auditList="Saved encounter diagnostics",auditPull="Last identified pull: %s",auditMissing="No saved record for this boss.",
     auditUsage="/fra status list  ·  /fra status 1084",
@@ -61,6 +63,8 @@ local en = {
     well="Leave three separate tear pools for marked players. Step into a green pool to clear stacks. Choose when to clear based on health and the next flood.",
 }
 local zh = {
+    onyChatStats="系统表情监听 %d/3；喊话／表情送达 %d 次，文本受保护 %d 次，来源未通过 %d 次",
+    onySignals="有效深呼吸首报：系统表情 %d、读条 %d；已确认地面火息 %d、扫尾 %d",
     auditUnidentified="本场未识别出首领。输入 /fra status list 可查之前的记录。",auditRegistration="施法诊断未能注册监听事件。",
     auditList="已记录的首领",auditPull="最近识别到的战斗：%s",auditMissing="没有该首领的诊断记录。",
     auditUsage="/fra status list  ·  /fra status 1084",

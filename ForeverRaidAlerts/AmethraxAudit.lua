@@ -202,6 +202,8 @@ function ns.CastAuditStatus(last)
         L.crystalIDs:format(number(d.readable),number(d.secret),number(d.missing),number(d.invalid),number(d.matched))..
         " · "..(d.plate==true and L.crystalPlate or L.crystalNoPlate).."\n"..
         skillDetails(entry,d)..
+        (stats.id==1084 and (d.onyxiaVersion==1) and (L.onySignals:format(number(d.deepEmote),number(d.deepCast),number(d.frontConfirmed),number(d.tailConfirmed)).."\n"..
+            L.onyChatStats:format(number(d.emoteRoutes),number(d.chatEvents),number(d.chatHidden),number(d.chatSourceSkipped)).."\n") or "")..
         L.barStats:format(number(stats.requests),number(stats.created)).." · "..
         (number(stats.created)>0 and L.crystalVisibility or number(stats.requests)>0 and L.crystalNoBars or L.crystalNoRequests)..
         (number(stats.errors)>0 and (" · "..L.barError) or "")

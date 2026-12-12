@@ -2,8 +2,8 @@
 local _, ns = ...
 ns.profiles = {
     [1084] = {map=249,
-        {spell=15847, npc=10184, kind='tail', name="Tail Sweep", fallback={windows={{16.9,18.3}}, after={[1]={18.2,19.5},[2]={16.9,22.3},[3]={18.2,20.6},[5]={18.2,19.5}}, firstOnlyBefore=36.3, limit=142.7}, phases={[18392]={sources={10184}, model={windows={}, limit=128.4}}, [22686]={sources={10184}, model={windows={}, after={[2]={27.9,36.9}}, firstOnlyBefore=22.8}}}},
-        {spell=18435, npc=10184, kind='front', name="Flame Breath", fallback={windows={{12.9,16.6}}, after={[2]={16.9,18.7},[3]={15.7,18.2}}, firstOnlyBefore=28.6, limit=142.7}, phases={[18392]={sources={10184}, model={windows={}, limit=128.4}}, [22686]={sources={10184}, model={windows={}, after={[1]={14.5,15.9}}, firstOnlyBefore=26.0}}}},
+        {spell=15847, npc=10184, kind='tail', name="Tail Sweep", fallback={windows={{15.8,18.3}}, recast={15.4,23.1}}, phases={[18392]={sources={10184}, model={windows={}}}, [22686]={sources={10184}, model={windows={}, recast={9.7,49.8}}}}},
+        {spell=18435, npc=10184, kind='front', name="Flame Breath", fallback={windows={{12.9,16.6}}, recast={12.1,25.6}}, phases={[18392]={sources={10184}, model={windows={}}}, [22686]={sources={10184}, model={windows={}, recast={10.9,42.6}}}}},
     },
     [3337] = {map=2981,
         {spell=1250316, npc=249790, kind='info', name="Force of Nature", fallback={windows={{20.3,20.9}}, recast={60.2,60.8}, after={[1]={60.2,60.8},[2]={60.6,60.7}}, firstOnlyBefore=81.0}, phases={}},
