@@ -11,35 +11,40 @@ local function button(parent, text, w, fn)
     return b
 end
 
-local function check(parent, text, get, set)
+-- Check box with a text to its right. lw is the width of the text (it wraps inside it).
+local function check(parent, text, get, set, lw)
     local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     c:SetSize(24, 24)
     c.label = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
+    if lw then c.label:SetWidth(lw); c.label:SetJustifyH("LEFT") end
     c.label:SetText(text or "")
     c:SetScript("OnClick", function(self) set(self:GetChecked() and true or false); ns.OptionsRefresh() end)
     table.insert(refreshers, function() c:SetChecked(get() and true or false) end)
     return c
 end
 
-local function header(parent, text)
+local function header(parent, text, w)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+    if w then fs:SetWidth(w); fs:SetJustifyH("LEFT") end
     fs:SetText(text)
     return fs
 end
 
-local function label(parent, text)
+local function label(parent, text, w)
     local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    if w then fs:SetWidth(w) end
     fs:SetText(text or "")
     fs:SetJustifyH("LEFT")
     return fs
 end
 
--- label  [-] value [+]
-local function stepper(parent, text, get, set, step, lo, hi, fmt)
+-- label  [-] value [+]   (the controls start cx units from the left edge of the row)
+local function stepper(parent, text, get, set, step, lo, hi, fmt, cx)
+    cx = cx or 330
     local row = CreateFrame("Frame", nil, parent)
     row:SetSize(520, 24)
-    local l = label(row, text); l:SetPoint("LEFT", 0, 0)
+    local l = label(row, text, cx - 8); l:SetPoint("LEFT", row, "LEFT", 0, 0)
     local value = label(row, "")
     local function apply(d)
         local v = math.max(lo, math.min(hi, get() + d))
@@ -48,13 +53,29 @@ local function stepper(parent, text, get, set, step, lo, hi, fmt)
     end
     local minus = button(row, "-", 24, function() apply(-step) end)
     local plus = button(row, "+", 24, function() apply(step) end)
-    minus:SetPoint("LEFT", 330, 0)
+    minus:SetPoint("LEFT", row, "LEFT", cx, 0)
     value:SetPoint("LEFT", minus, "RIGHT", 8, 0)
     value:SetWidth(44); value:SetJustifyH("CENTER")
     plus:SetPoint("LEFT", value, "RIGHT", 8, 0)
     table.insert(refreshers, function() value:SetText(string.format(fmt or "%g", get())) end)
-    row.plus = plus
+    row.minus, row.plus, row.value = minus, plus, value
     return row
+end
+
+-- label  [button that steps through the values]. Returns the row and the button.
+local function cycle(parent, text, values, get, set, show, w)
+    local row = CreateFrame("Frame", nil, parent)
+    row:SetSize(520, 28)
+    local l = label(row, text, 320); l:SetPoint("LEFT", row, "LEFT", 0, 0)
+    local bt = button(row, "", w or 170, function()
+        local list = values()
+        local i = 0
+        for k, v in ipairs(list) do if v == get() then i = k end end
+        set(list[i % #list + 1]); ns.OptionsRefresh()
+    end)
+    bt:SetPoint("LEFT", row, "LEFT", 330, 0)
+    table.insert(refreshers, function() bt:SetText(show(get())) end)
+    return row, bt
 end
 
 function ns.OptionsRefresh()
@@ -72,7 +93,7 @@ local function showLog()
         logWin:SetBackdropColor(0, 0, 0, 0.92)
         logWin:EnableMouse(true)
         local t = header(logWin, ns.L.logTitle); t:SetPoint("TOPLEFT", 12, -10)
-        local close = CreateFrame("Button", nil, logWin, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 0, 0)
+        local close = CreateFrame("Button", nil, logWin, "UIPanelCloseButton"); close:SetSize(32, 32); close:SetPoint("TOPRIGHT", 0, 0)
         local sc = CreateFrame("ScrollFrame", nil, logWin, "UIPanelScrollFrameTemplate")
         sc:SetPoint("TOPLEFT", 12, -32); sc:SetPoint("BOTTOMRIGHT", -30, 12)
         local eb = CreateFrame("EditBox", nil, sc)
@@ -89,9 +110,24 @@ local function showLog()
 end
 ns.ShowLog = showLog
 
+local PAGES = { "home", "boss", "look", "sound", "data" }
+local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
+local ANCHORS = { "text", "bars", "cast", "brief" }     -- "emph" follows "bars" while it has its own group
+
+-- Mechanism rows of one encounter: each mechanism followed by its followers, then the spells.
+local function expand(b)
+    local list = {}
+    for _, m in ipairs(b.mechs or {}) do
+        list[#list + 1] = m
+        for _, f in ipairs(m.follow or {}) do list[#list + 1] = f end
+    end
+    for _, m in ipairs(b.spells or {}) do list[#list + 1] = m end
+    return list
+end
+
 local function build()
     win = CreateFrame("Frame", "FRA2Options", UIParent, "BackdropTemplate")
-    win:SetSize(600, 560)
+    win:SetSize(760, 520)
     win:SetPoint("CENTER")
     win:SetFrameStrata("HIGH")
     win:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
@@ -99,172 +135,376 @@ local function build()
     win:EnableMouse(true); win:SetMovable(true); win:RegisterForDrag("LeftButton")
     win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
     win:SetScript("OnHide", function() if ns.unlocked then ns.SetUnlocked(false) end end)
+    if UISpecialFrames then
+        local have = false
+        for _, n in ipairs(UISpecialFrames) do if n == "FRA2Options" then have = true end end
+        if not have then table.insert(UISpecialFrames, "FRA2Options") end
+    end
     local title = header(win, ns.L.title .. "  " .. ns.version); title:SetPoint("TOPLEFT", 14, -12)
-    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton"); close:SetPoint("TOPRIGHT", 0, 0)
+    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton"); close:SetSize(32, 32); close:SetPoint("TOPRIGHT", 0, 0)
+    local divider = win:CreateTexture(nil, "ARTWORK")
+    divider:SetColorTexture(1, 1, 1, 0.15)
+    divider:SetSize(1, 460)
+    divider:SetPoint("TOPLEFT", win, "TOPLEFT", 160, -40)
 
-    local sc = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
-    sc:SetPoint("TOPLEFT", 12, -36); sc:SetPoint("BOTTOMRIGHT", -30, 12)
-    local c = CreateFrame("Frame", nil, sc); c:SetSize(540, 10); sc:SetScrollChild(c)
+    ns.optPages, ns.optPageFrames, ns.optWidgets = {}, {}, {}
+    local W = ns.optWidgets
+    local pages = {}
 
-    local y = -4
-    local function place(obj, x, h) obj:SetPoint("TOPLEFT", c, "TOPLEFT", x or 0, y); y = y - (h or 26) end
-
-    -- fixed status line: every alert of this version is untested in real raids
-    local status = label(c, ns.L.statusLine)
-    status:SetWidth(530); status:SetTextColor(1, 0.82, 0.2)
-    place(status, 4, 44)
-    place(label(c, ns.L.testNote:format(ns.version)), 4, 20)
-    local function cycle(text, values, get, set, show, w, lx)
-        local l = label(c, text); l:SetPoint("TOPLEFT", c, "TOPLEFT", lx or 24, y - 4)
-        local bt = button(c, "", w or 170, function()
-            local list = values()
-            local i = 0
-            for k, v in ipairs(list) do if v == get() then i = k end end
-            set(list[i % #list + 1]); ns.OptionsRefresh()
-        end)
-        bt:SetPoint("TOPLEFT", c, "TOPLEFT", 334, y)
-        table.insert(refreshers, function() bt:SetText(show(get())) end)
-        y = y - 28
-        return bt
-    end
-    ns.optRole = cycle(ns.L.role, function() return { "auto", "TANK", "HEALER", "DAMAGER" } end,
-        function() return ns.db.role end,
-        function(v) ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end end,
-        function(v) return ns.L["role_" .. tostring(v)] or v end, nil, 4)
-    place(check(c, ns.L.enabled, function() return ns.db.enabled end, function(v)
-        ns.db.enabled = v
-        if not v then ns.MasterOff() end
-        ns.AuraRefresh("toggle")
-    end))
-
-    local unlock = button(c, ns.L.unlock, 150, function()
-        if ns.db.enabled then ns.SetUnlocked(not ns.unlocked) else print(ns.L.title .. ": " .. ns.L.collectBlocked) end
-        ns.OptionsRefresh()
-    end)
-    table.insert(refreshers, function() unlock:SetText(ns.unlocked and ns.L.lock or ns.L.unlock) end)
-    unlock:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y)
-    local pv = button(c, ns.L.preview, 80, function() ns.Preview() end); pv:SetPoint("LEFT", unlock, "RIGHT", 6, 0)
-    local ra = button(c, ns.L.resetAll, 120, function() ns.ResetAll() end); ra:SetPoint("LEFT", pv, "RIGHT", 6, 0)
-    local lg = button(c, ns.L.openLog, 150, showLog); lg:SetPoint("LEFT", ra, "RIGHT", 6, 0)
-    y = y - 34
-
-    place(header(c, ns.L.secLayout), 4, 22)
-    for _, name in ipairs({ "bars", "emph", "text", "brief" }) do
-        local row = stepper(c, ns.L["anchor_" .. name] .. " " .. ns.L.scale,
-            function() return ns.db.anchors[name].scale end,
-            function(v) ns.db.anchors[name].scale = v; ns.ApplyLayout() end, 0.1, 0.6, 2.0, "%.1f")
-        local r = button(row, ns.L.reset, 80, function() ns.ResetAnchor(name); ns.OptionsRefresh() end)
-        r:SetPoint("LEFT", row.plus, "RIGHT", 10, 0)
-        place(row, 4)
-    end
-    place(stepper(c, ns.L.barWidth, function() return ns.db.barWidth end, function(v) ns.db.barWidth = v; ns.ApplyLayout() end, 10, 140, 400, "%d"), 4)
-    place(stepper(c, ns.L.emphasize, function() return ns.db.emphasize end, function(v) ns.db.emphasize = v end, 1, 0, 15, "%d"), 4)
-    place(stepper(c, ns.L.lead, function() return ns.db.lead end, function(v) ns.db.lead = v end, 5, 0, 60, "%d"), 4)
-    place(stepper(c, ns.L.briefSeconds, function() return ns.db.briefSeconds end, function(v) ns.db.briefSeconds = v end, 1, 0, 60, "%d"), 4)
-    place(check(c, ns.L.dbmNotice, function() return ns.db.dbmNotice end, function(v) ns.db.dbmNotice = v end), 4)
-    local channels = { "Master", "SFX", "Dialog" }
-    local chLabel = label(c, ns.L.channel); chLabel:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y - 4)
-    local ch = button(c, "", 90, function()
-        local i = 1
-        for k, v in ipairs(channels) do if v == ns.db.channel then i = k end end
-        ns.db.channel = channels[i % #channels + 1]
-        ns.AuraRefresh("channel"); ns.OptionsRefresh()
-    end)
-    ch:SetPoint("TOPLEFT", c, "TOPLEFT", 334, y)
-    table.insert(refreshers, function() ch:SetText(ns.db.channel) end)
-    y = y - 32
-
-    place(header(c, ns.L.secTrial), 4, 22)
-    for _, key in ipairs({ "raidcast", "resync", "dgid", "dgcast", "dgaura" }) do
-        place(check(c, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v)
-            ns.db.trial[key] = v and true or false
-            if key == "dgaura" then ns.AuraRefresh("trial") end
-            if ns.CastEnd and not v then
-                if key == "dgcast" then ns.CastEnd("switched_off", "dungeon")
-                elseif key == "raidcast" then ns.CastEnd("switched_off", "raid") end
-            end
-        end), 4)
-    end
-    -- settings that belong to the cast display trial
-    place(check(c, ns.L.castText, function() return ns.db.castText end, function(v)
-        ns.db.castText = v
-        if not v then ns.CastTextHide() end
-    end), 20)
-    ns.optCastSound = cycle(ns.L.castSound, function() return { "builtin", "kick", "off" } end,
-        function() return ns.db.castSound end, function(v) ns.db.castSound = v end,
-        function(v) return ns.L["castSound_" .. v] or v end)
-    place(label(c, ns.L.castSoundNote), 24, 18)
-    ns.optVoice = cycle(ns.L.voice, function()
-            local list = { "auto", "none" }
-            for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
-            return list
-        end,
-        function() return ns.db.voice end, function(v) ns.db.voice = v end,
-        function(v)
-            if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent() or ns.L.voice_nonefound) end
-            if v == "none" then return ns.L.voice_none end
-            return v
-        end)
-
-    place(header(c, ns.L.secMech), 4, 22)
-    local hb = label(c, ns.L.colBar); hb:SetPoint("TOPLEFT", c, "TOPLEFT", 330, y + 20)
-    local ht = label(c, ns.L.colText); ht:SetPoint("TOPLEFT", c, "TOPLEFT", 390, y + 20)
-    local hs = label(c, ns.L.colSound); hs:SetPoint("TOPLEFT", c, "TOPLEFT", 450, y + 20)
-    local ids = {}
-    for id, b in pairs(ns.bosses) do if not b.hidden and not b.shared then ids[#ids + 1] = id end end
-    table.sort(ids, function(a, b2)
-        local x, z = ns.bosses[a], ns.bosses[b2]
-        if (x.dungeon and 1 or 0) ~= (z.dungeon and 1 or 0) then return not x.dungeon end
-        return a < b2
-    end)
-    for _, id in ipairs(ids) do
-        local b = ns.bosses[id]
-        place(label(c, "|cffffd100" .. ns.BossName(b) .. "|r" .. (b.dungeon and ("  (" .. ns.L.dungeons .. ")") or "")), 8, 18)
-        local list = {}
-        for _, m in ipairs(b.mechs or {}) do
-            list[#list + 1] = m
-            for _, f in ipairs(m.follow or {}) do list[#list + 1] = f end
+    -- A page: its own scroll frame and a content frame. Items are laid out top to bottom; an item
+    -- with a visible() function is shown only while that returns true, and the rest closes the gap.
+    local function newPage(key)
+        local sf = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+        sf:SetSize(540, 466)
+        sf:SetPoint("TOPLEFT", win, "TOPLEFT", 170, -40)
+        local c = CreateFrame("Frame", nil, sf)
+        c:SetSize(530, 400)
+        sf:SetScrollChild(c)
+        sf:Hide()
+        local pg = { key = key, frame = sf, content = c, items = {} }
+        function pg.add(obj, x, h, vis)
+            pg.items[#pg.items + 1] = { obj = obj, x = x or 0, h = h or 26, vis = vis }
+            return obj
         end
-        for _, m in ipairs(b.spells or {}) do list[#list + 1] = m end
-        for _, m in ipairs(list) do
-            local l = label(c, ns.SpellName(m)); l:SetPoint("TOPLEFT", c, "TOPLEFT", 20, y - 5)
-            local x = 330
-            for _, chan in ipairs({ "bar", "text", "sound" }) do
-                if not (b.dungeon and chan == "bar" and m.on ~= "START") then
-                    local cb = check(c, nil, function() return ns.MechOn(b, m, chan) end, function(v)
-                        ns.SetMech(b, m, chan, v)
-                        if chan == "bar" and not v then
-                            if ns.BarStop(m.key, "switched_off") then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
-                            if ns.BarsStopPrefix("cast:" .. m.key .. ":", "switched_off") > 0 then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
-                        end
-                        for _, other in pairs(ns.bosses) do
-                            if other.shared == b.id then ns.SetMech(other, m, chan, v) end
-                        end
-                    end)
-                    cb:SetPoint("TOPLEFT", c, "TOPLEFT", x, y)
+        function pg.layout()
+            local y = -4
+            for _, it in ipairs(pg.items) do
+                if it.vis == nil or it.vis() then
+                    it.obj:ClearAllPoints()
+                    it.obj:SetPoint("TOPLEFT", c, "TOPLEFT", it.x, y)
+                    it.obj:Show()
+                    y = y - it.h
+                else
+                    it.obj:Hide()
                 end
-                x = x + 60
             end
-            y = y - 24
+            c:SetHeight(-y + 16)
         end
+        pages[key] = pg
+        ns.optPageFrames[key] = sf
+        return pg
     end
 
-    y = y - 6
-    place(header(c, ns.L.secAura), 4, 22)
-    for _, a in ipairs(ns.auraList) do
-        local k = ns.AuraKey(a)
-        local m = { spell = a.spell }
-        local text = ns.SpellName(m) .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
-        local cb = check(c, text, function() return ns.db.aura[k] ~= false end, function(v)
-            if v then ns.db.aura[k] = nil else ns.db.aura[k] = false end
-            ns.AuraRefresh("toggle")
-        end)
-        cb:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y)
-        local st = label(c, ""); st:SetPoint("TOPLEFT", c, "TOPLEFT", 360, y - 5)
-        table.insert(refreshers, function() st:SetText(ns.L["st_" .. ns.AuraStatus(a)] or ns.AuraStatus(a)) end)
-        y = y - 24
+    local function showPage(key)
+        if not pages[key] then key = "home" end
+        ns.db.ui.page = key
+        for k, p in pairs(pages) do
+            if k == key then p.frame:Show(); p.frame:SetVerticalScroll(0) else p.frame:Hide() end
+        end
+        for k, b in pairs(ns.optPages) do
+            b.selected = (k == key)
+            if k == key then b:LockHighlight() else b:UnlockHighlight() end
+        end
     end
-    c:SetHeight(-y + 20)
+    W.showPage = showPage
+
+    for i, key in ipairs(PAGES) do
+        local b = button(win, ns.L[PAGE_KEY[key]], 140, function() showPage(key) end)
+        b:SetSize(140, 30)
+        b:SetNormalFontObject(GameFontNormalSmall)
+        b:SetHighlightFontObject(GameFontHighlightSmall)
+        b:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -44 - (i - 1) * 36)
+        ns.optPages[key] = b
+    end
+
+    ------------------------------------------------------------------ overview
+    do
+        local pg = newPage("home")
+        local c = pg.content
+        W.statusLine = pg.add(label(c, ns.L.statusLine, 520), 4, 56)
+        W.statusLine:SetTextColor(1, 0.82, 0.2)
+        W.testNote = pg.add(label(c, ns.L.testNote:format(ns.version), 520), 4, 24)
+        W.enabled = pg.add(check(c, ns.L.enabled, function() return ns.db.enabled end, function(v)
+            ns.db.enabled = v
+            if not v then ns.MasterOff() end
+            ns.AuraRefresh("toggle")
+        end, 470), 4, 38)
+        W.collectFile = pg.add(label(c, ns.L.collectFile, 500), 28, 44)
+        local row, bt = cycle(c, ns.L.role, function() return { "auto", "TANK", "HEALER", "DAMAGER" } end,
+            function() return ns.db.role end,
+            function(v) ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end end,
+            function(v) return ns.L["role_" .. tostring(v)] or v end)
+        pg.add(row, 4, 34)
+        ns.optRole = bt
+        W.role = bt
+        W.dbm = pg.add(check(c, ns.L.dbmNotice, function() return ns.db.dbmNotice end, function(v) ns.db.dbmNotice = v end, 470), 4, 34)
+        local brow = CreateFrame("Frame", nil, c)
+        brow:SetSize(520, 26)
+        W.preview = button(brow, ns.L.preview, 120, function() ns.Preview() end)
+        W.preview:SetPoint("LEFT", brow, "LEFT", 0, 0)
+        W.resetAll = button(brow, ns.L.resetAll, 150, function() ns.ResetAll() end)
+        W.resetAll:SetPoint("LEFT", W.preview, "RIGHT", 8, 0)
+        pg.add(brow, 4, 34)
+        table.insert(refreshers, pg.layout)
+    end
+
+    ------------------------------------------------------------------ encounters
+    do
+        local pg = newPage("boss")
+        local c = pg.content
+        local RX, CX = 190, { 180, 236, 292 }
+        local TOP = -44
+        local sel
+        W.briefSeconds = stepper(c, ns.L.briefSeconds, function() return ns.db.briefSeconds end,
+            function(v) ns.db.briefSeconds = v end, 1, 0, 60, "%d")
+        W.briefSeconds:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4)
+
+        local listed, hy, dg = {}, {}, {}
+        for id, b in pairs(ns.bosses) do
+            if not b.hidden and not b.shared then
+                listed[id] = b
+                if b.dungeon then dg[#dg + 1] = id else hy[#hy + 1] = id end
+            end
+        end
+        table.sort(hy); table.sort(dg)
+        W.bossIds = { hyjal = hy, dungeon = dg }
+        W.bossButtons = {}
+        W.bossHeaders = {}
+
+        local selectBoss
+        local y = TOP
+        local function group(key, text, ids, hh)
+            local h = header(c, text, 168); h:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y)
+            W.bossHeaders[key] = h
+            y = y - hh
+            for _, id in ipairs(ids) do
+                local btn = button(c, ns.BossName(listed[id]), 168, function() selectBoss(id) end)
+                btn:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y)
+                W.bossButtons[id] = btn
+                y = y - 24
+            end
+        end
+        group("hyjal", ns.L.zoneHyjal, hy, 22)
+        y = y - 8
+        group("dungeon", ns.L.dungeons, dg, 36)
+        local leftH = -y
+
+        -- right column: encounter name, briefing card button, column heads, mechanism rows (a pool, bound on selection)
+        W.bossTitle = header(c, "", 330); W.bossTitle:SetPoint("TOPLEFT", c, "TOPLEFT", RX, TOP)
+        W.showBrief = button(c, ns.L.showBrief, 160, function() if sel and sel.brief then ns.BriefManual(sel) end end)
+        W.showBrief:SetPoint("TOPLEFT", c, "TOPLEFT", RX, TOP - 24)
+        W.colHeads = {}
+        for i, key in ipairs({ "colBar", "colText", "colSound" }) do
+            local h = label(c, ns.L[key], 52); h:SetPoint("TOPLEFT", c, "TOPLEFT", RX + CX[i], TOP - 56)
+            W.colHeads[i] = h
+        end
+        W.noMechs = label(c, ns.L.noMechs, 320); W.noMechs:SetPoint("TOPLEFT", c, "TOPLEFT", RX, TOP - 80)
+        local most = 0
+        for _, b in pairs(listed) do most = math.max(most, #expand(b)) end
+        W.mechRows = {}
+        for i = 1, most do
+            local ry = TOP - 76 - (i - 1) * 24
+            local row = {}
+            row.label = label(c, "", 170); row.label:SetPoint("TOPLEFT", c, "TOPLEFT", RX, ry - 5)
+            for k, chan in ipairs({ "bar", "text", "sound" }) do
+                row[chan] = check(c, nil, function()
+                    return row.b ~= nil and ns.MechOn(row.b, row.m, chan)
+                end, function(v)
+                    local b, m = row.b, row.m
+                    if not b then return end
+                    ns.SetMech(b, m, chan, v)
+                    if chan == "bar" and not v then
+                        if ns.BarStop(m.key, "switched_off") then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
+                        if ns.BarsStopPrefix("cast:" .. m.key .. ":", "switched_off") > 0 then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
+                    end
+                    for _, other in pairs(ns.bosses) do
+                        if other.shared == b.id then ns.SetMech(other, m, chan, v) end
+                    end
+                end)
+                row[chan]:SetPoint("TOPLEFT", c, "TOPLEFT", RX + CX[k], ry)
+                row[chan]:Hide()
+            end
+            row.label:Hide()
+            W.mechRows[i] = row
+        end
+
+        selectBoss = function(id)
+            local b = listed[id]
+            if not b then return false end
+            sel = b
+            ns.db.ui.boss = id
+            for bid, btn in pairs(W.bossButtons) do
+                btn.selected = (bid == id)
+                if bid == id then btn:LockHighlight() else btn:UnlockHighlight() end
+            end
+            W.bossTitle:SetText(ns.BossName(b))
+            if b.brief then W.showBrief:Show() else W.showBrief:Hide() end
+            local list = expand(b)
+            for i, row in ipairs(W.mechRows) do
+                local m = list[i]
+                row.b, row.m = m and b or nil, m
+                if m then
+                    row.label:SetText(ns.SpellName(m)); row.label:Show()
+                    for _, chan in ipairs({ "bar", "text", "sound" }) do
+                        if b.dungeon and chan == "bar" and m.on ~= "START" then row[chan]:Hide() else row[chan]:Show() end
+                    end
+                else
+                    row.label:Hide()
+                    for _, chan in ipairs({ "bar", "text", "sound" }) do row[chan]:Hide() end
+                end
+            end
+            for _, h in ipairs(W.colHeads) do if #list > 0 then h:Show() else h:Hide() end end
+            if #list > 0 then W.noMechs:Hide() else W.noMechs:Show() end
+            c:SetHeight(math.max(leftH, 80 + #list * 24 + 80) + 16)
+            pg.frame:SetVerticalScroll(0)      -- the mechanism rows sit at the top of the page
+            ns.OptionsRefresh()
+            return true
+        end
+        W.selectBoss = selectBoss
+        -- which encounter is selected when the window opens
+        W.pickBoss = function()
+            local e = ns.enc and ns.enc.boss
+            if e and listed[e.id] then return e.id end
+            local saved = ns.db.ui.boss
+            if saved and listed[saved] then return saved end
+            return hy[1] or dg[1]
+        end
+        W.selectedBoss = function() return sel end
+    end
+
+    ------------------------------------------------------------------ appearance and positions
+    do
+        local pg = newPage("look")
+        local c = pg.content
+        local brow = CreateFrame("Frame", nil, c)
+        brow:SetSize(520, 26)
+        W.unlock = button(brow, ns.L.unlock, 170, function()
+            ns.SetUnlocked(not ns.unlocked)
+            ns.OptionsRefresh()
+        end)
+        W.unlock:SetPoint("LEFT", brow, "LEFT", 0, 0)
+        table.insert(refreshers, function() W.unlock:SetText(ns.unlocked and ns.L.lock or ns.L.unlock) end)
+        W.resetPage = button(brow, ns.L.resetPage, 200, function()
+            local d = ns.defaults
+            for name, a in pairs(d.anchors) do ns.db.anchors[name] = ns.copy(a) end
+            for _, k in ipairs({ "barWidth", "emphSeparate", "snap", "font", "texture", "emphasize", "lead" }) do
+                ns.db[k] = d[k]
+            end
+            ns.ApplyLayout(); ns.ApplyStyle(); ns.OptionsRefresh()
+        end)
+        W.resetPage:SetPoint("LEFT", W.unlock, "RIGHT", 8, 0)
+        pg.add(brow, 4, 36)
+
+        pg.add(header(c, ns.L.secBlocks), 4, 24)
+        W.anchorRows = {}
+        local function anchorRow(name, vis)
+            local row = stepper(c, ns.L["anchor_" .. name] .. " " .. ns.L.scale,
+                function() return ns.db.anchors[name].scale end,
+                function(v) ns.db.anchors[name].scale = v; ns.ApplyLayout() end, 0.1, 0.6, 2.0, "%.1f", 170)
+            row.center = button(row, ns.L.center, 140, function() ns.CenterAnchor(name); ns.OptionsRefresh() end)
+            row.center:SetPoint("LEFT", row.plus, "RIGHT", 10, 0)
+            row.reset = button(row, ns.L.reset, 80, function() ns.ResetAnchor(name); ns.OptionsRefresh() end)
+            row.reset:SetPoint("LEFT", row.center, "RIGHT", 6, 0)
+            W.anchorRows[name] = row
+            pg.add(row, 4, 28, vis)
+        end
+        for _, name in ipairs(ANCHORS) do
+            anchorRow(name)
+            if name == "bars" then anchorRow("emph", function() return ns.db.emphSeparate == true end) end
+        end
+        W.snap = pg.add(check(c, ns.L.snap, function() return ns.db.snap end, function(v) ns.db.snap = v end, 470), 4, 28)
+        W.emphSeparate = pg.add(check(c, ns.L.emphSeparate, function() return ns.db.emphSeparate end,
+            function(v) ns.db.emphSeparate = v; ns.ApplyLayout() end, 470), 4, 34)
+
+        pg.add(header(c, ns.L.secStyle), 4, 24)
+        local row, bt = cycle(c, ns.L.font, function() return { "standard", "name", "damage" } end,
+            function() return ns.db.font end, function(v) ns.db.font = v; ns.ApplyStyle() end,
+            function(v) return ns.L["font_" .. tostring(v)] or ns.L.font_standard end)
+        pg.add(row, 4, 32); W.font = bt
+        row, bt = cycle(c, ns.L.texture, function() return { "classic", "flat", "smooth" } end,
+            function() return ns.db.texture end, function(v) ns.db.texture = v; ns.ApplyStyle() end,
+            function(v) return ns.L["texture_" .. tostring(v)] or ns.L.texture_classic end)
+        pg.add(row, 4, 36); W.texture = bt
+
+        pg.add(header(c, ns.L.secTiming), 4, 24)
+        W.barWidth = pg.add(stepper(c, ns.L.barWidth, function() return ns.db.barWidth end,
+            function(v) ns.db.barWidth = v; ns.ApplyLayout() end, 10, 140, 400, "%d"), 4, 28)
+        W.emphasize = pg.add(stepper(c, ns.L.emphasize, function() return ns.db.emphasize end,
+            function(v) ns.db.emphasize = v end, 1, 0, 15, "%d"), 4, 28)
+        W.lead = pg.add(stepper(c, ns.L.lead, function() return ns.db.lead end,
+            function(v) ns.db.lead = v end, 5, 0, 60, "%d"), 4, 28)
+        table.insert(refreshers, pg.layout)
+    end
+
+    ------------------------------------------------------------------ sounds
+    do
+        local pg = newPage("sound")
+        local c = pg.content
+        local channels = { "Master", "SFX", "Dialog" }
+        local row, bt = cycle(c, ns.L.channel, function() return channels end,
+            function() return ns.db.channel end,
+            function(v) ns.db.channel = v; ns.AuraRefresh("channel") end,
+            function(v) return ns.L["channel_" .. tostring(v)] or tostring(v) end, 120)
+        pg.add(row, 4, 34); W.channel = bt
+        row, bt = cycle(c, ns.L.voice, function()
+                local list = { "auto", "none" }
+                for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
+                return list
+            end,
+            function() return ns.db.voice end, function(v) ns.db.voice = v end,
+            function(v)
+                if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent() or ns.L.voice_nonefound) end
+                if v == "none" then return ns.L.voice_none end
+                return v
+            end)
+        pg.add(row, 4, 34); ns.optVoice = bt; W.voice = bt
+        row, bt = cycle(c, ns.L.castSound, function() return { "builtin", "kick", "off" } end,
+            function() return ns.db.castSound end, function(v) ns.db.castSound = v end,
+            function(v) return ns.L["castSound_" .. v] or v end)
+        pg.add(row, 4, 30); ns.optCastSound = bt; W.castSound = bt
+        W.castSoundNote = pg.add(label(c, ns.L.castSoundNote, 500), 24, 56)
+
+        pg.add(header(c, ns.L.secAura), 4, 26)
+        W.auraChecks = {}
+        for _, a in ipairs(ns.auraList) do
+            local k = ns.AuraKey(a)
+            local m = { spell = a.spell }
+            local text = ns.SpellName(m) .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
+            local cb = check(c, text, function() return ns.db.aura[k] ~= false end, function(v)
+                if v then ns.db.aura[k] = nil else ns.db.aura[k] = false end
+                ns.AuraRefresh("toggle")
+            end, 330)
+            local st = label(cb, "", 160); st:SetPoint("LEFT", cb, "LEFT", 366, 0)
+            table.insert(refreshers, function() st:SetText(ns.L["st_" .. ns.AuraStatus(a)] or ns.AuraStatus(a)) end)
+            W.auraChecks[k] = { check = cb, status = st }
+            pg.add(cb, 4, 26)
+        end
+        table.insert(refreshers, pg.layout)
+    end
+
+    ------------------------------------------------------------------ recordings and trial items
+    do
+        local pg = newPage("data")
+        local c = pg.content
+        pg.add(header(c, ns.L.secRecord), 4, 26)
+        local brow = CreateFrame("Frame", nil, c)
+        brow:SetSize(520, 26)
+        W.openLog = button(brow, ns.L.openLog, 200, function() ns.ShowLog() end)
+        W.openLog:SetPoint("LEFT", brow, "LEFT", 0, 0)
+        pg.add(brow, 4, 32)
+        W.collectFileData = pg.add(label(c, ns.L.collectFile, 500), 4, 48)
+
+        pg.add(header(c, ns.L.secTrial, 520), 4, 44)
+        W.trial = {}
+        for _, key in ipairs({ "raidcast", "resync", "dgid", "dgcast", "dgaura" }) do
+            W.trial[key] = pg.add(check(c, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v)
+                ns.db.trial[key] = v and true or false
+                if key == "dgaura" then ns.AuraRefresh("trial") end
+                if ns.CastEnd and not v then
+                    if key == "dgcast" then ns.CastEnd("switched_off", "dungeon")
+                    elseif key == "raidcast" then ns.CastEnd("switched_off", "raid") end
+                end
+            end, 470), 4, 34)
+        end
+        -- a setting of the cast display trial
+        W.castText = pg.add(check(c, ns.L.castText, function() return ns.db.castText end, function(v)
+            ns.db.castText = v
+            if not v then ns.CastTextHide() end
+        end, 450), 24, 30)
+        table.insert(refreshers, pg.layout)
+    end
+
+    for _, p in pairs(pages) do p.layout() end
     win:Hide()
 end
 
@@ -272,6 +512,9 @@ function ns.OpenOptions()
     if not win then build() end
     ns.AuraRefresh("open")
     ns.OptionsRefresh()
+    ns.optWidgets.showPage(ns.db.ui.page)
+    local id = ns.optWidgets.pickBoss()
+    if id then ns.optWidgets.selectBoss(id) end
     win:Show()
 end
 
@@ -313,8 +556,7 @@ function ns.OptionsInit()
         elseif msg == "log" then showLog()
         elseif msg == "brief" then ns.BriefManual()
         elseif msg == "collect" then ns.SetCollectOnly(not (rest == "off"))
-        elseif msg == "unlock" then
-            if ns.db.enabled then ns.SetUnlocked(not ns.unlocked) else print(ns.L.title .. ": " .. ns.L.collectBlocked) end
+        elseif msg == "unlock" then ns.SetUnlocked(not ns.unlocked)
         else ns.OpenOptions() end
     end
 end

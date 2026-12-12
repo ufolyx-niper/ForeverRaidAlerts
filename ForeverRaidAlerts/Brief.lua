@@ -155,13 +155,20 @@ function ns.BriefOnEnd(boss, reason, success)
 end
 
 -- /fra brief: the latest encounter that has a briefing, until the card is clicked.
-function ns.BriefManual()
+-- With a boss (the settings window): the card of that encounter. lastBoss stays as it is.
+function ns.BriefManual(boss)
     if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return false end
-    if not lastBoss then
+    local target = lastBoss
+    if boss ~= nil then
+        if type(boss) ~= "table" or not boss.brief then return false end
+        target = boss
+    elseif not lastBoss then
         print(ns.L.title .. "：" .. ns.L.briefNone)
         return false
     end
-    show(lastBoss, "manual", nil)
+    -- the unlock sample would sit in front of the card; lock first so the card is what appears
+    if boss ~= nil and ns.unlocked then ns.SetUnlocked(false) end
+    show(target, "manual", nil)
     return true
 end
 

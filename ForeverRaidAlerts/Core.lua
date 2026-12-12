@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.2.0"
+ns.version = "1.3.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -45,7 +45,14 @@ ns.defaults = {
         emph = { x = 0, y = 180, scale = 1.2 },
         text = { x = 0, y = 260, scale = 1.0 },
         brief = { x = -420, y = 60, scale = 1.0 },
+        cast = { x = 0, y = 138, scale = 1.0 },     -- where the cast bar sat in 1.2.0: 122 below the centre of the text block
     },
+    schema = 2,              -- layout of this table; saves from 1.2.0 and earlier have no such key
+    emphSeparate = false,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
+    snap = true,             -- a block dropped within 12 of the vertical centre line of the screen goes onto it
+    font = "standard",       -- "standard", "name" or "damage"
+    texture = "classic",     -- "classic", "flat" or "smooth"
+    ui = { page = "home" },  -- settings window: last page, last encounter
     barWidth = 220,
     voice = "auto",          -- "auto", "none" or the id of an installed voice pack
     castSound = "builtin",   -- sound at a target cast start: "builtin", "kick" (voice pack clip) or "off"
@@ -78,8 +85,34 @@ local function fill(dst, src)
     end
 end
 
+-- One-time upgrade of a save written by 1.2.0 or earlier. Runs before the defaults are filled in.
+-- No old key is renamed, removed or overwritten.
+local OLD_EMPH = { x = 0, y = 180, scale = 1.2 }
+local function upgrade(db)
+    if db.schema ~= nil then return end
+    local anchors = type(db.anchors) == "table" and db.anchors or nil
+    local text = anchors and type(anchors.text) == "table" and anchors.text or nil
+    if text and type(anchors.cast) ~= "table" then
+        -- the cast bar hung 122 units (in the text block's own scale) below the centre of the text block
+        local scale = type(text.scale) == "number" and text.scale or 1.0
+        local x = type(text.x) == "number" and text.x or 0
+        local y = type(text.y) == "number" and text.y or 260
+        anchors.cast = { x = x, y = y - 122 * scale, scale = scale }
+    end
+    local emph = anchors and type(anchors.emph) == "table" and anchors.emph or nil
+    local moved = false
+    if emph then
+        for k, v in pairs(OLD_EMPH) do
+            if emph[k] ~= nil and emph[k] ~= v then moved = true end
+        end
+    end
+    db.emphSeparate = moved      -- a player who placed the emphasized group keeps it
+    db.schema = 2
+end
+
 function ns.InitDB()
     if type(FRA2DB) ~= "table" then FRA2DB = {} end
+    upgrade(FRA2DB)
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
 end
@@ -96,6 +129,7 @@ function ns.ResetAll()
     ns.db.sessions = sessions
     if ns.CastEnd then ns.CastEnd("reset") end     -- the trial switch is off again
     if ns.ApplyLayout then ns.ApplyLayout() end
+    ns.ApplyStyle()
     if ns.AuraRefresh then ns.AuraRefresh("reset") end
     if ns.BriefRefresh then ns.BriefRefresh() end
     if ns.OptionsRefresh then ns.OptionsRefresh() end
@@ -179,6 +213,7 @@ ns.StopEncounter = stop
 
 ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     if ns.enc then stop("restart") end
+    if ns.unlocked then ns.SetUnlocked(false) end     -- positions lock at a pull, before any timer starts
     ns.token = ns.token + 1
     id = ns.pub(id)
     ns.enc = { id = id, t0 = GetTime(), wall = time(), difficulty = ns.pub(difficulty), size = ns.pub(size), map = ns.CurrentMap() }
@@ -227,6 +262,7 @@ ns.On("ADDON_LOADED", function(_, name)
     if name ~= ADDON then return end
     ns.InitDB()
     ns.ApplyLayout()
+    ns.ApplyStyle()
     ns.OptionsInit()
     if (UnitAffectingCombat and UnitAffectingCombat("player")) and IsEncounterInProgress and IsEncounterInProgress() then
         ns.RecorderNote("interrupted")

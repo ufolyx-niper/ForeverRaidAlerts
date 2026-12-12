@@ -8,23 +8,32 @@ local colors = { { 1, 0.82, 0.2 }, { 1, 0.5, 0.1 }, { 1, 0.15, 0.15 } }
 
 local frame, lines, castLine
 
-function ns.TextInit(anchor)
+-- anchor: the central alert block; castAnchor: the boss cast block, where the cast text line sits above the bar.
+function ns.TextInit(anchor, castAnchor)
     frame = anchor
     lines = {}
+    local font = ns.FontPath and ns.FontPath() or STANDARD_TEXT_FONT
     for i = 1, 3 do
         local fs = anchor:CreateFontString(nil, "OVERLAY")
-        fs:SetFont(STANDARD_TEXT_FONT, 30, "OUTLINE")
+        fs:SetFont(font, 30, "OUTLINE")
         fs:SetPoint("TOP", anchor, "TOP", 0, -(i - 1) * 34)
         fs:Hide()
         lines[i] = fs
     end
     -- Separate line for the current target's cast. It may be given a protected string, so it is
     -- write-only: nothing reads it back and it never enters the rotation above.
-    castLine = anchor:CreateFontString(nil, "OVERLAY")
-    castLine:SetFont(STANDARD_TEXT_FONT, 26, "OUTLINE")
-    castLine:SetPoint("TOP", anchor, "TOP", 0, -3 * 34)
+    castLine = castAnchor:CreateFontString(nil, "OVERLAY")
+    castLine:SetFont(font, 26, "OUTLINE")
+    castLine:SetPoint("BOTTOM", castAnchor, "TOP", 0, 6)
     castLine:SetTextColor(1, 0.5, 0.1)
     castLine:Hide()
+end
+
+-- Sets the font of the three large lines (30) and the cast text line (26). Nothing is read back.
+function ns.TextStyle(fontPath)
+    if not lines then return end
+    for i = 1, 3 do lines[i]:SetFont(fontPath, 30, "OUTLINE") end
+    castLine:SetFont(fontPath, 26, "OUTLINE")
 end
 
 function ns.CastTextShow(value)

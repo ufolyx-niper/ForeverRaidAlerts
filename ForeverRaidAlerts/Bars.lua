@@ -1,11 +1,38 @@
 local _, ns = ...
 
-local BAR_H, GAP = 20, 2
+local BAR_H, GAP, EMPH_H = 20, 2, 26
 local MAX = { bars = 8, emph = 3 }
 local anchors = {}
 local pool = {}
 local active = {}      -- id -> bar frame
-local preview = false
+local every = {}       -- every bar frame ever created, for ns.ApplyStyle
+local layout, refreshSamples
+
+-- Font and texture from the saved choice. Unknown values and missing client globals fall back to the standard ones.
+local TEXTURES = {
+    classic = "Interface\\TargetingFrame\\UI-StatusBar",
+    flat = "Interface\\Buttons\\WHITE8x8",
+    smooth = "Interface\\RaidFrame\\Raid-Bar-Hp-Fill",
+}
+function ns.FontPath()
+    local key = ns.db and ns.db.font
+    if key == "name" then return UNIT_NAME_FONT or STANDARD_TEXT_FONT end
+    if key == "damage" then return DAMAGE_TEXT_FONT or STANDARD_TEXT_FONT end
+    return STANDARD_TEXT_FONT
+end
+local function texturePath()
+    return TEXTURES[ns.db and ns.db.texture or "classic"] or TEXTURES.classic
+end
+
+-- Only SetFont and SetStatusBarTexture are called here; nothing is read back from any frame.
+local function styleBar(b)
+    local font = ns.FontPath()
+    b:SetStatusBarTexture(texturePath())
+    b.name:SetFont(font, 12, "OUTLINE")
+    b.time:SetFont(font, 12, "OUTLINE")
+    if b.shield and b.shield.text then b.shield.text:SetFont(font, 12, "OUTLINE") end
+    if b.line then b.line:SetFont(font, 26, "OUTLINE") end
+end
 
 local function makeAnchor(name, w, h)
     local f = CreateFrame("Frame", "FRA2Anchor_" .. name, UIParent, "BackdropTemplate")
@@ -13,15 +40,25 @@ local function makeAnchor(name, w, h)
     f:SetMovable(true)
     f:SetClampedToScreen(true)
     f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", function(self) if self.unlocked then self:StartMoving() end end)
-    f:SetScript("OnDragStop", function(self)
+    f:SetScript("OnDragStart", function(self)
+        if self.unlocked then self.moving = true; self:StartMoving() end
+    end)
+    -- Ends a drag: stop moving, convert to a saved position, snap to the centre line. Also used when the
+    -- positions are locked in the middle of a drag. The caller applies the layout.
+    f.finishDrag = function(self)
         self:StopMovingOrSizing()
+        self.moving = false
         local cx, cy = self:GetCenter()
         local ux, uy = UIParent:GetCenter()
         local s = self:GetScale()
         local a = ns.db.anchors[name]
         a.x = math.floor(cx * s - ux + 0.5)
         a.y = math.floor(cy * s - uy + 0.5)
+        if ns.db.snap and math.abs(a.x) <= 12 then a.x = 0 end
+    end
+    f:SetScript("OnDragStop", function(self)
+        if not (self.moving or self.unlocked) then return end     -- already finished by a lock
+        self:finishDrag()
         ns.ApplyLayout()
     end)
     f.label = f:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -34,28 +71,14 @@ end
 
 function ns.Anchor(name) return anchors[name] end
 
-function ns.ApplyLayout()
-    if not anchors.bars then
-        makeAnchor("bars", 220, BAR_H)
-        makeAnchor("emph", 220, BAR_H)
-        makeAnchor("text", 600, 60)
-        makeAnchor("brief", 300, 40)       -- fixed width, never follows barWidth
-        ns.TextInit(anchors.text)
-    end
+-- The block frames show the blue marker only while unlocked. The emphasized-bar anchor takes part
+-- only when it is a group of its own.
+local function paintAnchors()
     for name, f in pairs(anchors) do
-        local a = ns.db.anchors[name]
-        f:SetScale(a.scale)
-        f:ClearAllPoints()
-        f:SetPoint("CENTER", UIParent, "CENTER", a.x / a.scale, a.y / a.scale)
-        if name ~= "text" and name ~= "brief" then f:SetWidth(ns.db.barWidth) end
-    end
-end
-
-function ns.SetUnlocked(on)
-    for name, f in pairs(anchors) do
-        f.unlocked = on
-        f:EnableMouse(on)
-        if on then
+        local live = (ns.unlocked and (name ~= "emph" or ns.db.emphSeparate == true)) and true or false
+        f.unlocked = live
+        f:EnableMouse(live)
+        if live then
             f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8" })
             f:SetBackdropColor(0, 0.6, 1, 0.35)
             f.label:SetText(ns.L["anchor_" .. name])
@@ -65,13 +88,35 @@ function ns.SetUnlocked(on)
             f.label:Hide()
         end
     end
-    ns.unlocked = on
-    if ns.BriefPreview then ns.BriefPreview(on) end
+end
+
+local castBar, castShown = nil, false
+local castSample = nil
+
+function ns.ApplyLayout()
+    if not anchors.bars then
+        makeAnchor("bars", 220, BAR_H)
+        makeAnchor("emph", 220, BAR_H)
+        makeAnchor("text", 600, 60)
+        makeAnchor("brief", 300, 40)       -- fixed width, never follows barWidth
+        makeAnchor("cast", 220, BAR_H)
+        ns.TextInit(anchors.text, anchors.cast)
+    end
+    for name, f in pairs(anchors) do
+        local a = ns.db.anchors[name]
+        f:SetScale(a.scale)
+        f:ClearAllPoints()
+        f:SetPoint("CENTER", UIParent, "CENTER", a.x / a.scale, a.y / a.scale)
+        if name ~= "text" and name ~= "brief" then f:SetWidth(ns.db.barWidth) end
+    end
+    if castBar then castBar:SetWidth(ns.db.barWidth) end
+    if castSample then castSample:SetWidth(ns.db.barWidth) end
+    if ns.unlocked then paintAnchors() end
+    layout()
 end
 
 local function newBar()
     local b = CreateFrame("StatusBar", nil, UIParent)
-    b:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
     b:SetHeight(BAR_H)
     b.bg = b:CreateTexture(nil, "BACKGROUND")
     b.bg:SetAllPoints()
@@ -79,28 +124,38 @@ local function newBar()
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(BAR_H, BAR_H)
     b.icon:SetPoint("RIGHT", b, "LEFT", -2, 0)
-    b.name = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    local font = ns.FontPath()
+    b.name = b:CreateFontString(nil, "OVERLAY")
+    b.name:SetFont(font, 12, "OUTLINE")
     b.name:SetPoint("LEFT", 4, 0)
     b.name:SetJustifyH("LEFT")
-    b.time = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+    b.time = b:CreateFontString(nil, "OVERLAY")
+    b.time:SetFont(font, 12, "OUTLINE")
     b.time:SetPoint("RIGHT", -4, 0)
+    b:SetStatusBarTexture(texturePath())
+    every[#every + 1] = b
     return b
+end
+
+local function setHeight(b, h)
+    b:SetHeight(h)
+    b.icon:SetSize(h, h)
 end
 
 -- Dedicated bar for the cast of the current target. It lives outside the timer pool and the refresh loop
 -- below never touches it, because its name, icon and timer may be protected values owned by the client.
-local castBar, castShown = nil, false
 function ns.CastBarShow()
-    if not anchors.text then return nil end
+    if not anchors.cast then return nil end
     if not castBar then
         castBar = newBar()
-        castBar:SetParent(anchors.text)
+        castBar:SetParent(anchors.cast)
         castBar:ClearAllPoints()
-        castBar:SetPoint("TOP", anchors.text, "TOP", 0, -4 * 34 - 6)
+        castBar:SetPoint("TOPLEFT", anchors.cast, "TOPLEFT", 0, 0)
         castBar.shield = CreateFrame("Frame", nil, castBar)
         castBar.shield:SetSize(70, BAR_H)
         castBar.shield:SetPoint("LEFT", castBar, "RIGHT", 4, 0)
-        castBar.shield.text = castBar.shield:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        castBar.shield.text = castBar.shield:CreateFontString(nil, "OVERLAY")
+        castBar.shield.text:SetFont(ns.FontPath(), 12, "OUTLINE")
         castBar.shield.text:SetPoint("LEFT", 0, 0)
         castBar.shield.text:SetText(ns.L.noKick)
     end
@@ -116,13 +171,88 @@ function ns.CastBarShow()
     b:SetStatusBarColor(1, 0.3, 0.2)
     b:Show()
     castShown = true
+    refreshSamples()
     return b
 end
 function ns.CastBarHide()
     if castBar then castBar:Hide() end
     castShown = false
+    refreshSamples()
 end
 function ns.CastBarShown() return castShown end
+
+-- Unlock samples. They are plain frames of their own: not in `active`, not counted, not recorded.
+local samples = nil
+local SAMPLE_VALUES = { 0.35, 0.6, 0.9 }
+local SAMPLE_TIMES = { "4.0", "12", "25" }
+
+local function ensureSamples()
+    if samples then return end
+    samples = {}
+    for i = 1, 3 do
+        local b = newBar()
+        b:SetMinMaxValues(0, 1)
+        b:SetValue(SAMPLE_VALUES[i])
+        b:SetStatusBarColor(0.25, 0.55, 0.95)
+        b.name:SetText(ns.L.pvSample)
+        b.time:SetText(SAMPLE_TIMES[i])
+        b.icon:Hide()
+        b:Hide()
+        samples[i] = b
+    end
+    castSample = newBar()
+    castSample:SetParent(anchors.cast)
+    castSample:ClearAllPoints()
+    castSample:SetPoint("TOPLEFT", anchors.cast, "TOPLEFT", 0, 0)
+    castSample:SetWidth(ns.db.barWidth)
+    castSample:SetMinMaxValues(0, 1)
+    castSample:SetValue(0.6)
+    castSample:SetStatusBarColor(1, 0.3, 0.2)
+    castSample.name:SetText(ns.L.pvCastSample)
+    castSample.time:SetText("")
+    castSample.icon:Hide()
+    castSample.line = castSample:CreateFontString(nil, "OVERLAY")
+    castSample.line:SetFont(ns.FontPath(), 26, "OUTLINE")
+    castSample.line:SetPoint("BOTTOM", anchors.cast, "TOP", 0, 6)
+    castSample.line:SetTextColor(1, 0.5, 0.1)
+    castSample.line:SetText(ns.L.pvCastText)
+    castSample:Hide()
+end
+
+local function anyPreview()
+    for _, b in pairs(active) do
+        if b.preview then return true end
+    end
+    return false
+end
+
+refreshSamples = function()
+    if not ns.unlocked then
+        if samples then
+            for i = 1, 3 do samples[i]:Hide() end
+            castSample:Hide()
+        end
+        return
+    end
+    if not anchors.bars then return end
+    ensureSamples()
+    local merged = ns.db.emphSeparate ~= true
+    local show = not anyPreview()
+    local y = 0
+    for i = 1, 3 do
+        local b = samples[i]
+        local h = (merged and i == 1) and EMPH_H or BAR_H
+        b:SetParent(anchors.bars)
+        b:SetScale(1)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", anchors.bars, "TOPLEFT", 0, -y)
+        b:SetWidth(ns.db.barWidth)
+        setHeight(b, h)
+        y = y + h + GAP
+        if show then b:Show() else b:Hide() end
+    end
+    if castShown then castSample:Hide() else castSample:Show() end
+end
 
 local function icon(spell)
     if not spell then return nil end
@@ -134,30 +264,48 @@ local function icon(spell)
     end
 end
 
-local function layout()
-    local list = { bars = {}, emph = {} }
+local function place(b, anchor, y, h)
+    b:SetParent(anchor)
+    b:SetScale(1)
+    b:ClearAllPoints()
+    b:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -y)
+    b:SetWidth(ns.db.barWidth)
+    setHeight(b, h)
+    b:Show()
+end
+
+layout = function()
+    local list = { emph = {}, bars = {} }
     local now = GetTime()
     for _, b in pairs(active) do
         local rem = b.e - now
         local group = (not b.cast and rem <= ns.db.emphasize) and "emph" or "bars"
         table.insert(list[group], b)
     end
-    for group, items in pairs(list) do
+    for _, items in pairs(list) do
         table.sort(items, function(a, c) if a.e ~= c.e then return a.e < c.e end return a.id < c.id end)
-        local anchor = anchors[group]
-        for i, b in ipairs(items) do
-            if i <= MAX[group] then
-                b:SetParent(anchor)
-                b:SetScale(1)
-                b:ClearAllPoints()
-                b:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -(i - 1) * (BAR_H + GAP))
-                b:SetWidth(ns.db.barWidth)
-                b:Show()
-            else
-                b:Hide()
-            end
+    end
+    local separate = ns.db.emphSeparate == true
+    local eAnchor = separate and anchors.emph or anchors.bars
+    local eh = separate and BAR_H or EMPH_H
+    local shown = 0
+    for i, b in ipairs(list.emph) do
+        if i <= MAX.emph then
+            place(b, eAnchor, (i - 1) * (eh + GAP), eh)
+            shown = i
+        else
+            b:Hide()
         end
     end
+    local base = (not separate and shown > 0) and shown * (EMPH_H + GAP) or 0
+    for i, b in ipairs(list.bars) do
+        if i <= MAX.bars then
+            place(b, anchors.bars, base + (i - 1) * (BAR_H + GAP), BAR_H)
+        else
+            b:Hide()
+        end
+    end
+    refreshSamples()
 end
 
 local ticker = CreateFrame("Frame")
@@ -221,6 +369,7 @@ function ns.BarStop(id, reason)
     active[id] = nil
     b:Hide()
     table.insert(pool, b)
+    refreshSamples()      -- the samples come back when the last preview bar is gone
     return true
 end
 
@@ -247,6 +396,45 @@ function ns.BarCount()
     return n
 end
 function ns.BarActive(id) return active[id] end
+
+function ns.CenterAnchor(name)
+    local a = ns.db.anchors[name]
+    if not a then return end
+    a.x = 0
+    ns.ApplyLayout()
+end
+
+-- Unlocking is refused while alerts are off or an encounter is running; locking always works.
+-- Returns whether the call did what was asked.
+function ns.SetUnlocked(on)
+    on = on and true or false
+    if on then
+        if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return false end
+        if ns.enc then print(ns.L.title .. ": " .. ns.L.unlockBlocked); return false end
+    else
+        for _, f in pairs(anchors) do
+            if f.moving then f:finishDrag() end      -- a drag in progress is saved first
+        end
+    end
+    ns.unlocked = on
+    paintAnchors()
+    if ns.BriefPreview then ns.BriefPreview(on) end
+    if on then
+        layout()
+    else
+        refreshSamples()
+        ns.ApplyLayout()
+    end
+    if ns.OptionsRefresh then ns.OptionsRefresh() end     -- the unlock button in the settings window follows every change
+    return true
+end
+
+-- Applies the saved font and bar texture to everything that exists. Only SetFont and SetStatusBarTexture are called.
+function ns.ApplyStyle()
+    if not ns.db then return end
+    if ns.TextStyle then ns.TextStyle(ns.FontPath()) end
+    for _, b in ipairs(every) do styleBar(b) end
+end
 
 function ns.Preview()
     if ns.enc then return end

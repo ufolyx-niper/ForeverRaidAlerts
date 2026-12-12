@@ -1,6 +1,6 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.2.0，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。
+版本 1.3.0，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。
 
 ## 本版内容
 
@@ -39,9 +39,9 @@
 ### 团本首领读条显示 Raid boss cast display
 
 三个团本地图（249、2981、3052）内，敌对且等级显示为首领的单位读条时，显示技能名、图标、时长和目标，不播放声音。
-同一时间只显示一个读条；首领正在读条时，其他单位的读条不显示。游戏不提供的项目（名称、图标、时长、目标）留空。游戏不给出施法标识时，上一次读条迟到的结束事件可能提前关掉新显示；每次显示最长 30 秒。
+同一时间只显示一个读条；首领正在读条时，其他单位的读条不显示。游戏不提供技能名时显示"首领读条"，不提供时长时条保持满格，不提供图标或目标时不显示该项。游戏不给出施法标识时，上一次读条迟到的结束事件可能提前关掉新显示；每次显示最长 30 秒。
 In the three raid maps, casts by hostile boss-level units are shown with name, icon, duration and target. No sound is played.
-Only one cast is shown at a time. Fields the game does not provide stay empty. When the game hides the cast identifier, a late end event of an earlier cast can close a newer display early. A display lasts 30 seconds at most.
+Only one cast is shown at a time. When the game does not provide the name the bar reads "Boss cast"; without a duration the bar stays full; a missing icon or target is not shown. When the game hides the cast identifier, a late end event of an earlier cast can close a newer display early. A display lasts 30 seconds at most.
 
 ### 本人减益音效 Sounds for debuffs on you
 
@@ -53,15 +53,31 @@ Only one cast is shown at a time. Fields the game does not provide stay empty. W
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.2.0-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.3.0-forever.zip`，解压到 `Interface\AddOns`。
 
-本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者会重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
+本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
 ## 使用
 
-- `/fra` 打开设置窗口。可调整提示的位置和大小、每个机制的条与文字开关、要点卡显示秒数，并可恢复默认。
-- `/fra unlock` 解锁或锁定提示位置。解锁时显示样例，可拖动。
-- `/fra brief` 查看当前或最近一场首领的要点卡。
+`/fra` 打开设置窗口，也可以从游戏设置的插件分类进入。窗口左侧有五页：
+
+- 总览：启用提醒（关闭后只采集数据）、我的职责、预览、全部恢复默认。
+- 首领：左侧选首领，右侧逐个机制开关计时条、大字和声音；可查看该首领的要点卡；页首设置要点卡自动显示秒数。
+- 外观与位置：解锁后拖动四个显示区域（中央提醒、计时条、首领读条、要点卡），每个区域可单独缩放、水平居中、恢复默认。拖动到屏幕竖直中线附近会自动吸附，可关闭。还可设置计时条宽度、字体、计时条材质、临近强调阈值。
+- 声音：声音通道、语音包、本人减益声音逐条开关。
+- 记录与试用功能：查看最近一场记录、试用项开关。
+
+显示区域的说明：
+
+- 首领读条自 1.3.0 起是单独的区域，可以单独拖动。从 1.2.0 升级时它停在原来的位置；原位置贴着屏幕边缘时可能有少量偏移。
+- 临近强调条默认排在计时条上方。需要单独摆放时，在"外观与位置"勾选"单独显示临近强调条"。从 1.2.0 升级时，如果移动过强调条，会自动保持单独显示。
+- 首领战开始时位置自动锁定，首领战中不能解锁。
+
+其他命令：
+
+- `/fra unlock` 解锁或锁定位置。解锁时各区域显示样例。
+- `/fra test` 预览一组计时条和大字。
+- `/fra brief` 查看最近一场首领的要点卡。
 - `/fra log` 查看最近一场的记录。
 
 ## 只采集数据
@@ -76,11 +92,11 @@ Only one cast is shown at a time. Fields the game does not provide stay empty. W
 
 ## 从 0.6.x 升级
 
-1.2.0 是重写的版本，不再依赖 DBM。0.6.x 的设置不迁移。0.6.x 中的奥妮克希亚提醒、古冢深穴的机制计时、图腾标记和点名通报在本版没有；古冢深穴目前只有本人减益声音和首领读条显示。
+1.2.0 起是重写的版本，不再依赖 DBM。0.6.x 的设置不迁移。0.6.x 中的奥妮克希亚提醒、古冢深穴的机制计时、图腾标记和点名通报在本版没有；古冢深穴目前只有本人减益声音和首领读条显示。
 
 ## English
 
-Version 1.2.0 for the Forever client. Menus and alerts follow the client language (Chinese or English).
+Version 1.3.0 for the Forever client. Menus and alerts follow the client language (Chinese or English).
 
 - Briefing card: three lines for your role when an encounter starts, shown again after a wipe. All 13 Hyjal Summit encounters have one. `/fra brief` shows it on demand.
 - Expected bars: abilities that follow the pull clock get a bar marked "Expected", some with a short action line for your role. Times come from a local combat log or statistics of public kill logs and can differ from the actual cast.
@@ -89,6 +105,8 @@ Version 1.2.0 for the Forever client. Menus and alerts follow the client languag
 - Encounter recorder.
 
 All alerts in this version are untested in real raids. The list above shows what each encounter has.
+
+Settings: `/fra` opens a window with five pages (Overview, Bosses, Appearance, Sounds, Records and trials). On the Appearance page the four display areas (central alerts, timer bars, boss cast, briefing card) can be unlocked, dragged, scaled, centred and reset. The boss cast area is separate from 1.3.0 on. Emphasized bars sit above the timer bars by default and can be shown separately. Positions lock when an encounter starts.
 
 Collect-only mode: type `/fra collect` to hide every alert and keep recording, `/fra collect off` to restore. After the raid, `/reload` or log out normally, then send `WTF\Account\<account>\SavedVariables\ForeverRaidAlerts.lua` to the raid leader.
 
