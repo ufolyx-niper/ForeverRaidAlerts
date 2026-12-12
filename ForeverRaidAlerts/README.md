@@ -1,6 +1,6 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.3.0，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。
+版本 1.3.1，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。
 
 ## 本版内容
 
@@ -23,17 +23,17 @@
 | 编号 ID | 首领 Encounter | 要点卡 Briefing | 预计条 Expected bars |
 |---|---|---|---|
 | 3337 | 班达拉尔 Bandalar | 有 yes | Force of Nature、Entangling Roots、Heaven's Wrath、Wild Slash |
-| 3338 | Old Gloomlurker | 有 yes | Beseech the Mists、Mournful Blow |
+| 3338 | 老暮暗潜伏者 Old Gloomlurker | 有 yes | Beseech the Mists、Mournful Blow |
 | 3339 | 迷时军团 Time-Lost Battalion | 有 yes | 无 none |
-| 3340 | Sylvestris Dusksong | 有 yes | Charged Shot |
-| 3341 | Anara Chillwind | 有 yes | Astral Bulwark、Lunar Cascade、Umbral Mark、Umbral Fire |
-| 3342 | Elder Minderel | 有 yes | 无 none |
-| 3343 | Tracker Stillwind | 有 yes | Multi-Shot、Howling Wind |
+| 3340 | 希尔维斯翠丝·暮歌 Sylvestris Dusksong | 有 yes | Charged Shot |
+| 3341 | 阿娜拉·寒风 Anara Chillwind | 有 yes | Astral Bulwark、Lunar Cascade、Umbral Mark、Umbral Fire |
+| 3342 | 长者敏德雷尔 Elder Minderel | 有 yes | 无 none |
+| 3343 | 追踪者静风 Tracker Stillwind | 有 yes | Multi-Shot、Howling Wind |
 | 3344 | 腐朽古树 Ancient of Decay | 有 yes | Putrefaction、Spore Explosion、Rotting Breath |
-| 3345 | 加拉里斯 Gharalis the Abyssal | 有 yes | Rotting Spit、Boiling Scream |
-| 3346 | 凯瑟瑞斯 Kathris the Haunted | 有 yes | Shrouding Bolt、Shriek、Haunt |
+| 3345 | 深渊者加拉里斯 Gharalis the Abyssal | 有 yes | Rotting Spit、Boiling Scream |
+| 3346 | 鬼影缠身的卡斯里斯 Kathris the Haunted | 有 yes | Shrouding Bolt、Shriek、Haunt |
 | 3347 | 荆棘议会 Council of Thorns | 有 yes | Tranquility、Hurricane、Mass Insect Swarm、Force of Nature、Empowering Roar |
-| 3348 | 梦缚者尼瑟斯 Nythus the Dreambound | 有 yes | Emerald Lightning、Breath of Decay、Crushing Brambles |
+| 3348 | 缚梦者尼苏斯 Nythus the Dreambound | 有 yes | Emerald Lightning、Breath of Decay、Crushing Brambles |
 | 3349 | 荒野之王 The Wild King | 有 yes | Shape Shift |
 
 ### 团本首领读条显示 Raid boss cast display
@@ -53,7 +53,7 @@ Only one cast is shown at a time. When the game does not provide the name the ba
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.3.0-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.3.1-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -96,7 +96,7 @@ Only one cast is shown at a time. When the game does not provide the name the ba
 
 ## English
 
-Version 1.3.0 for the Forever client. Menus and alerts follow the client language (Chinese or English).
+Version 1.3.1 for the Forever client. Menus and alerts follow the client language (Chinese or English).
 
 - Briefing card: three lines for your role when an encounter starts, shown again after a wipe. All 13 Hyjal Summit encounters have one. `/fra brief` shows it on demand.
 - Expected bars: abilities that follow the pull clock get a bar marked "Expected", some with a short action line for your role. Times come from a local combat log or statistics of public kill logs and can differ from the actual cast.

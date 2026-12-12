@@ -12,9 +12,10 @@ local WCL = "WCL-统计.md"
 local PHASE = "阶段与血量分析.md"
 local MAP = 2981
 
--- 3338 Old Gloomlurker. Chinese names were not obtained, so the English names stand in.
+-- 3338 Old Gloomlurker. Chinese encounter names follow the zhCN achievement wording (cross-checked against two sources;
+-- 3337, 3339 and 3344 also against local combat logs).
 ns.Boss({
-    id = 3338, map = MAP, zh = "Old Gloomlurker", en = "Old Gloomlurker",
+    id = 3338, map = MAP, zh = "老暮暗潜伏者", en = "Old Gloomlurker",
     brief = {
         TANK = {
             T("留在水面范围内拉首领，离开水面会重置战斗。", "Hold the boss inside the water area. Leaving the water resets the fight."),
@@ -70,7 +71,7 @@ ns.Boss({
 
 -- 3340 Sylvestris Dusksong. Two health thresholds (about 79% and 59%); only the first Charged Shot comes before the first one.
 ns.Boss({
-    id = 3340, map = MAP, zh = "Sylvestris Dusksong", en = "Sylvestris Dusksong",
+    id = 3340, map = MAP, zh = "希尔维斯翠丝·暮歌", en = "Sylvestris Dusksong",
     brief = {
         TANK = {
             T("Charged Shot 读条四秒，一开始就开减伤。", "Charged Shot is a four second cast. Use a defensive cooldown from the start."),
@@ -99,7 +100,7 @@ ns.Boss({
 -- 3341 Anara Chillwind. Pure pull clock. The opening of the first moon phase has two timetables of unknown cause,
 -- so Lunar Mark, Lunar Fire and Starfall have no bar. Singularity was seen in 7 kills only.
 ns.Boss({
-    id = 3341, map = MAP, zh = "Anara Chillwind", en = "Anara Chillwind",
+    id = 3341, map = MAP, zh = "阿娜拉·寒风", en = "Anara Chillwind",
     brief = {
         TANK = {
             T("带 Lunar Fire 或 Umbral Fire 的坦克跑到远离人群处，另一个坦克立刻嘲讽接手。", "The tank with Lunar Fire or Umbral Fire runs away from the group and the other tank taunts the boss at once."),
@@ -140,7 +141,7 @@ ns.Boss({
 -- 3342 Elder Minderel. Phase 2 starts on a condition that cannot be read (the friendly Ala'ro at full health),
 -- and the abilities seen in phase 1 either stop at that moment or are too scattered, so there is no bar.
 ns.Boss({
-    id = 3342, map = MAP, zh = "Elder Minderel", en = "Elder Minderel",
+    id = 3342, map = MAP, zh = "长者敏德雷尔", en = "Elder Minderel",
     brief = {
         TANK = {
             T("两个坦克各拉一个 Huntress 并分开，第三个收其余小怪集中顺劈。", "Two tanks each pick up one Huntress and keep them apart. The third gathers the other adds for cleave."),
@@ -164,7 +165,7 @@ ns.Boss({
 -- 3343 Tracker Stillwind. Pure pull clock, 92.2 s per round; Enrage comes at about 15% health and is in the briefing only.
 -- Serrated Barb and Freezing Arrow have first windows too wide to draw, and Pierce Armor is instant with no single repeat interval.
 ns.Boss({
-    id = 3343, map = MAP, zh = "Tracker Stillwind", en = "Tracker Stillwind",
+    id = 3343, map = MAP, zh = "追踪者静风", en = "Tracker Stillwind",
     brief = {
         TANK = {
             T("Pierce Armor 后是否换坦按团队约定，不要让首领朝向团队。", "Whether to swap tanks after Pierce Armor follows your raid's plan. Do not let the boss face the raid."),
@@ -197,11 +198,11 @@ ns.Boss({
 -- 3345 Gharalis the Abyssal. Gharalis falls at 54 to 68 s and Kathris takes over for about 35 s, so only the first casts
 -- of phase 1 are on the pull clock. The two instant abilities have no single repeat interval, so they have no bar.
 ns.Boss({
-    id = 3345, map = MAP, zh = "加拉里斯", en = "Gharalis the Abyssal",
+    id = 3345, map = MAP, zh = "深渊者加拉里斯", en = "Gharalis the Abyssal",
     brief = {
         TANK = {
             T("凶猛撕咬留下 20 秒流血，换坦时机按团队约定。", "Vicious Bite leaves a 20 second bleed. Swap tanks as your raid agreed."),
-            T("加拉里斯倒下后，空闲的坦克接住凯瑟瑞斯。", "After Gharalis falls, the free tank picks up Kathris."),
+            T("加拉里斯倒下后，空闲的坦克接住卡斯里斯。", "After Gharalis falls, the free tank picks up Kathris."),
             T("首领背对团队，沿圈慢走，避开地上的酸液池。", "Face the boss away from the raid, walk slowly in a circle and avoid the acid pools on the ground."),
         },
         HEALER = {
@@ -211,7 +212,7 @@ ns.Boss({
         },
         DAMAGER = {
             T("点到恶臭瘴气，立刻离开人群。", "If marked by Reeking Miasma, leave the group at once."),
-            T("加拉里斯到 0% 后转火凯瑟瑞斯，约 35 秒后加拉里斯复活。", "When Gharalis reaches 0%, switch to Kathris. Gharalis revives about 35 seconds later."),
+            T("加拉里斯到 0% 后转火卡斯里斯，约 35 秒后加拉里斯复活。", "When Gharalis reaches 0%, switch to Kathris. Gharalis revives about 35 seconds later."),
             T("加拉里斯倒下后约 35 秒复活，爆发时机按团队约定。", "Gharalis revives about 35 seconds after falling. Use burst cooldowns as your raid agreed."),
         },
     },
@@ -229,7 +230,7 @@ ns.Boss({
 -- 3346 Kathris the Haunted. Soul Tether comes at 30%, 20% and 10% health, so everything after the opening is health driven.
 -- Tortured Mind is instant with no single repeat interval and has no bar.
 ns.Boss({
-    id = 3346, map = MAP, zh = "凯瑟瑞斯", en = "Kathris the Haunted",
+    id = 3346, map = MAP, zh = "鬼影缠身的卡斯里斯", en = "Kathris the Haunted",
     brief = {
         TANK = {
             T("开战前把首领拉到房间边缘，她传送到中央时离团队远。", "Before the pull, drag the boss to the edge of the room so that she is far from the raid when she teleports to the middle."),
@@ -307,7 +308,7 @@ ns.Boss({
 -- 3348 Nythus the Dreambound. Unstable Dream happens once at 47 to 54 s, but what drives it (time, health or energy) is
 -- not known, so it and Dreamless Waking are in the briefing only.
 ns.Boss({
-    id = 3348, map = MAP, zh = "梦缚者尼瑟斯", en = "Nythus the Dreambound",
+    id = 3348, map = MAP, zh = "缚梦者尼苏斯", en = "Nythus the Dreambound",
     brief = {
         TANK = {
             T("腐朽吐息会叠层，换坦层数按团队约定。", "Breath of Decay stacks. Swap tanks at the stack count your raid agreed on."),

@@ -3,7 +3,7 @@
 ## Title-zhCN: 永恒团本警报
 ## Notes: Raid briefing cards, expected-timing bars, boss cast display, sounds for debuffs on you, and an encounter recorder.
 ## Notes-zhCN: 团本开打前要点卡、预计计时条、首领读条显示、本人减益声音和首领战记录器。
-## Version: 1.3.0
+## Version: 1.3.1
 ## Author: ufolyx-niper
 ## SavedVariables: FRA2DB, ForeverRaidAlertsDB
 Core.lua
