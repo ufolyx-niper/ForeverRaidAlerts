@@ -38,7 +38,13 @@ local function r840Onyxia()
     if (issecretvalue and issecretvalue(loaded)) or not loaded then return end
     local mod=DBM:GetModByName("OnyxiaVanilla")
     if mod and mod.id=="OnyxiaVanilla" and mod.modId==vanilla and mod.encounterId==1084
-        and mod.Options and type(mod.Options.Enabled)=="boolean" then return mod end
+        and mod.Options and type(mod.Options.Enabled)=="boolean" then
+        -- Development builds can keep r840 metadata while adding zone-bound
+        -- native alerts independent of the boss module's Enabled checkbox.
+        local bindings=mod.pendingPASoundsByZone and mod.pendingPASoundsByZone[249]
+        if (bindings and next(bindings)) or (mod.paSounds and next(mod.paSounds)) then return nil,true end
+        return mod
+    end
 end
 
 function ns.ConflictText(map)
@@ -47,12 +53,14 @@ function ns.ConflictText(map)
     for _,pack in ipairs(packs) do
         local state,version=status(pack,map)
         if pack==vanilla and version=="r840" and state=="enabled" then
-            local mod=r840Onyxia()
+            local mod,native=r840Onyxia()
+            if not native then state=nil end
             if mod and mod.Options.Enabled then
                 lines[#lines+1]=ns.L.onyxiaInstructions
                 onyxia=true
             end
-        elseif state=="enabled" or state=="reload" then
+        end
+        if state=="enabled" or state=="reload" then
             local name=ns.L[pack==forever and "foreverPack" or "vanillaPack"].." ("..pack..")"
             lines[#lines+1]=ns.L[state=="enabled" and "packEnabled" or "packReload"]:format(name)
             if state=="enabled" then enabled=true else reload=true end

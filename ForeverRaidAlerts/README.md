@@ -1,5 +1,7 @@
 # 永恒团本警报
 
+0.6.11：现在即使读不到施法目标，游戏也可在本人实际中招后按减益编号播放提醒。需要及时应对的效果默认开启，同名变体、全团效果与应对尚不明确的减益可单独开启。位置在对应首领的「个人提醒」，每项可试听。
+
 0.6.10：腐朽古树的真菌感染新增本人语音。中病先去指定位置，到位后再请求驱散。迷时军团的邪火引燃、山脉诅咒和荒野之王的野性之灵凝视也新增本人提醒，四项默认开启。可在各首领的个人提醒中分别试听或关闭。
 
 0.6.9：三个团本统一使用「预计」计时条。有连续多轮实战记录的技能可在缺失施法事件时显示后续倒数，预计时间临近或到点都不播音、不点名。班达拉尔按约 60.7 秒的周期显示下一轮；确认自然之力后重新校时。阶段、施法条、打断和个人点名仍须有相应的实战信号。
@@ -52,7 +54,9 @@
 
 脱战输入 `/fra bar`，或点「计时条测试（8 秒）」，可以检查 DBM 是否创建了测试条。`/fra status` 或「战斗状态」显示最近一场的地图、首领、接管情况、计时条申请／创建次数和已确认的时间轴事件数。DBM 返回条对象不代表屏幕上一定看得见。错过开战且无法确认开场时间时，插件只根据后续已核实的战斗信号工作。
 
-## Forever Raid Alerts 0.6.10
+## Forever Raid Alerts 0.6.11
+
+A personal alert can now sound when a supported harmful effect actually lands on you, even if the cast's target was hidden from the client. Effects that call for a direct response are enabled by default, while less clear or raid-wide debuffs offer optional personal tones in the encounter settings.
 
 This version adds personal alerts for Mycosis, Fel Kindling, Curse of the Mountain and Wild Spirit Fixate. Each alert has its own option and can be turned on or off separately. Alerts play the voice from the existing DBM voice pack and use the configured warning sound when that voice is not available.
 

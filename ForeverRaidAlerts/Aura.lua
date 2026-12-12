@@ -31,6 +31,16 @@ for id,rule in pairs(ns.personalAuras) do addRule(id,rule) end
 addRule(3339,{map=2981,spell=1290729,policyKey="personal1290729",group=1290729,setting="kindlingPersonal",label="kindlingPersonal",voice="scatter",throttle=2})
 addRule(3339,{map=2981,spell=1313152,policyKey="personal1313152",group=1313152,setting="mountainPersonal",label="mountainPersonal",voice="targetyou",throttle=2})
 
+local encounterMaps={}
+for _,boss in ipairs(ns.ordered) do encounterMaps[boss.id]=boss.raid.map end
+for _,row in ipairs(ns.landedEffects) do
+    local encounter,spell,en,zh,voice=unpack(row)
+    local map=assert(encounterMaps[encounter])
+    local key="personal"..spell
+    addRule(encounter,{map=map,spell=spell,policyKey=key,group=spell,setting=key,
+        title=ns.chinese and zh or en,voice=voice,throttle=2,landed=true})
+end
+
 function ns.PersonalArmed(rule)
     local handles=rule.mod and rule.mod.paSounds and rule.mod.paSounds[rule.spell]
     return handles and #handles==(rule.aliases and #rule.aliases or 1) or false
@@ -81,17 +91,17 @@ local function sync(rule)
     if rule.media==media and ns.PersonalArmed(rule) then return end
     if C_ChatInfo.InChatMessagingLockdown() then return "locked" end
     if not rule.mod then
-        local mod
-        if rule==ns.personalAuras[boss.id] then
-            mod=ns.Display(boss).mod
-        else
+        local mod=ns.Display(boss).mod
+        if not (mod.AddAuraSoundOption and mod.RegisterZoneAuraSounds and mod.DisableAuraSounds) then return end
+        if rule~=ns.personalAuras[boss.id] then
             -- DBM removes every native sound owned by a module on disable.
             local id=addon.."_"..boss.raid.map.."_"..boss.id.."_aura_"..rule.spell
             mod=DBM:NewMod(id,addon)
             mod:SetZone(boss.raid.map)
         end
-        if not (mod.AddAuraSoundOption and mod.RegisterZoneAuraSounds and mod.DisableAuraSounds) then return end
-        mod:AddAuraSoundOption(rule.aliases or rule.spell,false,rule.group,1,1,rule.voice,2,0,nil,rule.throttle,"player")
+        -- DBM stores a pending registration only when it has a voice key.
+        -- Neutral rules still use the configured sound assigned below.
+        mod:AddAuraSoundOption(rule.aliases or rule.spell,false,rule.group,1,1,rule.voice or "debuffyou",2,0,nil,rule.throttle,"player")
         rule.mod=mod
     end
     rule.mod:DisableAuraSounds()

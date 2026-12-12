@@ -213,11 +213,11 @@ function ns.InitOptions()
         if ns.tactics[b.id] then paragraph(L.notes,"heading"); paragraph(L[ns.tactics[b.id]]) end
         if b.personalAlerts then paragraph(L.personalAlerts,"heading") end
         for _,aura in ipairs(b.personalAlerts or {}) do
-            detail:item("heading",0,y+4,172,L[aura.label])
+            local heading=detail:item("heading",0,y+4,172,aura.title or L[aura.label])
             local personalEnabled=ns.WarningEnabled(b,aura)
             detail:item("check",180,y,175,L.personal,function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,personalEnabled)
             detail:item("button",364,y,84,L.preview,function() listen(aura) end)
-            y=y+27
+            y=y+math.max(27,(heading:GetStringHeight() or 16)+8)
             if personalEnabled then
                 local owner=ns.Owner(b,aura)
                 if owner~="local" then paragraph(owner=="upstream" and L.upstream or L.unknown) end
