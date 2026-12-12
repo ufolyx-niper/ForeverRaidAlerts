@@ -222,7 +222,7 @@ local function build()
         W.collectFile = pg.add(label(c, ns.L.collectFile, 500), 28, 44)
         local row, bt = cycle(c, ns.L.role, function() return { "auto", "TANK", "HEALER", "DAMAGER" } end,
             function() return ns.db.role end,
-            function(v) ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end end,
+            function(v) ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role") end,
             function(v) return ns.L["role_" .. tostring(v)] or v end)
         pg.add(row, 4, 34)
         ns.optRole = bt
@@ -454,9 +454,8 @@ local function build()
         pg.add(row, 4, 30); ns.optCastSound = bt; W.castSound = bt
         W.castSoundNote = pg.add(label(c, ns.L.castSoundNote, 500), 24, 56)
 
-        pg.add(header(c, ns.L.secAura), 4, 26)
         W.auraChecks = {}
-        for _, a in ipairs(ns.auraList) do
+        local function auraRow(a)
             local k = ns.AuraKey(a)
             local m = { spell = a.spell }
             local text = ns.SpellName(m) .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
@@ -469,6 +468,11 @@ local function build()
             W.auraChecks[k] = { check = cb, status = st }
             pg.add(cb, 4, 26)
         end
+        -- Two groups, each under its own heading: debuffs on the player, then swap sounds for another tank.
+        pg.add(header(c, ns.L.secAura), 4, 26)
+        for _, a in ipairs(ns.auraList) do if a.unit == nil then auraRow(a) end end
+        pg.add(header(c, ns.L.secSwap), 4, 26)
+        for _, a in ipairs(ns.auraList) do if a.unit == "cotank" then auraRow(a) end end
         table.insert(refreshers, pg.layout)
     end
 

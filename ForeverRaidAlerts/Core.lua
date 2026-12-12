@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.3.1"
+ns.version = "1.3.2"
 ns.bosses = {}
 ns.zones = {}
 
@@ -193,7 +193,11 @@ end
 function ns.Role()
     local set = ns.db and ns.db.role
     if set == "TANK" or set == "HEALER" or set == "DAMAGER" then return set end
-    local role = UnitGroupRolesAssigned and ns.pub(UnitGroupRolesAssigned("player")) or nil
+    local role
+    if UnitGroupRolesAssigned then
+        local ok, r = pcall(UnitGroupRolesAssigned, "player")     -- a throw means unknown
+        if ok then role = ns.pub(r) end
+    end
     if role == "TANK" or role == "HEALER" or role == "DAMAGER" then return role end
     return "NONE"
 end

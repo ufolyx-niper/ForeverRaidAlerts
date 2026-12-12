@@ -36,6 +36,8 @@ ns.Aura(2981, 1290729, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:15")
 ns.Aura(2981, 1290793, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:16")
 ns.Aura(2981, 1294208, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:18")
 ns.Aura(2981, 1291383, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:19")
+ns.Aura(2981, 1291147, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:12 (commented out upstream)")
+ns.Aura(2981, 1313330, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:13 (commented out upstream)")
 ns.Aura(2981, 1288908, 0, "danger", "HyjalSummit/TrackerStillwind.lua:11")
 -- Five-man candidates (trial): debuffs DBM-Party-Vanilla watches with SPELL_AURA_APPLIED. Not verified on this client.
 ns.Aura(289, 17820, 0, "danger", "DBM-Party-Vanilla/Shared/Scholomance_Old/LordAlexeiBarov.lua", true)
@@ -47,3 +49,9 @@ ns.Aura(329, 17293, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/Instructor
 ns.Aura(329, 16869, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/MalekithePallid.lua", true)
 ns.Aura(329, 6016, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/Narubenkan.lua", true)
 ns.Aura(329, 17405, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/Balnazzar.lua", true)
+-- Tank swap sounds: the debuff lands on another tank of the group. Registered only while the player is a tank.
+ns.Aura(2981, 1258572, 1, "taunt", "HyjalSummit/AncientofDecay.lua:22", nil, "cotank")
+ns.Aura(2981, 1315237, 0, "taunt", "HyjalSummit/NythustheDreambound.lua:13", nil, "cotank")
+ns.Aura(2981, 1270650, 0, "taunt", "HyjalSummit/PriestessoftheEclipse.lua:16", nil, "cotank")
+ns.Aura(2981, 1269603, 0, "taunt", "HyjalSummit/TheWildKing.lua:13", nil, "cotank")
+ns.Aura(2981, 1288908, 0, "taunt", "HyjalSummit/TrackerStillwind.lua:12", nil, "cotank")

@@ -2,7 +2,7 @@ local _, ns = ...
 
 -- File data ids that DBM-Core itself hands to PlaySoundFile (see 方案 2.5). 567394 and 876098 are not used:
 -- DBM-Core mutes both during encounters (HideBossEmoteFrame2), so they would be silent when both addons run.
-ns.sounds = { info = 567458, warn = 567478, danger = 567478, aura = 567458 }
+ns.sounds = { info = 567458, warn = 567478, danger = 567478, aura = 567458, taunt = 569200 }
 local bySev = { "info", "warn", "danger" }
 local colors = { { 1, 0.82, 0.2 }, { 1, 0.5, 0.1 }, { 1, 0.15, 0.15 } }
 
