@@ -1,5 +1,7 @@
 # 永恒团本警报
 
+0.6.10：腐朽古树的真菌感染新增本人语音。中病先去指定位置，到位后再请求驱散。迷时军团的邪火引燃、山脉诅咒和荒野之王的野性之灵凝视也新增本人提醒，四项默认开启。可在各首领的个人提醒中分别试听或关闭。
+
 0.6.9：三个团本统一使用「预计」计时条。有连续多轮实战记录的技能可在缺失施法事件时显示后续倒数，预计时间临近或到点都不播音、不点名。班达拉尔按约 60.7 秒的周期显示下一轮；确认自然之力后重新校时。阶段、施法条、打断和个人点名仍须有相应的实战信号。
 
 0.6.8：黑龙战中，收到正文受保护的怪物表情时，默认提示留意吐息路线。可在奥妮克希亚设置里单独关闭。只有确认深呼吸才显示深呼吸读条。战后输入 `/fra status 1084` 可分别查看喊话、表情、预警和确认次数。海加尔山新增四项本人减益提醒，按实际施法或阶段变化更新部分技能计时条。
@@ -50,7 +52,11 @@
 
 脱战输入 `/fra bar`，或点「计时条测试（8 秒）」，可以检查 DBM 是否创建了测试条。`/fra status` 或「战斗状态」显示最近一场的地图、首领、接管情况、计时条申请／创建次数和已确认的时间轴事件数。DBM 返回条对象不代表屏幕上一定看得见。错过开战且无法确认开场时间时，插件只根据后续已核实的战斗信号工作。
 
-## Forever Raid Alerts 0.6.9
+## Forever Raid Alerts 0.6.10
+
+This version adds personal alerts for Mycosis, Fel Kindling, Curse of the Mountain and Wild Spirit Fixate. Each alert has its own option and can be turned on or off separately. Alerts play the voice from the existing DBM voice pack and use the configured warning sound when that voice is not available.
+
+Ancient of Decay: an affected player moves to the assigned spot and requests a dispel. Healers dispel only after the target is at that spot. A mushroom appears when the effect is removed.
 
 Silent Estimated bars for supported skills now continue through verified rounds or phases, even when cast events are missing. Bandalar estimates each round from the pull, and a real Force of Nature cast recalibrates the timing. An estimate that expires never triggers audio or personal instructions. This version has not been validated in a live encounter. Lunar Mark and Umbral Mark alerts use native player audio. Signals that the game hides or that cannot be verified may remain silent.
 

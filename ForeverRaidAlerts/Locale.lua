@@ -2,6 +2,8 @@ local _, ns = ...
 local en = {
     onyKinds="Event deliveries: monster emote %d, boss chat emote %d, boss emote %d, yell %d. Unconfirmed notices: %d",
     hyjalSignals="Public cast evidence: %d recovered spell IDs, %d boss-slot timing deliveries",
+    mycosisPersonal="Mycosis",spiritPersonal="Wild Spirit Fixate",kindlingPersonal="Fel Kindling",mountainPersonal="Curse of the Mountain",
+    ancientDisease="Move to the assigned spot with Mycosis and request a dispel. Healers should wait until the target is there. A mushroom appears when the disease is removed.",
     brandPersonal="Chaos Brand",ruinPersonal="Ruination",eclipsePersonal="Lunar / Umbral Mark",embracePersonal="Crushing Embrace",
     onyChatStats="Emote listeners: %d/3; boss chat/emote deliveries: %d; protected text: %d; source rejected: %d",
     onySignals="Deep Breath emotes: %d / Deep Breath casts (deduplicated): %d / Flame Breath confirmations: %d / Tail confirmations: %d",
@@ -68,6 +70,8 @@ local en = {
 local zh = {
     onyKinds="送达分类：怪物表情 %d、首领聊天表情 %d、首领表情 %d、喊话 %d。未确认动作预警 %d 次。",
     hyjalSignals="公开施法信息补全 %d 次，首领单位关联到计时的事件 %d 次",
+    mycosisPersonal="真菌感染",spiritPersonal="野性之灵凝视",kindlingPersonal="邪火引燃",mountainPersonal="山脉诅咒",
+    ancientDisease="中了真菌感染，先去团队指定的位置，到位后再请队友驱散。驱散会在脚下留下蘑菇。",
     brandPersonal="混沌烙印",ruinPersonal="毁灭诅咒",eclipsePersonal="月之／暗影印记",embracePersonal="碾压之拥",
     onyChatStats="系统表情监听 %d/3；喊话／表情送达 %d 次，文本受保护 %d 次，来源未通过 %d 次",
     onySignals="有效深呼吸首报：系统表情 %d、读条 %d；已确认地面火息 %d、扫尾 %d",
@@ -132,7 +136,7 @@ local zh = {
     well="三只泪怪分开击杀，给点名者各留一个绿池。踩池清层，按血量和下一次洪水决定时机。",
 }
 ns.L = ns.chinese and zh or en
-ns.tactics = {[3491]="snow",[3489]="spider",[3484]="giant",[3486]="elder",[3483]="well"}
+ns.tactics = {[3344]="ancientDisease",[3491]="snow",[3489]="spider",[3484]="giant",[3486]="elder",[3483]="well"}
 ns.zhSpells = {
     [1250387]="天降怒火",[1306438]="哀伤重击",[1263726]="腐烂喷吐",
     [15847]="扫尾",[18435]="火息术",[1250316]="自然之力",[1250381]="纠缠根须",

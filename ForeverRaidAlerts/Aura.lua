@@ -1,7 +1,9 @@
-local _, ns = ...
+local addon, ns = ...
 -- Let Blizzard match each aura against the local player. The addon never
 -- enumerates raid debuffs or compares a localized debuff/player name.
 ns.personalAuras={
+    [3344]={map=2981,spell=1258971,policyKey="personal1258971",group=1258971,setting="mycosisPersonal",label="mycosisPersonal",voice="runout",throttle=2},
+    [3349]={map=2981,spell=1327369,policyKey="personal1327369",group=1327369,setting="spiritPersonal",label="spiritPersonal",voice="targetyou",throttle=2},
     [3339]={map=2981,spell=1290793,policyKey="personal1290793",group=1290793,setting="brandPersonal",label="brandPersonal",voice="runout"},
     [3340]={map=2981,spell=1272973,policyKey="personal1272973",group=1272973,setting="ruinPersonal",label="ruinPersonal",voice="targetyou"},
     [3341]={map=2981,spell=1271351,aliases={1271351,1271352},policyKey="personal1271351",group=1271351,setting="eclipsePersonal",label="eclipsePersonal",voice="targetyou"},
@@ -13,12 +15,21 @@ ns.personalAuras={
     [3483]={spell=1293537, group=1311134, setting="wellPersonal", label="wellPersonal", voice="scatter"},
     [3486]={spell=1301177, group=1301177, setting="bubblePersonal", label="bubble", voice="helpme"},
 }
-for id,rule in pairs(ns.personalAuras) do
+ns.allPersonalAlerts={}
+local function addRule(id,rule)
     rule.boss=ns.raids[rule.map or 3052].bosses[id]
+    local boss=rule.boss
+    boss.personalAlerts=boss.personalAlerts or {}
+    table.insert(boss.personalAlerts,rule)
+    table.insert(ns.allPersonalAlerts,rule)
     rule.gaps={r837=true}
     rule.personal=true
     rule.option="PrivateAuraSound"..rule.spell
 end
+
+for id,rule in pairs(ns.personalAuras) do addRule(id,rule) end
+addRule(3339,{map=2981,spell=1290729,policyKey="personal1290729",group=1290729,setting="kindlingPersonal",label="kindlingPersonal",voice="scatter",throttle=2})
+addRule(3339,{map=2981,spell=1313152,policyKey="personal1313152",group=1313152,setting="mountainPersonal",label="mountainPersonal",voice="targetyou",throttle=2})
 
 function ns.PersonalArmed(rule)
     local handles=rule.mod and rule.mod.paSounds and rule.mod.paSounds[rule.spell]
@@ -44,7 +55,7 @@ end
 
 function ns.DisarmFixate()
     ns.CancelAuraRetry()
-    for _,rule in pairs(ns.personalAuras) do disarm(rule) end
+    for _,rule in ipairs(ns.allPersonalAlerts) do disarm(rule) end
 end
 
 local function sync(rule)
@@ -70,9 +81,17 @@ local function sync(rule)
     if rule.media==media and ns.PersonalArmed(rule) then return end
     if C_ChatInfo.InChatMessagingLockdown() then return "locked" end
     if not rule.mod then
-        local mod=ns.Display(boss).mod
+        local mod
+        if rule==ns.personalAuras[boss.id] then
+            mod=ns.Display(boss).mod
+        else
+            -- DBM removes every native sound owned by a module on disable.
+            local id=addon.."_"..boss.raid.map.."_"..boss.id.."_aura_"..rule.spell
+            mod=DBM:NewMod(id,addon)
+            mod:SetZone(boss.raid.map)
+        end
         if not (mod.AddAuraSoundOption and mod.RegisterZoneAuraSounds and mod.DisableAuraSounds) then return end
-        mod:AddAuraSoundOption(rule.aliases or rule.spell,false,rule.group,1,1,rule.voice,2,0,nil,nil,"player")
+        mod:AddAuraSoundOption(rule.aliases or rule.spell,false,rule.group,1,1,rule.voice,2,0,nil,rule.throttle,"player")
         rule.mod=mod
     end
     rule.mod:DisableAuraSounds()
@@ -87,7 +106,7 @@ end
 
 local function reconcile(fromTimer)
     local locked,missing=false,false
-    for _,rule in pairs(ns.personalAuras) do
+    for _,rule in ipairs(ns.allPersonalAlerts) do
         local result=sync(rule)
         locked=locked or result=="locked"
         missing=missing or result=="missing"

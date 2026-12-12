@@ -41,6 +41,8 @@ local policies={
         ["1313148"]={bar=false, warning=false},
         ["1313152"]={bar=false, warning=false},
         ["personal1290793"]={bar=false, warning=true},
+        ["personal1290729"]={bar=false, warning=true},
+        ["personal1313152"]={bar=false, warning=true},
     },
     [3340]={
         ["1272758"]={barMode="prediction", bar=true, warning=false},
@@ -84,6 +86,7 @@ local policies={
         ["1258747"]={bar=false, warning=false},
         ["1258974"]={barMode="channel", bar=true, warning=true},
         ["1315458"]={barMode="cast", bar=false, warning=true},
+        ["personal1258971"]={bar=false, warning=true},
     },
     [3345]={
         ["1263086"]={barMode="prediction", bar=true, warning=true},
@@ -136,6 +139,7 @@ local policies={
         ["1269048"]={bar=false, warning=false},
         ["1269150"]={barMode="cast", bar=true, warning=true},
         ["1327369"]={barMode="cast", bar=false, warning=false},
+        ["personal1327369"]={bar=false, warning=true},
     },
     [3483]={
         ["1293569"]={barMode="prediction", bar=true, warning=true},
@@ -180,6 +184,7 @@ local policies={
 for _,boss in ipairs(ns.ordered) do
     local rules=policies[boss.id] or {}
     for _,action in ipairs(boss.actions) do action.policy=rules[action.key] end
-    local aura=ns.personalAuras[boss.id]
-    if aura then aura.policy=rules[aura.policyKey or tostring(aura.spell)] end
+    for _,aura in ipairs(boss.personalAlerts or {}) do
+        aura.policy=rules[aura.policyKey or tostring(aura.spell)]
+    end
 end

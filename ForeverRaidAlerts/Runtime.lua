@@ -303,7 +303,7 @@ end
 
 function ns.UpgradeSettings()
     if type(ForeverRaidAlertsDB) ~= "table" then ForeverRaidAlertsDB = {} end
-    for _,aura in pairs(ns.personalAuras) do
+    for _,aura in ipairs(ns.allPersonalAlerts) do
         if type(ForeverRaidAlertsDB[aura.setting])~="boolean" then
             ForeverRaidAlertsDB[aura.setting]=aura.policy and aura.policy.warning or false
         end

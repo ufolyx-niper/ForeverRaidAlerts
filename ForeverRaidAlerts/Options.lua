@@ -211,16 +211,15 @@ function ns.InitOptions()
             end
         end
         if ns.tactics[b.id] then paragraph(L.notes,"heading"); paragraph(L[ns.tactics[b.id]]) end
-        local aura=ns.personalAuras[b.id]
-        if aura then
-            paragraph(L.personalAlerts,"heading")
+        if b.personalAlerts then paragraph(L.personalAlerts,"heading") end
+        for _,aura in ipairs(b.personalAlerts or {}) do
             detail:item("heading",0,y+4,172,L[aura.label])
             local personalEnabled=ns.WarningEnabled(b,aura)
             detail:item("check",180,y,175,L.personal,function(val) db[aura.setting]=val; ns.SyncFixate(); refreshDetail() end,personalEnabled)
             detail:item("button",364,y,84,L.preview,function() listen(aura) end)
             y=y+27
             if personalEnabled then
-                local owner=ns.Owner(b,{gaps={r837=true}})
+                local owner=ns.Owner(b,aura)
                 if owner~="local" then paragraph(owner=="upstream" and L.upstream or L.unknown) end
                 if owner=="local" and ns.Map()==b.raid.map and not ns.PersonalArmed(aura) then paragraph(L.personalPending) end
             end
@@ -274,8 +273,9 @@ function ns.InitOptions()
     end)
     local reset=button(win,L.reset,145,function()
         db.muted[selected.id]=nil; db.hiddenBars[selected.id]=nil
-        local aura=ns.personalAuras[selected.id]
-        if aura then db[aura.setting]=aura.policy and aura.policy.warning or false end
+        for _,aura in ipairs(selected.personalAlerts or {}) do
+            db[aura.setting]=aura.policy and aura.policy.warning or false
+        end
         if ns.targetAuditSpells[selected.id] then ns.SetTargetAudit(selected.id,true) end
         if selected.id==3486 then ns.SetTotemMarking(false); ns.ResetOrder() end
         ns.SetEnabled(selected,true); refreshDetail()
