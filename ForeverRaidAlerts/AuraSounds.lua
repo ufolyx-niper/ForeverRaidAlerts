@@ -8,8 +8,9 @@ local function key(a) return a.map .. ":" .. a.spell .. ":" .. a.trig .. (a.unit
 ns.AuraKey = key
 
 -- unit is nil (the player) or "cotank" (another tank of the group). Self entries are registered before co-tank ones.
-function ns.Aura(map, spell, trig, sound, src, trial, unit)
-    table.insert(ns.auraList, { map = map, spell = spell, trig = trig, sound = sound, src = src, trial = trial, unit = unit })
+-- voice is the key of a voice pack clip (Data/VoiceKeys.lua), only for self entries.
+function ns.Aura(map, spell, trig, sound, src, trial, unit, voice)
+    table.insert(ns.auraList, { map = map, spell = spell, trig = trig, sound = sound, src = src, trial = trial, unit = unit, voice = voice })
     ns.zones[map] = true
 end
 
@@ -116,10 +117,27 @@ local function offStatus(a, k)
     return (ns.db.aura[k] == false or not ns.db.enabled or (a.trial and not ns.TrialOn("dgaura"))) and "off" or "idle"
 end
 
+-- The voice pack in use when this entry can play its clip, else nil. The clip is a file of an installed voice pack and is
+-- registered by path (soundFileName), as DBM-Core does for a string media value (DBM-Core/modules/objects/BossMod.lua
+-- lines 1617 to 1633: a number goes to soundFileID, a string to soundFileName).
+local function voicePack(a)
+    if not a.voice or ns.db.auraVoice == false then return nil end
+    local pack = ns.VoiceCurrent()
+    if pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][a.voice] then return pack end
+    return nil
+end
+
+-- What the registration looks like for the current settings. The handle is replaced only when this changes.
+local function wantSig(a)
+    local pack = voicePack(a)
+    return tostring(ns.db.channel) .. "|" .. (pack and (pack .. "|" .. a.voice) or "builtin")
+end
+
 local function refreshSelf(a, k, s, add)
     local want = wanted(a)
     local stuck = false
-    if s.handle and (not want or s.channel ~= ns.db.channel) then stuck = not remove(s) end
+    local sig = wantSig(a)
+    if s.handle and (not want or s.want ~= sig) then stuck = not remove(s) end
     if stuck then
         s.status = "stuck"
     elseif not want then
@@ -133,12 +151,27 @@ local function refreshSelf(a, k, s, add)
     elseif locked() then
         s.status = "waiting"
     else
-        local ok, handle = pcall(add, a.trig, {
-            spellID = a.spell, unitToken = "player", soundFileID = ns.sounds[a.sound],
-            outputChannel = ns.db.channel, throttleSeconds = 3,
-        })
+        local pack = voicePack(a)
+        local ok, handle, mode = false, nil, "builtin"
+        if pack then
+            ok, handle = pcall(add, a.trig, {
+                spellID = a.spell, unitToken = "player",
+                soundFileName = "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. a.voice .. ".ogg",
+                outputChannel = ns.db.channel, throttleSeconds = 3,
+            })
+            if ok and handle then mode = "voice" end
+        end
+        if not (ok and handle) then
+            -- no clip, or the client refused it: the built-in sound, so the debuff is never silent
+            ok, handle = pcall(add, a.trig, {
+                spellID = a.spell, unitToken = "player", soundFileID = ns.sounds[a.sound],
+                outputChannel = ns.db.channel, throttleSeconds = 3,
+            })
+            mode = "builtin"
+        end
         if ok and handle then
-            s.handle, s.channel, s.status = handle, ns.db.channel, "registered"
+            s.handle, s.channel, s.status, s.mode = handle, ns.db.channel, "registered", mode
+            s.want = sig          -- also after a fallback: the same request is not repeated until a setting changes
         else
             s.status = "failed"
         end
@@ -161,7 +194,7 @@ local function refreshCoTank(a, k, s, add)
     -- removal first: handles that are unwanted, no longer in the list or on another channel
     for u, hd in pairs(hs) do
         -- a handle whose removal failed earlier is retried even when its unit is wanted again
-        if not want or not inSet[u] or hd.channel ~= ns.db.channel or hd.stuck then
+        if not want or not inSet[u] or hd.channel ~= ns.db.channel or hd.want ~= wantSig(a) or hd.stuck then
             if removeHandle(hd.h) then hs[u] = nil else hd.stuck = true end
         end
     end
@@ -176,12 +209,26 @@ local function refreshCoTank(a, k, s, add)
     local failed = false
     for _, u in ipairs(expected) do
         if not hs[u] and live < MAX_UNITS then
-            local ok, handle = pcall(add, a.trig, {
-                spellID = a.spell, unitToken = u, soundFileID = ns.sounds[a.sound],
-                outputChannel = ns.db.channel, throttleSeconds = 3,
-            })
+            -- the expected signature and the actual mode are kept on the handle of each unit (plan 12, A11)
+            local pack = voicePack(a)
+            local ok, handle, mode = false, nil, "builtin"
+            if pack then
+                ok, handle = pcall(add, a.trig, {
+                    spellID = a.spell, unitToken = u,
+                    soundFileName = "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. a.voice .. ".ogg",
+                    outputChannel = ns.db.channel, throttleSeconds = 3,
+                })
+                if ok and handle then mode = "voice" end
+            end
+            if not (ok and handle) then
+                ok, handle = pcall(add, a.trig, {
+                    spellID = a.spell, unitToken = u, soundFileID = ns.sounds[a.sound],
+                    outputChannel = ns.db.channel, throttleSeconds = 3,
+                })
+                mode = "builtin"
+            end
             if ok and handle then
-                hs[u] = { h = handle, channel = ns.db.channel }
+                hs[u] = { h = handle, channel = ns.db.channel, want = wantSig(a), mode = mode }
                 live = live + 1
             else
                 failed = true
@@ -206,6 +253,25 @@ function ns.AuraRefresh(why)
         if a.unit == "cotank" then refreshCoTank(a, k, s, add) else refreshSelf(a, k, s, add) end
     end
     if ns.OptionsRefresh then ns.OptionsRefresh() end
+end
+
+-- How many self entries of the current map are registered with a clip and how many with the built-in sound.
+function ns.AuraModes()
+    local map = ns.CurrentMap()
+    local voice, builtin = 0, 0
+    for _, a in ipairs(ns.auraList) do
+        local s = state[key(a)]
+        if a.map == map and not a.unit and s and s.status == "registered" and s.handle then
+            if s.mode == "voice" then voice = voice + 1 else builtin = builtin + 1 end
+        end
+    end
+    return voice, builtin
+end
+
+-- The mode of one entry: "voice", "builtin" or nil when nothing is registered.
+function ns.AuraMode(a)
+    local s = state[key(a)]
+    return s and s.handle and s.mode or nil
 end
 
 function ns.AuraStatus(a)

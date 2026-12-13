@@ -24,6 +24,24 @@ local function expectedText(m)
     return ns.L.expected:format(nm)
 end
 
+-- Large text of a recognised event: the action sentence with the mechanism name, no "expected" in front.
+local function eventText(m)
+    local nm = name(m)
+    local act = m.act
+    if act and ns.L.eventAct then
+        local sentence = LT(act[ns.Role()])
+        if sentence == nil then sentence = LT(act.ALL) end
+        if sentence ~= nil then return ns.L.eventAct:format(nm, sentence) end
+    end
+    return nm
+end
+
+-- Sound of a mechanism: its voice clip when it has a key, else the built-in sound. Returns the word for the output row.
+local function soundOf(m)
+    if m.voice then return ns.Voice(m.voice, m.sev or 2) end
+    return ns.Sound(m.sev or 2) and "play" or "failed"
+end
+
 -- Label of a predicted bar.
 local function expectedLabel(m)
     local nm = name(m)
@@ -56,7 +74,7 @@ local function alert(boss, m, round, basis, e, l)
         ns.Out(m.key, round, "text", "show", basis, rng)
     end
     if ns.MechOn(boss, m, "sound") then
-        ns.Out(m.key, round, "sound", ns.Sound(m.sev or 2) and "play" or "failed", basis, rng)
+        ns.Out(m.key, round, "sound", soundOf(m), basis, rng)
     end
 end
 
@@ -147,6 +165,45 @@ function ns.TimelineStart(boss)
     end
 end
 
+-- A recognised event (kind "event", see the pattern of the boss in Signals.lua). Nothing is predicted: when the shape
+-- of the cast has been seen, the mechanism shows its large text, plays its voice and runs a bar of m.dur seconds.
+-- The opening lists of the boss are over from this moment. Returns whether it fired.
+function ns.TimelineEvent(boss, key)
+    local s = st and st[key]
+    local m = boss and boss.byKey and boss.byKey[key]
+    if not s or not m or m.kind ~= "event" then return false end
+    s.n = (s.n or 0) + 1
+    local round = s.n
+    s.gen = s.gen + 1          -- the end of an earlier bar of this mechanism is dropped
+    for _, o in ipairs(boss.mechs or {}) do
+        if o.kind == "list" and st[o.key] then
+            st[o.key].gen = st[o.key].gen + 1
+            if ns.BarStop(o.key, "event") then ns.Out(o.key, 0, "bar", "cancel", "pattern", "event") end
+        end
+    end
+    -- recorded only: what would come next (plan 9.1)
+    for _, f in ipairs(m.shadow or {}) do
+        ns.Rec("shadow", f.key, string.format("%.1f-%.1f", f.off[1], f.off[2]))
+    end
+    if not ns.db.enabled or not ns.RoleOK(m) then return true end
+    if ns.MechOn(boss, m, "text") then
+        ns.Text(eventText(m), m.sev or 2)
+        ns.Out(m.key, round, "text", "show", "pattern")
+    end
+    if ns.MechOn(boss, m, "sound") then
+        ns.Out(m.key, round, "sound", soundOf(m), "pattern")
+    end
+    if ns.MechOn(boss, m, "bar") and m.dur then
+        local now = GetTime()
+        ns.BarStart({ id = m.key, label = name(m), spell = m.spell, e = now + m.dur, l = now + m.dur })
+        ns.Out(m.key, round, "bar", "start", "pattern", string.format("%.1f", m.dur))
+        later(m, ns.Now() + m.dur, function()
+            if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, round, "bar", "end", "pattern") end
+        end)
+    end
+    return true
+end
+
 -- Anonymous signal for a cycle mechanism. dry=true only reports what would happen.
 -- Returns verdict ("round" / "merge" / "outside"), round number.
 function ns.TimelineSignal(m, dry)
@@ -179,7 +236,7 @@ function ns.TimelineSignal(m, dry)
             ns.Out(m.key, round, "text", "show", "signal")
         end
         if ns.RoleOK(m) and ns.MechOn(boss, m, "sound") then
-            ns.Out(m.key, round, "sound", ns.Sound(m.sev or 2) and "play" or "failed", "signal")
+            ns.Out(m.key, round, "sound", soundOf(m), "signal")
         end
     end
     followers(boss, m, round, t, t, t, "signal")

@@ -39,6 +39,28 @@ local function label(parent, text, w)
     return fs
 end
 
+-- One line label for a status: longer text is cut and the whole text shows in a tooltip.
+local function statusLabel(parent, w)
+    local fs = label(parent, "", w)
+    pcall(fs.SetWordWrap, fs, false)
+    pcall(fs.SetMaxLines, fs, 1)
+    local tip = CreateFrame("Frame", nil, parent)
+    tip:SetSize(w, 20)
+    tip:SetPoint("LEFT", fs, "LEFT", 0, 0)
+    tip:EnableMouse(true)
+    tip:SetScript("OnEnter", function(self)
+        local text = fs:GetText()
+        if GameTooltip and text and text ~= "" then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(text, 1, 1, 1, 1, true)
+            GameTooltip:Show()
+        end
+    end)
+    tip:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
+    fs.tip = tip
+    return fs
+end
+
 -- label  [-] value [+]   (the controls start cx units from the left edge of the row)
 local function stepper(parent, text, get, set, step, lo, hi, fmt, cx)
     cx = cx or 330
@@ -415,7 +437,7 @@ local function build()
                 ns.AuraBarRefresh("toggle")
             end, row and 330 or 470)
             if row then
-                local st = label(box, "", 160); st:SetPoint("LEFT", box, "LEFT", 366, 0)
+                local st = statusLabel(box, 160); st:SetPoint("LEFT", box, "LEFT", 366, 0)
                 table.insert(refreshers, function() st:SetText(ns.L["ab_" .. ns.AuraBarStatus(row)] or ns.AuraBarStatus(row)) end)
                 W[cb .. "Status"] = st
             end
@@ -462,13 +484,23 @@ local function build()
                 for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
                 return list
             end,
-            function() return ns.db.voice end, function(v) ns.db.voice = v end,
+            function() return ns.db.voice end, function(v) ns.db.voice = v; ns.AuraRefresh("voice") end,
             function(v)
                 if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent() or ns.L.voice_nonefound) end
                 if v == "none" then return ns.L.voice_none end
                 return v
             end)
         pg.add(row, 4, 34); ns.optVoice = bt; W.voice = bt
+        W.auraVoice = pg.add(check(c, ns.L.auraVoice, function() return ns.db.auraVoice ~= false end,
+            function(v) ns.db.auraVoice = v; ns.AuraRefresh("auravoice") end, 470), 4, 34)
+        W.timerVoice = pg.add(check(c, ns.L.timerVoice, function() return ns.db.timerVoice ~= false end,
+            function(v) ns.db.timerVoice = v end, 470), 4, 34)
+        W.voiceCount = pg.add(label(c, "", 500), 24, 20)
+        table.insert(refreshers, function()
+            local v, b = 0, 0
+            if ns.AuraModes then v, b = ns.AuraModes() end
+            W.voiceCount:SetText(ns.L.voiceCount:format(v, b))
+        end)
         row, bt = cycle(c, ns.L.castSound, function() return { "builtin", "kick", "off" } end,
             function() return ns.db.castSound end, function(v) ns.db.castSound = v end,
             function(v) return ns.L["castSound_" .. v] or v end)
@@ -484,8 +516,14 @@ local function build()
                 if v then ns.db.aura[k] = nil else ns.db.aura[k] = false end
                 ns.AuraRefresh("toggle")
             end, 330)
-            local st = label(cb, "", 160); st:SetPoint("LEFT", cb, "LEFT", 366, 0)
-            table.insert(refreshers, function() st:SetText(ns.L["st_" .. ns.AuraStatus(a)] or ns.AuraStatus(a)) end)
+            local st = statusLabel(cb, 160); st:SetPoint("LEFT", cb, "LEFT", 366, 0)
+            table.insert(refreshers, function()
+                local status = ns.AuraStatus(a)
+                local text = ns.L["st_" .. status] or status
+                local mode = status == "registered" and ns.AuraMode and ns.AuraMode(a)
+                if mode then text = text .. ns.L.modeSep .. ns.L["mode_" .. mode] end
+                st:SetText(text)
+            end)
             W.auraChecks[k] = { check = cb, status = st }
             pg.add(cb, 4, 26)
         end
@@ -511,7 +549,7 @@ local function build()
 
         pg.add(header(c, ns.L.secTrial, 520), 4, 44)
         W.trial = {}
-        for _, key in ipairs({ "raidcast", "resync", "dgid", "dgcast", "dgaura" }) do
+        for _, key in ipairs({ "raidcast", "pattern", "resync", "dgid", "dgcast", "dgaura" }) do
             W.trial[key] = pg.add(check(c, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v)
                 ns.db.trial[key] = v and true or false
                 if key == "dgaura" then ns.AuraRefresh("trial") end

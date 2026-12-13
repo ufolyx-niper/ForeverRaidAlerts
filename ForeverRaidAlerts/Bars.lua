@@ -1,6 +1,6 @@
 local _, ns = ...
 
-local BAR_H, GAP, EMPH_H = 20, 2, 26
+local BAR_H, GAP, EMPH_H = 24, 2, 30
 local MAX = { bars = 8, emph = 3 }
 local anchors = {}
 local pool = {}
@@ -28,9 +28,9 @@ end
 local function styleBar(b)
     local font = ns.FontPath()
     b:SetStatusBarTexture(texturePath())
-    b.name:SetFont(font, 12, "OUTLINE")
-    b.time:SetFont(font, 12, "OUTLINE")
-    if b.shield and b.shield.text then b.shield.text:SetFont(font, 12, "OUTLINE") end
+    b.name:SetFont(font, 14, "OUTLINE")
+    b.time:SetFont(font, 14, "OUTLINE")
+    if b.shield and b.shield.text then b.shield.text:SetFont(font, 14, "OUTLINE") end
     if b.line then b.line:SetFont(font, 26, "OUTLINE") end
 end
 
@@ -95,11 +95,11 @@ local castSample = nil
 
 function ns.ApplyLayout()
     if not anchors.bars then
-        makeAnchor("bars", 220, BAR_H)
-        makeAnchor("emph", 220, BAR_H)
+        makeAnchor("bars", 280, BAR_H)
+        makeAnchor("emph", 280, BAR_H)
         makeAnchor("text", 600, 60)
         makeAnchor("brief", 300, 40)       -- fixed width, never follows barWidth
-        makeAnchor("cast", 220, BAR_H)
+        makeAnchor("cast", 280, BAR_H)
         makeAnchor("aura", 302, 36)        -- debuff icon bars: fixed size, 8 icons of 36 with gaps of 2
         makeAnchor("cotank", 302, 74)      -- two rows
         ns.TextInit(anchors.text, anchors.cast)
@@ -128,11 +128,11 @@ local function newBar()
     b.icon:SetPoint("RIGHT", b, "LEFT", -2, 0)
     local font = ns.FontPath()
     b.name = b:CreateFontString(nil, "OVERLAY")
-    b.name:SetFont(font, 12, "OUTLINE")
+    b.name:SetFont(font, 14, "OUTLINE")
     b.name:SetPoint("LEFT", 4, 0)
     b.name:SetJustifyH("LEFT")
     b.time = b:CreateFontString(nil, "OVERLAY")
-    b.time:SetFont(font, 12, "OUTLINE")
+    b.time:SetFont(font, 14, "OUTLINE")
     b.time:SetPoint("RIGHT", -4, 0)
     b:SetStatusBarTexture(texturePath())
     every[#every + 1] = b
@@ -154,10 +154,10 @@ function ns.CastBarShow()
         castBar:ClearAllPoints()
         castBar:SetPoint("TOPLEFT", anchors.cast, "TOPLEFT", 0, 0)
         castBar.shield = CreateFrame("Frame", nil, castBar)
-        castBar.shield:SetSize(70, BAR_H)
+        castBar.shield:SetSize(84, BAR_H)
         castBar.shield:SetPoint("LEFT", castBar, "RIGHT", 4, 0)
         castBar.shield.text = castBar.shield:CreateFontString(nil, "OVERLAY")
-        castBar.shield.text:SetFont(ns.FontPath(), 12, "OUTLINE")
+        castBar.shield.text:SetFont(ns.FontPath(), 14, "OUTLINE")
         castBar.shield.text:SetPoint("LEFT", 0, 0)
         castBar.shield.text:SetText(ns.L.noKick)
     end
@@ -260,7 +260,7 @@ local function ensureAuraSamples()
         row(anchors.cotank, -38)
         local label = anchors.cotank:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         made[#made + 1] = label
-        label:SetPoint("BOTTOMLEFT", anchors.cotank, "TOPLEFT", 0, 2)
+        label:SetPoint("BOTTOMLEFT", anchors.cotank, "TOPLEFT", 0, 4)
         label:SetText(ns.L.pvOtherTank)
         label:Hide()
         built.label = label
@@ -523,4 +523,16 @@ function ns.Preview()
     ns.BarStart({ id = "cast:pv", label = ns.L.pvCast, e = now + 3, l = now + 3, cast = true, preview = true })
     ns.Text(ns.L.pvText, 2)
     if ns.CastSound() == "off" then ns.Sound(2) end     -- the cast sound as configured; the plain sound when that is off
+    -- voice sample: the clip of a timer sound, only when timer voice is on and the pack in use has it
+    local function voiceReady()
+        local pack = ns.VoiceCurrent()
+        return ns.db.timerVoice ~= false and pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack].mobsoon
+    end
+    if voiceReady() then
+        C_Timer.After(1.5, function()
+            -- the conditions are checked again when the timer fires: a pull may have started, or the switches changed
+            if ns.enc or not ns.db.enabled or not voiceReady() then return end
+            ns.Voice("mobsoon", 2, true)
+        end)
+    end
 end

@@ -27,13 +27,13 @@ ns.Boss({
     },
     mechs = {
         { key = "fon", spell = 1250316, zh = "自然之力", en = "Force of Nature", kind = "cycle",
-          first = { 20.6, 20.7 }, gap = { 60.7, 60.8 }, bar = true, text = true, sound = false, sev = 2,
+          first = { 20.6, 20.7 }, gap = { 60.7, 60.8 }, bar = true, text = true, sound = true, voice = "mobsoon", sev = 2,
           src = LOG, n = "local log",
           act = { DAMAGER = T("转火击杀树人", "Kill the Treants") },
           follow = {
               { key = "roots", spell = 1250381, zh = "纠缠根须", en = "Entangling Roots", off = { 25.5, 25.6 }, bar = true, text = false, sound = false, sev = 1,
                 src = LOG, n = "local log" },
-              { key = "wrath", spell = 1250387, zh = "苍穹之怒", en = "Heaven's Wrath", off = { 29.1, 29.2 }, bar = true, text = true, sound = false, sev = 2,
+              { key = "wrath", spell = 1250387, zh = "苍穹之怒", en = "Heaven's Wrath", off = { 29.1, 29.2 }, bar = true, text = true, sound = true, voice = "scatter", sev = 2,
                 src = LOG, n = "local log",
                 act = { HEALER = T("分散站位", "Spread out") } },
           } },

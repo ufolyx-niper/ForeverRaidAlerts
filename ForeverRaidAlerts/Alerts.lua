@@ -123,6 +123,34 @@ function ns.VoiceCurrent()
     return list[1]
 end
 
+-- Timer sound with a voice clip. The clip plays when timerVoice is on, a voice pack is in use and the pack has the key
+-- (Data/VoiceKeys.lua). Anything else, or a refusal by the client, plays the built-in sound of that severity.
+-- Returns the action for the output row: "voice", "voice_fallback", "play" or "failed".
+-- Minimum gap between voice requests (plan 11.2). A request that comes less than VOICE_GAP seconds after the previous
+-- one, with the same or a lower severity, plays nothing (no clip and no built-in sound) and returns "skipped". A higher
+-- severity always plays. Only requests that play write the stamp. The stamp is cleared at the start of an encounter,
+-- and previews (preview = true) neither read nor write it.
+local VOICE_GAP = 2.0
+local lastVoice
+function ns.VoiceReset() lastVoice = nil end
+function ns.Voice(key, sev, preview)
+    if not preview then
+        local now = GetTime()
+        if lastVoice and now - lastVoice.t < VOICE_GAP and sev <= lastVoice.sev then return "skipped" end
+        lastVoice = { t = now, sev = sev }
+    end
+    if key and ns.db.timerVoice ~= false then
+        local pack = ns.VoiceCurrent()
+        if pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][key] then
+            local ok, played = pcall(PlaySoundFile, "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. key .. ".ogg", ns.db.channel)
+            if ok and ns.pub(played) then return "voice" end
+            return ns.Sound(sev) and "voice_fallback" or "failed"
+        end
+        if pack then return ns.Sound(sev) and "voice_fallback" or "failed" end
+    end
+    return ns.Sound(sev) and "play" or "failed"
+end
+
 -- Sound at a target cast start. The addon cannot know whether the cast can be interrupted, so the
 -- "kick" clip plays only when the player chose it. Returns the action for the output row.
 function ns.CastSound()

@@ -79,7 +79,87 @@ for i, d in ipairs(tlEvents) do
     tlReg[d[1]] = pcall(ns.On, d[1], onTimeline) and true or false
 end
 
+-- Shape recognition (boss.pattern, 3346 Soul Tether). Spell ids, cast times and yell texts are protected in raids, so only the
+-- order and spacing of events is used: a boss level hostile unit starts a cast (START), a yell arrives within 0.6 s of it,
+-- and 2.7 to 3.3 s after the start the same cast turns into a channel (CHANNEL_START). Only event types, the public unit
+-- token class, level and hostile after ns.pub, and GetTime are read. Nothing protected is compared or stored.
+-- cand = { t = start time, yell = bool }; yellAt = time of the latest yell that came before any candidate; lockUntil = no
+-- second hit before this time. The shape does not use the raidcast display slot and works when that trial is off.
+local cand, yellAt, lockUntil = nil, nil, 0
+local PAT_EARLY, PAT_EXPIRE, PAT_LOCK, PAT_YELL_BEFORE = 2.7, 3.5, 20, 0.3
+
+local function patternReset()
+    cand, yellAt, lockUntil = nil, nil, 0
+end
+
+local function patternMiss(why)
+    ns.Rec("rule", "pattern", "miss", why)
+end
+
+-- Drops a candidate that waited too long. Called whenever a relevant event arrives.
+local function patternExpire(now)
+    if cand and now - cand.t > PAT_EXPIRE then
+        cand = nil
+        patternMiss("expired")
+    end
+end
+
+local function patternEvent(boss, short, hostile, level)
+    local pat = boss.pattern
+    local now = GetTime()
+    if short == "START" or short == "CHANNEL_START" then
+        if hostile == nil or level == nil then patternMiss("unreadable"); return end
+    end
+    if not (hostile == true and level == -1) then return end
+    patternExpire(now)
+    if short == "START" then
+        if cand then return end               -- the same cast on another unit token, or a repeated start
+        cand = { t = now }
+        if yellAt and now - yellAt <= PAT_YELL_BEFORE then cand.yell = true end
+        yellAt = nil
+    elseif short == "STOP" or short == "SUCCEEDED" or short == "INTERRUPTED" then
+        if cand and now - cand.t < PAT_EARLY then
+            cand = nil
+            patternMiss("early_end")
+        end
+    elseif short == "CHANNEL_START" then
+        local c = cand
+        cand = nil                            -- hit or not, the candidate is used up
+        if not c then return end
+        local age = now - c.t
+        if not c.yell then patternMiss("noyell"); return end
+        if age < pat.channelAt[1] or age > pat.channelAt[2] then patternMiss("channel_window"); return end
+        if now < lockUntil then patternMiss("locked"); return end
+        lockUntil = now + PAT_LOCK
+        if ns.TrialOn("pattern") then
+            ns.Rec("rule", "pattern", "hit")
+            ns.TimelineEvent(boss, pat.key)
+        else
+            ns.Rec("shadow", "pattern", "hit")
+        end
+    end
+end
+
+ns.On("CHAT_MSG_MONSTER_YELL", function()
+    local e = ns.enc
+    if not e or not e.boss or not e.boss.pattern then return end
+    local now = GetTime()
+    patternExpire(now)
+    if cand and now - cand.t <= 0.6 then
+        cand.yell = true
+    else
+        yellAt = now
+    end
+end)
+
+-- Encounter end: the recognition state is emptied at both ends of an encounter (start: SignalsReset).
+function ns.SignalsEnd()
+    patternReset()
+end
+
 function ns.SignalsReset()
+    patternReset()
+    ns.VoiceReset()
     if ns.CastEnd then ns.CastEnd("reset") end
     for i = #owned, 1, -1 do owned[i] = nil end
     last = {}
@@ -202,6 +282,11 @@ function ns.DiagStart()
     local reg = {}
     for i, ev in ipairs(castEvents) do reg[i] = ns.Enc(ns.EventRegistered(ev)) end
     ns.Rec("diag", "registered", table.concat(reg, ""))     -- one digit per cast event, in the order above
+    ns.Rec("diag", "trial", "pattern", ns.TrialOn("pattern") and 1 or 0)
+    if ns.AuraModes then
+        local v, b = ns.AuraModes()
+        ns.Rec("diag", "auramode", v, b)
+    end
     safeSnapshot("start")
     for i = 1, 12 do ns.After(i * 5, function() safeSnapshot(i * 5) end) end
 end
@@ -382,6 +467,7 @@ end
 local function onCast(event, unit, castGUID, spellID)
     local e = ns.enc
     if not e then return end
+    if e.boss and e.boss.pattern then patternExpire(GetTime()) end      -- before any filter, so an expiry is recorded promptly
     pcall(function() ns.Count(event:sub(16) .. ":" .. tokenClass(unit)) end)      -- before any filter
     unit = ns.pub(unit)
     if type(unit) ~= "string" or friendlyToken(unit) then return end
@@ -410,6 +496,7 @@ local function onCast(event, unit, castGUID, spellID)
     end
     local boss = e.boss
     if not boss then return end
+    if boss.pattern then patternEvent(boss, short, hostile, level) end
 
     local handled = false
     if short ~= "START" and short ~= "CHANNEL_START" then ownedEnd(unit, guid) end

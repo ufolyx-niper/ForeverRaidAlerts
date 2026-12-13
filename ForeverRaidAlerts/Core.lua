@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.3.3"
+ns.version = "1.3.4"
 ns.bosses = {}
 ns.zones = {}
 
@@ -47,15 +47,15 @@ ns.defaults = {
         brief = { x = -420, y = 60, scale = 1.0 },
         cast = { x = 0, y = 138, scale = 1.0 },     -- where the cast bar sat in 1.2.0: 122 below the centre of the text block
         aura = { x = -300, y = -60, scale = 1.0 },      -- debuff icons on you
-        cotank = { x = -300, y = -130, scale = 1.0 },   -- debuff icons on the other tank
+        cotank = { x = -300, y = -160, scale = 1.0 },   -- debuff icons on the other tank (-130 up to 1.3.3)
     },
-    schema = 2,              -- layout of this table; saves from 1.2.0 and earlier have no such key
+    schema = 3,              -- layout of this table; saves from 1.2.0 and earlier have no such key; 3 = 1.3.4 sizes
     emphSeparate = false,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
     snap = true,             -- a block dropped within 12 of the vertical centre line of the screen goes onto it
     font = "standard",       -- "standard", "name" or "damage"
     texture = "classic",     -- "classic", "flat" or "smooth"
     ui = { page = "home" },  -- settings window: last page, last encounter
-    barWidth = 220,
+    barWidth = 280,           -- 220 up to 1.3.3
     voice = "auto",          -- "auto", "none" or the id of an installed voice pack
     castSound = "builtin",   -- sound at a target cast start: "builtin", "kick" (voice pack clip) or "off"
     castText = true,
@@ -64,7 +64,9 @@ ns.defaults = {
     dbmNotice = true,        -- one chat notice per login when the DBM-Raids-Forever module is loaded
     auraBar = { self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
-    trial = { raidcast = true },
+    trial = { raidcast = true, pattern = true },     -- pattern: the Soul Tether shape recogniser, not yet tried in a real fight
+    auraVoice = true,        -- debuff sounds use the voice pack clip when the pack has it
+    timerVoice = true,       -- the two timer sounds that have a clip use it
     aura = {},
     sessions = {},
 }
@@ -113,9 +115,25 @@ local function upgrade(db)
     db.schema = 2
 end
 
+-- 1.3.4: bars are larger, so the default width and the default place of the other tank's icons change. Only values still
+-- at the old defaults move; anything the player changed is left alone. Runs once, before the defaults are filled in.
+local function upgrade3(db)
+    if db.schema ~= 2 then return end
+    if db.barWidth == 220 then db.barWidth = 280 end
+    local a = type(db.anchors) == "table" and db.anchors or nil
+    local aura, co = a and a.aura, a and a.cotank
+    if type(aura) == "table" and type(co) == "table"
+        and aura.x == -300 and aura.y == -60 and aura.scale == 1.0
+        and co.x == -300 and co.y == -130 and co.scale == 1.0 then
+        co.y = -160
+    end
+    db.schema = 3
+end
+
 function ns.InitDB()
     if type(FRA2DB) ~= "table" then FRA2DB = {} end
     upgrade(FRA2DB)
+    upgrade3(FRA2DB)
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
 end
@@ -213,6 +231,7 @@ local function stop(reason, success)
     ns.RecorderEnd(reason, success)
     ns.token = ns.token + 1
     ns.enc = nil
+    if ns.SignalsEnd then ns.SignalsEnd() end       -- the shape recognition state is emptied at the end as well
     ns.BarsClear("end")
     ns.TextClear()
     ns.BriefOnEnd(boss, reason, success)
