@@ -1,22 +1,23 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.3.6，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。
+版本 1.3.7，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。本版所有内容均未实战，只经过本地模拟测试和历史日志核对。
 
 ## 本版内容
 
-- 要点卡。团灭后自动显示，按本人职责给出三行要点，点击卡片关闭，下一次开怪时自动关闭。开怪时不再显示。击杀、结果不可读和没有脚本的首领不显示。海加尔山 13 个首领、深穴 5 个首领（3483、3484、3486、3489、3491）都有。`/fra brief` 和首领页的"查看要点卡"可随时打开，战斗中也可以。首领页的"灭团后显示要点卡"可关闭自动显示。
+- 要点卡。团灭后自动显示，按本人职责给出三行要点，点击卡片关闭，下一次开怪时自动关闭。开怪时不再显示。击杀、结果不可读和没有脚本的首领不显示。海加尔山 13 个首领、深穴 5 个首领（3483、3484、3486、3489、3491）和奥妮克希亚都有。`/fra brief` 和首领页的"查看要点卡"可随时打开，战斗中也可以。首领页的"灭团后显示要点卡"可关闭自动显示。
 - 预计计时条。按开怪时间推算的技能显示带"预计"字样的计时条，部分技能同时显示一句按职责给出的动作提示。时间来自本机战斗日志或公开击杀记录的统计。1.3.4 起按"开怪后第几秒"做网格拟合（1.3.5 起深穴五个首领同样处理）：能连成循环的给出循环，只有开场几次固定的给出列表，其余不出条。实际施放时间可能有出入。带语音键的预计条在窗口起点播放对应语音包音频（状态清单里方括号内为语音键；只对该机制的职责播放；两次语音间隔不足 2.0 秒时后一次同级或更低级的不播放）。
 - 团本首领读条显示。首领读条时显示游戏提供的技能名、图标、时长和目标，不依赖是否选中首领，不播放声音。同一时间只显示一个读条，限制见下方状态清单。
 - 灵魂束缚识别提示。鬼影缠身的卡斯里斯的灵魂束缚由读条后喊话、3 秒转引导这一事件形状识别。识别后显示大字"灵魂束缚：灵魂即将出现"、30 秒条并播放"ghostsoon"语音。识别后 4.7 至 5.4 秒预计破碎之魂出现，到时显示大字"转火破碎之魂"并播放"killspirit"语音。形状的证据只来自本机 6 场记录、11 次灵魂束缚。出现偏移来自公开记录（读条开始后 8.0 至 8.1 秒），本机日志没有单独核对破碎之魂的出现时刻。以上均未实战。设置页"记录与试用功能"页的试用项可关闭，识别后关闭会取消还没到点的"破碎之魂"提醒。
 - 语音分两档。预计范围不超过 3.0 秒的提醒播放原语音键。范围更宽的提醒改播"准备"类语音：打断改为"interruptsoon"，分散改为"scattersoon"，阿娜拉的换坦预计用"swapsoon"。"defensive"和"attacktotem"没有对应的准备类语音，范围宽时播内置提示音。大字优先显示该机制按职责给出的动作句，没有动作句时显示"准备减伤"或"图腾即将出现"。信号确认的提醒不带范围，播原语音键。新增语音的句子含义按文件名判断，未听过录音，请在声音页用"试听本版新增语音"确认。
 - 语音优先级。两次语音请求间隔不足 2.0 秒时，优先级不高于前一次的请求不播放。优先级先看类别：掐点类（打断、减伤、打图腾、转火）高于移动类，移动类高于预告类，同类再看严重度。失败的请求不占间隔。
 - 大字补显示。语音被间隔压掉、客户端拒绝、语音包缺少该音频、没有可用语音包，或范围宽而没有语音句子时，如果这条提醒的大字没有显示，补显示一次带动作的大字。玩家关闭了到点语音，或语音包选"不使用"时不补。机制没有语音键，或玩家明确关掉了这条机制的大字时也不补。
-- 五人本目标读条提示音只剩"内置提示音"和"不播"两项，不再播"快打断"。旧存档中的"语音：打断"自动改为内置提示音，五人本的三项试用开关（按技能编号提示、读条显示、本人减益声音）升级时一律恢复为关闭。
+- 五人本目标读条提示音只剩"内置提示音"和"不播"两项，不再播"快打断"。旧存档中的"语音：打断"自动改为内置提示音，五人本的三项试用开关（按技能编号提示、读条显示、本人减益声音）在从 1.3.5 及更早版本的存档升级时恢复为关闭一次；1.3.6 的存档升级到本版时保持原样。
 - 首领页每条机制下有灰色小字：仅开场 N 次、循环、识别到时、随某机制之后；五人本的技能条目写"按技能编号识别到时"。说明提醒覆盖到哪里。阿梅斯拉克斯的水晶破坏者只有开场 2 次，之后没有提醒。
 - 本人减益声音。指定减益落在本人身上时由游戏播放提示音。已安装 DBM 语音包（VV、Rurutia、VEM）且包内有对应音频时，播放语音包音频，否则播放内置提示音。设置页"声音"页可以关闭，并显示当前语音与内置音的条数。
 - 换坦提示音。本人职责为坦克时，指定减益落在另一名坦克身上，由游戏播放提示音。其中 1270650 和 1269603 在有语音包音频时播放"tauntboss"，其余用内置提示音。深穴阿梅斯拉克斯的锯齿创伤（1303673）用内置提示音，只在另一名坦克新获得该减益时响，叠层增加时不响，因此不是每次水晶破坏者命中都有提示。
 - 减益图标栏。本人身上的减益显示为图标，本人职责为坦克时另一名坦克的减益也显示为图标，图标上有层数和剩余时间。仅在三座团本内启用。该功能未在实战团本中验证。
-- 首领战记录器。每场首领战自动记录，用于改进后续版本。
+- 奥妮克希亚（奥妮克希亚的巢穴，遭遇 1084）。有要点卡，三种职责各三行，灭团后显示，也可在首领页手动查看。有本人恐惧音效：低沉咆哮（22686）落在本人身上时由游戏播放，声音页的减益语音开启，且所选语音包与 fearyou 的组合在插件已核对的清单内（DBM-VPVV、DBM-VPRurutia、DBM-VPVEM）时，优先注册这一句；其他情况，包括选用清单外的语音包，或这一句注册失败，改用内置提示音。实际听到的效果未验证，可在声音页单独关闭。没有预计条，也没有深呼吸提醒，原因是阶段由血量决定，而插件读不到血量。首领读条显示和减益图标栏在这张地图照常启用。首领页的首领列表按地图分为海加尔山、深穴、奥妮克希亚的巢穴、五人本四组。
+- 首领战记录器。每场首领战自动记录，用于改进后续版本。本版补记按时间表排出的提醒所需的输入，格式见下方"记录器"一节。
 - 职责可在设置窗口手动指定，默认按游戏内职责自动判断。
 - 计时条默认宽度在 1.3.4 由 220 改为 280（不是本版变化）。旧存档中计时条宽度恰为 220 的，当时一律改为 280；其他宽度不变。
 
@@ -57,6 +58,14 @@
 
 深穴五个首领（3483、3484、3486、3489、3491）的要点卡和预计条全部未实战，时间取自公开击杀记录和本机 12 月 10 日日志。3485、3487、3490 没有数据，不出要点卡和预计条，只运行记录器、本人减益声音、首领读条显示和减益图标栏。3491 的第一次 Frigid Squall 时刻浮动，循环起点不固定，只出开场的预计条。3489 与 3491 的中文名称没有依据，保留英文名。
 All five Barrow Deeps encounters (3483, 3484, 3486, 3489, 3491) are untested in real raids; their times come from public kills and the local log of 10 December. 3485, 3487 and 3490 have no data and no briefing card or expected bars; only the recorder, sounds for debuffs on you, the boss cast display and the debuff icon bars run there. In 3491 the first Frigid Squall floats, so no cycle starts from it and only the opening bars are shown. 3489 and 3491 have no documented Chinese names, so the English names are kept.
+### 奥妮克希亚的巢穴首领 Onyxia's Lair encounters
+
+| 编号 ID | 首领 Encounter | 要点卡 Briefing | 预计条 Expected bars |
+|---|---|---|---|
+| 1084 | 奥妮克希亚 Onyxia | 有 yes | 无 none |
+
+奥妮克希亚（1084）有要点卡和本人恐惧语音（低沉咆哮 22686，减益语音开启且所选语音包与 fearyou 的组合在已核对清单内时优先注册它，否则用内置提示音），全部未实战。预计条未做，也没有深呼吸提醒，原因是阶段由首领血量决定，而插件读不到血量。
+Onyxia (1084) has a briefing card and a voice for the fear on you (Bellowing Roar, 22686, which registers fearyou first when debuff voice is on and the selected pack and that clip are on the checked list, and the built-in sound otherwise). All of it is untested in real raids. There are no expected bars and no Deep Breath alert, because her phases depend on her health and the addon cannot read it.
 
 ### 识别提示 Recognition prompts
 
@@ -82,6 +91,7 @@ The settings page can use voice pack clips (on by default) for debuffs on you an
 
 | 团本 Raid | 条数 Entries | 技能编号 Spell IDs |
 |---|---|---|
+| 奥妮克希亚的巢穴 Onyxia's Lair | 1 | 22686 |
 | 海加尔山 Hyjal Summit | 33 | 1250381, 1250387, 1258971, 1263129, 1269532, 1269555, 1269585, 1269603, 1269877, 1270650, 1271000, 1271351, 1271352, 1271414, 1272606, 1272962, 1286298, 1286299, 1287735, 1288561, 1288908, 1289130, 1290729, 1290793, 1291147, 1291383, 1294208, 1294620, 1298627, 1313330, 1315237, 1327369, 1331079 |
 | 深穴 The Barrow Deeps | 4 | 1293537, 1301177, 1308207, 1311628 |
 
@@ -102,9 +112,30 @@ The settings page can use voice pack clips (on by default) for debuffs on you an
 Enabled in the three raid maps, untested in real raids. One bar shows the debuff icons on you. When your role is tank, a second bar shows those on the other tank (two at most, one row each). The game draws icons, stack counts and remaining time; the addon does not read them and plays no sound, text or recording from them.
 <!-- status:end -->
 
+## 记录器
+
+每场首领战写入一段记录。本版为按时间表排出的提醒补记输入，范围如下：
+
+| 输出路径 | 本版之后的记录 |
+|---|---|
+| 时间表提醒（clock：循环、列表、跟随） | 已补记它所需的设置和每次声音请求的结果。完整未截断的场次可用于离线重放研究。实时调度的边界情况（设置变化、取消与定时器到期在同一时刻相邻），以及被形状识别、信号校准作废的那部分时间表输出，按场判断 |
+| 信号校准与形状识别（signal、pattern） | 沿用已有的原始施法行与 YELL 行，本版不新增。能否重放按场判断 |
+| 首领读条显示（raidcast、anon）、五人本按技能编号识别（id） | 不可重放，本版不补 |
+
+本版不提供离线核对工具。离线研究使用完整的存档文件（SavedVariables）。`/fra log` 的文本导出沿用旧的头部字段，不含本版新增的头字段。
+
+新增内容：
+
+- 场次头：schema（本版为 2）、lead、voice、voicePack（实际使用的语音包，没有时为 false）、timerVoice、channel、castText、castSound、mechSet（本场首领已显式设置的机制开关，包含 false）、trial.pattern。
+- `cfg|项目|值` 行：战斗中改动设置时写入，写在该改动引起的其他输出行之前。项目有 enabled、collect、roleSet、role、lead、channel、voice（第二列为改动后实际使用的语音包，没有时为 0）、timerVoice、trial:<项目>、mech、reset。`cfg|role` 表示有效职责变化且引擎读取了它，在引擎读取职责时写入；手动改职责写 `cfg|roleSet`，下一次引擎读取时再写 `cfg|role`。`cfg|reset` 表示全部恢复默认，其后的 voice 行是恢复后的状态。`collect=1` 对输出的效果等同 `enabled=0`，两者不是独立状态。
+- `snd|机制|轮次|依据|语音键|结果|原因|尝试` 行：每次时间表声音请求写在对应的 out 行之后。结果与同一次请求的 out 行相同；原因只写在 snd 行里（例如被间隔压掉时为 gap），out 行不含原因；最后一列是"语音尝试/内置音尝试"：语音尝试为 none、ok、refused、missing，内置音尝试为 none、ok、failed。`ok` 表示客户端接受了播放请求，`refused` 表示调用异常或无法确认接受。两者都不能说明玩家听到或没听到。
+- `EMOTE|文本是否可读|名字是否可读` 行：首领表情事件到达时写入，只记 1 或 0，不记文本和名字。
+
+记录最多 6000 行，超出后停止写入并标记截断时刻。
+
 ## 已知限制
 
-- 本版所有新行为均未实战：宽窄两档语音的实际听感、三个语音包的句子含义、优先级与大字补显示、破碎之魂出现倒数的时刻、五人本升级后不再播"快打断"、灭团后的要点卡。
+- 本版所有新行为均未实战（包括奥妮克希亚的要点卡和恐惧音效）：宽窄两档语音的实际听感、三个语音包的句子含义、优先级与大字补显示、破碎之魂出现倒数的时刻、五人本升级后不再播"快打断"、灭团后的要点卡。
 - 要点卡在战斗中不自动出现。
 - 采集模式中途恢复、战斗中重载后恢复提醒、腐朽古树的引导信号校准，本版没有做。
 - 阿梅斯拉克斯的水晶破坏者只有开场 2 次提醒，第三次的时刻浮动超过 12 秒，不出提醒。
@@ -112,7 +143,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.3.6-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.3.7-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -159,7 +190,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.3.6 for the Forever client. Menus and alerts follow the client language (Chinese or English).
+Version 1.3.7 for the Forever client. Menus and alerts follow the client language (Chinese or English). Nothing in this version has been tested in a raid; it has only had local simulated tests and checks against historical logs.
 
 - Briefing card: shown automatically after a clear wipe, with three lines for your role. It stays until you click it or the next pull starts; nothing is shown at the pull. A kill, an unreadable result and an encounter without a script show nothing. All 13 Hyjal Summit encounters and the five Barrow Deeps encounters with data (3483, 3484, 3486, 3489, 3491) have one. `/fra brief` and the "Show briefing card" button on the Bosses page open it at any time, in combat too. The "Show the briefing card after a wipe" box on the Bosses page turns the automatic display off.
 - Expected bars: abilities that follow the pull clock get a bar marked "Expected", some with a short action line for your role. Times come from a local combat log and public kill logs, fitted on the pull clock since 1.3.4 (the five Barrow Deeps encounters with data follow the same rules since 1.3.5): a repeating cycle where the data supports one, a list of fixed opening moments otherwise, no bar for the rest. They can differ from the actual cast. Mechanisms with a voice key play that voice pack clip at the start of their window (shown in brackets in the status list; only for the roles the mechanism applies to; a request less than 2.0 seconds after the previous one with a priority not higher than the previous one is not played; see "Voice priority" above).
@@ -167,16 +198,20 @@ Version 1.3.6 for the Forever client. Menus and alerts follow the client languag
 - Two voice tiers. A prediction with a range of 3.0 seconds or less plays its normal clip. A wider range plays a "get ready" clip instead: "interruptsoon" for interrupts, "scattersoon" for scatter, "swapsoon" for the Anara tank swap prediction. "defensive" and "attacktotem" have no such clip, so a wide range plays the built-in sound. The large text shows the action line of the mechanism for your role first, and reads "Prepare a defensive" or "Totem incoming" only when there is none. A live confirmation has no range and plays the normal clip. The meaning of the new clips is taken from the file names and has not been heard; use "Play the voice clips added in this version" on the Sounds page to check them.
 - Voice priority. A voice request less than 2.0 seconds after the previous one, with a priority not higher than the previous one, is not played. Priority is decided by class first (exact timing: interrupt, defensive, totem, switch; above movement; above announcement), then by severity. A failed request does not occupy the gap.
 - Large text fallback. When the voice is skipped by the gap, refused by the client, missing from the pack, no voice pack is available, or a wide range has no sentence, and the large text was not shown, the large text with an action is added once. It is not added when the player turned the timer voice off or chose "Not used" for the voice pack, when the mechanism has no voice key, or when the player switched that mechanism's large text off.
-- The dungeon target cast sound has two choices left, "Built-in sound" and "None". The old "Voice: interrupt" value becomes the built-in sound, and the three dungeon trial items (alerts by spell ID, cast display, debuff sounds) are switched off once by the upgrade.
+- The dungeon target cast sound has two choices left, "Built-in sound" and "None". The old "Voice: interrupt" value becomes the built-in sound, and the three dungeon trial items (alerts by spell ID, cast display, debuff sounds) are switched off once when a profile from 1.3.5 or earlier is upgraded; a 1.3.6 profile keeps its values in this version.
 - Each mechanism row on the Bosses page has a grey line: opening only N times, repeats, when recognised, or after another mechanism; dungeon spell entries read "When recognised by spell ID". Amethrax Crystal Breaker has the opening 2 only and nothing after them.
 - Sounds for chosen debuffs on you, played by the game. With an installed DBM voice pack (VV, Rurutia or VEM) that has the matching clip, the clip plays; otherwise the built-in sound plays. The Sounds page can turn this off and shows how many entries use a clip.
 - Soul Tether recognition (Kathris the Haunted): the cast is recognised from the order and spacing of its events (a yell shortly after the cast start, a channel 3 seconds later). It shows the large text "The souls are about to appear" and a 30 second bar and plays the "ghostsoon" clip. The Shattered Souls are expected 4.7 to 5.4 seconds after the match; then the large text "Switch to the Shattered Souls" and the "killspirit" clip follow. The shape evidence comes from six local sessions with 11 Soul Tethers only. The offset comes from public records (the souls appear 8.0 to 8.1 seconds after the cast starts); the local logs do not check the moment they appear. All untested in real raids. The trial item on the Records and trials page turns the recognition off; turning it off after a match cancels the Shattered Souls prompt that has not come due yet.
 - Tank swap sounds: when your role is tank and another tank is in the group, the game plays a sound when a chosen debuff lands on that tank. Registered only in that case, and only when the raid has tank roles or main-tank marks. For 1270650 and 1269603 the "tauntboss" clip plays when the voice pack has it; the others use the built-in sound. In Amethrax (Barrow Deeps) Jagged Wounds (1303673) uses the built-in sound, and only when the other tank newly gains the debuff, not when its stacks increase, so not every Crystal Breaker hit has an alert. Untested in real raids.
 - Debuff icon bars: icons of the debuffs on you and, when your role is tank, on the other tank, with stack counts and remaining time. The game draws them. Raids only. Untested in real raids.
-- Encounter recorder.
+- Onyxia (Onyxia's Lair, encounter 1084): a briefing card with three lines per role, shown after a wipe and available from the Bosses page. A sound for Bellowing Roar (22686) on you: the game plays it when you gain the debuff, with the "fearyou" clip registered first when debuff voice is on and the selected voice pack and that clip are on the addon's checked list (DBM-VPVV, DBM-VPRurutia, DBM-VPVEM); in every other case, including a pack outside that list or a failed registration, the built-in sound is used (what is actually heard is unverified); it can be switched off on the Sounds page. No expected bars and no Deep Breath alert, because her phases depend on her health and the addon cannot read it. The boss cast display and the debuff icon bars work on this map as before. The encounter list on the Bosses page now has four groups: Hyjal Summit, The Barrow Deeps, Onyxia's Lair and five-man candidate spells.
+- Encounter recorder, now with the inputs of the alerts that follow a timetable: see "Recorder" below.
 - The default timer bar width changed from 220 to 280 in 1.3.4 (not a change in this version). A saved width of exactly 220 was migrated to 280 then; other widths stayed.
 
 All alerts in this version are untested in real raids. The list above shows what each encounter has.
+
+Recorder: each encounter writes one session. Alerts that follow a timetable (clock: cycles, lists, follow-ups) now have their settings and the result of every sound request recorded; a complete, untruncated session can be used for offline replay research, while edge cases of live scheduling (a setting change, a cancel and a timer firing at the same moment) and the part of a timetable voided by shape recognition or signal calibration are judged per session. Signal calibration and shape recognition keep their existing raw cast and yell rows and nothing is added; whether they can be replayed is judged per session. The boss cast display (raidcast, anon) and five-man recognition by spell ID cannot be replayed and nothing is added for them. This version has no offline check tool. Use the complete saved-variables file for offline work; the text shown by `/fra log` keeps the old header fields.
+New in the session header: schema (2), lead, voice, voicePack (the pack actually in use, false when none), timerVoice, channel, castText, castSound, mechSet (the mechanism switches set explicitly for this encounter, false included) and trial.pattern. New rows: `cfg|item|value` when a setting changes during an encounter (written before the rows the change causes; `cfg|role` means the effective role changed and the engine read it; `cfg|voice` has the pack in use after the change as its second column; `cfg|reset` is reset to defaults, followed by the resulting voice row; `collect=1` has the same effect on the output as `enabled=0`, and the two are not independent states); `snd|mechanism|round|basis|voice key|result|reason|attempts` after the matching out row for each timetable sound request, where the last column is the voice attempt (none, ok, refused, missing) and the built-in attempt (none, ok, failed), `ok` means the client accepted the play request, `refused` means the call raised or acceptance could not be confirmed, and neither says whether the player heard anything; `EMOTE|text readable|name readable` for a boss emote, holding only 1 or 0, never the text or the name. A session holds at most 6000 rows.
 
 Known limits: the two voice tiers, the clip meanings, the priority and large text fallback, the Shattered Souls countdown, the dungeon cast sound after the upgrade and the briefing card after a wipe are all untested. The briefing card does not appear by itself in combat. Resuming collect-only mode midway, restoring alerts after a reload in combat and the Ancient of Decay channel calibration are not part of this version. Amethrax Crystal Breaker has only the opening 2 alerts because the third moment floats by more than 12 seconds. The addon cannot tell whether a dungeon cast can be interrupted and plays only a notification sound.
 

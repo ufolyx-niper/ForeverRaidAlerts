@@ -148,6 +148,10 @@ end
 -- (Data/VoiceKeys.lua). Anything else, or a refusal by the client, plays the built-in sound of that severity.
 -- Returns the action for the output row ("voice", "voice_fallback", "play", "skipped" or "failed") and the reason no
 -- sentence played ("gap", "failed", "clip", "muted", "nopack", "nokey"; nil for "voice").
+-- 1.3.7: a third value for the recorder, "<voice attempt>/<built-in attempt>". Voice: "ok" (the client accepted the play
+-- request), "refused" (the call raised or the acceptance could not be confirmed), "missing" (a pack is in use but does not
+-- have the clip), "none" (no attempt). Built-in: "ok", "failed", "none". It only labels the branches below; nothing is
+-- played or queried again for it.
 -- Minimum gap between voice requests: a request less than VOICE_GAP seconds after the previous one whose priority
 -- (class * 10 + severity, class of the key that was selected, class 1 without a key) is not higher plays nothing and
 -- returns "skipped". A higher priority always plays. Only a request that made a sound writes the stamp, so a failed one
@@ -159,30 +163,38 @@ function ns.VoicePriority(key, sev) return classOf(key) * 10 + (sev or 2) end
 function ns.Voice(key, sev, preview, prio)
     prio = prio or ns.VoicePriority(key, sev)
     local now = GetTime()
-    if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap" end
+    if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap", "none/none" end
     local res, why
+    local vt, bt = "none", "none"
+    local function builtin()
+        local accepted = ns.Sound(sev)
+        bt = accepted and "ok" or "failed"
+        return accepted
+    end
     if key == nil then
-        res, why = ns.Sound(sev) and "play" or "failed", "nokey"
+        res, why = builtin() and "play" or "failed", "nokey"
     elseif ns.db.timerVoice == false then
-        res, why = ns.Sound(sev) and "play" or "failed", "muted"
+        res, why = builtin() and "play" or "failed", "muted"
     else
         local pack = ns.VoiceCurrent()
         if pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][key] then
             local ok, played = pcall(PlaySoundFile, "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. key .. ".ogg", ns.db.channel)
             if ok and ns.pub(played) then
-                res = "voice"
+                res, vt = "voice", "ok"
             else
-                res, why = ns.Sound(sev) and "voice_fallback" or "failed", "clip"
+                vt = "refused"
+                res, why = builtin() and "voice_fallback" or "failed", "clip"
             end
         elseif pack then
-            res, why = ns.Sound(sev) and "voice_fallback" or "failed", "clip"
+            vt = "missing"
+            res, why = builtin() and "voice_fallback" or "failed", "clip"
         else
-            res, why = ns.Sound(sev) and "play" or "failed", (ns.db.voice == "none") and "muted" or "nopack"
+            res, why = builtin() and "play" or "failed", (ns.db.voice == "none") and "muted" or "nopack"
         end
     end
     if res == "failed" then why = "failed" end
     if not preview and res ~= "failed" then lastVoice = { t = now, prio = prio } end
-    return res, why
+    return res, why, vt .. "/" .. bt
 end
 
 -- Sound at a target cast start. The addon cannot know whether the cast can be interrupted, so only the built-in

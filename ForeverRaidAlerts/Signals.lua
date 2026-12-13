@@ -602,6 +602,13 @@ ns.On("CHAT_MSG_MONSTER_YELL", function(_, text, name)
     ns.Rec("YELL", ns.readable(text), ns.readable(name))
 end)
 
+-- 1.3.7: the boss emote line (DBM-Raids-Vanilla reads its arrival as a Deep Breath in the restricted branch). Same rule as the yell
+-- above: only whether the event arrived and whether its text and name are readable, never the text or the name.
+ns.On("CHAT_MSG_MONSTER_EMOTE", function(_, text, name)
+    if not ns.enc then return end
+    ns.Rec("EMOTE", ns.readable(text), ns.readable(name))
+end)
+
 -- Probe: can the addon see the player's own listed debuffs during the encounter?
 ns.On("UNIT_AURA", function(_, unit)
     if not ns.enc or ns.pub(unit) ~= "player" then return end

@@ -5,6 +5,7 @@ local MAX_SESSIONS = 40
 ns.MAX_ROWS = MAX_ROWS
 
 local cur
+local lastRole       -- the effective role last written to the recording (header value at the start)
 
 -- Field encoding: readable values as text, nil as "-", secret values as "?".
 local function enc(v)
@@ -33,6 +34,23 @@ local function secretState()
     return out
 end
 
+-- Settings that decide what the timetable alerts do, copied into the header (schema 2, 1.3.7). Values as stored, nothing
+-- from the game is read except the voice pack in use.
+local function settingsHeader(e)
+    local okP, pack = pcall(ns.VoiceCurrent)
+    local set = {}
+    local prefix = e.boss and (tostring(e.boss.id) .. ":")
+    if prefix then
+        for k, v in pairs(ns.db.mech) do
+            if type(k) == "string" and k:sub(1, #prefix) == prefix then set[k] = v end
+        end
+    end
+    return {
+        schema = 2, lead = ns.db.lead, voice = ns.db.voice, voicePack = okP and pack or false, timerVoice = ns.db.timerVoice ~= false,
+        channel = ns.db.channel, castText = ns.db.castText, castSound = ns.db.castSound, mechSet = set,
+    }
+end
+
 function ns.RecorderStart()
     local e = ns.enc
     cur = {
@@ -48,7 +66,9 @@ function ns.RecorderStart()
             cur.cfg[key] = (ns.MechOn(e.boss, m, "bar") and "1" or "0") .. (ns.MechOn(e.boss, m, "text") and "1" or "0") .. (ns.MechOn(e.boss, m, "sound") and "1" or "0")
         end
     end
-    for _, k in ipairs({ "resync", "dgid", "dgcast", "dgaura", "raidcast" }) do cur.trial[k] = ns.TrialOn(k) end
+    for _, k in ipairs({ "resync", "dgid", "dgcast", "dgaura", "raidcast", "pattern" }) do cur.trial[k] = ns.TrialOn(k) end
+    for k, v in pairs(settingsHeader(e)) do cur[k] = v end
+    lastRole = cur.role
     local list = ns.db.sessions
     table.insert(list, cur)
     while #list > MAX_SESSIONS do table.remove(list, 1) end
@@ -56,6 +76,7 @@ end
 
 function ns.RecorderEnd(reason, success)
     if not cur then return end
+    lastRole = nil
     cur.dur = math.floor(ns.Now() * 1000 + 0.5) / 1000
     cur.reason = reason
     cur.result = success == nil and "-" or tostring(success)
@@ -87,6 +108,22 @@ function ns.Rec(kind, ...)
     local parts = { string.format("%.3f", ns.Now()), kind }
     for i = 1, n do parts[i + 2] = enc((select(i, ...))) end
     rows[#rows + 1] = table.concat(parts, "|")
+end
+
+function ns.Recording() return cur ~= nil end
+
+-- 1.3.7 input rows. A setting changed during an encounter: "cfg|<item>" followed by the given columns (none for "reset",
+-- one for most, two for "mech" and "voice"). Written before whatever the change sets off, so an input row comes before the
+-- output rows it causes. Outside an encounter nothing is written.
+function ns.RecCfg(item, ...)
+    ns.Rec("cfg", item, ...)
+end
+
+-- The effective role as the engine reads it for a decision (ns.RoleOK): written when it differs from the last one written.
+function ns.RecRole(role)
+    if not cur or role == lastRole then return end
+    lastRole = role
+    ns.Rec("cfg", "role", role)
 end
 
 -- Output row: mechanism key, round, channel (bar/text/sound), action, basis (clock/signal/id), extra.

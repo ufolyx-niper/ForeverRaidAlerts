@@ -64,11 +64,15 @@ end
 -- the key that was selected (nil: none) and whether a wide range took the sentence away.
 local function emitSound(boss, m, round, basis, e, l)
     local key, noSentence = selectKey(m, e, l)
-    local res, why = ns.Voice(key, m.sev or 2, false)
+    local res, why, trace = ns.Voice(key, m.sev or 2, false)
     if m.voice == nil then why = "nokey"
     elseif ns.db.timerVoice == false or ns.db.voice == "none" then why = "muted"
     elseif noSentence then why = "wide" end
     ns.Out(m.key, round, "sound", res, basis, e and string.format("%.1f-%.1f", e, l) or nil)
+    -- 1.3.7: what the request did, right after its output row (key and round as in the row, then the basis, the selected voice
+    -- key, the result, the final reason and "<voice attempt>/<built-in attempt>"). Not written by the two paths that play a sound
+    -- without this function (id recognition, raid cast display), which are outside what the recording can replay.
+    ns.Rec("snd", m.key, round, basis, key, res, why, trace)
     return res, why, key, noSentence
 end
 

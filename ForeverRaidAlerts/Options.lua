@@ -252,6 +252,7 @@ local function build()
         W.statusLine:SetTextColor(1, 0.82, 0.2)
         W.testNote = pg.add(label(c, ns.L.testNote:format(ns.version), 520), 4, 24)
         W.enabled = pg.add(check(c, ns.L.enabled, function() return ns.db.enabled end, function(v)
+            ns.RecCfg("enabled", v)
             ns.db.enabled = v
             if not v then ns.MasterOff() end
             ns.AuraRefresh("toggle")
@@ -260,7 +261,7 @@ local function build()
         W.collectFile = pg.add(label(c, ns.L.collectFile, 500), 28, 44)
         local row, bt = cycle(c, ns.L.role, function() return { "auto", "TANK", "HEALER", "DAMAGER" } end,
             function() return ns.db.role end,
-            function(v) ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role"); ns.AuraBarRefresh("role") end,
+            function(v) ns.RecCfg("roleSet", v); ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role"); ns.AuraBarRefresh("role") end,
             function(v) return ns.L["role_" .. tostring(v)] or v end)
         pg.add(row, 4, 34)
         ns.optRole = bt
@@ -287,17 +288,18 @@ local function build()
             function(v) ns.db.briefWipe = v end, 470)
         W.briefWipe:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4)
 
-        local listed, hy, de, dg = {}, {}, {}, {}
+        local listed, hy, de, on, dg = {}, {}, {}, {}, {}
         for id, b in pairs(ns.bosses) do
             if not b.hidden and not b.shared then
                 listed[id] = b
                 if b.dungeon then dg[#dg + 1] = id
                 elseif b.map == 3052 then de[#de + 1] = id
-                else hy[#hy + 1] = id end
+                elseif b.map == 249 then on[#on + 1] = id
+                else hy[#hy + 1] = id end        -- a raid encounter on any other map stays in the Hyjal group
             end
         end
-        table.sort(hy); table.sort(de); table.sort(dg)
-        W.bossIds = { hyjal = hy, deeps = de, dungeon = dg }
+        table.sort(hy); table.sort(de); table.sort(on); table.sort(dg)
+        W.bossIds = { hyjal = hy, deeps = de, onyxia = on, dungeon = dg }
         W.bossButtons = {}
         W.bossHeaders = {}
 
@@ -317,6 +319,8 @@ local function build()
         group("hyjal", ns.L.zoneHyjal, hy, 22)
         y = y - 8
         group("deeps", ns.L.zoneDeeps, de, 22)
+        y = y - 8
+        group("onyxia", ns.L.zoneOnyxia, on, 22)
         y = y - 8
         group("dungeon", ns.L.dungeons, dg, 36)
         local leftH = -y
@@ -423,6 +427,7 @@ local function build()
         table.insert(refreshers, function() W.unlock:SetText(ns.unlocked and ns.L.lock or ns.L.unlock) end)
         W.resetPage = button(brow, ns.L.resetPage, 200, function()
             local d = ns.defaults
+            ns.RecCfg("lead", d.lead)           -- the only setting of this page that the recording lists
             for name, a in pairs(d.anchors) do ns.db.anchors[name] = ns.copy(a) end
             for _, k in ipairs({ "barWidth", "emphSeparate", "snap", "font", "texture", "emphasize", "lead" }) do
                 ns.db[k] = d[k]
@@ -489,7 +494,7 @@ local function build()
         W.emphasize = pg.add(stepper(c, ns.L.emphasize, function() return ns.db.emphasize end,
             function(v) ns.db.emphasize = v end, 1, 0, 15, "%d"), 4, 28)
         W.lead = pg.add(stepper(c, ns.L.lead, function() return ns.db.lead end,
-            function(v) ns.db.lead = v end, 5, 0, 60, "%d"), 4, 28)
+            function(v) ns.RecCfg("lead", v); ns.db.lead = v end, 5, 0, 60, "%d"), 4, 28)
         table.insert(refreshers, pg.layout)
     end
 
@@ -500,7 +505,7 @@ local function build()
         local channels = { "Master", "SFX", "Dialog" }
         local row, bt = cycle(c, ns.L.channel, function() return channels end,
             function() return ns.db.channel end,
-            function(v) ns.db.channel = v; ns.AuraRefresh("channel") end,
+            function(v) ns.RecCfg("channel", v); ns.db.channel = v; ns.AuraRefresh("channel") end,
             function(v) return ns.L["channel_" .. tostring(v)] or tostring(v) end, 120)
         pg.add(row, 4, 34); W.channel = bt
         row, bt = cycle(c, ns.L.voice, function()
@@ -508,7 +513,11 @@ local function build()
                 for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
                 return list
             end,
-            function() return ns.db.voice end, function(v) ns.db.voice = v; ns.AuraRefresh("voice") end,
+            function() return ns.db.voice end, function(v)
+                ns.db.voice = v
+                if ns.Recording() then ns.RecCfg("voice", v, ns.VoiceCurrent() or 0) end    -- the pack in use after the change
+                ns.AuraRefresh("voice")
+            end,
             function(v)
                 if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent() or ns.L.voice_nonefound) end
                 if v == "none" then return ns.L.voice_none end
@@ -518,7 +527,7 @@ local function build()
         W.auraVoice = pg.add(check(c, ns.L.auraVoice, function() return ns.db.auraVoice ~= false end,
             function(v) ns.db.auraVoice = v; ns.AuraRefresh("auravoice") end, 470), 4, 34)
         W.timerVoice = pg.add(check(c, ns.L.timerVoice, function() return ns.db.timerVoice ~= false end,
-            function(v) ns.db.timerVoice = v end, 470), 4, 34)
+            function(v) ns.RecCfg("timerVoice", v); ns.db.timerVoice = v end, 470), 4, 34)
         W.voiceCount = pg.add(label(c, "", 500), 24, 20)
         table.insert(refreshers, function()
             local v, b = 0, 0
@@ -592,6 +601,7 @@ local function build()
         W.trial = {}
         for _, key in ipairs({ "raidcast", "pattern", "resync", "dgid", "dgcast", "dgaura" }) do
             W.trial[key] = pg.add(check(c, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v)
+                ns.RecCfg("trial:" .. key, v and true or false)
                 ns.db.trial[key] = v and true or false
                 if key == "dgaura" then ns.AuraRefresh("trial") end
                 if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end
@@ -647,6 +657,7 @@ function ns.OptionsInit()
     end
     -- Collect-only mode is the master switch turned off: nothing is shown or played, the recorder keeps running.
     function ns.SetCollectOnly(on)
+        ns.RecCfg("collect", on and true or false)        -- the same effect on the output as enabled = 0, but written as it was asked for
         ns.db.enabled = not on
         if on then ns.MasterOff() end
         ns.AuraRefresh("enabled")

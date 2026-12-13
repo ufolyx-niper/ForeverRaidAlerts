@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.3.6"
+ns.version = "1.3.7"
 ns.bosses = {}
 ns.zones = {}
 
@@ -157,10 +157,12 @@ function ns.ResetAnchor(name)
 end
 
 function ns.ResetAll()
+    ns.RecCfg("reset")        -- before anything is cleared: every explicit setting is unset after this row
     local sessions = ns.db.sessions
     for k in pairs(ns.db) do ns.db[k] = nil end
     fill(ns.db, ns.defaults)
     ns.db.sessions = sessions
+    if ns.Recording() then ns.RecCfg("voice", ns.db.voice, ns.VoiceCurrent() or 0) end
     if ns.CastEnd then ns.CastEnd("reset") end     -- the trial switch is off again
     if ns.ApplyLayout then ns.ApplyLayout() end
     ns.ApplyStyle()
@@ -178,7 +180,9 @@ function ns.MechOn(boss, mech, channel)
     return v
 end
 function ns.SetMech(boss, mech, channel, on)
-    ns.db.mech[boss.id .. ":" .. mech.key .. ":" .. channel] = on and true or false
+    local key = boss.id .. ":" .. mech.key .. ":" .. channel
+    ns.RecCfg("mech", key, on and true or false)      -- the recording gets the input first, before anything it causes
+    ns.db.mech[key] = on and true or false
 end
 function ns.TrialOn(key)
     return ns.db.trial[key] == true
@@ -199,6 +203,7 @@ end
 function ns.RoleOK(mech)
     if not mech.role then return true end
     local role = ns.Role()
+    ns.RecRole(role)          -- 1.3.7: the recorder notes a change of the effective role; it reads nothing and changes nothing
     if role == "NONE" then return true end
     return mech.role[role] == true
 end
