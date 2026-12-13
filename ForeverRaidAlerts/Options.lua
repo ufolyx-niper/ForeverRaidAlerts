@@ -272,15 +272,17 @@ local function build()
             function(v) ns.db.briefSeconds = v end, 1, 0, 60, "%d")
         W.briefSeconds:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4)
 
-        local listed, hy, dg = {}, {}, {}
+        local listed, hy, de, dg = {}, {}, {}, {}
         for id, b in pairs(ns.bosses) do
             if not b.hidden and not b.shared then
                 listed[id] = b
-                if b.dungeon then dg[#dg + 1] = id else hy[#hy + 1] = id end
+                if b.dungeon then dg[#dg + 1] = id
+                elseif b.map == 3052 then de[#de + 1] = id
+                else hy[#hy + 1] = id end
             end
         end
-        table.sort(hy); table.sort(dg)
-        W.bossIds = { hyjal = hy, dungeon = dg }
+        table.sort(hy); table.sort(de); table.sort(dg)
+        W.bossIds = { hyjal = hy, deeps = de, dungeon = dg }
         W.bossButtons = {}
         W.bossHeaders = {}
 
@@ -298,6 +300,8 @@ local function build()
             end
         end
         group("hyjal", ns.L.zoneHyjal, hy, 22)
+        y = y - 8
+        group("deeps", ns.L.zoneDeeps, de, 22)
         y = y - 8
         group("dungeon", ns.L.dungeons, dg, 36)
         local leftH = -y

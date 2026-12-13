@@ -1,5 +1,5 @@
 local _, ns = ...
--- Self debuff sounds. Raid entries: DBM-Raids-Forever rev 20261212043557, AddAuraSoundOption calls whose unit is the player
+-- Self debuff sounds. Raid entries: DBM-Raids-Forever rev 20261212054753, AddAuraSoundOption calls whose unit is the player
 -- (11th argument absent). trig is DBM's 8th argument (0 = added, 1 = applications increased, 2 = removed).
 -- ns.Aura(map, spellID, trig, soundKey, source, trial, unit, voice)
 -- voice: the voice pack clip DBM passes to AddAuraSoundOption for the same spell (6th argument of that call), as a key of
@@ -60,3 +60,6 @@ ns.Aura(2981, 1315237, 0, "taunt", "HyjalSummit/NythustheDreambound.lua:13", nil
 ns.Aura(2981, 1270650, 0, "taunt", "HyjalSummit/PriestessoftheEclipse.lua:16", nil, "cotank", "tauntboss")
 ns.Aura(2981, 1269603, 0, "taunt", "HyjalSummit/TheWildKing.lua:13", nil, "cotank", "tauntboss")
 ns.Aura(2981, 1288908, 0, "taunt", "HyjalSummit/TrackerStillwind.lua:12", nil, "cotank")
+-- 3484 Amethrax (map 3052): Jagged Wounds from Crystal Breaker. Trigger 0 only (gained): the stack increase of a third hit does not sound.
+-- No voice: the table of 3484 does not say that every hit is a swap (17 hits in two local fights: 12 gained, 5 stack increases).
+ns.Aura(3052, 1303673, 0, "taunt", "BarrowDeeps/Amethrax.lua:11", nil, "cotank")
