@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.3.7"
+ns.version = "1.3.8"
 ns.bosses = {}
 ns.zones = {}
 
@@ -157,12 +157,15 @@ function ns.ResetAnchor(name)
 end
 
 function ns.ResetAll()
+    local wasOn = ns.db.enabled
     ns.RecCfg("reset")        -- before anything is cleared: every explicit setting is unset after this row
     local sessions = ns.db.sessions
     for k in pairs(ns.db) do ns.db[k] = nil end
     fill(ns.db, ns.defaults)
     ns.db.sessions = sessions
     if ns.Recording() then ns.RecCfg("voice", ns.db.voice, ns.VoiceCurrent() or 0) end
+    -- the defaults switch alerts on: bars that came due while they were off are shown again (after the cfg rows above)
+    if not wasOn and ns.db.enabled and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end
     if ns.CastEnd then ns.CastEnd("reset") end     -- the trial switch is off again
     if ns.ApplyLayout then ns.ApplyLayout() end
     ns.ApplyStyle()
@@ -268,7 +271,7 @@ ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     ns.RecorderStart()
     ns.SignalsReset()
     pcall(ns.DiagStart)      -- record-only; a failing probe must never stop the timeline below
-    if ns.db.enabled and ns.enc.boss then ns.TimelineStart(ns.enc.boss) end
+    if ns.enc.boss then ns.TimelineStart(ns.enc.boss) end      -- 1.3.8: the plan is kept with the master switch off, outputs check it when due
     ns.BriefOnStart(ns.enc.boss)
 end)
 

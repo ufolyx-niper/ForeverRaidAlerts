@@ -1,14 +1,18 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.3.7，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。本版所有内容均未实战，只经过本地模拟测试和历史日志核对。
+版本 1.3.8，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。本版所有内容均未实战，只经过本地模拟测试和历史日志核对。
 
 ## 本版内容
 
+- 临近强调条放不下时退回普通区。临近强调条最多 3 条，按严重度从高到低、再按剩余时间排序；超出的条不再直接隐藏，改为并入普通区，和普通区的条一起按到期时间排序。普通区仍最多显示 8 条，超过 8 条时到期最晚的不显示。机制数据没有改动。
+- 战斗中重新开启提醒后恢复计时条。总开关关着时，计时状态（按时间表排出的提醒、信号校准、形状识别）照常维护，只是不显示也不播放。战斗中重新开启时，已到显示时刻、范围还没结束的计时条按原范围补出。已过去的大字和声音不补。首领读条显示和形状识别产生的 30 秒条不补，下一次读条或识别时正常出现。以只采集模式开战的场次，记录里现在也有 rule 和 shadow 行。
+- 位置编辑工具栏。解锁位置后屏幕上方出现工具栏，有"完成""取消""恢复默认位置"三个按钮。从设置窗口解锁时窗口自动隐藏，点"完成"后回到外观页；"取消"恢复进入前的位置；"恢复默认位置"只重置各区域的位置和缩放。开战时自动锁定，不会重新打开设置窗口。
+- 语音试听可选语音键。声音页有选择器和"试听"按钮，结果栏写出客户端是否接受了播放请求，以及是否改为请求内置提示音。结果只说明请求，不能说明是否真的出声。
 - 要点卡。团灭后自动显示，按本人职责给出三行要点，点击卡片关闭，下一次开怪时自动关闭。开怪时不再显示。击杀、结果不可读和没有脚本的首领不显示。海加尔山 13 个首领、深穴 5 个首领（3483、3484、3486、3489、3491）和奥妮克希亚都有。`/fra brief` 和首领页的"查看要点卡"可随时打开，战斗中也可以。首领页的"灭团后显示要点卡"可关闭自动显示。
 - 预计计时条。按开怪时间推算的技能显示带"预计"字样的计时条，部分技能同时显示一句按职责给出的动作提示。时间来自本机战斗日志或公开击杀记录的统计。1.3.4 起按"开怪后第几秒"做网格拟合（1.3.5 起深穴五个首领同样处理）：能连成循环的给出循环，只有开场几次固定的给出列表，其余不出条。实际施放时间可能有出入。带语音键的预计条在窗口起点播放对应语音包音频（状态清单里方括号内为语音键；只对该机制的职责播放；两次语音间隔不足 2.0 秒时后一次同级或更低级的不播放）。
 - 团本首领读条显示。首领读条时显示游戏提供的技能名、图标、时长和目标，不依赖是否选中首领，不播放声音。同一时间只显示一个读条，限制见下方状态清单。
 - 灵魂束缚识别提示。鬼影缠身的卡斯里斯的灵魂束缚由读条后喊话、3 秒转引导这一事件形状识别。识别后显示大字"灵魂束缚：灵魂即将出现"、30 秒条并播放"ghostsoon"语音。识别后 4.7 至 5.4 秒预计破碎之魂出现，到时显示大字"转火破碎之魂"并播放"killspirit"语音。形状的证据只来自本机 6 场记录、11 次灵魂束缚。出现偏移来自公开记录（读条开始后 8.0 至 8.1 秒），本机日志没有单独核对破碎之魂的出现时刻。以上均未实战。设置页"记录与试用功能"页的试用项可关闭，识别后关闭会取消还没到点的"破碎之魂"提醒。
-- 语音分两档。预计范围不超过 3.0 秒的提醒播放原语音键。范围更宽的提醒改播"准备"类语音：打断改为"interruptsoon"，分散改为"scattersoon"，阿娜拉的换坦预计用"swapsoon"。"defensive"和"attacktotem"没有对应的准备类语音，范围宽时播内置提示音。大字优先显示该机制按职责给出的动作句，没有动作句时显示"准备减伤"或"图腾即将出现"。信号确认的提醒不带范围，播原语音键。新增语音的句子含义按文件名判断，未听过录音，请在声音页用"试听本版新增语音"确认。
+- 语音分两档。预计范围不超过 3.0 秒的提醒播放原语音键。范围更宽的提醒改播"准备"类语音：打断改为"interruptsoon"，分散改为"scattersoon"，阿娜拉的换坦预计用"swapsoon"。"defensive"和"attacktotem"没有对应的准备类语音，范围宽时播内置提示音。大字优先显示该机制按职责给出的动作句，没有动作句时显示"准备减伤"或"图腾即将出现"。信号确认的提醒不带范围，播原语音键。新增语音的句子含义按文件名判断，未听过录音，请在声音页选择该语音并点"试听"确认。
 - 语音优先级。两次语音请求间隔不足 2.0 秒时，优先级不高于前一次的请求不播放。优先级先看类别：掐点类（打断、减伤、打图腾、转火）高于移动类，移动类高于预告类，同类再看严重度。失败的请求不占间隔。
 - 大字补显示。语音被间隔压掉、客户端拒绝、语音包缺少该音频、没有可用语音包，或范围宽而没有语音句子时，如果这条提醒的大字没有显示，补显示一次带动作的大字。玩家关闭了到点语音，或语音包选"不使用"时不补。机制没有语音键，或玩家明确关掉了这条机制的大字时也不补。
 - 五人本目标读条提示音只剩"内置提示音"和"不播"两项，不再播"快打断"。旧存档中的"语音：打断"自动改为内置提示音，五人本的三项试用开关（按技能编号提示、读条显示、本人减益声音）在从 1.3.5 及更早版本的存档升级时恢复为关闭一次；1.3.6 的存档升级到本版时保持原样。
@@ -122,6 +126,8 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 | 信号校准与形状识别（signal、pattern） | 沿用已有的原始施法行与 YELL 行，本版不新增。能否重放按场判断 |
 | 首领读条显示（raidcast、anon）、五人本按技能编号识别（id） | 不可重放，本版不补 |
 
+1.3.8 起，以只采集模式开战的场次也会记录 rule（suppressed、resync、pattern、resumed）和 shadow 行；全程保持只采集的场次 out 行仍为零，中途开启提醒的场次从开启时起有 out 行；总开关关闭时同步清场产生的 out 行写在关闭的 cfg 行之后，此后到重新开启之前没有新的 out 行。场次头的 enabled 字段仍是开战时的值，中途变化由 cfg 行表示。
+
 本版不提供离线核对工具。离线研究使用完整的存档文件（SavedVariables）。`/fra log` 的文本导出沿用旧的头部字段，不含本版新增的头字段。
 
 新增内容：
@@ -135,15 +141,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 已知限制
 
-- 本版所有新行为均未实战（包括奥妮克希亚的要点卡和恐惧音效）：宽窄两档语音的实际听感、三个语音包的句子含义、优先级与大字补显示、破碎之魂出现倒数的时刻、五人本升级后不再播"快打断"、灭团后的要点卡。
+- 本版所有新行为均未实战（包括奥妮克希亚的要点卡和恐惧音效、强调条溢出后的显示、战斗中重新开启后补出的计时条、位置工具栏的显示位置与层级、试听结果文字与实际听感是否一致）：宽窄两档语音的实际听感、三个语音包的句子含义、优先级与大字补显示、破碎之魂出现倒数的时刻、五人本升级后不再播"快打断"、灭团后的要点卡。
 - 要点卡在战斗中不自动出现。
-- 采集模式中途恢复、战斗中重载后恢复提醒、腐朽古树的引导信号校准，本版没有做。
+- 战斗中重载后恢复提醒、腐朽古树的引导信号校准，本版没有做。
 - 阿梅斯拉克斯的水晶破坏者只有开场 2 次提醒，第三次的时刻浮动超过 12 秒，不出提醒。
 - 插件无法判断五人本的读条能否打断，只播提示音。
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.3.7-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.3.8-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -153,8 +159,8 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 - 总览：启用提醒（关闭后只采集数据）、我的职责、预览、全部恢复默认。
 - 首领：左侧选首领，右侧逐个机制开关计时条、大字和声音；可查看该首领的要点卡；页首可勾选"灭团后显示要点卡"。
-- 外观与位置：解锁后拖动六个显示区域（中央提醒、计时条、首领读条、要点卡、本人减益栏、另一名坦克减益栏），每个区域可单独缩放、水平居中、恢复默认。拖动到屏幕竖直中线附近会自动吸附，可关闭。还可设置计时条宽度、字体、计时条材质、临近强调阈值。
-- 声音：声音通道、语音包、"试听本版新增语音"按钮（每点一次播一条并显示语音键和含义）、"本人减益和换坦提示使用语音包音频"和"到点提示使用语音包音频"两个开关、当前地图语音与内置音的条数、本人减益声音和换坦提示音逐条开关。语音包选择改变后立即重新注册减益声音。
+- 外观与位置：解锁后屏幕上方出现位置工具栏（完成、取消、恢复默认位置），拖动六个显示区域（中央提醒、计时条、首领读条、要点卡、本人减益栏、另一名坦克减益栏），每个区域可单独缩放、水平居中、恢复默认。拖动到屏幕竖直中线附近会自动吸附，可关闭。还可设置计时条宽度、字体、计时条材质、临近强调阈值。
+- 声音：声音通道、语音包、语音试听（先选语音键，点"试听"，结果栏写出播放请求的结果）、"本人减益和换坦提示使用语音包音频"和"到点提示使用语音包音频"两个开关、当前地图语音与内置音的条数、本人减益声音和换坦提示音逐条开关。语音包选择改变后立即重新注册减益声音。
 - 记录与试用功能：查看最近一场记录、试用项开关（含灵魂束缚识别，默认开，未实战）。
 
 换坦提示音只在本人职责为坦克且队伍中有另一名坦克时注册，最多对两名坦克。另一名坦克需要在团队中带有坦克职责，或被标记为主坦克；两者都没有时不会注册，设置页显示"需坦克职责与另一坦克"。战斗中、首领战和挑战模式的限制期间不注册，限制解除后补上。该功能未在实战团本中验证。
@@ -166,17 +172,18 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 - 首领读条自 1.3.0 起是单独的区域，可以单独拖动。从 1.2.0 升级时它停在原来的位置；原位置贴着屏幕边缘时可能有少量偏移。
 - 临近强调条默认排在计时条上方。需要单独摆放时，在"外观与位置"勾选"单独显示临近强调条"。从 1.2.0 升级时，如果移动过强调条，会自动保持单独显示。
 - 首领战开始时位置自动锁定，首领战中不能解锁。
+- 解锁和设置窗口不同时显示：解锁时设置窗口隐藏，打开设置窗口时先锁定。"完成"保留当前位置，"取消"恢复解锁前的位置。从设置窗口进入解锁的，"完成"和"取消"之后设置窗口重新打开；用 `/fra unlock` 单独解锁的不打开。工具栏不保存位置，可以拖动。
 
 其他命令：
 
-- `/fra unlock` 解锁或锁定位置。解锁时各区域显示样例。
+- `/fra unlock` 解锁或锁定位置。解锁时各区域显示样例，并出现位置工具栏。
 - `/fra test` 预览一组计时条和大字。
 - `/fra brief` 查看最近一场首领的要点卡。
 - `/fra log` 查看最近一场的记录。
 
 ## 只采集数据
 
-不需要提醒、只帮忙采集数据的队员，输入 `/fra collect`，或在设置窗口取消"启用提醒"。此后屏幕上不显示任何提醒，不播放声音，预览和手动查看要点卡也停用，记录照常。`/fra collect off` 恢复。
+不需要提醒、只帮忙采集数据的队员，输入 `/fra collect`，或在设置窗口取消"启用提醒"。此后屏幕上不显示任何提醒，不播放声音，预览和手动查看要点卡也停用，记录照常。`/fra collect off` 恢复。战斗中途恢复时，已到显示时刻、范围还没结束的计时条会补出，已过去的大字和声音不补；首领读条显示下一次读条时才出现。
 
 打完后先 `/reload` 或正常退出游戏，再把下面的文件发给团长：
 
@@ -190,12 +197,16 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.3.7 for the Forever client. Menus and alerts follow the client language (Chinese or English). Nothing in this version has been tested in a raid; it has only had local simulated tests and checks against historical logs.
+Version 1.3.8 for the Forever client. Menus and alerts follow the client language (Chinese or English). Nothing in this version has been tested in a raid; it has only had local simulated tests and checks against historical logs.
 
+- Emphasized bars that do not fit go back to the normal group. At most 3 bars are emphasized, ranked by severity (highest first) and then by time left; the rest are no longer hidden outright: they join the normal group and are sorted with its bars by time. The normal group still shows at most 8 bars, and beyond 8 the latest ones are not shown. No timetable data changed.
+- Timers come back when alerts are turned on during a fight. With alerts off, the timeline state (timetable alerts, signal calibration, shape recognition) is still kept, only nothing is shown or played. When alerts are turned on in a fight, bars that are due and whose range has not ended are shown again with their original range. Large text and sounds that are past are not repeated. The boss cast display and the 30 second bar from shape recognition are not brought back and appear at the next cast or recognition. A fight started in collect-only mode now also records `rule` and `shadow` rows.
+- Position toolbar. After unlocking, a toolbar at the top of the screen has "Done", "Cancel" and "Reset positions". Unlocking from the settings window hides the window, and "Done" returns to the Appearance page. "Cancel" restores the positions from before the unlock. "Reset positions" resets only the position and scale of each area. Positions lock when a fight starts and the settings window does not reopen.
+- Voice audition with a choice of voice key. The Sounds page has a selector and a "Play" button. The result line says whether the client accepted the play request and whether the built-in sound was requested instead. It describes the request only and cannot tell whether anything was heard.
 - Briefing card: shown automatically after a clear wipe, with three lines for your role. It stays until you click it or the next pull starts; nothing is shown at the pull. A kill, an unreadable result and an encounter without a script show nothing. All 13 Hyjal Summit encounters and the five Barrow Deeps encounters with data (3483, 3484, 3486, 3489, 3491) have one. `/fra brief` and the "Show briefing card" button on the Bosses page open it at any time, in combat too. The "Show the briefing card after a wipe" box on the Bosses page turns the automatic display off.
 - Expected bars: abilities that follow the pull clock get a bar marked "Expected", some with a short action line for your role. Times come from a local combat log and public kill logs, fitted on the pull clock since 1.3.4 (the five Barrow Deeps encounters with data follow the same rules since 1.3.5): a repeating cycle where the data supports one, a list of fixed opening moments otherwise, no bar for the rest. They can differ from the actual cast. Mechanisms with a voice key play that voice pack clip at the start of their window (shown in brackets in the status list; only for the roles the mechanism applies to; a request less than 2.0 seconds after the previous one with a priority not higher than the previous one is not played; see "Voice priority" above).
 - Raid boss cast display: name, icon, duration and target of boss casts where the game provides them, whether or not the boss is targeted. No sound. One cast at a time; see the limits in the status list above.
-- Two voice tiers. A prediction with a range of 3.0 seconds or less plays its normal clip. A wider range plays a "get ready" clip instead: "interruptsoon" for interrupts, "scattersoon" for scatter, "swapsoon" for the Anara tank swap prediction. "defensive" and "attacktotem" have no such clip, so a wide range plays the built-in sound. The large text shows the action line of the mechanism for your role first, and reads "Prepare a defensive" or "Totem incoming" only when there is none. A live confirmation has no range and plays the normal clip. The meaning of the new clips is taken from the file names and has not been heard; use "Play the voice clips added in this version" on the Sounds page to check them.
+- Two voice tiers. A prediction with a range of 3.0 seconds or less plays its normal clip. A wider range plays a "get ready" clip instead: "interruptsoon" for interrupts, "scattersoon" for scatter, "swapsoon" for the Anara tank swap prediction. "defensive" and "attacktotem" have no such clip, so a wide range plays the built-in sound. The large text shows the action line of the mechanism for your role first, and reads "Prepare a defensive" or "Totem incoming" only when there is none. A live confirmation has no range and plays the normal clip. The meaning of the new clips is taken from the file names and has not been heard; pick the clip and use "Play" on the Sounds page to check them.
 - Voice priority. A voice request less than 2.0 seconds after the previous one, with a priority not higher than the previous one, is not played. Priority is decided by class first (exact timing: interrupt, defensive, totem, switch; above movement; above announcement), then by severity. A failed request does not occupy the gap.
 - Large text fallback. When the voice is skipped by the gap, refused by the client, missing from the pack, no voice pack is available, or a wide range has no sentence, and the large text was not shown, the large text with an action is added once. It is not added when the player turned the timer voice off or chose "Not used" for the voice pack, when the mechanism has no voice key, or when the player switched that mechanism's large text off.
 - The dungeon target cast sound has two choices left, "Built-in sound" and "None". The old "Voice: interrupt" value becomes the built-in sound, and the three dungeon trial items (alerts by spell ID, cast display, debuff sounds) are switched off once when a profile from 1.3.5 or earlier is upgraded; a 1.3.6 profile keeps its values in this version.
@@ -210,14 +221,16 @@ Version 1.3.7 for the Forever client. Menus and alerts follow the client languag
 
 All alerts in this version are untested in real raids. The list above shows what each encounter has.
 
+Recorder (1.3.8): a fight started in collect-only mode also records `rule` rows (suppressed, resync, pattern, resumed) and `shadow` rows. A fight that stays in collect-only mode to the end still has no `out` rows; one where alerts are turned on part-way has `out` rows from that moment. When alerts are turned off, the `out` rows of the immediate clean-up come after the `cfg` row that turned them off, and no new `out` row follows until alerts are turned on again. The `enabled` field in the session header is still the value at the pull; changes during the fight are `cfg` rows.
+
 Recorder: each encounter writes one session. Alerts that follow a timetable (clock: cycles, lists, follow-ups) now have their settings and the result of every sound request recorded; a complete, untruncated session can be used for offline replay research, while edge cases of live scheduling (a setting change, a cancel and a timer firing at the same moment) and the part of a timetable voided by shape recognition or signal calibration are judged per session. Signal calibration and shape recognition keep their existing raw cast and yell rows and nothing is added; whether they can be replayed is judged per session. The boss cast display (raidcast, anon) and five-man recognition by spell ID cannot be replayed and nothing is added for them. This version has no offline check tool. Use the complete saved-variables file for offline work; the text shown by `/fra log` keeps the old header fields.
 New in the session header: schema (2), lead, voice, voicePack (the pack actually in use, false when none), timerVoice, channel, castText, castSound, mechSet (the mechanism switches set explicitly for this encounter, false included) and trial.pattern. New rows: `cfg|item|value` when a setting changes during an encounter (written before the rows the change causes; `cfg|role` means the effective role changed and the engine read it; `cfg|voice` has the pack in use after the change as its second column; `cfg|reset` is reset to defaults, followed by the resulting voice row; `collect=1` has the same effect on the output as `enabled=0`, and the two are not independent states); `snd|mechanism|round|basis|voice key|result|reason|attempts` after the matching out row for each timetable sound request, where the last column is the voice attempt (none, ok, refused, missing) and the built-in attempt (none, ok, failed), `ok` means the client accepted the play request, `refused` means the call raised or acceptance could not be confirmed, and neither says whether the player heard anything; `EMOTE|text readable|name readable` for a boss emote, holding only 1 or 0, never the text or the name. A session holds at most 6000 rows.
 
-Known limits: the two voice tiers, the clip meanings, the priority and large text fallback, the Shattered Souls countdown, the dungeon cast sound after the upgrade and the briefing card after a wipe are all untested. The briefing card does not appear by itself in combat. Resuming collect-only mode midway, restoring alerts after a reload in combat and the Ancient of Decay channel calibration are not part of this version. Amethrax Crystal Breaker has only the opening 2 alerts because the third moment floats by more than 12 seconds. The addon cannot tell whether a dungeon cast can be interrupted and plays only a notification sound.
+Known limits: the two voice tiers, the clip meanings, the priority and large text fallback, the Shattered Souls countdown, the dungeon cast sound after the upgrade and the briefing card after a wipe are all untested. The briefing card does not appear by itself in combat. Restoring alerts after a reload in combat and the Ancient of Decay channel calibration are not part of this version. Amethrax Crystal Breaker has only the opening 2 alerts because the third moment floats by more than 12 seconds. The addon cannot tell whether a dungeon cast can be interrupted and plays only a notification sound.
 
-Settings: `/fra` opens a window with five pages (Overview, Bosses, Appearance, Sounds, Records and trials). On the Appearance page the six display areas (central alerts, timer bars, boss cast, briefing card, your debuffs, other tank's debuffs) can be unlocked, dragged, scaled, centred and reset. The boss cast area is separate from 1.3.0 on. Emphasized bars sit above the timer bars by default and can be shown separately. Positions lock when an encounter starts. The two debuff icon bars (yours and the other tank's) are drawn by the game; the addon cannot alert at a stack count. They can be switched off in the "Debuff icons" section of the Appearance page and moved like the other areas. Raids only, untested in real raids.
+Settings: `/fra` opens a window with five pages (Overview, Bosses, Appearance, Sounds, Records and trials). On the Appearance page the six display areas (central alerts, timer bars, boss cast, briefing card, your debuffs, other tank's debuffs) can be unlocked, dragged, scaled, centred and reset. Unlocking shows a position toolbar (Done, Cancel, Reset positions) and hides the settings window until you finish; the window and the unlocked state are never shown together. The boss cast area is separate from 1.3.0 on. Emphasized bars sit above the timer bars by default and can be shown separately. Positions lock when an encounter starts. The two debuff icon bars (yours and the other tank's) are drawn by the game; the addon cannot alert at a stack count. They can be switched off in the "Debuff icons" section of the Appearance page and moved like the other areas. Raids only, untested in real raids.
 
-Collect-only mode: type `/fra collect` to hide every alert and keep recording, `/fra collect off` to restore. After the raid, `/reload` or log out normally, then send `WTF\Account\<account>\SavedVariables\ForeverRaidAlerts.lua` to the raid leader.
+Collect-only mode: type `/fra collect` to hide every alert and keep recording, `/fra collect off` to restore. When restored in the middle of a fight, bars that are due and still running come back; large text and sounds that are past do not. After the raid, `/reload` or log out normally, then send `WTF\Account\<account>\SavedVariables\ForeverRaidAlerts.lua` to the raid leader.
 
 Install with WowUp (Forever, "Install from URL", this repository) or unzip the release file into `Interface\AddOns`. The addon has no dependencies. Settings from 0.6.x are not migrated.
 

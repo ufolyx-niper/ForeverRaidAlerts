@@ -489,65 +489,69 @@ local function onCast(event, unit, castGUID, spellID)
     -- 1. raw record, no pairing
     ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
 
-    if not ns.db.enabled then return end
+    -- 1.3.8: with the master switch off only the two parts that keep the timeline state (shape recognition and the resync
+    -- below) run; everything that shows or plays something waits for the switch. With it on the order is the one of 1.3.7.
+    local on = ns.db.enabled
     -- raid first display (trial "raidcast"): before the boss check, so encounters without a script are covered
-    if raidMap(e.map) and (short == "START" or short == "CHANNEL_START") then
+    if on and raidMap(e.map) and (short == "START" or short == "CHANNEL_START") then
         raidCastStart(unit, spellID, short == "CHANNEL_START", guid, hostile, level)
     end
     local boss = e.boss
     if not boss then return end
     if boss.pattern then patternEvent(boss, short, hostile, level) end
 
-    local handled = false
-    if short ~= "START" and short ~= "CHANNEL_START" then ownedEnd(unit, guid) end
-    -- 2. recognition by readable spell id (trial)
-    if boss.bySpell and spell and hostile then
-        local m = boss.bySpell[spell]
-        if m and m.on == short then
-            local who = identity("id" .. spell .. short, unit, guid, 3)
-            -- a cast that recognition by id owns (shown now or already shown under another token) is never shown again by pass-through
-            if ns.TrialOn("dgid") then
-                handled = true
-                owned[#owned + 1] = { t = GetTime(), unit = unit, guid = guid }
-            end
-            if who ~= "dup" then
+    if on then
+        local handled = false
+        if short ~= "START" and short ~= "CHANNEL_START" then ownedEnd(unit, guid) end
+        -- 2. recognition by readable spell id (trial)
+        if boss.bySpell and spell and hostile then
+            local m = boss.bySpell[spell]
+            if m and m.on == short then
+                local who = identity("id" .. spell .. short, unit, guid, 3)
+                -- a cast that recognition by id owns (shown now or already shown under another token) is never shown again by pass-through
                 if ns.TrialOn("dgid") then
-                    -- identity unknown: the unit still gets its own bar, text and sound are not repeated
-                    if who == "unknown" then ns.Rec("rule", m.key, "dedupe_unknown", unit) end
-                    local barId = ns.FireSpell(boss, m, unit, dur, who == "unknown")
-                    if barId then castBars[unit] = { id = barId, key = m.key, spell = spell, guid = guid } end
-                else
-                    ns.Rec("shadow", "id", m.key, short, unit)
+                    handled = true
+                    owned[#owned + 1] = { t = GetTime(), unit = unit, guid = guid }
                 end
+                if who ~= "dup" then
+                    if ns.TrialOn("dgid") then
+                        -- identity unknown: the unit still gets its own bar, text and sound are not repeated
+                        if who == "unknown" then ns.Rec("rule", m.key, "dedupe_unknown", unit) end
+                        local barId = ns.FireSpell(boss, m, unit, dur, who == "unknown")
+                        if barId then castBars[unit] = { id = barId, key = m.key, spell = spell, guid = guid } end
+                    else
+                        ns.Rec("shadow", "id", m.key, short, unit)
+                    end
+                end
+            elseif not m then
+                -- readable but unlisted: nothing to do, the raw row already has it
             end
-        elseif not m then
-            -- readable but unlisted: nothing to do, the raw row already has it
         end
-    end
-    -- A bar ends only on an end event from the unit token it was opened on, and, when both ids are
-    -- readable, only for the same spell.
-    local cb = castBars[unit]
-    if cb and (short == "STOP" or short == "SUCCEEDED" or short == "INTERRUPTED") then
-        -- when both cast ids are readable, an end event of an earlier cast does not close the current bar
-        local sameCast = cb.guid == nil or guid == nil or guid == cb.guid
-        if sameCast and (cb.spell == nil or spell == nil or spell == cb.spell) then
-            castBars[unit] = nil
-            if ns.BarStop(cb.id, short) then ns.Out(cb.key, 0, "bar", "end", "-", short) end
+        -- A bar ends only on an end event from the unit token it was opened on, and, when both ids are
+        -- readable, only for the same spell.
+        local cb = castBars[unit]
+        if cb and (short == "STOP" or short == "SUCCEEDED" or short == "INTERRUPTED") then
+            -- when both cast ids are readable, an end event of an earlier cast does not close the current bar
+            local sameCast = cb.guid == nil or guid == nil or guid == cb.guid
+            if sameCast and (cb.spell == nil or spell == nil or spell == cb.spell) then
+                castBars[unit] = nil
+                if ns.BarStop(cb.id, short) then ns.Out(cb.key, 0, "bar", "end", "-", short) end
+            end
         end
-    end
 
-    -- 2b. the current target's cast, shown by display pass-through (trial "dgcast", five-man encounters)
-    if unit == "target" and boss.dungeon and hostile then
-        if short == "START" or short == "CHANNEL_START" then
-            if not handled and ownedById(unit, guid) then handled = true end
-            if not handled then
-                if ns.TrialOn("dgcast") then targetCastStart(spellID, short == "CHANNEL_START", guid)
-                else ns.Rec("shadow", "generic", unit) end
+        -- 2b. the current target's cast, shown by display pass-through (trial "dgcast", five-man encounters)
+        if unit == "target" and boss.dungeon and hostile then
+            if short == "START" or short == "CHANNEL_START" then
+                if not handled and ownedById(unit, guid) then handled = true end
+                if not handled then
+                    if ns.TrialOn("dgcast") then targetCastStart(spellID, short == "CHANNEL_START", guid)
+                    else ns.Rec("shadow", "generic", unit) end
+                end
+            else
+                slotEndEvent("dungeon", short, guid)
             end
-        else
-            slotEndEvent("dungeon", short, guid)
         end
-    end
+    end      -- on
 
     -- 3. resync by anonymous channel start (trial)
     if short == "CHANNEL_START" and boss.resync and level == -1 and hostile then

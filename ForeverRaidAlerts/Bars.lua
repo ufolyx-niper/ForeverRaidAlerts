@@ -347,31 +347,51 @@ local function place(b, anchor, y, h)
     b:Show()
 end
 
+-- Two tables reused by every layout pass (cleared at the start of each call): the emphasized group and the normal group.
+local emphList, barList = {}, {}
+local function clearList(t)
+    for i = #t, 1, -1 do t[i] = nil end
+end
+local function byTime(a, c)
+    if a.e ~= c.e then return a.e < c.e end
+    return a.id < c.id
+end
+-- Which bars win the emphasized slots: higher severity first, then the earlier one, then the id.
+local function byRank(a, c)
+    if a.sev ~= c.sev then return a.sev > c.sev end
+    return byTime(a, c)
+end
+
+-- A bar inside the emphasis window takes one of MAX.emph slots by rank. A candidate that finds no slot is shown in the normal
+-- group instead of being hidden. Only the normal group is cut at MAX.bars.
 layout = function()
-    local list = { emph = {}, bars = {} }
+    clearList(emphList); clearList(barList)
     local now = GetTime()
     for _, b in pairs(active) do
         local rem = b.e - now
-        local group = (not b.cast and rem <= ns.db.emphasize) and "emph" or "bars"
-        table.insert(list[group], b)
+        if not b.cast and rem <= ns.db.emphasize then
+            emphList[#emphList + 1] = b
+        else
+            barList[#barList + 1] = b
+        end
     end
-    for _, items in pairs(list) do
-        table.sort(items, function(a, c) if a.e ~= c.e then return a.e < c.e end return a.id < c.id end)
+    table.sort(emphList, byRank)
+    for i = #emphList, MAX.emph + 1, -1 do
+        barList[#barList + 1] = emphList[i]
+        emphList[i] = nil
     end
+    table.sort(emphList, byTime)
+    table.sort(barList, byTime)
     local separate = ns.db.emphSeparate == true
     local eAnchor = separate and anchors.emph or anchors.bars
     local eh = separate and BAR_H or EMPH_H
     local shown = 0
-    for i, b in ipairs(list.emph) do
-        if i <= MAX.emph then
-            place(b, eAnchor, (i - 1) * (eh + GAP), eh)
-            shown = i
-        else
-            b:Hide()
-        end
+    for i, b in ipairs(emphList) do
+        place(b, eAnchor, (i - 1) * (eh + GAP), eh)
+        shown = i
     end
     local base = (not separate and shown > 0) and shown * (EMPH_H + GAP) or 0
-    for i, b in ipairs(list.bars) do
+    for i, b in ipairs(barList) do
         if i <= MAX.bars then
             place(b, anchors.bars, base + (i - 1) * (BAR_H + GAP), BAR_H)
         else
@@ -414,7 +434,7 @@ ticker:SetScript("OnUpdate", function(self, dt)
     if not any then self:Hide() end
 end)
 
--- info: id, label, spell, e, l (GetTime-based), cast, open, preview
+-- info: id, label, spell, e, l (GetTime-based), cast, open, preview, sev (1 to 3, default 2: who wins an emphasized slot)
 function ns.BarStart(info)
     local b = active[info.id]
     if not b then
@@ -423,6 +443,7 @@ function ns.BarStart(info)
     end
     local now = GetTime()
     b.id, b.e, b.l, b.cast, b.open, b.preview = info.id, info.e, info.l, info.cast, info.open, info.preview
+    b.sev = info.sev or 2      -- set on every start, so a frame taken from the pool or updated in place never keeps an old value
     b.total = math.max(info.e - now, 0.1)
     local label = info.label or "?"
     if info.l - info.e >= 0.5 then
@@ -489,6 +510,8 @@ function ns.SetUnlocked(on)
             if f.moving then f:finishDrag() end      -- a drag in progress is saved first
         end
     end
+    -- 1.3.8: the settings window and the unlocked state never show together; the toolbar keeps the positions as they were
+    if on and not ns.unlocked and ns.EditBarEnter then ns.EditBarEnter() end
     ns.unlocked = on
     paintAnchors()
     if ns.BriefPreview then ns.BriefPreview(on) end
@@ -500,6 +523,7 @@ function ns.SetUnlocked(on)
     end
     if ns.AuraBarRefresh then ns.AuraBarRefresh("unlock") end     -- containers hide while the samples show, and come back at a lock
     if ns.OptionsRefresh then ns.OptionsRefresh() end     -- the unlock button in the settings window follows every change
+    if ns.EditBarRefresh then ns.EditBarRefresh() end     -- the toolbar follows ns.unlocked and nothing else
     return true
 end
 

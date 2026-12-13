@@ -136,22 +136,68 @@ local function alert(boss, m, round, basis, e, l)
     end
 end
 
+-- The bar of one planned range, from an item of the pending list of its mechanism (see bar). One place for the first display
+-- and for the resume after the master switch came back on, so both write the same row.
+local function startBar(m, it)
+    ns.BarStart({ id = m.key, label = expectedLabel(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2 })
+    ns.Out(m.key, it.round, "bar", "start", it.basis, string.format("%.1f-%.1f", it.e, it.l))
+end
+
+-- Pending list of a mechanism: every bar that was planned with the current gen. Items of an older gen are dropped here, and so
+-- are shown items whose range is over.
+local function addPending(s, it)
+    local keep, now = {}, ns.Now()
+    for _, o in ipairs(s.pending or {}) do
+        if o.gen == s.gen and not (o.fired and o.l <= now) then keep[#keep + 1] = o end
+    end
+    keep[#keep + 1] = it
+    s.pending = keep
+end
+
 -- Shows a bar for [e, l] (seconds since pull) from `from` (seconds since pull) on.
+-- The plan is kept in s.pending whatever the master switch says: `at` is the display time used for the schedule, and `fired`
+-- is set when the scheduled call ran (shown or not), which is what ns.TimelineResume goes by.
 local function bar(boss, m, round, from, e, l, basis)
     local s = st[m.key]
     local gen = s.gen
-    local function show()
-        if st[m.key] ~= s or s.gen ~= gen then return end
-        -- switches are read when the bar is due, so turning something off mid-fight holds
-        if not ns.db.enabled or not ns.RoleOK(m) or not ns.MechOn(boss, m, "bar") then return end
-        ns.BarStart({ id = m.key, label = expectedLabel(m), spell = m.spell, e = ns.enc.t0 + e, l = ns.enc.t0 + l })
-        ns.Out(m.key, round, "bar", "start", basis, string.format("%.1f-%.1f", e, l))
-    end
     local lead = ns.db.lead or 0
     local at = from
     if lead > 0 and e - lead > from then at = e - lead end
+    local it = { round = round, at = at, e = e, l = l, basis = basis, gen = gen, fired = false }
+    addPending(s, it)
+    local function show()
+        if st[m.key] ~= s or s.gen ~= gen then return end
+        it.fired = true
+        -- switches are read when the bar is due, so turning something off mid-fight holds
+        if not ns.db.enabled or not ns.RoleOK(m) or not ns.MechOn(boss, m, "bar") then return end
+        startBar(m, it)
+    end
     local now = ns.Now()
     if at <= now then show() else ns.After(at - now, show) end
+end
+
+-- The master switch came back on in the middle of a fight: every planned bar that is due, still running and not on screen is
+-- shown again with its original range. Large texts and sounds that are past are not repeated, and a bar that is not due yet is
+-- left to its own scheduled call. Per key only the item with the earliest e (list mechanisms can have several).
+function ns.TimelineResume()
+    local boss = ns.enc and ns.enc.boss
+    if not st or not boss then return end
+    local now = ns.Now()
+    local function resumeOf(m)
+        local s = st[m.key]
+        if not s or not s.pending or ns.BarActive(m.key) then return end
+        local best
+        for _, it in ipairs(s.pending) do
+            if it.gen == s.gen and it.fired and now < it.l and (not best or it.e < best.e) then best = it end
+        end
+        if not best then return end
+        if not ns.db.enabled or not ns.RoleOK(m) or not ns.MechOn(boss, m, "bar") then return end
+        startBar(m, best)
+    end
+    for _, m in ipairs(boss.mechs or {}) do
+        resumeOf(m)
+        for _, f in ipairs(m.follow or {}) do resumeOf(f) end
+    end
 end
 
 local function later(m, at, fn)
@@ -243,23 +289,26 @@ function ns.TimelineEvent(boss, key)
     for _, f in ipairs(m.shadow or {}) do
         ns.Rec("shadow", f.key, string.format("%.1f-%.1f", f.off[1], f.off[2]))
     end
-    if not ns.db.enabled or not ns.RoleOK(m) then return true end
-    local shown = false
-    if ns.MechOn(boss, m, "text") then
-        ns.Text(eventText(m, m.voice), m.sev or 2)
-        ns.Out(m.key, round, "text", "show", "pattern")
-        shown = true
-    end
-    if ns.MechOn(boss, m, "sound") then
-        soundAndFallback(boss, m, round, "pattern", nil, nil, shown, function(key, noSentence) return eventText(m, key, noSentence) end)
-    end
-    if ns.MechOn(boss, m, "bar") and m.dur then
-        local now = GetTime()
-        ns.BarStart({ id = m.key, label = name(m), spell = m.spell, e = now + m.dur, l = now + m.dur })
-        ns.Out(m.key, round, "bar", "start", "pattern", string.format("%.1f", m.dur))
-        later(m, ns.Now() + m.dur, function()
-            if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, round, "bar", "end", "pattern") end
-        end)
+    if not ns.RoleOK(m) then return true end
+    -- 1.3.8: the state above and the followers below are kept with the master switch off; only the three outputs are skipped
+    if ns.db.enabled then
+        local shown = false
+        if ns.MechOn(boss, m, "text") then
+            ns.Text(eventText(m, m.voice), m.sev or 2)
+            ns.Out(m.key, round, "text", "show", "pattern")
+            shown = true
+        end
+        if ns.MechOn(boss, m, "sound") then
+            soundAndFallback(boss, m, round, "pattern", nil, nil, shown, function(key, noSentence) return eventText(m, key, noSentence) end)
+        end
+        if ns.MechOn(boss, m, "bar") and m.dur then
+            local now = GetTime()
+            ns.BarStart({ id = m.key, label = name(m), spell = m.spell, e = now + m.dur, l = now + m.dur, sev = m.sev or 2 })
+            ns.Out(m.key, round, "bar", "start", "pattern", string.format("%.1f", m.dur))
+            later(m, ns.Now() + m.dur, function()
+                if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, round, "bar", "end", "pattern") end
+            end)
+        end
     end
     -- what follows the recognised event at a fixed offset (e.g. the souls of Soul Tether); a repeat voids the earlier round
     local t = ns.Now()
@@ -315,12 +364,12 @@ function ns.TimelineSignal(m, dry)
     s.lastL = t
     if verdict == "round" then
         local shown = false
-        if ns.RoleOK(m) and ns.MechOn(boss, m, "text") then
+        if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "text") then
             ns.Text(eventText(m, m.voice), m.sev or 2)     -- with the action, like a recognised event
             ns.Out(m.key, round, "text", "show", "signal")
             shown = true
         end
-        if ns.RoleOK(m) and ns.MechOn(boss, m, "sound") then
+        if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "sound") then
             soundAndFallback(boss, m, round, "signal", nil, nil, shown, function(key, noSentence) return eventText(m, key, noSentence) end)
         end
     end
@@ -337,7 +386,7 @@ function ns.FireSpell(boss, m, unit, dur, barOnly)
     if m.on == "START" and ns.MechOn(boss, m, "bar") then
         local now = GetTime()
         barId = "cast:" .. m.key .. ":" .. unit     -- one bar per mechanism and unit token
-        ns.BarStart({ id = barId, label = label, spell = m.spell, e = now + (dur or 10), l = now + (dur or 10), cast = true, open = dur == nil })
+        ns.BarStart({ id = barId, label = label, spell = m.spell, e = now + (dur or 10), l = now + (dur or 10), cast = true, open = dur == nil, sev = m.sev or 2 })
         ns.Out(m.key, 0, "bar", "start", "id", dur and string.format("%.1f", dur) or "open")
     end
     if barOnly then return barId end

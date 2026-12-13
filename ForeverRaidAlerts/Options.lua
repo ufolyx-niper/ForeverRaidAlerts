@@ -2,6 +2,7 @@ local ADDON, ns = ...
 
 local win, logWin
 local refreshers = {}
+local suppressLock = false     -- the settings window is hidden because the positions were unlocked: no lock follows
 
 local function button(parent, text, w, fn)
     local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
@@ -132,6 +133,82 @@ local function showLog()
 end
 ns.ShowLog = showLog
 
+-- 1.3.8: position edit toolbar. It shows exactly while ns.unlocked is true (ns.SetUnlocked calls ns.EditBarRefresh) and is not saved
+-- or registered as a special frame. edit.snap is a copy of db.anchors taken when the unlock began, edit.fromWindow says the
+-- settings window was open then. Both are dropped at every lock, whichever way it came.
+local bar, edit = nil, { snap = nil, fromWindow = false }
+
+local function reopenAfterEdit()
+    ns.OpenOptions()
+    if ns.optWidgets and ns.optWidgets.showPage then ns.optWidgets.showPage("look") end
+end
+
+-- Called by ns.SetUnlocked(true) once the unlock is allowed, before ns.unlocked changes.
+function ns.EditBarEnter()
+    edit.snap = ns.copy(ns.db.anchors)
+    edit.fromWindow = false
+    if win and win:IsShown() then
+        edit.fromWindow = true
+        suppressLock = true
+        win:Hide()
+        suppressLock = false
+    end
+end
+
+local function editDone()
+    local back = edit.fromWindow and not ns.enc
+    ns.SetUnlocked(false)
+    if back then reopenAfterEdit() end
+end
+
+local function editCancel()
+    if edit.snap then
+        for name, a in pairs(edit.snap) do ns.db.anchors[name] = ns.copy(a) end
+    end
+    editDone()
+end
+
+local function editReset()
+    for name, a in pairs(ns.defaults.anchors) do ns.db.anchors[name] = ns.copy(a) end    -- positions and scale only
+    ns.ApplyLayout()
+    ns.OptionsRefresh()
+end
+
+local function buildBar()
+    bar = CreateFrame("Frame", "FRA2EditBar", UIParent, "BackdropTemplate")
+    bar:SetSize(420, 56)
+    bar:SetPoint("TOP", UIParent, "TOP", 0, -60)
+    bar:SetFrameStrata("HIGH")
+    bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+    bar:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
+    bar:EnableMouse(true); bar:SetMovable(true); bar:RegisterForDrag("LeftButton")
+    -- the position is not kept: the client must not save it in its layout cache (StartMoving marks a frame as user placed)
+    bar:SetScript("OnDragStart", bar.StartMoving)
+    bar:SetScript("OnDragStop", function(self)
+        self:StopMovingOrSizing()
+        if self.SetUserPlaced then self:SetUserPlaced(false) end
+    end)
+    bar.hint = label(bar, ns.L.editHint, 400)
+    bar.hint:SetPoint("TOPLEFT", bar, "TOPLEFT", 10, -8)
+    bar.done = button(bar, ns.L.editDone, 90, editDone)
+    bar.done:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 10, 8)
+    bar.cancel = button(bar, ns.L.editCancel, 90, editCancel)
+    bar.cancel:SetPoint("LEFT", bar.done, "RIGHT", 8, 0)
+    bar.reset = button(bar, ns.L.editReset, 150, editReset)
+    bar.reset:SetPoint("LEFT", bar.cancel, "RIGHT", 8, 0)
+    ns.editBar = bar
+end
+
+function ns.EditBarRefresh()
+    if ns.unlocked then
+        if not bar then buildBar() end
+        bar:Show()
+    else
+        if bar then bar:Hide() end
+        edit.snap, edit.fromWindow = nil, false
+    end
+end
+
 local PAGES = { "home", "boss", "look", "sound", "data" }
 local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
 local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank" }     -- "emph" follows "bars" while it has its own group
@@ -159,6 +236,22 @@ function ns.CoverText(m)
     return ""
 end
 
+-- Text of the audition result from the three return values of ns.Voice. ns.Voice only knows whether the client accepted a play
+-- request, not whether anything was heard; trace is "<voice attempt>/<built-in attempt>" and "missing" covers both a pack that
+-- is not on the checked list and a clip the list does not have.
+function ns.AuditionResult(res, why, trace)
+    local voiceTrace = type(trace) == "string" and trace:match("^([^/]*)/") or nil
+    local k
+    if res == "voice" then k = "voice"
+    elseif res == "voice_fallback" and voiceTrace == "missing" then k = "missing"
+    elseif res == "voice_fallback" and voiceTrace == "refused" then k = "refused"
+    elseif res == "play" and why == "nopack" then k = "nopack"
+    elseif res == "play" and why == "muted" then k = "muted"
+    elseif res == "failed" then k = "failed" end
+    if k then return ns.L["audRes_" .. k] end
+    return tostring(res)
+end
+
 local function build()
     win = CreateFrame("Frame", "FRA2Options", UIParent, "BackdropTemplate")
     win:SetSize(760, 520)
@@ -168,7 +261,7 @@ local function build()
     win:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
     win:EnableMouse(true); win:SetMovable(true); win:RegisterForDrag("LeftButton")
     win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
-    win:SetScript("OnHide", function() if ns.unlocked then ns.SetUnlocked(false) end end)
+    win:SetScript("OnHide", function() if ns.unlocked and not suppressLock then ns.SetUnlocked(false) end end)
     if UISpecialFrames then
         local have = false
         for _, n in ipairs(UISpecialFrames) do if n == "FRA2Options" then have = true end end
@@ -253,8 +346,10 @@ local function build()
         W.testNote = pg.add(label(c, ns.L.testNote:format(ns.version), 520), 4, 24)
         W.enabled = pg.add(check(c, ns.L.enabled, function() return ns.db.enabled end, function(v)
             ns.RecCfg("enabled", v)
+            local was = ns.db.enabled
             ns.db.enabled = v
             if not v then ns.MasterOff() end
+            if v and not was and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end     -- 1.3.8
             ns.AuraRefresh("toggle")
             ns.AuraBarRefresh("toggle")
         end, 470), 4, 38)
@@ -540,22 +635,43 @@ local function build()
         pg.add(row, 4, 30); ns.optCastSound = bt; W.castSound = bt
         W.castSoundNote = pg.add(label(c, ns.L.castSoundNote, 500), 24, 56)
 
-        -- Plays the voice clips added in 1.3.6 one after the other (preview path: the gap state of real alerts is untouched).
-        local AUDITION = { "interruptsoon", "scattersoon", "swapsoon", "ghostsoon", "killspirit" }
+        -- 1.3.8: one selector for every voice key and a Play button. The request goes through the preview path of ns.Voice (the gap
+        -- state of real alerts is neither read nor written); the result line says what the request did, from the return values.
+        local function auditionKeys()
+            local list = {}
+            for k in pairs(ns.VoiceRule) do list[#list + 1] = k end
+            table.sort(list)
+            return list
+        end
+        W.auditionKeys = auditionKeys
+        W.auditionKey = auditionKeys()[1]
+        row, bt = cycle(c, ns.L.auditionPick, auditionKeys, function() return W.auditionKey end,
+            function(v) W.auditionKey = v end, function(v) return ns.L.voiceText[v] or v end)
+        pg.add(row, 4, 34); W.auditionPick = bt
         local arow = CreateFrame("Frame", nil, c)
         arow:SetSize(520, 26)
-        W.auditionNext = 1
-        W.audition = button(arow, ns.L.audition, 200, function()
-            if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return end    -- collect-only mode plays nothing
-            local key = AUDITION[W.auditionNext]
-            ns.Voice(key, 2, true)
-            W.auditionLabel:SetText(key .. "：" .. (ns.L.voiceText[key] or key))
-            W.auditionNext = W.auditionNext % #AUDITION + 1
+        -- the result line wraps: its row is as high as the longest result of this language needs
+        local function chars(str) return (select(2, str:gsub("[^\128-\191]", ""))) end
+        local longest, longestKey = 0, 0
+        for _, k in ipairs({ "voice", "missing", "refused", "nopack", "muted", "failed" }) do longest = math.max(longest, chars(ns.L["audRes_" .. k])) end
+        for _, t in pairs(ns.L.voiceText) do longestKey = math.max(longestKey, chars(t)) end
+        local nch = longest + longestKey + chars(ns.L.auditionSep)
+        local perLine = ns.L == ns.locales.zhCN and 26 or 58      -- about, for a 420 wide line
+        W.auditionHeight = math.max(34, 14 * math.ceil(nch / perLine) + 12)
+        W.audition = button(arow, ns.L.audition, 80, function()
+            local key = W.auditionKey
+            if not ns.db.enabled then      -- collect-only mode plays nothing
+                print(ns.L.title .. ": " .. ns.L.collectBlocked)
+                W.auditionLabel:SetText(ns.L.collectBlocked)
+                return
+            end
+            local res, why, trace = ns.Voice(key, 2, true)
+            W.auditionLabel:SetText((ns.L.voiceText[key] or key) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace))
         end)
-        W.audition:SetPoint("LEFT", arow, "LEFT", 0, 0)
-        W.auditionLabel = label(arow, ns.L.auditionNone, 280)
-        W.auditionLabel:SetPoint("LEFT", W.audition, "RIGHT", 10, 0)
-        pg.add(arow, 4, 36)
+        W.audition:SetPoint("TOPLEFT", arow, "TOPLEFT", 0, 0)
+        W.auditionLabel = label(arow, ns.L.auditionNone, 420)
+        W.auditionLabel:SetPoint("TOPLEFT", W.audition, "TOPRIGHT", 10, -4)
+        pg.add(arow, 4, W.auditionHeight)
 
         W.auraChecks = {}
         local function auraRow(a)
@@ -624,6 +740,7 @@ local function build()
 end
 
 function ns.OpenOptions()
+    if ns.unlocked then ns.SetUnlocked(false) end      -- 1.3.8: same as Done in the toolbar, then the window opens
     if not win then build() end
     ns.AuraRefresh("open")
     ns.OptionsRefresh()
@@ -658,8 +775,10 @@ function ns.OptionsInit()
     -- Collect-only mode is the master switch turned off: nothing is shown or played, the recorder keeps running.
     function ns.SetCollectOnly(on)
         ns.RecCfg("collect", on and true or false)        -- the same effect on the output as enabled = 0, but written as it was asked for
+        local was = ns.db.enabled
         ns.db.enabled = not on
         if on then ns.MasterOff() end
+        if not on and not was and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end     -- 1.3.8
         ns.AuraRefresh("enabled")
         ns.AuraBarRefresh("enabled")
         print(ns.L.title .. ": " .. (on and ns.L.collectOn or ns.L.collectOff))
