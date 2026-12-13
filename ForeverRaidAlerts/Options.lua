@@ -12,7 +12,9 @@ local function button(parent, text, w, fn)
     return b
 end
 
--- Check box with a text to its right. lw is the width of the text (it wraps inside it).
+-- Check box with a text to its right. lw is the width of the text (it wraps inside it). 1.4.0: the text is part of the click
+-- area: the hit rectangle reaches lw + 2 to the right (the width of the text we set ourselves when lw is not given). A box without
+-- text keeps its own 24 x 24 area.
 local function check(parent, text, get, set, lw)
     local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
     c:SetSize(24, 24)
@@ -20,6 +22,10 @@ local function check(parent, text, get, set, lw)
     c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
     if lw then c.label:SetWidth(lw); c.label:SetJustifyH("LEFT") end
     c.label:SetText(text or "")
+    if text and text ~= "" then
+        local w = lw or c.label:GetStringWidth()
+        if type(w) == "number" then c:SetHitRectInsets(0, -(w + 2), 0, 0) end
+    end
     c:SetScript("OnClick", function(self) set(self:GetChecked() and true or false); ns.OptionsRefresh() end)
     table.insert(refreshers, function() c:SetChecked(get() and true or false) end)
     return c
@@ -99,6 +105,32 @@ local function cycle(parent, text, values, get, set, show, w)
     bt:SetPoint("LEFT", row, "LEFT", 330, 0)
     table.insert(refreshers, function() bt:SetText(show(get())) end)
     return row, bt
+end
+
+-- Number of characters of a UTF-8 text (about, for the height of a wrapped line block).
+local function nchars(str) return (select(2, str:gsub("[^\128-\191]", ""))) end
+
+-- 1.4.0: the line under the role selector says which role is in effect. It only reads ns.Role(): nothing is recorded and no
+-- role filter runs from here.
+local function roleNowText()
+    local role = ns.Role()
+    if role == "TANK" or role == "HEALER" or role == "DAMAGER" then
+        local set = ns.db.role
+        local manual = set == "TANK" or set == "HEALER" or set == "DAMAGER"
+        return (manual and ns.L.roleNowManual or ns.L.roleNowGroup):format(ns.L["role_" .. role])
+    end
+    return ns.L.roleNowNone
+end
+
+-- 1.4.0: the button asks for a confirmation; nothing is reset until the dialog is accepted. When the client cannot show the
+-- dialog nothing is reset either and one line says so.
+local function resetAllClick()
+    local shown = false
+    if type(StaticPopupDialogs) == "table" and StaticPopupDialogs.FRA2_RESET_ALL and type(StaticPopup_Show) == "function" then
+        local ok, r = pcall(StaticPopup_Show, "FRA2_RESET_ALL")
+        shown = ok and r ~= nil
+    end
+    if not shown then print(ns.L.title .. ": " .. ns.L.resetAllNoDialog) end
 end
 
 function ns.OptionsRefresh()
@@ -274,19 +306,44 @@ local function build()
     divider:SetSize(1, 460)
     divider:SetPoint("TOPLEFT", win, "TOPLEFT", 160, -40)
 
+    -- 1.4.0: the confirmation for "Reset everything". Without a dialog table nothing is registered and the button says so.
+    if type(StaticPopupDialogs) == "table" then
+        StaticPopupDialogs.FRA2_RESET_ALL = {
+            text = ns.L.resetAllConfirm,
+            button1 = ns.L.resetAllDo,
+            button2 = ns.L.resetAllCancel,
+            OnAccept = function() ns.ResetAll() end,
+            timeout = 0,
+            whileDead = true,
+            hideOnEscape = true,
+            preferredIndex = 3,
+        }
+    end
+
     ns.optPages, ns.optPageFrames, ns.optWidgets = {}, {}, {}
     local W = ns.optWidgets
+    W.check = check          -- 1.4.0: for the test of the check box without a given text width
     local pages = {}
 
     -- A page: its own scroll frame and a content frame. Items are laid out top to bottom; an item
     -- with a visible() function is shown only while that returns true, and the rest closes the gap.
-    local function newPage(key)
-        local sf = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
-        sf:SetSize(540, 466)
-        sf:SetPoint("TOPLEFT", win, "TOPLEFT", 170, -40)
-        local c = CreateFrame("Frame", nil, sf)
-        c:SetSize(530, 400)
-        sf:SetScrollChild(c)
+    -- plain: the page frame is a plain Frame that does not scroll (1.4.0, the encounters page has two scroll frames of its own); it
+    -- is its own content and lays out nothing.
+    local function newPage(key, plain)
+        local sf, c
+        if plain then
+            sf = CreateFrame("Frame", nil, win)
+            sf:SetSize(540, 466)
+            sf:SetPoint("TOPLEFT", win, "TOPLEFT", 170, -40)
+            c = sf
+        else
+            sf = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
+            sf:SetSize(540, 466)
+            sf:SetPoint("TOPLEFT", win, "TOPLEFT", 170, -40)
+            c = CreateFrame("Frame", nil, sf)
+            c:SetSize(530, 400)
+            sf:SetScrollChild(c)
+        end
         sf:Hide()
         local pg = { key = key, frame = sf, content = c, items = {} }
         function pg.add(obj, x, h, vis)
@@ -294,15 +351,18 @@ local function build()
             return obj
         end
         function pg.layout()
+            if plain then return end
             local y = -4
             for _, it in ipairs(pg.items) do
                 if it.vis == nil or it.vis() then
                     it.obj:ClearAllPoints()
                     it.obj:SetPoint("TOPLEFT", c, "TOPLEFT", it.x, y)
                     it.obj:Show()
+                    it.y = y          -- 1.4.0: kept so that a test can check that the items do not overlap
                     y = y - it.h
                 else
                     it.obj:Hide()
+                    it.y = nil
                 end
             end
             c:SetHeight(-y + 16)
@@ -316,7 +376,12 @@ local function build()
         if not pages[key] then key = "home" end
         ns.db.ui.page = key
         for k, p in pairs(pages) do
-            if k == key then p.frame:Show(); p.frame:SetVerticalScroll(0) else p.frame:Hide() end
+            if k == key then
+                p.frame:Show()
+                if p.frame.SetVerticalScroll then p.frame:SetVerticalScroll(0) end      -- the encounters page is a plain Frame
+            else
+                p.frame:Hide()
+            end
         end
         for k, b in pairs(ns.optPages) do
             b.selected = (k == key)
@@ -361,27 +426,59 @@ local function build()
         pg.add(row, 4, 34)
         ns.optRole = bt
         W.role = bt
+        -- 1.4.0: the role in effect. The height is for the longest of the three texts in this language (about 40 characters a line
+        -- in Chinese, 75 in English, 16 per line, as for the status line above).
+        local rn = 0
+        for _, t in ipairs({ ns.L.roleNowNone, ns.L.roleNowManual:format(ns.L.role_DAMAGER), ns.L.roleNowGroup:format(ns.L.role_DAMAGER) }) do
+            rn = math.max(rn, nchars(t))
+        end
+        W.roleNowHeight = 16 * math.ceil(rn / (ns.L == ns.locales.zhCN and 40 or 75)) + 8
+        W.roleNow = pg.add(label(c, "", 520), 4, W.roleNowHeight)
+        table.insert(refreshers, function() W.roleNow:SetText(roleNowText()) end)
         W.dbm = pg.add(check(c, ns.L.dbmNotice, function() return ns.db.dbmNotice end, function(v) ns.db.dbmNotice = v end, 470), 4, 34)
         local brow = CreateFrame("Frame", nil, c)
         brow:SetSize(520, 26)
         W.preview = button(brow, ns.L.preview, 120, function() ns.Preview() end)
         W.preview:SetPoint("LEFT", brow, "LEFT", 0, 0)
-        W.resetAll = button(brow, ns.L.resetAll, 150, function() ns.ResetAll() end)
+        W.resetAll = button(brow, ns.L.resetAll, 150, resetAllClick)
         W.resetAll:SetPoint("LEFT", W.preview, "RIGHT", 8, 0)
         pg.add(brow, 4, 34)
+        W.homeItems = pg.items
         table.insert(refreshers, pg.layout)
     end
 
     ------------------------------------------------------------------ encounters
+    -- 1.4.0: two scroll frames side by side under a page that does not scroll: the encounter buttons on the left (160 wide, its
+    -- scroll bar takes 22 more) and the mechanism rows of the selected encounter on the right (320 wide, scroll bar 22), 524 of
+    -- the 530 the page offers. Selecting an encounter scrolls only the right one back to the top.
     do
-        local pg = newPage("boss")
-        local c = pg.content
-        local RX, CX = 190, { 180, 236, 292 }
-        local TOP = -44
+        local pg = newPage("boss", true)
+        local page = pg.frame
+        local LEFT_W, RIGHT_W, BAR_W = 160, 320, 22
+        local COL_TOP = -32                      -- under the check box of the briefing card
+        local VIEW_H = 466 + COL_TOP             -- visible height of both columns
+        local BTN_W, BTN_H = 150, 22
+        local CX = { 160, 212, 264 }             -- the three switches of a row, 24 wide each (right edge 288)
+        local TOP = -4
         local sel
-        W.briefWipe = check(c, ns.L.briefWipe, function() return ns.db.briefWipe == true end,
+        W.briefWipe = check(page, ns.L.briefWipe, function() return ns.db.briefWipe == true end,
             function(v) ns.db.briefWipe = v end, 470)
-        W.briefWipe:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4)
+        W.briefWipe:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -4)
+
+        local left = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+        left:SetSize(LEFT_W, VIEW_H)
+        left:SetPoint("TOPLEFT", page, "TOPLEFT", 0, COL_TOP)
+        local lc = CreateFrame("Frame", nil, left)
+        lc:SetSize(LEFT_W, VIEW_H)
+        left:SetScrollChild(lc)
+        local right = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+        right:SetSize(RIGHT_W, VIEW_H)
+        right:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT_W + BAR_W, COL_TOP)
+        local rc = CreateFrame("Frame", nil, right)
+        rc:SetSize(RIGHT_W, VIEW_H)
+        right:SetScrollChild(rc)
+        W.bossLeft, W.bossRight, W.bossLeftContent, W.bossRightContent = left, right, lc, rc
+        W.bossViewHeight = VIEW_H
 
         local listed, hy, de, on, dg = {}, {}, {}, {}, {}
         for id, b in pairs(ns.bosses) do
@@ -397,17 +494,22 @@ local function build()
         W.bossIds = { hyjal = hy, deeps = de, onyxia = on, dungeon = dg }
         W.bossButtons = {}
         W.bossHeaders = {}
+        W.bossButtonTops = {}        -- distance of the top of each button from the top of the left content (known when it is made)
+        W.bossButtonHeight = BTN_H
 
         local selectBoss
+        local firstId
         local y = TOP
         local function group(key, text, ids, hh)
-            local h = header(c, text, 168); h:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y)
+            local h = header(lc, text, BTN_W); h:SetPoint("TOPLEFT", lc, "TOPLEFT", 4, y)
             W.bossHeaders[key] = h
             y = y - hh
             for _, id in ipairs(ids) do
-                local btn = button(c, ns.BossName(listed[id]), 168, function() selectBoss(id) end)
-                btn:SetPoint("TOPLEFT", c, "TOPLEFT", 4, y)
+                local btn = button(lc, ns.BossName(listed[id]), BTN_W, function() selectBoss(id) end)
+                btn:SetPoint("TOPLEFT", lc, "TOPLEFT", 4, y)
                 W.bossButtons[id] = btn
+                W.bossButtonTops[id] = -y
+                firstId = firstId or id
                 y = y - 24
             end
         end
@@ -418,31 +520,36 @@ local function build()
         group("onyxia", ns.L.zoneOnyxia, on, 22)
         y = y - 8
         group("dungeon", ns.L.dungeons, dg, 36)
-        local leftH = -y
+        local leftH = -y + 16
+        lc:SetHeight(leftH)
+        W.bossLeftHeight = leftH
 
         -- right column: encounter name, briefing card button, column heads, mechanism rows (a pool, bound on selection)
-        W.bossTitle = header(c, "", 330); W.bossTitle:SetPoint("TOPLEFT", c, "TOPLEFT", RX, TOP)
-        W.showBrief = button(c, ns.L.showBrief, 160, function() if sel and sel.brief then ns.BriefManual(sel) end end)
-        W.showBrief:SetPoint("TOPLEFT", c, "TOPLEFT", RX, TOP - 24)
+        W.bossTitle = header(rc, "", 300); W.bossTitle:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, TOP)
+        W.showBrief = button(rc, ns.L.showBrief, 160, function() if sel and sel.brief then ns.BriefManual(sel) end end)
+        W.showBrief:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, TOP - 24)
         W.colHeads = {}
         for i, key in ipairs({ "colBar", "colText", "colSound" }) do
-            local h = label(c, ns.L[key], 52); h:SetPoint("TOPLEFT", c, "TOPLEFT", RX + CX[i], TOP - 56)
+            local h = label(rc, ns.L[key], 52); h:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[i], TOP - 56)
             W.colHeads[i] = h
         end
-        W.noMechs = label(c, ns.L.noMechs, 320); W.noMechs:SetPoint("TOPLEFT", c, "TOPLEFT", RX, TOP - 80)
+        W.noMechs = label(rc, ns.L.noMechs, 300); W.noMechs:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, TOP - 80)
         local most = 0
         for _, b in pairs(listed) do most = math.max(most, #expand(b)) end
         W.mechRows = {}
+        W.rowTops = {}               -- distance of the top of each row from the top of the right content; a row is 34 high
+        W.rowHeight = 34
         for i = 1, most do
             local ry = TOP - 76 - (i - 1) * 34
+            W.rowTops[i] = -ry
             local row = {}
-            row.label = label(c, "", 170); row.label:SetPoint("TOPLEFT", c, "TOPLEFT", RX, ry - 2)
-            row.cover = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-            row.cover:SetWidth(170); row.cover:SetJustifyH("LEFT")
-            row.cover:SetPoint("TOPLEFT", c, "TOPLEFT", RX, ry - 16)
+            row.label = label(rc, "", 150); row.label:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, ry - 2)
+            row.cover = rc:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            row.cover:SetWidth(150); row.cover:SetJustifyH("LEFT")
+            row.cover:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, ry - 16)
             row.cover:Hide()
             for k, chan in ipairs({ "bar", "text", "sound" }) do
-                row[chan] = check(c, nil, function()
+                row[chan] = check(rc, nil, function()
                     return row.b ~= nil and ns.MechOn(row.b, row.m, chan)
                 end, function(v)
                     local b, m = row.b, row.m
@@ -456,7 +563,7 @@ local function build()
                         if other.shared == b.id then ns.SetMech(other, m, chan, v) end
                     end
                 end)
-                row[chan]:SetPoint("TOPLEFT", c, "TOPLEFT", RX + CX[k], ry)
+                row[chan]:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[k], ry)
                 row[chan]:Hide()
             end
             row.label:Hide()
@@ -491,12 +598,34 @@ local function build()
             end
             for _, h in ipairs(W.colHeads) do if #list > 0 then h:Show() else h:Hide() end end
             if #list > 0 then W.noMechs:Hide() else W.noMechs:Show() end
-            c:SetHeight(math.max(leftH, 80 + #list * 34 + 80) + 16)
-            pg.frame:SetVerticalScroll(0)      -- the mechanism rows sit at the top of the page
+            W.rightHeight = math.max(110, 80 + #list * 34) + 16
+            rc:SetHeight(W.rightHeight)
+            right:SetVerticalScroll(0)      -- the mechanism rows start at the top of the right column; the left column keeps its place
             ns.OptionsRefresh()
             return true
         end
         W.selectBoss = selectBoss
+        -- Brings the button of an encounter into the left column: nothing when it is fully inside already, otherwise the smallest
+        -- move that makes it fully visible. The first button goes to the top so that the heading above it shows too. Only
+        -- ns.OpenOptions calls this; clicking a button or changing the page never moves the left column. The top of each button
+        -- is a number kept when it was made, only the current scroll value is read from our own scroll frame.
+        W.revealBoss = function(id)
+            local top = W.bossButtonTops[id]
+            if not top then return false end
+            local target
+            if id == firstId then
+                target = 0
+            else
+                local cur = left:GetVerticalScroll()
+                local bottom = top + BTN_H
+                if top < cur then target = top
+                elseif bottom > cur + VIEW_H then target = bottom - VIEW_H
+                else return true end
+            end
+            target = math.max(0, math.min(math.max(0, leftH - VIEW_H), target))
+            left:SetVerticalScroll(target)
+            return true
+        end
         -- which encounter is selected when the window opens
         W.pickBoss = function()
             local e = ns.enc and ns.enc.boss
@@ -746,9 +875,19 @@ function ns.OpenOptions()
     ns.OptionsRefresh()
     ns.optWidgets.showPage(ns.db.ui.page)
     local id = ns.optWidgets.pickBoss()
-    if id then ns.optWidgets.selectBoss(id) end
+    if id then
+        ns.optWidgets.selectBoss(id)
+        ns.optWidgets.revealBoss(id)      -- 1.4.0: whichever page is showing, so that the button is in view when the page is opened later
+    end
     win:Show()
 end
+
+-- 1.4.0: the role line follows the group. Refreshing only reads ns.Role(); it records nothing.
+local function roleEvent()
+    if win and win:IsShown() then ns.OptionsRefresh() end
+end
+ns.On("GROUP_ROSTER_UPDATE", roleEvent)
+ns.On("PLAYER_ROLES_ASSIGNED", roleEvent)
 
 function ns.OptionsInit()
     local launcher = CreateFrame("Frame")

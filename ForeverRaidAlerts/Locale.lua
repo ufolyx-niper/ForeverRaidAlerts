@@ -87,6 +87,12 @@ local zh = {
     ab_off = "已关闭", ab_away = "不在团本内", ab_noapi = "客户端缺少所需接口", ab_suspended = "名单有变，等待重新绑定",
     ab_waiting = "等待限制解除", ab_nounit = "需坦克职责与另一坦克", ab_failed = "配置失败，将重试",
     ab_degraded = "部分图标未就绪", ab_ready = "已就绪",
+    roleNowManual = "当前生效：%s（手动选择）",
+    roleNowGroup = "当前生效：%s（团队职责）",
+    roleNowNone = "当前生效：未识别到团队职责。提醒不按职责筛选。另一名坦克的减益提示音和图标只在职责为坦克时登记，需要时请手动选择坦克。",
+    resetAllConfirm = "把全部设置恢复为默认值，包括位置、各项开关和语音选择。已保存的战斗记录保留。",
+    resetAllDo = "恢复默认", resetAllCancel = "取消",
+    resetAllNoDialog = "无法显示确认窗口，设置未改动。",
 }
 local en = {
     title = "Forever Raid Alerts",
@@ -175,6 +181,12 @@ local en = {
     ab_off = "Off", ab_away = "Not in a raid", ab_noapi = "API missing", ab_suspended = "Roster changed, rebinding later",
     ab_waiting = "Waiting for restrictions to clear", ab_nounit = "No other tank", ab_failed = "Setup failed, will retry",
     ab_degraded = "Some icons not ready", ab_ready = "Ready",
+    roleNowManual = "In effect: %s (set manually)",
+    roleNowGroup = "In effect: %s (group role)",
+    roleNowNone = "In effect: no group role found. Alerts are not filtered by role. The other tank's debuff sound and icons are registered only when the role is Tank; choose Tank manually if needed.",
+    resetAllConfirm = "Reset every setting to its default, including positions, switches and the voice choice. Saved fight recordings are kept.",
+    resetAllDo = "Reset", resetAllCancel = "Cancel",
+    resetAllNoDialog = "The confirmation window could not be shown. No setting was changed.",
 }
 ns.locales = { zhCN = zh, enUS = en }
 ns.L = (GetLocale() == "zhCN" or GetLocale() == "zhTW") and zh or en

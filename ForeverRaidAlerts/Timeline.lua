@@ -91,7 +91,7 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
     local res, why, key, noSentence = emitSound(boss, m, round, basis, e, l)
     if shown or m.voice == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
-    ns.Text(text(key, noSentence), m.sev or 2)
+    ns.Text(text(key, noSentence), m.sev or 2, m.key)
     ns.Out(m.key, round, "text", "fallback", basis, e and string.format("%.1f-%.1f", e, l) or nil)
 end
 
@@ -125,7 +125,7 @@ local function alert(boss, m, round, basis, e, l)
     if ns.MechOn(boss, m, "text") then
         local txt = name(m)
         if rng then txt = expectedText(m, selectKey(m, e, l)) end   -- a range means this is a prediction
-        ns.Text(txt, m.sev or 2)
+        ns.Text(txt, m.sev or 2, m.key)
         ns.Out(m.key, round, "text", "show", basis, rng)
         shown = true
     end
@@ -294,7 +294,7 @@ function ns.TimelineEvent(boss, key)
     if ns.db.enabled then
         local shown = false
         if ns.MechOn(boss, m, "text") then
-            ns.Text(eventText(m, m.voice), m.sev or 2)
+            ns.Text(eventText(m, m.voice), m.sev or 2, m.key)
             ns.Out(m.key, round, "text", "show", "pattern")
             shown = true
         end
@@ -365,7 +365,7 @@ function ns.TimelineSignal(m, dry)
     if verdict == "round" then
         local shown = false
         if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "text") then
-            ns.Text(eventText(m, m.voice), m.sev or 2)     -- with the action, like a recognised event
+            ns.Text(eventText(m, m.voice), m.sev or 2, m.key)     -- with the action, like a recognised event
             ns.Out(m.key, round, "text", "show", "signal")
             shown = true
         end
@@ -391,7 +391,7 @@ function ns.FireSpell(boss, m, unit, dur, barOnly)
     end
     if barOnly then return barId end
     if ns.MechOn(boss, m, "text") then
-        ns.Text(m.kick and ns.L.kick:format(label) or label, m.sev or 2)
+        ns.Text(m.kick and ns.L.kick:format(label) or label, m.sev or 2, m.key)
         ns.Out(m.key, 0, "text", "show", "id")
     end
     if ns.MechOn(boss, m, "sound") then

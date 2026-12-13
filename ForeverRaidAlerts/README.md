@@ -1,9 +1,15 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.3.8，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。本版所有内容均未实战，只经过本地模拟测试和历史日志核对。
+版本 1.4.0，适用 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。本版所有内容均未实战，只经过本地模拟测试和历史日志核对。
 
 ## 本版内容
 
+- 首领页分左右两栏，各自滚动。左栏是首领按钮，右栏是所选首领的机制开关。点选首领只把右栏滚回顶部，左栏保持原位。打开设置窗口时，当前首领（战斗中正在打的首领是列出的首领时选中它，否则沿用上次选的首领；正在打的是共享或隐藏首领时同样沿用上次选的）如果不完全在左栏可视范围内，左栏滚动到刚好能看到它。首领按钮宽度由 168 改为 150。
+- 总览页"我的职责"下新增一行"当前生效"，写出实际使用的职责和来源（手动选择或团队职责）。选"自动"但没有识别到团队职责时，这一行写明：提醒不按职责筛选；另一名坦克的减益提示音和图标只在职责为坦克时登记，需要时请手动选择坦克。这一行随队伍和职责变化更新，只读取职责，不写记录。
+- 中央大字最多三行，按严重度从高到低排列，同严重度的新消息在上。三行占满时新消息总会上屏，被顶掉的是在场消息里严重度最低、最旧的一条，所以三条都是高严重度时，一条低严重度的新消息也会顶掉其中最旧的一条。同一机制再次出现时更新它原来的那一行，不占新行。每条消息在最近一次更新后 3.5 秒到期；到期前可能因为同一机制的新消息更新、三行占满时被新消息顶掉、或战斗结束等清屏而提前消失。`/fra test` 的预览大字不带机制，不做更新。
+- "全部恢复默认"先弹出确认窗口，确认后才恢复。客户端无法显示确认窗口时不恢复，聊天框打印一行说明。已保存的战斗记录保留。
+- 设置窗口里带文字的复选框，点文字与点方框等效。
+- 以上五项均未在游戏内实测，只经过本地模拟测试。待实测项见"已知限制"。
 - 临近强调条放不下时退回普通区。临近强调条最多 3 条，按严重度从高到低、再按剩余时间排序；超出的条不再直接隐藏，改为并入普通区，和普通区的条一起按到期时间排序。普通区仍最多显示 8 条，超过 8 条时到期最晚的不显示。机制数据没有改动。
 - 战斗中重新开启提醒后恢复计时条。总开关关着时，计时状态（按时间表排出的提醒、信号校准、形状识别）照常维护，只是不显示也不播放。战斗中重新开启时，已到显示时刻、范围还没结束的计时条按原范围补出。已过去的大字和声音不补。首领读条显示和形状识别产生的 30 秒条不补，下一次读条或识别时正常出现。以只采集模式开战的场次，记录里现在也有 rule 和 shadow 行。
 - 位置编辑工具栏。解锁位置后屏幕上方出现工具栏，有"完成""取消""恢复默认位置"三个按钮。从设置窗口解锁时窗口自动隐藏，点"完成"后回到外观页；"取消"恢复进入前的位置；"恢复默认位置"只重置各区域的位置和缩放。开战时自动锁定，不会重新打开设置窗口。
@@ -126,6 +132,8 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 | 信号校准与形状识别（signal、pattern） | 沿用已有的原始施法行与 YELL 行，本版不新增。能否重放按场判断 |
 | 首领读条显示（raidcast、anon）、五人本按技能编号识别（id） | 不可重放，本版不补 |
 
+大字：`out|…|text|show` 与 `text|fallback` 行表示这条文字被请求显示。记录不反映一条大字在屏幕上停留了多久，也不反映它被同一机制的新消息更新、被新消息顶掉或被清屏的时刻。
+
 1.3.8 起，以只采集模式开战的场次也会记录 rule（suppressed、resync、pattern、resumed）和 shadow 行；全程保持只采集的场次 out 行仍为零，中途开启提醒的场次从开启时起有 out 行；总开关关闭时同步清场产生的 out 行写在关闭的 cfg 行之后，此后到重新开启之前没有新的 out 行。场次头的 enabled 字段仍是开战时的值，中途变化由 cfg 行表示。
 
 本版不提供离线核对工具。离线研究使用完整的存档文件（SavedVariables）。`/fra log` 的文本导出沿用旧的头部字段，不含本版新增的头字段。
@@ -141,6 +149,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 已知限制
 
+- 1.4.0 的五项改动均未在游戏内实测。待实测：两栏在真实客户端的尺寸、裁剪、滚动条位置和滚轮行为，打开设置窗口时左栏的初始位置，首领按钮宽度缩到 150 后长名字是否被截断，确认窗口的显示，复选框文字的点击区域，密集提醒时大字的观感，职责说明在真实团队里的识别结果。
 - 本版所有新行为均未实战（包括奥妮克希亚的要点卡和恐惧音效、强调条溢出后的显示、战斗中重新开启后补出的计时条、位置工具栏的显示位置与层级、试听结果文字与实际听感是否一致）：宽窄两档语音的实际听感、三个语音包的句子含义、优先级与大字补显示、破碎之魂出现倒数的时刻、五人本升级后不再播"快打断"、灭团后的要点卡。
 - 要点卡在战斗中不自动出现。
 - 战斗中重载后恢复提醒、腐朽古树的引导信号校准，本版没有做。
@@ -149,7 +158,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.3.8-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.4.0-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -157,8 +166,8 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 `/fra` 打开设置窗口，也可以从游戏设置的插件分类进入。窗口左侧有五页：
 
-- 总览：启用提醒（关闭后只采集数据）、我的职责、预览、全部恢复默认。
-- 首领：左侧选首领，右侧逐个机制开关计时条、大字和声音；可查看该首领的要点卡；页首可勾选"灭团后显示要点卡"。
+- 总览：启用提醒（关闭后只采集数据）、我的职责（下方一行写出当前生效的职责和来源）、预览、全部恢复默认（先弹出确认窗口）。
+- 首领：左栏选首领，右栏逐个机制开关计时条、大字和声音，两栏各自滚动；可查看该首领的要点卡；页首可勾选"灭团后显示要点卡"。
 - 外观与位置：解锁后屏幕上方出现位置工具栏（完成、取消、恢复默认位置），拖动六个显示区域（中央提醒、计时条、首领读条、要点卡、本人减益栏、另一名坦克减益栏），每个区域可单独缩放、水平居中、恢复默认。拖动到屏幕竖直中线附近会自动吸附，可关闭。还可设置计时条宽度、字体、计时条材质、临近强调阈值。
 - 声音：声音通道、语音包、语音试听（先选语音键，点"试听"，结果栏写出播放请求的结果）、"本人减益和换坦提示使用语音包音频"和"到点提示使用语音包音频"两个开关、当前地图语音与内置音的条数、本人减益声音和换坦提示音逐条开关。语音包选择改变后立即重新注册减益声音。
 - 记录与试用功能：查看最近一场记录、试用项开关（含灵魂束缚识别，默认开，未实战）。
@@ -197,8 +206,14 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.3.8 for the Forever client. Menus and alerts follow the client language (Chinese or English). Nothing in this version has been tested in a raid; it has only had local simulated tests and checks against historical logs.
+Version 1.4.0 for the Forever client. Menus and alerts follow the client language (Chinese or English). Nothing in this version has been tested in a raid; it has only had local simulated tests and checks against historical logs.
 
+- The Bosses page has two columns that scroll on their own: the encounter buttons on the left, the mechanism switches of the selected encounter on the right. Selecting an encounter scrolls only the right column back to the top. When the settings window opens, the encounter being fought is selected when it is a listed one, otherwise the one selected last time stays (also when a shared or hidden encounter is being fought), and it is brought into view in the left column if it was not fully visible. The encounter buttons are 150 wide instead of 168.
+- A line under "My role" on the Overview page says which role is in effect and where it comes from (set manually, or the group role). With "Automatic" and no group role found, the line says that alerts are not filtered by role, and that the other tank's debuff sound and icons are registered only when the role is Tank, so choose Tank manually if needed. The line follows the group and role changes. It only reads the role and writes no recording row.
+- Central large text shows at most three lines, ordered by severity (highest first), and a newer message of the same severity goes above. When all three lines are taken a new message is always shown, and the message pushed out is the one with the lowest severity among those on screen, the oldest of them on a tie; so with three high severity messages on screen, a new low severity message still pushes out the oldest of them. A new message for the same mechanism updates its own line instead of taking another. Each message expires 3.5 seconds after its latest update; before that it can disappear early because a newer message of the same mechanism updated it, because it was pushed out when all three lines were taken, or because the screen was cleared (for example when the fight ends). The large text of `/fra test` has no mechanism and is not updated.
+- "Reset everything" asks for confirmation first and resets only after it is accepted. When the client cannot show the confirmation, nothing is reset and one line in the chat window says so. Saved fight recordings are kept.
+- On the settings window, clicking the text of a check box works like clicking the box.
+- None of these five changes has been tested in the game; they have only had local simulated tests. What is still to be tested is listed under the known limits.
 - Emphasized bars that do not fit go back to the normal group. At most 3 bars are emphasized, ranked by severity (highest first) and then by time left; the rest are no longer hidden outright: they join the normal group and are sorted with its bars by time. The normal group still shows at most 8 bars, and beyond 8 the latest ones are not shown. No timetable data changed.
 - Timers come back when alerts are turned on during a fight. With alerts off, the timeline state (timetable alerts, signal calibration, shape recognition) is still kept, only nothing is shown or played. When alerts are turned on in a fight, bars that are due and whose range has not ended are shown again with their original range. Large text and sounds that are past are not repeated. The boss cast display and the 30 second bar from shape recognition are not brought back and appear at the next cast or recognition. A fight started in collect-only mode now also records `rule` and `shadow` rows.
 - Position toolbar. After unlocking, a toolbar at the top of the screen has "Done", "Cancel" and "Reset positions". Unlocking from the settings window hides the window, and "Done" returns to the Appearance page. "Cancel" restores the positions from before the unlock. "Reset positions" resets only the position and scale of each area. Positions lock when a fight starts and the settings window does not reopen.
@@ -221,14 +236,16 @@ Version 1.3.8 for the Forever client. Menus and alerts follow the client languag
 
 All alerts in this version are untested in real raids. The list above shows what each encounter has.
 
+Large text (1.4.0): the `out|...|text|show` and `text|fallback` rows mean the text was requested for display. The recording does not show how long a text stayed on screen, nor when it was updated by a newer message of the same mechanism, pushed out by a newer message or cleared.
+
 Recorder (1.3.8): a fight started in collect-only mode also records `rule` rows (suppressed, resync, pattern, resumed) and `shadow` rows. A fight that stays in collect-only mode to the end still has no `out` rows; one where alerts are turned on part-way has `out` rows from that moment. When alerts are turned off, the `out` rows of the immediate clean-up come after the `cfg` row that turned them off, and no new `out` row follows until alerts are turned on again. The `enabled` field in the session header is still the value at the pull; changes during the fight are `cfg` rows.
 
 Recorder: each encounter writes one session. Alerts that follow a timetable (clock: cycles, lists, follow-ups) now have their settings and the result of every sound request recorded; a complete, untruncated session can be used for offline replay research, while edge cases of live scheduling (a setting change, a cancel and a timer firing at the same moment) and the part of a timetable voided by shape recognition or signal calibration are judged per session. Signal calibration and shape recognition keep their existing raw cast and yell rows and nothing is added; whether they can be replayed is judged per session. The boss cast display (raidcast, anon) and five-man recognition by spell ID cannot be replayed and nothing is added for them. This version has no offline check tool. Use the complete saved-variables file for offline work; the text shown by `/fra log` keeps the old header fields.
 New in the session header: schema (2), lead, voice, voicePack (the pack actually in use, false when none), timerVoice, channel, castText, castSound, mechSet (the mechanism switches set explicitly for this encounter, false included) and trial.pattern. New rows: `cfg|item|value` when a setting changes during an encounter (written before the rows the change causes; `cfg|role` means the effective role changed and the engine read it; `cfg|voice` has the pack in use after the change as its second column; `cfg|reset` is reset to defaults, followed by the resulting voice row; `collect=1` has the same effect on the output as `enabled=0`, and the two are not independent states); `snd|mechanism|round|basis|voice key|result|reason|attempts` after the matching out row for each timetable sound request, where the last column is the voice attempt (none, ok, refused, missing) and the built-in attempt (none, ok, failed), `ok` means the client accepted the play request, `refused` means the call raised or acceptance could not be confirmed, and neither says whether the player heard anything; `EMOTE|text readable|name readable` for a boss emote, holding only 1 or 0, never the text or the name. A session holds at most 6000 rows.
 
-Known limits: the two voice tiers, the clip meanings, the priority and large text fallback, the Shattered Souls countdown, the dungeon cast sound after the upgrade and the briefing card after a wipe are all untested. The briefing card does not appear by itself in combat. Restoring alerts after a reload in combat and the Ancient of Decay channel calibration are not part of this version. Amethrax Crystal Breaker has only the opening 2 alerts because the third moment floats by more than 12 seconds. The addon cannot tell whether a dungeon cast can be interrupted and plays only a notification sound.
+Known limits: none of the five 1.4.0 changes has been tested in the game. Still to be tested: the size, clipping, scroll bar position and mouse wheel behaviour of the two columns in the real client, where the left column sits when the window opens, whether long encounter names are cut off now that the buttons are 150 wide, how the confirmation window looks, the click area of check box text, how large text looks when many alerts come together, and what the role line shows in a real group. The two voice tiers, the clip meanings, the priority and large text fallback, the Shattered Souls countdown, the dungeon cast sound after the upgrade and the briefing card after a wipe are all untested. The briefing card does not appear by itself in combat. Restoring alerts after a reload in combat and the Ancient of Decay channel calibration are not part of this version. Amethrax Crystal Breaker has only the opening 2 alerts because the third moment floats by more than 12 seconds. The addon cannot tell whether a dungeon cast can be interrupted and plays only a notification sound.
 
-Settings: `/fra` opens a window with five pages (Overview, Bosses, Appearance, Sounds, Records and trials). On the Appearance page the six display areas (central alerts, timer bars, boss cast, briefing card, your debuffs, other tank's debuffs) can be unlocked, dragged, scaled, centred and reset. Unlocking shows a position toolbar (Done, Cancel, Reset positions) and hides the settings window until you finish; the window and the unlocked state are never shown together. The boss cast area is separate from 1.3.0 on. Emphasized bars sit above the timer bars by default and can be shown separately. Positions lock when an encounter starts. The two debuff icon bars (yours and the other tank's) are drawn by the game; the addon cannot alert at a stack count. They can be switched off in the "Debuff icons" section of the Appearance page and moved like the other areas. Raids only, untested in real raids.
+Settings: `/fra` opens a window with five pages (Overview, Bosses, Appearance, Sounds, Records and trials). The Overview page shows the role in effect under "My role" and asks for confirmation before "Reset everything". The Bosses page has two columns that scroll on their own. On the Appearance page the six display areas (central alerts, timer bars, boss cast, briefing card, your debuffs, other tank's debuffs) can be unlocked, dragged, scaled, centred and reset. Unlocking shows a position toolbar (Done, Cancel, Reset positions) and hides the settings window until you finish; the window and the unlocked state are never shown together. The boss cast area is separate from 1.3.0 on. Emphasized bars sit above the timer bars by default and can be shown separately. Positions lock when an encounter starts. The two debuff icon bars (yours and the other tank's) are drawn by the game; the addon cannot alert at a stack count. They can be switched off in the "Debuff icons" section of the Appearance page and moved like the other areas. Raids only, untested in real raids.
 
 Collect-only mode: type `/fra collect` to hide every alert and keep recording, `/fra collect off` to restore. When restored in the middle of a fight, bars that are due and still running come back; large text and sounds that are past do not. After the raid, `/reload` or log out normally, then send `WTF\Account\<account>\SavedVariables\ForeverRaidAlerts.lua` to the raid leader.
 

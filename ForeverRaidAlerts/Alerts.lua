@@ -7,11 +7,13 @@ local bySev = { "info", "warn", "danger" }
 local colors = { { 1, 0.82, 0.2 }, { 1, 0.5, 0.1 }, { 1, 0.15, 0.15 } }
 
 local frame, lines, castLine
+local present, textSeq = {}, 0      -- the messages on screen (see ns.Text)
 
 -- anchor: the central alert block; castAnchor: the boss cast block, where the cast text line sits above the bar.
 function ns.TextInit(anchor, castAnchor)
     frame = anchor
     lines = {}
+    present = {}
     local font = ns.FontPath and ns.FontPath() or STANDARD_TEXT_FONT
     for i = 1, 3 do
         local fs = anchor:CreateFontString(nil, "OVERLAY")
@@ -46,33 +48,79 @@ function ns.CastTextHide()
 end
 function ns.CastTextShown() return castLine and castLine:IsShown() or false end
 
-local function hide(fs, stamp)
-    if fs.stamp == stamp then fs:Hide(); fs.msg = nil end
-end
+-- 1.4.0: at most three messages are on screen. Each has msg, sev, key (the mechanism, may be nil), stamp (when it was shown) and
+-- seq (a counter that grows with every addition or same-key update). Rows are ordered by sev, then by seq, highest first.
+local TEXT_LIFE = 3.5
+local TEXT_ROWS = 3
 
-function ns.Text(msg, sev)
-    if not lines then return end
-    -- newest on top, older lines move down
-    for i = 3, 2, -1 do
-        local a, b = lines[i], lines[i - 1]
-        if b.msg then
-            a.msg, a.stamp = b.msg, b.stamp
-            a:SetText(b.msg); a:SetTextColor(b:GetTextColor()); a:Show()
-            local fs, stamp = a, a.stamp
-            C_Timer.After(math.max(0.1, 3.5 - (GetTime() - stamp)), function() hide(fs, stamp) end)
+local function render()
+    table.sort(present, function(a, b)
+        if a.sev ~= b.sev then return a.sev > b.sev end
+        return a.seq > b.seq
+    end)
+    for i = 1, TEXT_ROWS do
+        local fs, e = lines[i], present[i]
+        if e then
+            local c = colors[e.sev]
+            fs.msg = e.msg
+            fs:SetText(e.msg); fs:SetTextColor(c[1], c[2], c[3]); fs:Show()
+        else
+            fs:Hide(); fs.msg = nil
         end
     end
-    local top = lines[1]
-    local c = colors[sev] or colors[2]
-    top.msg, top.stamp = msg, GetTime()
-    top:SetText(msg); top:SetTextColor(c[1], c[2], c[3]); top:Show()
-    local stamp = top.stamp
-    C_Timer.After(3.5, function() hide(top, stamp) end)
+end
+
+-- The timer of one message claims it by seq; a message that was updated or removed meanwhile has another seq (or none).
+local function expire(seq)
+    for i, e in ipairs(present) do
+        if e.seq == seq then
+            table.remove(present, i)
+            render()
+            return
+        end
+    end
+end
+
+-- msg: the text, sev: 1 to 3 (colour and priority), key: optional mechanism key. A new message with the key of one on screen
+-- replaces it. Otherwise it is added; when three are on screen already, the one with the lowest sev (the earliest of those)
+-- goes first. Every request is shown, none is dropped.
+function ns.Text(msg, sev, key)
+    if not lines then return end
+    if not colors[sev] then sev = 2 end
+    local now = GetTime()
+    for i = #present, 1, -1 do        -- messages that are due go before the new one is placed, whether or not their timer has run
+        if now >= present[i].stamp + TEXT_LIFE then table.remove(present, i) end
+    end
+    textSeq = textSeq + 1
+    local entry
+    if key ~= nil then
+        for _, e in ipairs(present) do
+            if e.key == key then entry = e; break end
+        end
+    end
+    if entry then
+        entry.msg, entry.sev = msg, sev
+    else
+        if #present >= TEXT_ROWS then
+            local worst, at = nil, nil
+            for i, e in ipairs(present) do
+                if not worst or e.sev < worst.sev or (e.sev == worst.sev and e.seq < worst.seq) then worst, at = e, i end
+            end
+            table.remove(present, at)
+        end
+        entry = { msg = msg, sev = sev, key = key }
+        present[#present + 1] = entry
+    end
+    entry.stamp, entry.seq = now, textSeq
+    render()
+    local seq = textSeq
+    C_Timer.After(TEXT_LIFE, function() expire(seq) end)
 end
 
 function ns.TextClear()
     if not lines then return end
-    for i = 1, 3 do lines[i]:Hide(); lines[i].msg = nil end
+    present = {}
+    for i = 1, TEXT_ROWS do lines[i]:Hide(); lines[i].msg = nil end
 end
 function ns.TextShown()
     return lines and lines[1].msg
