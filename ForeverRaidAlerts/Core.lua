@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.3.5"
+ns.version = "1.3.6"
 ns.bosses = {}
 ns.zones = {}
 
@@ -49,7 +49,7 @@ ns.defaults = {
         aura = { x = -300, y = -60, scale = 1.0 },      -- debuff icons on you
         cotank = { x = -300, y = -160, scale = 1.0 },   -- debuff icons on the other tank (-130 up to 1.3.3)
     },
-    schema = 3,              -- layout of this table; saves from 1.2.0 and earlier have no such key; 3 = 1.3.4 sizes
+    schema = 4,              -- layout of this table; saves from 1.2.0 and earlier have no such key; 3 = 1.3.4 sizes, 4 = 1.3.6
     emphSeparate = false,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
     snap = true,             -- a block dropped within 12 of the vertical centre line of the screen goes onto it
     font = "standard",       -- "standard", "name" or "damage"
@@ -57,14 +57,14 @@ ns.defaults = {
     ui = { page = "home" },  -- settings window: last page, last encounter
     barWidth = 280,           -- 220 up to 1.3.3
     voice = "auto",          -- "auto", "none" or the id of an installed voice pack
-    castSound = "builtin",   -- sound at a target cast start: "builtin", "kick" (voice pack clip) or "off"
+    castSound = "builtin",   -- sound at a target cast start: "builtin" or "off" (anything else counts as "builtin")
     castText = true,
     role = "auto",           -- "auto" (group role), "TANK", "HEALER" or "DAMAGER"
-    briefSeconds = 12,       -- automatic display of the briefing card at a pull; 0 = never automatic
+    briefWipe = true,        -- show the briefing card after a clear wipe
     dbmNotice = true,        -- one chat notice per login when the DBM-Raids-Forever module is loaded
     auraBar = { self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
-    trial = { raidcast = true, pattern = true },     -- pattern: the Soul Tether shape recogniser, not yet tried in a real fight
+    trial = { raidcast = true, pattern = true },     -- pattern: the Soul Tether shape recogniser, not yet tried in a real fight; the three dungeon items are off unless the player turns them on
     auraVoice = true,        -- debuff sounds use the voice pack clip when the pack has it
     timerVoice = true,       -- the two timer sounds that have a clip use it
     aura = {},
@@ -130,10 +130,23 @@ local function upgrade3(db)
     db.schema = 3
 end
 
+-- 1.3.6: the dungeon target cast sound has no "kick" value any more, the three dungeon trial items are off again (they were
+-- switched on during the 1.0.1 tests), and a player who had turned the automatic briefing card off keeps it off after a wipe.
+-- Runs once, before the defaults are filled in. No key is removed or renamed; briefSeconds stays in the save and is not read.
+local function upgrade4(db)
+    if db.schema ~= 3 then return end
+    if db.castSound == "kick" then db.castSound = "builtin" end
+    if type(db.trial) ~= "table" then db.trial = {} end
+    db.trial.dgid, db.trial.dgcast, db.trial.dgaura = false, false, false
+    if db.briefSeconds == 0 then db.briefWipe = false end
+    db.schema = 4
+end
+
 function ns.InitDB()
     if type(FRA2DB) ~= "table" then FRA2DB = {} end
     upgrade(FRA2DB)
     upgrade3(FRA2DB)
+    upgrade4(FRA2DB)
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
 end

@@ -155,7 +155,7 @@ ns.Boss({
           src = FIT, n = 14,
           act = { ALL = T("远离虚空地面", "Stay away from the void ground"), TANK = T("避免把首领拉进虚空", "Do not pull the boss into the void") } },
         { key = "ufire", spell = 1270651, zh = "Umbral Fire", en = "Umbral Fire", kind = "list",
-          times = { { 89.9, 91.9 }, { 121.5, 124.5 } }, bar = true, text = false, sound = true, voice = "changemt", sev = 2,
+          times = { { 89.9, 91.9 }, { 121.5, 124.5 } }, bar = true, text = false, sound = true, voice = "swapsoon", sev = 2,
           role = { TANK = true, HEALER = true },
           src = FIT, n = 14 },
     },
@@ -288,9 +288,12 @@ ns.Boss({
           times = { { 20.3, 25.4 } }, bar = true, text = false, sound = false, sev = 1,
           src = FIT, n = 20 },
         { key = "tether", spell = 1270498, zh = "灵魂束缚", en = "Soul Tether", kind = "event", dur = 30.0,
-          bar = true, text = true, sound = true, sev = 3, voice = "killmob",
+          bar = true, text = true, sound = true, sev = 3, voice = "ghostsoon",
           src = FIT, n = 11,
-          act = { ALL = T("转火破碎之魂", "Switch to the Shattered Souls") },
+          act = { ALL = T("灵魂即将出现", "The souls are about to appear") },
+          -- the Shattered Souls appear 8.0 to 8.1 s after the cast starts; the shape is recognised 2.7 to 3.3 s after it (证据/机制表/3346.md)
+          follow = { { key = "souls", zh = "破碎之魂", en = "Shattered Souls", off = { 4.7, 5.4 }, bar = true, text = true, sound = true,
+              voice = "killspirit", sev = 3, act = { ALL = T("转火破碎之魂", "Switch to the Shattered Souls") } } },
           shadow = { { key = "haunt2", spell = 1269872, off = { 0.6, 9.6 } } } },
     },
 })

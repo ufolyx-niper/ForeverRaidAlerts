@@ -137,14 +137,26 @@ local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", soun
 local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank" }     -- "emph" follows "bars" while it has its own group
 
 -- Mechanism rows of one encounter: each mechanism followed by its followers, then the spells.
+local parentOf = {}
 local function expand(b)
     local list = {}
     for _, m in ipairs(b.mechs or {}) do
         list[#list + 1] = m
-        for _, f in ipairs(m.follow or {}) do list[#list + 1] = f end
+        for _, f in ipairs(m.follow or {}) do list[#list + 1] = f; parentOf[f] = m end
     end
     for _, m in ipairs(b.spells or {}) do list[#list + 1] = m end
     return list
+end
+
+-- Grey line under a mechanism row: how far the data covers the fight (generated from the data).
+function ns.CoverText(m)
+    local parent = parentOf[m]
+    if parent then return ns.L.coverFollow:format(ns.SpellName(parent)) end
+    if m.kind == "list" then return ns.L.coverList:format(#(m.times or {})) end
+    if m.kind == "cycle" then return ns.L.coverCycle end
+    if m.kind == "event" then return ns.L.coverEvent end
+    if m.on then return ns.L.coverSpell end         -- dungeon spell entries
+    return ""
 end
 
 local function build()
@@ -233,7 +245,10 @@ local function build()
     do
         local pg = newPage("home")
         local c = pg.content
-        W.statusLine = pg.add(label(c, ns.L.statusLine, 520), 4, 56)
+        -- the sentence is long: height from the number of characters (about 40 per line in Chinese, 75 in English)
+        local _, nch = ns.L.statusLine:gsub("[^\128-\191]", "")
+        W.statusLineHeight = math.max(56, 16 * math.ceil(nch / (ns.L == ns.locales.zhCN and 40 or 75)) + 8)
+        W.statusLine = pg.add(label(c, ns.L.statusLine, 520), 4, W.statusLineHeight)
         W.statusLine:SetTextColor(1, 0.82, 0.2)
         W.testNote = pg.add(label(c, ns.L.testNote:format(ns.version), 520), 4, 24)
         W.enabled = pg.add(check(c, ns.L.enabled, function() return ns.db.enabled end, function(v)
@@ -268,9 +283,9 @@ local function build()
         local RX, CX = 190, { 180, 236, 292 }
         local TOP = -44
         local sel
-        W.briefSeconds = stepper(c, ns.L.briefSeconds, function() return ns.db.briefSeconds end,
-            function(v) ns.db.briefSeconds = v end, 1, 0, 60, "%d")
-        W.briefSeconds:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4)
+        W.briefWipe = check(c, ns.L.briefWipe, function() return ns.db.briefWipe == true end,
+            function(v) ns.db.briefWipe = v end, 470)
+        W.briefWipe:SetPoint("TOPLEFT", c, "TOPLEFT", 4, -4)
 
         local listed, hy, de, dg = {}, {}, {}, {}
         for id, b in pairs(ns.bosses) do
@@ -320,9 +335,13 @@ local function build()
         for _, b in pairs(listed) do most = math.max(most, #expand(b)) end
         W.mechRows = {}
         for i = 1, most do
-            local ry = TOP - 76 - (i - 1) * 24
+            local ry = TOP - 76 - (i - 1) * 34
             local row = {}
-            row.label = label(c, "", 170); row.label:SetPoint("TOPLEFT", c, "TOPLEFT", RX, ry - 5)
+            row.label = label(c, "", 170); row.label:SetPoint("TOPLEFT", c, "TOPLEFT", RX, ry - 2)
+            row.cover = c:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+            row.cover:SetWidth(170); row.cover:SetJustifyH("LEFT")
+            row.cover:SetPoint("TOPLEFT", c, "TOPLEFT", RX, ry - 16)
+            row.cover:Hide()
             for k, chan in ipairs({ "bar", "text", "sound" }) do
                 row[chan] = check(c, nil, function()
                     return row.b ~= nil and ns.MechOn(row.b, row.m, chan)
@@ -362,17 +381,18 @@ local function build()
                 row.b, row.m = m and b or nil, m
                 if m then
                     row.label:SetText(ns.SpellName(m)); row.label:Show()
+                    row.cover:SetText(ns.CoverText(m)); row.cover:Show()
                     for _, chan in ipairs({ "bar", "text", "sound" }) do
                         if b.dungeon and chan == "bar" and m.on ~= "START" then row[chan]:Hide() else row[chan]:Show() end
                     end
                 else
-                    row.label:Hide()
+                    row.label:Hide(); row.cover:Hide()
                     for _, chan in ipairs({ "bar", "text", "sound" }) do row[chan]:Hide() end
                 end
             end
             for _, h in ipairs(W.colHeads) do if #list > 0 then h:Show() else h:Hide() end end
             if #list > 0 then W.noMechs:Hide() else W.noMechs:Show() end
-            c:SetHeight(math.max(leftH, 80 + #list * 24 + 80) + 16)
+            c:SetHeight(math.max(leftH, 80 + #list * 34 + 80) + 16)
             pg.frame:SetVerticalScroll(0)      -- the mechanism rows sit at the top of the page
             ns.OptionsRefresh()
             return true
@@ -505,11 +525,28 @@ local function build()
             if ns.AuraModes then v, b = ns.AuraModes() end
             W.voiceCount:SetText(ns.L.voiceCount:format(v, b))
         end)
-        row, bt = cycle(c, ns.L.castSound, function() return { "builtin", "kick", "off" } end,
-            function() return ns.db.castSound end, function(v) ns.db.castSound = v end,
-            function(v) return ns.L["castSound_" .. v] or v end)
+        row, bt = cycle(c, ns.L.castSound, function() return { "builtin", "off" } end,
+            function() return ns.db.castSound == "off" and "off" or "builtin" end, function(v) ns.db.castSound = v end,
+            function(v) return ns.L["castSound_" .. (v == "off" and "off" or "builtin")] end)
         pg.add(row, 4, 30); ns.optCastSound = bt; W.castSound = bt
         W.castSoundNote = pg.add(label(c, ns.L.castSoundNote, 500), 24, 56)
+
+        -- Plays the voice clips added in 1.3.6 one after the other (preview path: the gap state of real alerts is untouched).
+        local AUDITION = { "interruptsoon", "scattersoon", "swapsoon", "ghostsoon", "killspirit" }
+        local arow = CreateFrame("Frame", nil, c)
+        arow:SetSize(520, 26)
+        W.auditionNext = 1
+        W.audition = button(arow, ns.L.audition, 200, function()
+            if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return end    -- collect-only mode plays nothing
+            local key = AUDITION[W.auditionNext]
+            ns.Voice(key, 2, true)
+            W.auditionLabel:SetText(key .. "：" .. (ns.L.voiceText[key] or key))
+            W.auditionNext = W.auditionNext % #AUDITION + 1
+        end)
+        W.audition:SetPoint("LEFT", arow, "LEFT", 0, 0)
+        W.auditionLabel = label(arow, ns.L.auditionNone, 280)
+        W.auditionLabel:SetPoint("LEFT", W.audition, "RIGHT", 10, 0)
+        pg.add(arow, 4, 36)
 
         W.auraChecks = {}
         local function auraRow(a)
@@ -557,6 +594,7 @@ local function build()
             W.trial[key] = pg.add(check(c, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v)
                 ns.db.trial[key] = v and true or false
                 if key == "dgaura" then ns.AuraRefresh("trial") end
+                if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end
                 if ns.CastEnd and not v then
                     if key == "dgcast" then ns.CastEnd("switched_off", "dungeon")
                     elseif key == "raidcast" then ns.CastEnd("switched_off", "raid") end

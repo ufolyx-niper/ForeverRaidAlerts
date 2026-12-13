@@ -131,27 +131,27 @@ local function show(boss, how, seconds)
     end
 end
 
--- The shared preconditions of both automatic displays.
+-- Precondition of the automatic display (after a wipe). A pull shows nothing.
 local function eligible(boss)
-    local secs = ns.db and tonumber(ns.db.briefSeconds) or 0
-    return ns.db and ns.db.enabled == true and secs > 0 and boss ~= nil and boss.brief ~= nil
+    return ns.db ~= nil and ns.db.enabled == true and ns.db.briefWipe == true and boss ~= nil and boss.brief ~= nil
 end
 
 function ns.BriefRole() return ns.Role() end
 
+-- A pull closes every card and voids its timer, and remembers the boss for /fra brief. It shows nothing.
 function ns.BriefOnStart(boss)
-    hide()                                    -- a new pull closes every card and voids its timer
+    hide()
     if boss and boss.brief then lastBoss = boss end
-    if eligible(boss) then show(boss, "auto", tonumber(ns.db.briefSeconds)) end
 end
 
+-- A clear wipe shows the card until it is clicked or the next pull starts.
 function ns.BriefOnEnd(boss, reason, success)
     if boss and boss.brief then lastBoss = boss end
     if not eligible(boss) then return end
     if reason ~= "encounter_end" then return end
     success = ns.pub(success)
     if type(success) ~= "number" or success ~= 0 then return end   -- only a clear wipe; unreadable or a kill shows nothing
-    show(boss, "auto", 60)
+    show(boss, "auto", nil)
 end
 
 -- /fra brief: the latest encounter that has a briefing, until the card is clicked.
