@@ -68,6 +68,11 @@ setters.auraVoice = function(v) ns.db.auraVoice = v; ns.AuraRefresh("auravoice")
 setters.timerVoice = function(v) ns.RecCfg("timerVoice", v); ns.db.timerVoice = v end
 setters.castSound = function(v) ns.db.castSound = v end
 setters.targetProbe = function(v) ns.db.targetProbe = v end     -- 1.5.0: read when an encounter starts and at every probe tick
+-- 1.5.1: research capture. Turning it off during an encounter writes the frame in memory and stops the capture of that encounter for good.
+setters.xcap = function(v)
+    ns.db.xcap = v
+    if v == false and ns.CaptureOff then ns.CaptureOff() end
+end
 setters.castText = function(v)
     ns.db.castText = v
     if not v then ns.CastTextHide() end
@@ -185,7 +190,14 @@ end
 function ns.CoverText(m)
     local parent = parentOf[m]
     if parent then return ns.L.coverFollow:format(ns.SpellName(parent)) end
-    if m.kind == "list" then return ns.L.coverList:format(#(m.times or {})) end
+    if m.kind == "list" then
+        if m.loop and ns.LoopCheck(m) then
+            local full = ns.ListTimes(m)
+            local last = full[#full]
+            return ns.L.coverLoop:format(#(m.times or {}), math.floor((last[2] or last[1]) + 0.5))
+        end
+        return ns.L.coverList:format(#(m.times or {}))
+    end
     if m.kind == "cycle" then return ns.L.coverCycle end
     if m.kind == "event" then return ns.L.coverEvent end
     if m.on then return ns.L.coverSpell end         -- dungeon spell entries

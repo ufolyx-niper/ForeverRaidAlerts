@@ -72,10 +72,19 @@ function ns.RecorderStart()
     local list = ns.db.sessions
     table.insert(list, cur)
     while #list > MAX_SESSIONS do table.remove(list, 1) end
+    -- 1.5.1: research capture (Capture.lua). A failure here must never stop the recorder.
+    if ns.CaptureStart then
+        local okC = pcall(ns.CaptureStart, cur)
+        if not okC then
+            cur.xcap = cur.xcap or { on = true, grp = 0, other = 0, events = 0, uSecret = 0, aSecret = 0, sSecret = 0 }
+            cur.xcap.stop = "error"
+        end
+    end
 end
 
 function ns.RecorderEnd(reason, success)
     if not cur then return end
+    if ns.CaptureEnd then pcall(ns.CaptureEnd) end      -- 1.5.1: the open frame is written before the recording closes
     lastRole = nil
     cur.dur = math.floor(ns.Now() * 1000 + 0.5) / 1000
     cur.reason = reason
@@ -111,6 +120,9 @@ function ns.Rec(kind, ...)
 end
 
 function ns.Recording() return cur ~= nil end
+
+-- The session being recorded (nil outside an encounter). Capture.lua writes its own arrays into it.
+function ns.RecSession() return cur end
 
 -- 1.3.7 input rows. A setting changed during an encounter: "cfg|<item>" followed by the given columns (none for "reset",
 -- one for most, two for "mech" and "voice"). Written before whatever the change sets off, so an input row comes before the
@@ -150,6 +162,20 @@ function ns.SessionText(s)
     table.sort(au)
     lines[#lines + 1] = "aura " .. table.concat(au, " ")
     for i = 1, #s.rows do lines[#lines + 1] = s.rows[i] end
+    -- 1.5.1: research capture. A session without xrows (older versions, capture off, other maps) exports exactly as before.
+    if type(s.xrows) == "table" then
+        local x = s.xcap or {}
+        local function ms(v) return v ~= nil and string.format("%.3f", v) or "-" end
+        lines[#lines + 1] = "--- xrows ---"
+        lines[#lines + 1] = table.concat({
+            "xcap", "on=" .. tostring(x.on), "stop=" .. tostring(x.stop or "-"),
+            "grp=" .. (x.grp or 0), "other=" .. (x.other or 0), "grpcut=" .. tostring(x.grpCut or "-"), "othercut=" .. tostring(x.otherCut or "-"),
+            "events=" .. (x.events or 0), "unitsecret=" .. (x.uSecret or 0), "actionsecret=" .. (x.aSecret or 0), "schoolsecret=" .. (x.sSecret or 0),
+            "raidunknown=" .. (x.raidUnknown or 0), "regfail=" .. (x.regFail or 0),
+            "ms=" .. ms(x.ms), "maxms=" .. ms(x.maxMs),
+        }, " ")
+        for i = 1, #s.xrows do lines[#lines + 1] = s.xrows[i] end
+    end
     return table.concat(lines, "\n")
 end
 

@@ -868,6 +868,9 @@ local function buildData(W, pg)
     W.collectFileData = addNote(cd, ns.L.collectFile, 12)
     W.targetProbe = addToggle(cd, ns.L.targetProbe, function() return ns.db.targetProbe ~= false end,
         function(v) ns.Set("targetProbe", v) end)
+    W.xcap = addToggle(cd, ns.L.xcap, function() return ns.db.xcap ~= false end,
+        function(v) ns.Set("xcap", v) end)
+    W.xcapNote = addNote(cd, ns.L.xcapNote, 12)
 
     cd = pg.section(ns.L.secTrial)
     W.trial = {}

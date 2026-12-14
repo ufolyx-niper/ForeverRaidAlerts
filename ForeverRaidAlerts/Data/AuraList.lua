@@ -8,9 +8,9 @@ local _, ns = ...
 -- Co-tank entries (plan 11.3 and 12): only 1270650 and 1269603 have "tauntboss" (the mechanism tables say every hit is a
 -- swap); 1258572, 1315237 and 1288908 keep the built-in sound.
 ns.Aura(3052, 1311628, 0, "aura", "BarrowDeeps/Chillhowl.lua:24", nil, nil, "watchfeet")
-ns.Aura(3052, 1301177, 0, "danger", "BarrowDeeps/ElderTangleclaw.lua:12", nil, nil, "stunyou")
-ns.Aura(3052, 1308207, 0, "danger", "BarrowDeeps/KhaliththeDreadspinner.lua:12", nil, nil, "fixateyou")
-ns.Aura(3052, 1293537, 0, "danger", "BarrowDeeps/WellofSorrow.lua:24", nil, nil, "debuffyou")
+ns.Aura(3052, 1301177, 0, "danger", "BarrowDeeps/ElderTangleclaw.lua:35", nil, nil, "stunyou")
+ns.Aura(3052, 1308207, 0, "danger", "BarrowDeeps/KhaliththeDreadspinner.lua:34", nil, nil, "fixateyou")
+ns.Aura(3052, 1293537, 0, "danger", "BarrowDeeps/WellofSorrow.lua:29", nil, nil, "debuffyou")
 ns.Aura(2981, 1258971, 0, "danger", "HyjalSummit/AncientofDecay.lua:22", nil, nil, "dispelnow")
 ns.Aura(2981, 1250387, 0, "danger", "HyjalSummit/Bandalar.lua:23", nil, nil, "runout")
 ns.Aura(2981, 1250381, 0, "danger", "HyjalSummit/Bandalar.lua:24", nil, nil, "debuffyou")

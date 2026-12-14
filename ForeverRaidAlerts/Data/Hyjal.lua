@@ -208,11 +208,11 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "multishot", spell = 1293958, zh = "Multi-Shot", en = "Multi-Shot", kind = "list",
+        { key = "multishot", spell = 1293958, zh = "Multi-Shot", en = "Multi-Shot", kind = "list", loop = 2,
           times = { { 10.5, 12.2 }, { 31.1, 32.8 }, { 102.6, 104.6 }, { 123.2, 125.2 }, { 193.5, 196.6 }, { 214.2, 217.2 } }, bar = true, text = true, sound = true, voice = "frontal", sev = 2,
           src = FIT, n = 14,
           act = { ALL = T("横向走出锥形", "Step sideways out of the cone"), HEALER = T("补满被击中的人", "Top up everyone who was hit") } },
-        { key = "howling", spell = 1285990, zh = "Howling Wind", en = "Howling Wind", kind = "list",
+        { key = "howling", spell = 1285990, zh = "Howling Wind", en = "Howling Wind", kind = "list", loop = 2,
           times = { { 55.8, 57.2 }, { 84.6, 86.3 }, { 148.0, 149.4 }, { 177.2, 178.5 } }, bar = true, text = true, sound = true, voice = "movecenter", sev = 2,
           src = FIT, n = 14,
           act = { ALL = T("回场地中间集合", "Gather in the middle of the platform") } },

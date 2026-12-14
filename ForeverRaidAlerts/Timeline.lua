@@ -246,9 +246,68 @@ scheduleRound = function(boss, m, n, from)
     end)
 end
 
+-- 1.5.1: a list mechanism can repeat its last whole cycle. m.loop is the number of items in one cycle (a positive integer); the list
+-- must be a whole number of cycles and hold at least two. LoopCheck gives true, or false and the reason; a list that fails it is
+-- an ordinary list in the game (ListTimes returns m.times) and a test failure in the data checks.
+function ns.LoopCheck(m)
+    if m.loop == nil then return true end
+    if m.kind ~= "list" then return false, "loop on a mechanism that is not a list" end
+    local n = m.loop
+    if type(n) ~= "number" or n < 1 or n ~= math.floor(n) then return false, "loop is not a positive integer" end
+    local count = type(m.times) == "table" and #m.times or 0
+    if count % n ~= 0 or count < 2 * n then return false, "the list is not a whole number of cycles, or fewer than two" end
+    return true
+end
+
+local listCache = setmetatable({}, { __mode = "k" })
+local LOOP_MAX_WIDTH = 60       -- tenths of a second: the first continuation wider than 6.0 s ends the continuation for good
+local LOOP_MIN_SPREAD = 10      -- tenths: the cycle length is taken at least this wide
+
+-- The whole timetable of a list mechanism: the items of m.times, then the continuation worked out from them (once per mechanism,
+-- m.times is not changed). All arithmetic is in whole tenths of a second. With N items and cycles of n items, the cycle length
+-- lies between plo and phi, the smallest and largest difference of both edges of items n apart (widened to 1.0 s when narrower).
+-- Item k > N is [edge1 of k-n + plo, edge2 of k-n + phi]; at most N items follow, and the first one wider than 6.0 s stops it.
+function ns.ListTimes(m)
+    local times = m.times
+    if type(times) ~= "table" then return {} end
+    local n = m.loop
+    if n == nil or not ns.LoopCheck(m) then return times end
+    local c = listCache[m]
+    if c and c.src == times and c.n == n and c.count == #times then return c.out end
+    local N = #times
+    local lo, hi = {}, {}
+    for i = 1, N do
+        local t = times[i]
+        lo[i] = math.floor(t[1] * 10 + 0.5)
+        hi[i] = math.floor((t[2] or t[1]) * 10 + 0.5)
+    end
+    local plo, phi
+    for i = 1, N - n do
+        for _, d in ipairs({ lo[i + n] - lo[i], hi[i + n] - hi[i] }) do
+            if not plo or d < plo then plo = d end
+            if not phi or d > phi then phi = d end
+        end
+    end
+    if phi - plo < LOOP_MIN_SPREAD then
+        local extra = LOOP_MIN_SPREAD - (phi - plo)
+        local down = math.floor(extra / 2)
+        plo, phi = plo - down, phi + (extra - down)
+    end
+    local out = {}
+    for i = 1, N do out[i] = times[i] end
+    for k = N + 1, 2 * N do
+        local l, h = lo[k - n] + plo, hi[k - n] + phi
+        if h - l > LOOP_MAX_WIDTH then break end
+        lo[k], hi[k] = l, h
+        out[k] = { l / 10, h / 10 }
+    end
+    listCache[m] = { src = times, n = n, count = N, out = out }
+    return out
+end
+
 local function scheduleList(boss, m)
     local from = 0
-    for i, t in ipairs(m.times) do
+    for i, t in ipairs(ns.ListTimes(m)) do
         local e, l = t[1], t[2] or t[1]
         bar(boss, m, i, from, e, l, "clock")
         later(m, e, function() alert(boss, m, i, "clock", e, l) end)

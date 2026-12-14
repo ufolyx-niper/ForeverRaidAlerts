@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.5.0"
+ns.version = "1.5.1"
 ns.bosses = {}
 ns.zones = {}
 
@@ -67,6 +67,7 @@ ns.defaults = {
     mech = {},
     trial = { raidcast = true, pattern = true },     -- pattern: the Soul Tether shape recogniser, not yet tried in a real fight; the three dungeon items are off unless the player turns them on
     targetProbe = true,      -- 1.5.0: record whether the debuffs of an attackable target are readable (recording only)
+    xcap = true,             -- 1.5.1: research capture in raid encounters (Capture.lua); a save without the key counts as on
     auraVoice = true,        -- debuff sounds use the voice pack clip when the pack has it
     timerVoice = true,       -- the two timer sounds that have a clip use it
     aura = {},
