@@ -1,6 +1,8 @@
 local _, ns = ...
 
 local BAR_H, GAP, EMPH_H = 24, 2, 30
+local LINE_H = 4        -- height of the bar itself in the "line" style; the slot keeps its own height
+local ACCENT = ns.Skin.C.accent      -- the one accent colour of the 1.5.0 look (Skin.lua is loaded before this file)
 local MAX = { bars = 8, emph = 3 }
 local anchors = {}
 local pool = {}
@@ -24,10 +26,50 @@ local function texturePath()
     return TEXTURES[ns.db and ns.db.texture or "classic"] or TEXTURES.classic
 end
 
--- Only SetFont and SetStatusBarTexture are called here; nothing is read back from any frame.
+-- "solid" (default) or "line". A missing or unknown value is "solid".
+local function barStyle()
+    return (ns.db and ns.db.barStyle == "line") and "line" or "solid"
+end
+
+-- Draws a bar in the saved style from the slot values the bar keeps itself (slotAnchor, slotY, slotH; set by setSlot).
+-- Nothing is read back from any frame. The slot (offset and height) is the same in both styles: only the drawing differs.
+--   solid: the bar fills the slot, name left and time right inside it, a 1 pixel black edge and a 2 high accent line at the bottom.
+--   line:  the bar is LINE_H high at the bottom of the slot, name and time above it, the icon as high as the slot.
+local function shape(b)
+    local line = barStyle() == "line"
+    local h = b.slotH
+    b:SetHeight(line and LINE_H or h)
+    b.icon:SetSize(h, h)
+    b.icon:ClearAllPoints()
+    b.name:ClearAllPoints()
+    b.time:ClearAllPoints()
+    if line then
+        b.icon:SetPoint("BOTTOMRIGHT", b, "BOTTOMLEFT", -2, 0)
+        b.name:SetPoint("BOTTOMLEFT", b, "TOPLEFT", 2, 3)
+        b.time:SetPoint("BOTTOMRIGHT", b, "TOPRIGHT", -2, 3)
+    else
+        b.icon:SetPoint("RIGHT", b, "LEFT", -2, 0)
+        b.name:SetPoint("LEFT", 4, 0)
+        b.time:SetPoint("RIGHT", -4, 0)
+    end
+    for _, t in ipairs(b.edges) do if line then t:Hide() else t:Show() end end
+    if line then b.accent:Hide() else b.accent:Show() end
+    local anchor = b.slotAnchor
+    if anchor then
+        b:ClearAllPoints()
+        if line then
+            b:SetPoint("BOTTOMLEFT", anchor, "TOPLEFT", 0, -(b.slotY + h))
+        else
+            b:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -b.slotY)
+        end
+    end
+end
+
+-- Only SetFont, SetStatusBarTexture and the geometry of shape() are applied here; nothing is read back from any frame.
 local function styleBar(b)
     local font = ns.FontPath()
     b:SetStatusBarTexture(texturePath())
+    shape(b)
     b.name:SetFont(font, 14, "OUTLINE")
     b.time:SetFont(font, 14, "OUTLINE")
     if b.shield and b.shield.text then b.shield.text:SetFont(font, 14, "OUTLINE") end
@@ -125,23 +167,42 @@ local function newBar()
     b.bg:SetColorTexture(0, 0, 0, 0.55)
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(BAR_H, BAR_H)
-    b.icon:SetPoint("RIGHT", b, "LEFT", -2, 0)
     local font = ns.FontPath()
     b.name = b:CreateFontString(nil, "OVERLAY")
     b.name:SetFont(font, 14, "OUTLINE")
-    b.name:SetPoint("LEFT", 4, 0)
     b.name:SetJustifyH("LEFT")
     b.time = b:CreateFontString(nil, "OVERLAY")
     b.time:SetFont(font, 14, "OUTLINE")
-    b.time:SetPoint("RIGHT", -4, 0)
+    -- 1 pixel black edge (solid style) and the accent line under the fill
+    b.edges = {}
+    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT", "h" }, { "BOTTOMLEFT", "BOTTOMRIGHT", "h" },
+                           { "TOPLEFT", "BOTTOMLEFT", "v" }, { "TOPRIGHT", "BOTTOMRIGHT", "v" } }) do
+        local t = b:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(0, 0, 0, 1)
+        t:SetPoint(pts[1], b, pts[1], 0, 0)
+        t:SetPoint(pts[2], b, pts[2], 0, 0)
+        if pts[3] == "h" then t:SetHeight(1) else t:SetWidth(1) end
+        b.edges[i] = t
+    end
+    b.accent = b:CreateTexture(nil, "OVERLAY")
+    b.accent:SetColorTexture(ACCENT[1], ACCENT[2], ACCENT[3], 1)
+    b.accent:SetPoint("BOTTOMLEFT", b, "BOTTOMLEFT", 1, 1)
+    b.accent:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -1, 1)
+    b.accent:SetHeight(2)
     b:SetStatusBarTexture(texturePath())
+    b.slotY, b.slotH = 0, BAR_H
+    shape(b)
     every[#every + 1] = b
     return b
 end
 
-local function setHeight(b, h)
-    b:SetHeight(h)
-    b.icon:SetSize(h, h)
+-- Puts a bar into a slot of an anchor block: parent, offset from the top of the block and height of the slot. What the bar looks like
+-- inside the slot is up to shape().
+local function setSlot(b, anchor, y, h)
+    b:SetParent(anchor)
+    b:SetScale(1)
+    b.slotAnchor, b.slotY, b.slotH = anchor, y, h
+    shape(b)
 end
 
 -- Dedicated bar for the cast of the current target. It lives outside the timer pool and the refresh loop
@@ -150,12 +211,10 @@ function ns.CastBarShow()
     if not anchors.cast then return nil end
     if not castBar then
         castBar = newBar()
-        castBar:SetParent(anchors.cast)
-        castBar:ClearAllPoints()
-        castBar:SetPoint("TOPLEFT", anchors.cast, "TOPLEFT", 0, 0)
+        setSlot(castBar, anchors.cast, 0, BAR_H)
         castBar.shield = CreateFrame("Frame", nil, castBar)
         castBar.shield:SetSize(84, BAR_H)
-        castBar.shield:SetPoint("LEFT", castBar, "RIGHT", 4, 0)
+        castBar.shield:SetPoint("BOTTOMLEFT", castBar, "BOTTOMRIGHT", 4, 0)       -- at the foot of the slot in either style
         castBar.shield.text = castBar.shield:CreateFontString(nil, "OVERLAY")
         castBar.shield.text:SetFont(ns.FontPath(), 14, "OUTLINE")
         castBar.shield.text:SetPoint("LEFT", 0, 0)
@@ -203,9 +262,7 @@ local function ensureSamples()
         samples[i] = b
     end
     castSample = newBar()
-    castSample:SetParent(anchors.cast)
-    castSample:ClearAllPoints()
-    castSample:SetPoint("TOPLEFT", anchors.cast, "TOPLEFT", 0, 0)
+    setSlot(castSample, anchors.cast, 0, BAR_H)
     castSample:SetWidth(ns.db.barWidth)
     castSample:SetMinMaxValues(0, 1)
     castSample:SetValue(0.6)
@@ -315,12 +372,8 @@ refreshSamples = function()
     for i = 1, 3 do
         local b = samples[i]
         local h = (merged and i == 1) and EMPH_H or BAR_H
-        b:SetParent(anchors.bars)
-        b:SetScale(1)
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", anchors.bars, "TOPLEFT", 0, -y)
+        setSlot(b, anchors.bars, y, h)
         b:SetWidth(ns.db.barWidth)
-        setHeight(b, h)
         y = y + h + GAP
         if show then b:Show() else b:Hide() end
     end
@@ -338,12 +391,8 @@ local function icon(spell)
 end
 
 local function place(b, anchor, y, h)
-    b:SetParent(anchor)
-    b:SetScale(1)
-    b:ClearAllPoints()
-    b:SetPoint("TOPLEFT", anchor, "TOPLEFT", 0, -y)
+    setSlot(b, anchor, y, h)
     b:SetWidth(ns.db.barWidth)
-    setHeight(b, h)
     b:Show()
 end
 
@@ -527,7 +576,8 @@ function ns.SetUnlocked(on)
     return true
 end
 
--- Applies the saved font and bar texture to everything that exists. Only SetFont and SetStatusBarTexture are called.
+-- Applies the saved font, bar texture and bar style to everything that exists. Only SetFont, SetStatusBarTexture and the
+-- geometry of shape() are called.
 function ns.ApplyStyle()
     if not ns.db then return end
     if ns.TextStyle then ns.TextStyle(ns.FontPath()) end

@@ -1,114 +1,33 @@
 local ADDON, ns = ...
 
+-- Settings window (1.5.0 look, drawn with Skin.lua). The controls only call the setting functions of Settings.lua; the only saved
+-- values this file writes itself are the window's own (ns.db.ui.page and ns.db.ui.boss).
+local S = ns.Skin
+local C = S.C
+
 local win, logWin
 local refreshers = {}
 local suppressLock = false     -- the settings window is hidden because the positions were unlocked: no lock follows
 
+local WIN_W, WIN_H = 820, 560
+local TOP_H, NAV_W = 36, 160
+local PAGE_W, PAGE_H = WIN_W - NAV_W, WIN_H - TOP_H        -- the area of a page: 660 x 524
+local CW = 626            -- width of a card
+local PX = 14             -- distance of the cards from the left edge of the page
+local SWITCH_W = 32       -- width of a switch (Skin.lua)
+
 local function button(parent, text, w, fn)
-    local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-    b:SetSize(w or 120, 22)
-    b:SetText(text)
-    b:SetScript("OnClick", fn)
-    return b
+    return S.Button(parent, text, w or 120, fn, 24)
 end
 
--- Check box with a text to its right. lw is the width of the text (it wraps inside it). 1.4.0: the text is part of the click
--- area: the hit rectangle reaches lw + 2 to the right (the width of the text we set ourselves when lw is not given). A box without
--- text keeps its own 24 x 24 area.
-local function check(parent, text, get, set, lw)
-    local c = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    c:SetSize(24, 24)
-    c.label = c:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    c.label:SetPoint("LEFT", c, "RIGHT", 2, 0)
-    if lw then c.label:SetWidth(lw); c.label:SetJustifyH("LEFT") end
-    c.label:SetText(text or "")
-    if text and text ~= "" then
-        local w = lw or c.label:GetStringWidth()
-        if type(w) == "number" then c:SetHitRectInsets(0, -(w + 2), 0, 0) end
-    end
-    c:SetScript("OnClick", function(self) set(self:GetChecked() and true or false); ns.OptionsRefresh() end)
-    table.insert(refreshers, function() c:SetChecked(get() and true or false) end)
-    return c
-end
-
-local function header(parent, text, w)
-    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    if w then fs:SetWidth(w); fs:SetJustifyH("LEFT") end
-    fs:SetText(text)
-    return fs
-end
-
-local function label(parent, text, w)
-    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    if w then fs:SetWidth(w) end
-    fs:SetText(text or "")
-    fs:SetJustifyH("LEFT")
-    return fs
-end
-
--- One line label for a status: longer text is cut and the whole text shows in a tooltip.
-local function statusLabel(parent, w)
-    local fs = label(parent, "", w)
-    pcall(fs.SetWordWrap, fs, false)
-    pcall(fs.SetMaxLines, fs, 1)
-    local tip = CreateFrame("Frame", nil, parent)
-    tip:SetSize(w, 20)
-    tip:SetPoint("LEFT", fs, "LEFT", 0, 0)
-    tip:EnableMouse(true)
-    tip:SetScript("OnEnter", function(self)
-        local text = fs:GetText()
-        if GameTooltip and text and text ~= "" then
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(text, 1, 1, 1, 1, true)
-            GameTooltip:Show()
-        end
-    end)
-    tip:SetScript("OnLeave", function() if GameTooltip then GameTooltip:Hide() end end)
-    fs.tip = tip
-    return fs
-end
-
--- label  [-] value [+]   (the controls start cx units from the left edge of the row)
-local function stepper(parent, text, get, set, step, lo, hi, fmt, cx)
-    cx = cx or 330
-    local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(520, 24)
-    local l = label(row, text, cx - 8); l:SetPoint("LEFT", row, "LEFT", 0, 0)
-    local value = label(row, "")
-    local function apply(d)
-        local v = math.max(lo, math.min(hi, get() + d))
-        v = math.floor(v / step + 0.5) * step
-        set(v); ns.OptionsRefresh()
-    end
-    local minus = button(row, "-", 24, function() apply(-step) end)
-    local plus = button(row, "+", 24, function() apply(step) end)
-    minus:SetPoint("LEFT", row, "LEFT", cx, 0)
-    value:SetPoint("LEFT", minus, "RIGHT", 8, 0)
-    value:SetWidth(44); value:SetJustifyH("CENTER")
-    plus:SetPoint("LEFT", value, "RIGHT", 8, 0)
-    table.insert(refreshers, function() value:SetText(string.format(fmt or "%g", get())) end)
-    row.minus, row.plus, row.value = minus, plus, value
-    return row
-end
-
--- label  [button that steps through the values]. Returns the row and the button.
-local function cycle(parent, text, values, get, set, show, w)
-    local row = CreateFrame("Frame", nil, parent)
-    row:SetSize(520, 28)
-    local l = label(row, text, 320); l:SetPoint("LEFT", row, "LEFT", 0, 0)
-    local bt = button(row, "", w or 170, function()
-        local list = values()
-        local i = 0
-        for k, v in ipairs(list) do if v == get() then i = k end end
-        set(list[i % #list + 1]); ns.OptionsRefresh()
-    end)
-    bt:SetPoint("LEFT", row, "LEFT", 330, 0)
-    table.insert(refreshers, function() bt:SetText(show(get())) end)
-    return row, bt
-end
-
--- Number of characters of a UTF-8 text (about, for the height of a wrapped line block).
+-- Number of characters of a UTF-8 text.
 local function nchars(str) return (select(2, str:gsub("[^\128-\191]", ""))) end
+
+-- Number of lines a text takes in a width (about: 13 pixels a character in Chinese, 6.6 in English), for the height of a row.
+local function lines(text, width)
+    local per = math.max(1, math.floor(width / (ns.L == ns.locales.zhCN and 13 or 6.6)))
+    return math.max(1, math.ceil(nchars(text or "") / per))
+end
 
 -- 1.4.0: the line under the role selector says which role is in effect. It only reads ns.Role(): nothing is recorded and no
 -- role filter runs from here.
@@ -132,27 +51,45 @@ local function resetAllClick()
     end
     if not shown then print(ns.L.title .. ": " .. ns.L.resetAllNoDialog) end
 end
+ns.RequestResetAll = resetAllClick
 
 function ns.OptionsRefresh()
     if not win then return end
     for i = 1, #refreshers do refreshers[i]() end
 end
+S.afterChange = function() ns.OptionsRefresh() end     -- every control: after a change the whole window reads the settings again
+
+-- A window that the title area moves.
+local function draggable(frame, handle)
+    frame:EnableMouse(true); frame:SetMovable(true)
+    handle = handle or frame
+    handle:EnableMouse(true); handle:RegisterForDrag("LeftButton")
+    handle:SetScript("OnDragStart", function() frame:StartMoving() end)
+    handle:SetScript("OnDragStop", function()
+        frame:StopMovingOrSizing()
+        if frame.SetUserPlaced then pcall(frame.SetUserPlaced, frame, false) end
+    end)
+end
 
 local function showLog()
     if not logWin then
-        logWin = CreateFrame("Frame", "FRA2LogWindow", UIParent, "BackdropTemplate")
+        logWin = S.Panel(UIParent, "FRA2LogWindow", "window")
         logWin:SetSize(700, 460)
         logWin:SetPoint("CENTER")
         logWin:SetFrameStrata("DIALOG")
-        logWin:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-        logWin:SetBackdropColor(0, 0, 0, 0.92)
-        logWin:EnableMouse(true)
-        local t = header(logWin, ns.L.logTitle); t:SetPoint("TOPLEFT", 12, -10)
-        local close = CreateFrame("Button", nil, logWin, "UIPanelCloseButton"); close:SetSize(32, 32); close:SetPoint("TOPRIGHT", 0, 0)
-        local sc = CreateFrame("ScrollFrame", nil, logWin, "UIPanelScrollFrameTemplate")
-        sc:SetPoint("TOPLEFT", 12, -32); sc:SetPoint("BOTTOMRIGHT", -30, 12)
+        draggable(logWin)
+        local t = S.Text(logWin, ns.L.logTitle, 620, "GameFontNormal")
+        t:SetPoint("TOPLEFT", logWin, "TOPLEFT", 16, -12)
+        S.Paint(t, C.text)
+        local close = S.CloseButton(logWin, function() logWin:Hide() end)
+        close:SetPoint("TOPRIGHT", logWin, "TOPRIGHT", 0, 0)
+        local body = S.Panel(logWin, nil, "field")
+        body:SetPoint("TOPLEFT", logWin, "TOPLEFT", 12, -44)
+        body:SetPoint("BOTTOMRIGHT", logWin, "BOTTOMRIGHT", -12, 12)
+        local sc = S.ScrollArea(body, 664, 396, 650)
+        sc:SetPoint("TOPLEFT", body, "TOPLEFT", 6, -4)
         local eb = CreateFrame("EditBox", nil, sc)
-        eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetFontObject(ChatFontNormal); eb:SetWidth(640)
+        eb:SetMultiLine(true); eb:SetAutoFocus(false); eb:SetFontObject(ChatFontNormal); eb:SetWidth(650)
         eb:SetScript("OnEscapePressed", function() logWin:Hide() end)
         sc:SetScrollChild(eb)
         logWin.eb = eb
@@ -192,6 +129,7 @@ local function editDone()
     ns.SetUnlocked(false)
     if back then reopenAfterEdit() end
 end
+ns.EditDone = editDone
 
 local function editCancel()
     if edit.snap then
@@ -199,34 +137,29 @@ local function editCancel()
     end
     editDone()
 end
+ns.EditCancel = editCancel
 
 local function editReset()
     for name, a in pairs(ns.defaults.anchors) do ns.db.anchors[name] = ns.copy(a) end    -- positions and scale only
     ns.ApplyLayout()
     ns.OptionsRefresh()
 end
+ns.EditReset = editReset
 
 local function buildBar()
-    bar = CreateFrame("Frame", "FRA2EditBar", UIParent, "BackdropTemplate")
-    bar:SetSize(420, 56)
+    bar = S.Panel(UIParent, "FRA2EditBar", "window")
+    bar:SetSize(440, 70)
     bar:SetPoint("TOP", UIParent, "TOP", 0, -60)
     bar:SetFrameStrata("HIGH")
-    bar:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    bar:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
-    bar:EnableMouse(true); bar:SetMovable(true); bar:RegisterForDrag("LeftButton")
     -- the position is not kept: the client must not save it in its layout cache (StartMoving marks a frame as user placed)
-    bar:SetScript("OnDragStart", bar.StartMoving)
-    bar:SetScript("OnDragStop", function(self)
-        self:StopMovingOrSizing()
-        if self.SetUserPlaced then self:SetUserPlaced(false) end
-    end)
-    bar.hint = label(bar, ns.L.editHint, 400)
-    bar.hint:SetPoint("TOPLEFT", bar, "TOPLEFT", 10, -8)
+    draggable(bar)
+    bar.hint = S.Text(bar, ns.L.editHint, 416)
+    bar.hint:SetPoint("TOPLEFT", bar, "TOPLEFT", 12, -11)
     bar.done = button(bar, ns.L.editDone, 90, editDone)
-    bar.done:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 10, 8)
+    bar.done:SetPoint("BOTTOMLEFT", bar, "BOTTOMLEFT", 12, 10)
     bar.cancel = button(bar, ns.L.editCancel, 90, editCancel)
     bar.cancel:SetPoint("LEFT", bar.done, "RIGHT", 8, 0)
-    bar.reset = button(bar, ns.L.editReset, 150, editReset)
+    bar.reset = button(bar, ns.L.editReset, 160, editReset)
     bar.reset:SetPoint("LEFT", bar.cancel, "RIGHT", 8, 0)
     ns.editBar = bar
 end
@@ -245,29 +178,6 @@ local PAGES = { "home", "boss", "look", "sound", "data" }
 local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
 local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank" }     -- "emph" follows "bars" while it has its own group
 
--- Mechanism rows of one encounter: each mechanism followed by its followers, then the spells.
-local parentOf = {}
-local function expand(b)
-    local list = {}
-    for _, m in ipairs(b.mechs or {}) do
-        list[#list + 1] = m
-        for _, f in ipairs(m.follow or {}) do list[#list + 1] = f; parentOf[f] = m end
-    end
-    for _, m in ipairs(b.spells or {}) do list[#list + 1] = m end
-    return list
-end
-
--- Grey line under a mechanism row: how far the data covers the fight (generated from the data).
-function ns.CoverText(m)
-    local parent = parentOf[m]
-    if parent then return ns.L.coverFollow:format(ns.SpellName(parent)) end
-    if m.kind == "list" then return ns.L.coverList:format(#(m.times or {})) end
-    if m.kind == "cycle" then return ns.L.coverCycle end
-    if m.kind == "event" then return ns.L.coverEvent end
-    if m.on then return ns.L.coverSpell end         -- dungeon spell entries
-    return ""
-end
-
 -- Text of the audition result from the three return values of ns.Voice. ns.Voice only knows whether the client accepted a play
 -- request, not whether anything was heard; trace is "<voice attempt>/<built-in attempt>" and "missing" covers both a pack that
 -- is not on the checked list and a clip the list does not have.
@@ -279,32 +189,741 @@ function ns.AuditionResult(res, why, trace)
     elseif res == "voice_fallback" and voiceTrace == "refused" then k = "refused"
     elseif res == "play" and why == "nopack" then k = "nopack"
     elseif res == "play" and why == "muted" then k = "muted"
+    elseif res == "play" and why == "nokey" then k = "nokey"
     elseif res == "failed" then k = "failed" end
     if k then return ns.L["audRes_" .. k] end
     return tostring(res)
 end
 
+------------------------------------------------------------------ layout helpers
+
+-- A card: a panel with rows stacked from the top, a thin line between two shown rows. Rows are frames (card.row makes a plain one,
+-- card.add takes one that exists); a row with a vis() function shows only while that returns true and the rest closes the gap.
+-- The position and the height of every row are kept (it.y, it.h) so that a test can check that the rows do not overlap.
+local function newCard(parent)
+    local cd = { rows = {}, seps = {} }
+    cd.frame = S.Panel(parent, nil, "card")
+    cd.frame:SetSize(CW, 20)
+    function cd.add(obj, h, vis)
+        cd.rows[#cd.rows + 1] = { obj = obj, h = h, vis = vis }
+        return obj
+    end
+    function cd.row(h, vis)
+        local r = CreateFrame("Frame", nil, cd.frame)
+        r:SetSize(CW, h)
+        return cd.add(r, h, vis)
+    end
+    function cd.layout()
+        local y, n, any = -2, 0, false
+        for _, it in ipairs(cd.rows) do
+            if it.vis == nil or it.vis() then
+                if any then
+                    n = n + 1
+                    local sep = cd.seps[n]
+                    if not sep then
+                        sep = cd.frame:CreateTexture(nil, "ARTWORK")
+                        S.Colour(sep, { 1, 1, 1 }, 0.05)
+                        sep:SetHeight(1)
+                        cd.seps[n] = sep
+                    end
+                    sep:ClearAllPoints()
+                    sep:SetPoint("TOPLEFT", cd.frame, "TOPLEFT", 12, y)
+                    sep:SetPoint("TOPRIGHT", cd.frame, "TOPRIGHT", -12, y)
+                    sep:Show()
+                end
+                it.obj:ClearAllPoints()
+                it.obj:SetPoint("TOPLEFT", cd.frame, "TOPLEFT", 0, y)
+                it.obj:Show()
+                it.y = y
+                y = y - it.h
+                any = true
+            else
+                it.obj:Hide()
+                it.y = nil
+            end
+        end
+        for i = n + 1, #cd.seps do cd.seps[i]:Hide() end
+        cd.h = -y + 2
+        cd.frame:SetHeight(cd.h)
+    end
+    return cd
+end
+
+-- A row of a card with a text on the left and a control on the right (dw wide). Returns the row and the text.
+local function labelRow(cd, text, dw, minH, vis)
+    local lw = CW - 24 - dw - 12
+    local h = math.max(minH or 40, 14 * lines(text, lw) + 20)
+    local row = cd.row(h, vis)
+    local l = S.Text(row, text, lw)
+    l:SetPoint("LEFT", row, "LEFT", 12, 0)
+    return row, l
+end
+
+local function addToggle(cd, text, get, set, o)
+    o = o or {}
+    local indent = o.indent or 12
+    local reserve = o.status and ((o.statusW or 170) + 12) or 0
+    local lw = CW - indent - 12 - SWITCH_W - 12 - reserve
+    local h = math.max(36, 14 * lines(text, lw) + 20)
+    o.labelW = lw
+    local b = S.Toggle(cd.frame, text, get, set, CW, h, o)
+    table.insert(refreshers, b.Update)
+    cd.add(b, h, o.vis)
+    return b
+end
+
+-- label on the left, slider on the right
+local function addSlider(cd, text, o, vis)
+    local row = labelRow(cd, text, o.w + 8 + 46, 40, vis)
+    local c = S.Slider(row, o)
+    c:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    table.insert(refreshers, c.Update)
+    return c, row
+end
+
+-- label on the left, drop-down on the right
+local function addDropdown(cd, text, o)
+    o.w = o.w or 200
+    local row = labelRow(cd, text, o.w, 40)
+    local d = S.Dropdown(row, o)
+    d:SetPoint("RIGHT", row, "RIGHT", -12, 0)
+    table.insert(refreshers, d.Update)
+    return d, row
+end
+
+-- a grey line of text in the card
+local function addNote(cd, text, indent, vis, font)
+    indent = indent or 12
+    local lw = CW - indent - 12
+    local row = cd.row(14 * lines(text, lw) + 16, vis)
+    local l = S.Text(row, text, lw, font or "GameFontDisableSmall")
+    l:SetPoint("LEFT", row, "LEFT", indent, 0)
+    return l, row
+end
+
+-- A page: a scroll area (plain: a frame that does not scroll, which lays out nothing itself) at the right of the navigation. Items
+-- are laid out top to bottom; an item with a vis() function is shown only while that returns true and the rest closes the gap.
+local function newPage(key, plain)
+    local pg = { key = key, items = {} }
+    if plain then
+        pg.frame = CreateFrame("Frame", nil, win)
+        pg.frame:SetSize(PAGE_W, PAGE_H)
+        pg.content = pg.frame
+    else
+        pg.scroll = S.ScrollArea(win, PAGE_W, PAGE_H, PAGE_W - 10)
+        pg.frame = pg.scroll
+        pg.content = pg.scroll.content
+    end
+    pg.frame:SetPoint("TOPLEFT", win, "TOPLEFT", NAV_W, -TOP_H)
+    pg.frame:Hide()
+    function pg.add(obj, x, h, vis, dy)
+        local it = { obj = obj, x = x or PX, h = h, vis = vis, dy = dy or 0 }
+        pg.items[#pg.items + 1] = it
+        return it
+    end
+    -- heading and card of one section
+    function pg.section(title, vis)
+        local hl = lines(title, CW)
+        local t = S.Heading(pg.content, title, CW)
+        pg.add(t, PX + 2, 30 + 14 * (hl - 1), vis, -8)
+        local cd = newCard(pg.content)
+        pg.add(cd.frame, PX, 0, vis).card = cd
+        return cd
+    end
+    function pg.layout()
+        if plain then return end
+        local c = pg.content
+        local y = -6
+        for _, it in ipairs(pg.items) do
+            if it.vis == nil or it.vis() then
+                if it.card then it.card.layout(); it.h = it.card.h + 14 end
+                it.obj:ClearAllPoints()
+                it.obj:SetPoint("TOPLEFT", c, "TOPLEFT", it.x, y + it.dy)
+                it.obj:Show()
+                it.y = y
+                y = y - it.h
+            else
+                it.obj:Hide()
+                it.y = nil
+            end
+        end
+        c:SetHeight(-y + 10)
+        pg.scroll.UpdateBar()
+    end
+    return pg
+end
+
+------------------------------------------------------------------ the pages
+
+local function buildHome(W, pg)
+    local c = pg.content
+    -- three status cards, read from existing functions only
+    local strip = CreateFrame("Frame", nil, c)
+    strip:SetSize(CW, 72)
+    local cw3 = (CW - 20) / 3
+    W.cards = {}
+    local function stat(i, title)
+        local p = S.Panel(strip, nil, "card")
+        p:SetSize(cw3, 72)
+        p:SetPoint("TOPLEFT", strip, "TOPLEFT", (i - 1) * (cw3 + 10), 0)
+        p.title = S.Text(p, title, cw3 - 24, "GameFontDisableSmall")
+        p.title:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -11)
+        p.value = S.Text(p, "", cw3 - 24, "GameFontNormal")
+        p.value:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -28)
+        S.OneLine(p.value)
+        p.note = S.Text(p, "", cw3 - 24, "GameFontDisableSmall")
+        p.note:SetPoint("TOPLEFT", p, "TOPLEFT", 12, -50)
+        S.OneLine(p.note)
+        return p
+    end
+    W.cards.master = stat(1, ns.L.secAlerts)
+    W.cards.role = stat(2, ns.L.cardRole)
+    W.cards.voice = stat(3, ns.L.voice)
+    table.insert(refreshers, function()
+        local m, r, v = W.cards.master, W.cards.role, W.cards.voice
+        m.value:SetText(ns.db.enabled and ns.L.cardOn or ns.L.cardOff)
+        S.Paint(m.value, ns.db.enabled and C.text or C.warn)
+        local role = ns.Role()
+        if role == "TANK" or role == "HEALER" or role == "DAMAGER" then
+            local set = ns.db.role
+            local manual = set == "TANK" or set == "HEALER" or set == "DAMAGER"
+            r.value:SetText(ns.L["role_" .. role])
+            r.note:SetText(manual and ns.L.cardRoleManual or ns.L.cardRoleGroup)
+            S.Paint(r.value, C.text)
+        else
+            r.value:SetText(ns.L.cardRoleNone)
+            r.note:SetText("")
+            S.Paint(r.value, C.dim)
+        end
+        local pack = ns.VoiceCurrent()
+        if pack then
+            v.value:SetText(pack)
+            v.note:SetText(ns.db.voice == "auto" and ns.L.cardVoiceAuto or "")
+            S.Paint(v.value, C.text)
+        else
+            v.value:SetText(ns.db.voice == "none" and ns.L.voice_none or ns.L.voice_nonefound)
+            v.note:SetText("")
+            S.Paint(v.value, C.dim)
+        end
+    end)
+    pg.add(strip, PX, 86)
+
+    local cd = pg.section(ns.L.secNotes)
+    local row = cd.row(14 * lines(ns.L.statusLine, CW - 24) + 20)
+    W.statusLine = S.Text(row, ns.L.statusLine, CW - 24)
+    W.statusLine:SetPoint("LEFT", row, "LEFT", 12, 0)
+    S.Paint(W.statusLine, C.warn)
+    W.testNote = addNote(cd, ns.L.testNote:format(ns.version), 12, nil, "GameFontHighlightSmall")
+
+    cd = pg.section(ns.L.secAlerts)
+    W.enabled = addToggle(cd, ns.L.enabled, function() return ns.db.enabled end, function(v) ns.Set("enabled", v) end)
+    W.collectFile = addNote(cd, ns.L.collectFile, 12)
+    W.dbm = addToggle(cd, ns.L.dbmNotice, function() return ns.db.dbmNotice end, function(v) ns.Set("dbmNotice", v) end)
+
+    cd = pg.section(ns.L.secRole)
+    local dd = addDropdown(cd, ns.L.role, {
+        w = 200,
+        values = function() return { "auto", "TANK", "HEALER", "DAMAGER" } end,
+        get = function() return ns.db.role end,
+        set = function(v) ns.Set("role", v) end,
+        show = function(v) return ns.L["role_" .. tostring(v)] or v end })
+    ns.optRole = dd
+    W.role = dd
+    -- 1.4.0: the role in effect; the row is as high as the longest of the three texts in this language
+    local longest = 0
+    for _, t in ipairs({ ns.L.roleNowNone, ns.L.roleNowManual:format(ns.L.role_DAMAGER), ns.L.roleNowGroup:format(ns.L.role_DAMAGER) }) do
+        longest = math.max(longest, nchars(t))
+    end
+    local per = math.max(1, math.floor((CW - 24) / (ns.L == ns.locales.zhCN and 13 or 6.6)))
+    row = cd.row(14 * math.ceil(longest / per) + 18)
+    W.roleNow = S.Text(row, "", CW - 24, "GameFontDisableSmall")
+    W.roleNow:SetPoint("LEFT", row, "LEFT", 12, 0)
+    table.insert(refreshers, function() W.roleNow:SetText(roleNowText()) end)
+
+    cd = pg.section(ns.L.secActions)
+    row = cd.row(48)
+    W.preview = button(row, ns.L.preview, 130, function() ns.Preview() end)
+    W.preview:SetPoint("LEFT", row, "LEFT", 12, 0)
+    W.resetAll = button(row, ns.L.resetAll, 170, resetAllClick)
+    W.resetAll:SetPoint("LEFT", W.preview, "RIGHT", 10, 0)
+    table.insert(refreshers, pg.layout)
+end
+
+-- 1.5.0: the encounters page does not scroll as a whole. At the left a search box above the list of encounters (its own scroll
+-- area); at the right the mechanism rows of the selected encounter (their own scroll area) and under them one fixed place for
+-- the result of an audition. Selecting an encounter scrolls only the right one back to the top.
+local function buildBoss(W, pg)
+    local page = pg.frame
+    local LEFT_W, LIST_TOP = 188, 92
+    local VIEW_H = PAGE_H - LIST_TOP - 12            -- visible height of the list
+    local BTN_W, BTN_H, STEP = 176, 22, 24
+    local RX = PX + LEFT_W + 14
+    local RIGHT_W = PAGE_W - RX - PX
+    local RES_H = 52
+    local RIGHT_H = PAGE_H - 60 - (12 + RES_H + 8)
+    local ROW_H = 38
+    local CX = { 168, 214, 260 }                     -- left edge of the three switches of a row (44 wide each)
+    local sel
+
+    local strip = S.Panel(page, nil, "card")
+    strip:SetSize(PAGE_W - 2 * PX, 40)
+    strip:SetPoint("TOPLEFT", page, "TOPLEFT", PX, -10)
+    W.briefWipe = S.Toggle(strip, ns.L.briefWipe, function() return ns.db.briefWipe == true end,
+        function(v) ns.Set("briefWipe", v) end, PAGE_W - 2 * PX, 40, { labelW = PAGE_W - 2 * PX - 24 - SWITCH_W - 12 })
+    W.briefWipe:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
+    table.insert(refreshers, W.briefWipe.Update)
+
+    -- left: search box and list
+    local filterText = ""
+    local setFilter
+    W.search = S.Input(page, LEFT_W, 26, ns.L.searchHint, function(t) setFilter(t) end)
+    W.search:SetPoint("TOPLEFT", page, "TOPLEFT", PX, -60)
+    local left = S.ScrollArea(page, LEFT_W, VIEW_H, LEFT_W - 10)
+    left:SetPoint("TOPLEFT", page, "TOPLEFT", PX, -LIST_TOP)
+    local lc = left.content
+    -- right: rows
+    local right = S.ScrollArea(page, RIGHT_W, RIGHT_H, RIGHT_W - 10)
+    right:SetPoint("TOPLEFT", page, "TOPLEFT", RX, -60)
+    local rc = right.content
+    W.bossLeft, W.bossRight, W.bossLeftContent, W.bossRightContent = left, right, lc, rc
+    W.bossViewHeight = VIEW_H
+
+    local groups = ns.BossGroups()        -- a snapshot taken when the window is built
+    local listed = groups.listed
+    W.bossIds = { hyjal = groups.hyjal, deeps = groups.deeps, onyxia = groups.onyxia, dungeon = groups.dungeon }
+    W.bossButtons, W.bossHeaders, W.bossButtonTops = {}, {}, {}
+    W.bossButtonHeight = BTN_H
+    local order = {
+        { key = "hyjal", text = ns.L.zoneHyjal, ids = groups.hyjal, hh = 22 },
+        { key = "deeps", text = ns.L.zoneDeeps, ids = groups.deeps, hh = 22 },
+        { key = "onyxia", text = ns.L.zoneOnyxia, ids = groups.onyxia, hh = 22 },
+        { key = "dungeon", text = ns.L.dungeons, ids = groups.dungeon, hh = 36 },
+    }
+    local selectBoss
+    local firstId
+    for _, g in ipairs(order) do
+        local h = S.Text(lc, g.text, BTN_W - 4, "GameFontNormalSmall")
+        S.Paint(h, C.dim)
+        W.bossHeaders[g.key] = h
+        g.header = h
+        for _, id in ipairs(g.ids) do
+            local btn = S.NavButton(lc, ns.BossName(listed[id]), BTN_W, BTN_H, function() selectBoss(id) end)
+            W.bossButtons[id] = btn
+            firstId = firstId or id
+        end
+    end
+    W.bossNoMatch = S.Text(lc, ns.L.searchNone, BTN_W - 8, "GameFontDisableSmall")
+    W.bossNoMatch:SetPoint("TOPLEFT", lc, "TOPLEFT", 6, -8)
+    W.bossNoMatch:Hide()
+
+    local function matches(id)
+        if filterText == "" then return true end
+        return ns.BossName(listed[id]):lower():find(filterText:lower(), 1, true) ~= nil
+    end
+    -- Positions of the headings and buttons for the current filter. Only the left column changes: the selection stays.
+    local function relayout()
+        local y, shownAny = -4, false
+        for _, g in ipairs(order) do
+            local vis = {}
+            for _, id in ipairs(g.ids) do
+                if matches(id) then vis[#vis + 1] = id else W.bossButtons[id]:Hide(); W.bossButtonTops[id] = nil end
+            end
+            if #vis > 0 then
+                shownAny = true
+                g.header:ClearAllPoints()
+                g.header:SetPoint("TOPLEFT", lc, "TOPLEFT", 6, y)
+                g.header:Show()
+                y = y - g.hh
+                for _, id in ipairs(vis) do
+                    local btn = W.bossButtons[id]
+                    btn:ClearAllPoints()
+                    btn:SetPoint("TOPLEFT", lc, "TOPLEFT", 0, y)
+                    btn:Show()
+                    W.bossButtonTops[id] = -y
+                    y = y - STEP
+                end
+                y = y - 8
+            else
+                g.header:Hide()
+            end
+        end
+        if shownAny then W.bossNoMatch:Hide() else W.bossNoMatch:Show() end
+        W.bossLeftHeight = -y + 8
+        lc:SetHeight(W.bossLeftHeight)
+        left.UpdateBar()
+    end
+    setFilter = function(text)
+        if text == filterText then return end
+        filterText = text
+        relayout()
+        left:SetVerticalScroll(0)
+    end
+    W.clearSearch = function() W.search.eb:SetText("") end
+    relayout()
+
+    -- right column: encounter name, briefing card button, column heads, mechanism rows (a pool, bound on selection)
+    -- The card behind the rows is drawn with textures of rc itself (fill in BACKGROUND, edge in BORDER), not as a child frame:
+    -- the row texts are font strings of rc, and a child frame would be drawn over them.
+    local rowsCard = { edge = {} }
+    rowsCard.bg = rc:CreateTexture(nil, "BACKGROUND")
+    S.Colour(rowsCard.bg, C.card)
+    rowsCard.bg:SetPoint("TOPLEFT", rc, "TOPLEFT", 0, -58)
+    rowsCard.bg:SetSize(RIGHT_W - 10, 20)
+    for i, pts in ipairs({ { "TOPLEFT", "TOPRIGHT", true }, { "BOTTOMLEFT", "BOTTOMRIGHT", true },
+                           { "TOPLEFT", "BOTTOMLEFT", false }, { "TOPRIGHT", "BOTTOMRIGHT", false } }) do
+        local t = rc:CreateTexture(nil, "BORDER")
+        S.Colour(t, C.edge)
+        t:SetPoint(pts[1], rowsCard.bg, pts[1], 0, 0)
+        t:SetPoint(pts[2], rowsCard.bg, pts[2], 0, 0)
+        if pts[3] then t:SetHeight(1) else t:SetWidth(1) end
+        rowsCard.edge[i] = t
+    end
+    function rowsCard:Show() self.bg:Show(); for _, t in ipairs(self.edge) do t:Show() end end
+    function rowsCard:Hide() self.bg:Hide(); for _, t in ipairs(self.edge) do t:Hide() end end
+    function rowsCard:SetHeight(h) self.bg:SetHeight(h) end
+    W.bossTitle = S.Text(rc, "", 270, "GameFontNormal")
+    W.bossTitle:SetPoint("TOPLEFT", rc, "TOPLEFT", 6, -13)
+    S.Paint(W.bossTitle, C.text)
+    S.OneLine(W.bossTitle)
+    W.showBrief = button(rc, ns.L.showBrief, 130, function() if sel and sel.brief then ns.BriefManual(sel) end end)
+    W.showBrief:SetPoint("TOPRIGHT", rc, "TOPRIGHT", -2, -8)
+    W.colHeads = {}
+    for i, key in ipairs({ "colBar", "colText", "colSound" }) do
+        local h = S.Text(rc, ns.L[key], 44, "GameFontDisableSmall", "CENTER")
+        h:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[i], -42)
+        W.colHeads[i] = h
+    end
+    W.noMechs = S.Text(rc, ns.L.noMechs, RIGHT_W - 40, "GameFontDisableSmall")
+    W.noMechs:SetPoint("TOPLEFT", rc, "TOPLEFT", 12, -74)
+
+    local res = S.Panel(page, nil, "card")
+    res:SetSize(RIGHT_W, RES_H)
+    res:SetPoint("BOTTOMLEFT", page, "BOTTOMLEFT", RX, 12)
+    W.mechResult = S.Text(res, ns.L.auditionNone, RIGHT_W - 24, "GameFontHighlightSmall")
+    W.mechResult:SetPoint("LEFT", res, "LEFT", 12, 0)
+
+    local most = 0
+    for _, b in pairs(listed) do most = math.max(most, #ns.MechList(b)) end
+    W.mechRows = {}
+    W.rowTops = {}               -- distance of the top of each row from the top of the right content
+    W.rowHeight = ROW_H
+    for i = 1, most do
+        local ry = -(58 + (i - 1) * ROW_H) - 2
+        W.rowTops[i] = -ry
+        local row = {}
+        row.label = S.Text(rc, "", 156)
+        row.label:SetPoint("TOPLEFT", rc, "TOPLEFT", 10, ry - 6)
+        S.OneLine(row.label)
+        row.cover = S.Text(rc, "", 156, "GameFontDisableSmall")
+        row.cover:SetPoint("TOPLEFT", rc, "TOPLEFT", 10, ry - 21)
+        S.OneLine(row.cover)
+        row.sep = rc:CreateTexture(nil, "ARTWORK")
+        S.Colour(row.sep, { 1, 1, 1 }, 0.05)
+        row.sep:SetPoint("TOPLEFT", rc, "TOPLEFT", 10, ry - ROW_H)
+        row.sep:SetSize(RIGHT_W - 30, 1)
+        for k, chan in ipairs({ "bar", "text", "sound" }) do
+            local t = S.Toggle(rc, nil, function() return row.b ~= nil and ns.MechOn(row.b, row.m, chan) end,
+                function(v) ns.SetMechSwitch(row.b, row.m, chan, v) end, 44, ROW_H, { noLabel = true })
+            t:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[k], ry)
+            table.insert(refreshers, t.Update)
+            t:Hide()
+            row[chan] = t
+        end
+        row.audition = button(rc, ns.L.audition, 76, function()
+            if row.b and row.m then W.mechResult:SetText(ns.AuditionMech(row.b, row.m)) end
+        end)
+        row.audition:SetPoint("TOPLEFT", rc, "TOPLEFT", 326, ry - 7)
+        row.audition:Hide()
+        row.label:Hide(); row.cover:Hide(); row.sep:Hide()
+        W.mechRows[i] = row
+    end
+
+    selectBoss = function(id)
+        local b = listed[id]
+        if not b then return false end
+        sel = b
+        ns.db.ui.boss = id
+        for bid, btn in pairs(W.bossButtons) do btn:SetSelected(bid == id) end
+        W.bossTitle:SetText(ns.BossName(b))
+        if b.brief then W.showBrief:Show() else W.showBrief:Hide() end
+        W.mechResult:SetText(ns.L.auditionNone)
+        local list = ns.MechList(b)
+        for i, row in ipairs(W.mechRows) do
+            local m = list[i]
+            row.b, row.m = m and b or nil, m
+            if m then
+                row.label:SetText(ns.SpellName(m)); row.label:Show()
+                row.cover:SetText(ns.CoverText(m)); row.cover:Show()
+                row.sep:Show()
+                for _, chan in ipairs({ "bar", "text", "sound" }) do
+                    if b.dungeon and chan == "bar" and m.on ~= "START" then row[chan]:Hide() else row[chan]:Show() end
+                end
+                row.audition:Show()
+            else
+                row.label:Hide(); row.cover:Hide(); row.sep:Hide()
+                for _, chan in ipairs({ "bar", "text", "sound" }) do row[chan]:Hide() end
+                row.audition:Hide()
+            end
+        end
+        for _, h in ipairs(W.colHeads) do if #list > 0 then h:Show() else h:Hide() end end
+        if #list > 0 then W.noMechs:Hide(); rowsCard:Show() else W.noMechs:Show(); rowsCard:Hide() end
+        rowsCard:SetHeight(#list * ROW_H + 6)
+        W.rightHeight = math.max(110, 62 + #list * ROW_H + 12)
+        rc:SetHeight(W.rightHeight)
+        right:SetVerticalScroll(0)      -- the mechanism rows start at the top of the right column; the left column keeps its place
+        right.UpdateBar()
+        ns.OptionsRefresh()
+        return true
+    end
+    W.selectBoss = selectBoss
+    -- Brings the button of an encounter into the left column: nothing when it is fully inside already, otherwise the smallest
+    -- move that makes it fully visible. The first button goes to the top so that the heading above it shows too. Only
+    -- ns.OpenOptions calls this; clicking a button or changing the page never moves the left column. The top of each button
+    -- is a number kept when the list was laid out, only the current scroll value is read from our own scroll frame.
+    W.revealBoss = function(id)
+        local top = W.bossButtonTops[id]
+        if not top then return false end
+        local target
+        if id == firstId then
+            target = 0
+        else
+            local cur = left:GetVerticalScroll()
+            local bottom = top + BTN_H
+            if top < cur then target = top
+            elseif bottom > cur + VIEW_H then target = bottom - VIEW_H
+            else return true end
+        end
+        target = math.max(0, math.min(math.max(0, W.bossLeftHeight - VIEW_H), target))
+        left:SetVerticalScroll(target)
+        return true
+    end
+    -- which encounter is selected when the window opens
+    W.pickBoss = function() return ns.PickBoss(groups) end
+    W.selectedBoss = function() return sel end
+end
+
+local function buildLook(W, pg)
+    local cd = pg.section(ns.L.secBlocks)
+    local brow = cd.row(52)
+    W.unlock = button(brow, ns.L.unlock, 190, function()
+        ns.SetUnlocked(not ns.unlocked)
+        ns.OptionsRefresh()
+    end)
+    W.unlock:SetPoint("LEFT", brow, "LEFT", 12, 0)
+    table.insert(refreshers, function() W.unlock:SetText(ns.unlocked and ns.L.lock or ns.L.unlock) end)
+    W.resetPage = button(brow, ns.L.resetPage, 220, function() ns.ResetLook() end)
+    W.resetPage:SetPoint("LEFT", W.unlock, "RIGHT", 10, 0)
+
+    W.anchorRows = {}
+    local function anchorRow(name, vis)
+        local row = cd.row(40, vis)
+        local l = S.Text(row, ns.L["anchor_" .. name] .. " " .. ns.L.scale, 150)
+        l:SetPoint("LEFT", row, "LEFT", 12, 0)
+        row.scaler = S.Slider(row, { lo = ns.limits.scale[1], hi = ns.limits.scale[2], step = ns.limits.scale[3], w = 130, fmt = "%.1f",
+            get = function() return ns.db.anchors[name].scale end,
+            set = function(v) ns.SetAnchorScale(name, v) end, scroll = pg.scroll })
+        row.scaler:SetPoint("LEFT", row, "LEFT", 172, 0)
+        row.slider, row.value = row.scaler.slider, row.scaler.valueText
+        table.insert(refreshers, row.scaler.Update)
+        row.center = button(row, ns.L.center, 130, function() ns.CenterAnchor(name); ns.OptionsRefresh() end)
+        row.center:SetPoint("LEFT", row, "LEFT", 372, 0)
+        row.reset = button(row, ns.L.reset, 84, function() ns.ResetAnchor(name); ns.OptionsRefresh() end)
+        row.reset:SetPoint("LEFT", row.center, "RIGHT", 8, 0)
+        W.anchorRows[name] = row
+    end
+    for _, name in ipairs(ANCHORS) do
+        anchorRow(name)
+        if name == "bars" then anchorRow("emph", function() return ns.db.emphSeparate == true end) end
+    end
+    W.snap = addToggle(cd, ns.L.snap, function() return ns.db.snap end, function(v) ns.Set("snap", v) end)
+    W.emphSeparate = addToggle(cd, ns.L.emphSeparate, function() return ns.db.emphSeparate end,
+        function(v) ns.Set("emphSeparate", v) end)
+
+    cd = pg.section(ns.L.secAuraBar)
+    local function barToggle(key, text, row, field)
+        local o = row and { status = true, statusW = 170 } or {}
+        local b = addToggle(cd, text, function() return ns.db.auraBar[key] ~= false end, function(v) ns.SetAuraBar(key, v) end, o)
+        if row then
+            table.insert(refreshers, function() b.status:SetText(ns.L["ab_" .. ns.AuraBarStatus(row)] or ns.AuraBarStatus(row)) end)
+            W[field .. "Status"] = b.status
+        end
+        W[field] = b
+        return b
+    end
+    barToggle("self", ns.L.auraBarSelf, "self", "auraBarSelf")
+    barToggle("cotank", ns.L.auraBarCotank, "cotank", "auraBarCotank")
+    barToggle("bossOnly", ns.L.auraBarBossOnly, nil, "auraBarBossOnly")
+    W.auraBarNote = addNote(cd, ns.L.auraBarNote, 12)
+
+    cd = pg.section(ns.L.secStyle)
+    W.font = addDropdown(cd, ns.L.font, { w = 200,
+        values = function() return { "standard", "name", "damage" } end,
+        get = function() return ns.db.font end, set = function(v) ns.Set("font", v) end,
+        show = function(v) return ns.L["font_" .. tostring(v)] or ns.L.font_standard end })
+    W.texture = addDropdown(cd, ns.L.texture, { w = 200,
+        values = function() return { "classic", "flat", "smooth" } end,
+        get = function() return ns.db.texture end, set = function(v) ns.Set("texture", v) end,
+        show = function(v) return ns.L["texture_" .. tostring(v)] or ns.L.texture_classic end })
+    W.barStyle = addDropdown(cd, ns.L.barStyle, { w = 200,
+        values = function() return { "solid", "line" } end,
+        get = function() return ns.db.barStyle == "line" and "line" or "solid" end, set = function(v) ns.Set("barStyle", v) end,
+        show = function(v) return ns.L["barStyle_" .. (v == "line" and "line" or "solid")] end })
+
+    cd = pg.section(ns.L.secTiming)
+    local function limitSlider(key, fmt)
+        local lim = ns.limits[key]
+        return (addSlider(cd, ns.L[key], { lo = lim[1], hi = lim[2], step = lim[3], w = 200, fmt = fmt,
+            get = function() return ns.db[key] end, set = function(v) ns.Set(key, v) end, scroll = pg.scroll }))
+    end
+    W.barWidth = limitSlider("barWidth", "%d")
+    W.emphasize = limitSlider("emphasize", "%d")
+    W.lead = limitSlider("lead", "%d")
+    table.insert(refreshers, pg.layout)
+end
+
+local function buildSound(W, pg)
+    local cd = pg.section(ns.L.pageSound)
+    local channels = { "Master", "SFX", "Dialog" }
+    W.channel = addDropdown(cd, ns.L.channel, { w = 200,
+        values = function() return channels end,
+        get = function() return ns.db.channel end, set = function(v) ns.Set("channel", v) end,
+        show = function(v) return ns.L["channel_" .. tostring(v)] or tostring(v) end })
+    W.voice = addDropdown(cd, ns.L.voice, { w = 240,
+        values = function() return ns.VoiceChoices() end,
+        get = function() return ns.db.voice end, set = function(v) ns.Set("voice", v) end,
+        show = function(v)
+            if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent() or ns.L.voice_nonefound) end
+            if v == "none" then return ns.L.voice_none end
+            return v
+        end })
+    ns.optVoice = W.voice
+    W.auraVoice = addToggle(cd, ns.L.auraVoice, function() return ns.db.auraVoice ~= false end, function(v) ns.Set("auraVoice", v) end)
+    W.timerVoice = addToggle(cd, ns.L.timerVoice, function() return ns.db.timerVoice ~= false end, function(v) ns.Set("timerVoice", v) end)
+    W.voiceCount = addNote(cd, ns.L.voiceCount:format(99, 99), 12)
+    table.insert(refreshers, function()
+        local v, b = 0, 0
+        if ns.AuraModes then v, b = ns.AuraModes() end
+        W.voiceCount:SetText(ns.L.voiceCount:format(v, b))
+    end)
+    W.castSound = addDropdown(cd, ns.L.castSound, { w = 200,
+        values = function() return { "builtin", "off" } end,
+        get = function() return ns.db.castSound == "off" and "off" or "builtin" end, set = function(v) ns.Set("castSound", v) end,
+        show = function(v) return ns.L["castSound_" .. (v == "off" and "off" or "builtin")] end })
+    ns.optCastSound = W.castSound
+    W.castSoundNote = addNote(cd, ns.L.castSoundNote, 12)
+
+    -- 1.3.8: one selector for every voice key and a Play button. The request goes through the preview path of ns.Voice (the gap
+    -- state of real alerts is neither read nor written); the result line says what the request did, from the return values.
+    cd = pg.section(ns.L.secAudition)
+    local function auditionKeys() return ns.AuditionKeys() end
+    W.auditionKeys = auditionKeys
+    W.auditionKey = auditionKeys()[1]
+    W.auditionPick = addDropdown(cd, ns.L.auditionPick, { w = 240, maxRows = 10,
+        values = auditionKeys, get = function() return W.auditionKey end,
+        set = function(v) W.auditionKey = v end, show = function(v) return ns.L.voiceText[v] or v end })
+    -- the result line wraps: its row is as high as the longest result of this language needs
+    local longest, longestKey = 0, 0
+    for _, k in ipairs({ "voice", "missing", "refused", "nopack", "muted", "nokey", "failed" }) do longest = math.max(longest, nchars(ns.L["audRes_" .. k])) end
+    for _, t in pairs(ns.L.voiceText) do longestKey = math.max(longestKey, nchars(t)) end
+    local nch = longest + longestKey + nchars(ns.L.auditionSep)
+    local per = math.floor(470 / (ns.L == ns.locales.zhCN and 13 or 6.6))
+    W.auditionHeight = math.max(48, 14 * math.ceil(nch / per) + 24)
+    local arow = cd.row(W.auditionHeight)
+    W.audition = button(arow, ns.L.audition, 90, function()
+        W.auditionLabel:SetText(ns.Audition(W.auditionKey))
+    end)
+    W.audition:SetPoint("TOPLEFT", arow, "TOPLEFT", 12, -12)
+    W.auditionLabel = S.Text(arow, ns.L.auditionNone, 470)
+    W.auditionLabel:SetPoint("TOPLEFT", arow, "TOPLEFT", 112, -16)
+
+    W.auraChecks = {}
+    local function auraRow(card, a)
+        local k = ns.AuraKey(a)
+        local m = { spell = a.spell }
+        local text = ns.SpellName(m) .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
+        local cb = addToggle(card, text, function() return ns.db.aura[k] ~= false end, function(v) ns.SetAura(k, v) end,
+            { status = true, statusW = 190 })
+        table.insert(refreshers, function()
+            local status = ns.AuraStatus(a)
+            local t = ns.L["st_" .. status] or status
+            local mode = status == "registered" and ns.AuraMode and ns.AuraMode(a)
+            if mode then t = t .. ns.L.modeSep .. ns.L["mode_" .. mode] end
+            cb.status:SetText(t)
+        end)
+        W.auraChecks[k] = { check = cb, status = cb.status }
+    end
+    -- Two groups, each under its own heading: debuffs on the player, then swap sounds for another tank.
+    cd = pg.section(ns.L.secAura)
+    for _, a in ipairs(ns.auraList) do if a.unit == nil then auraRow(cd, a) end end
+    cd = pg.section(ns.L.secSwap)
+    for _, a in ipairs(ns.auraList) do if a.unit == "cotank" then auraRow(cd, a) end end
+    table.insert(refreshers, pg.layout)
+end
+
+local function buildData(W, pg)
+    local cd = pg.section(ns.L.secRecord)
+    local row = cd.row(52)
+    W.openLog = button(row, ns.L.openLog, 220, function() ns.ShowLog() end)
+    W.openLog:SetPoint("LEFT", row, "LEFT", 12, 0)
+    W.collectFileData = addNote(cd, ns.L.collectFile, 12)
+    W.targetProbe = addToggle(cd, ns.L.targetProbe, function() return ns.db.targetProbe ~= false end,
+        function(v) ns.Set("targetProbe", v) end)
+
+    cd = pg.section(ns.L.secTrial)
+    W.trial = {}
+    for _, key in ipairs({ "raidcast", "pattern", "resync", "dgid", "dgcast", "dgaura" }) do
+        W.trial[key] = addToggle(cd, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v) ns.SetTrial(key, v) end)
+    end
+    -- a setting of the cast display trial
+    W.castText = addToggle(cd, ns.L.castText, function() return ns.db.castText end, function(v) ns.Set("castText", v) end, { indent = 28 })
+    table.insert(refreshers, pg.layout)
+end
+
+------------------------------------------------------------------ the window
+
 local function build()
-    win = CreateFrame("Frame", "FRA2Options", UIParent, "BackdropTemplate")
-    win:SetSize(760, 520)
+    win = S.Panel(UIParent, "FRA2Options", "window")
+    win:SetSize(WIN_W, WIN_H)
     win:SetPoint("CENTER")
     win:SetFrameStrata("HIGH")
-    win:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 12, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
-    win:SetBackdropColor(0.05, 0.05, 0.07, 0.95)
     win:EnableMouse(true); win:SetMovable(true); win:RegisterForDrag("LeftButton")
     win:SetScript("OnDragStart", win.StartMoving); win:SetScript("OnDragStop", win.StopMovingOrSizing)
-    win:SetScript("OnHide", function() if ns.unlocked and not suppressLock then ns.SetUnlocked(false) end end)
+    win:SetScript("OnHide", function()
+        S.CloseDropdowns()
+        if ns.unlocked and not suppressLock then ns.SetUnlocked(false) end
+    end)
     if UISpecialFrames then
         local have = false
         for _, n in ipairs(UISpecialFrames) do if n == "FRA2Options" then have = true end end
         if not have then table.insert(UISpecialFrames, "FRA2Options") end
     end
-    local title = header(win, ns.L.title .. "  " .. ns.version); title:SetPoint("TOPLEFT", 14, -12)
-    local close = CreateFrame("Button", nil, win, "UIPanelCloseButton"); close:SetSize(32, 32); close:SetPoint("TOPRIGHT", 0, 0)
-    local divider = win:CreateTexture(nil, "ARTWORK")
-    divider:SetColorTexture(1, 1, 1, 0.15)
-    divider:SetSize(1, 460)
-    divider:SetPoint("TOPLEFT", win, "TOPLEFT", 160, -40)
+
+    -- left column of the navigation, top bar
+    local nav = win:CreateTexture(nil, "BORDER")
+    S.Colour(nav, C.nav)
+    nav:SetPoint("TOPLEFT", win, "TOPLEFT", 1, -TOP_H)
+    nav:SetPoint("BOTTOMLEFT", win, "BOTTOMLEFT", 1, 1)
+    nav:SetWidth(NAV_W - 1)
+    local rule = win:CreateTexture(nil, "ARTWORK")
+    S.Colour(rule, { 1, 1, 1 }, 0.07)
+    rule:SetPoint("TOPLEFT", win, "TOPLEFT", 1, -TOP_H)
+    rule:SetPoint("TOPRIGHT", win, "TOPRIGHT", -1, -TOP_H)
+    rule:SetHeight(1)
+    local top = CreateFrame("Frame", nil, win)
+    top:SetPoint("TOPLEFT", win, "TOPLEFT", 0, 0)
+    top:SetPoint("TOPRIGHT", win, "TOPRIGHT", -40, 0)
+    top:SetHeight(TOP_H)
+    top:EnableMouse(true); top:RegisterForDrag("LeftButton")
+    top:SetScript("OnDragStart", function() win:StartMoving() end)
+    top:SetScript("OnDragStop", function() win:StopMovingOrSizing() end)
+    local title = S.Text(top, ns.L.title, nil, "GameFontNormal")
+    title:SetPoint("LEFT", top, "LEFT", 16, 0)
+    S.Paint(title, C.text)
+    local version = S.Text(top, ns.version, nil, "GameFontDisableSmall")
+    version:SetPoint("LEFT", title, "RIGHT", 10, -1)
+    local close = S.CloseButton(win, function() win:Hide() end)
+    close:SetPoint("TOPRIGHT", win, "TOPRIGHT", -4, -2)
+    win.title, win.version, win.close = title, version, close
 
     -- 1.4.0: the confirmation for "Reset everything". Without a dialog table nothing is registered and the button says so.
     if type(StaticPopupDialogs) == "table" then
@@ -322,550 +941,51 @@ local function build()
 
     ns.optPages, ns.optPageFrames, ns.optWidgets = {}, {}, {}
     local W = ns.optWidgets
-    W.check = check          -- 1.4.0: for the test of the check box without a given text width
+    W.pageItems, W.pageCards = {}, {}
+    W.size = { WIN_W, WIN_H }
     local pages = {}
-
-    -- A page: its own scroll frame and a content frame. Items are laid out top to bottom; an item
-    -- with a visible() function is shown only while that returns true, and the rest closes the gap.
-    -- plain: the page frame is a plain Frame that does not scroll (1.4.0, the encounters page has two scroll frames of its own); it
-    -- is its own content and lays out nothing.
-    local function newPage(key, plain)
-        local sf, c
-        if plain then
-            sf = CreateFrame("Frame", nil, win)
-            sf:SetSize(540, 466)
-            sf:SetPoint("TOPLEFT", win, "TOPLEFT", 170, -40)
-            c = sf
-        else
-            sf = CreateFrame("ScrollFrame", nil, win, "UIPanelScrollFrameTemplate")
-            sf:SetSize(540, 466)
-            sf:SetPoint("TOPLEFT", win, "TOPLEFT", 170, -40)
-            c = CreateFrame("Frame", nil, sf)
-            c:SetSize(530, 400)
-            sf:SetScrollChild(c)
-        end
-        sf:Hide()
-        local pg = { key = key, frame = sf, content = c, items = {} }
-        function pg.add(obj, x, h, vis)
-            pg.items[#pg.items + 1] = { obj = obj, x = x or 0, h = h or 26, vis = vis }
-            return obj
-        end
-        function pg.layout()
-            if plain then return end
-            local y = -4
-            for _, it in ipairs(pg.items) do
-                if it.vis == nil or it.vis() then
-                    it.obj:ClearAllPoints()
-                    it.obj:SetPoint("TOPLEFT", c, "TOPLEFT", it.x, y)
-                    it.obj:Show()
-                    it.y = y          -- 1.4.0: kept so that a test can check that the items do not overlap
-                    y = y - it.h
-                else
-                    it.obj:Hide()
-                    it.y = nil
-                end
-            end
-            c:SetHeight(-y + 16)
-        end
+    local function make(key, plain, builder)
+        local pg = newPage(key, plain)
         pages[key] = pg
-        ns.optPageFrames[key] = sf
+        ns.optPageFrames[key] = pg.frame
+        W.pageItems[key] = pg.items
+        builder(W, pg)
         return pg
     end
+    make("home", false, buildHome)
+    make("boss", true, buildBoss)
+    make("look", false, buildLook)
+    make("sound", false, buildSound)
+    make("data", false, buildData)
 
     local function showPage(key)
         if not pages[key] then key = "home" end
+        S.CloseDropdowns()
         ns.db.ui.page = key
         for k, p in pairs(pages) do
             if k == key then
                 p.frame:Show()
-                if p.frame.SetVerticalScroll then p.frame:SetVerticalScroll(0) end      -- the encounters page is a plain Frame
+                if p.scroll then p.scroll:SetVerticalScroll(0); p.scroll.UpdateBar() end      -- the encounters page is a plain Frame
             else
                 p.frame:Hide()
             end
         end
-        for k, b in pairs(ns.optPages) do
-            b.selected = (k == key)
-            if k == key then b:LockHighlight() else b:UnlockHighlight() end
-        end
+        for k, b in pairs(ns.optPages) do b:SetSelected(k == key) end
     end
     W.showPage = showPage
 
     for i, key in ipairs(PAGES) do
-        local b = button(win, ns.L[PAGE_KEY[key]], 140, function() showPage(key) end)
-        b:SetSize(140, 30)
-        b:SetNormalFontObject(GameFontNormalSmall)
-        b:SetHighlightFontObject(GameFontHighlightSmall)
-        b:SetPoint("TOPLEFT", win, "TOPLEFT", 10, -44 - (i - 1) * 36)
+        local b = S.NavButton(win, ns.L[PAGE_KEY[key]], NAV_W - 16, 32, function() showPage(key) end)
+        b:SetPoint("TOPLEFT", win, "TOPLEFT", 8, -TOP_H - 12 - (i - 1) * 36)
         ns.optPages[key] = b
-    end
-
-    ------------------------------------------------------------------ overview
-    do
-        local pg = newPage("home")
-        local c = pg.content
-        -- the sentence is long: height from the number of characters (about 40 per line in Chinese, 75 in English)
-        local _, nch = ns.L.statusLine:gsub("[^\128-\191]", "")
-        W.statusLineHeight = math.max(56, 16 * math.ceil(nch / (ns.L == ns.locales.zhCN and 40 or 75)) + 8)
-        W.statusLine = pg.add(label(c, ns.L.statusLine, 520), 4, W.statusLineHeight)
-        W.statusLine:SetTextColor(1, 0.82, 0.2)
-        W.testNote = pg.add(label(c, ns.L.testNote:format(ns.version), 520), 4, 24)
-        W.enabled = pg.add(check(c, ns.L.enabled, function() return ns.db.enabled end, function(v)
-            ns.RecCfg("enabled", v)
-            local was = ns.db.enabled
-            ns.db.enabled = v
-            if not v then ns.MasterOff() end
-            if v and not was and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end     -- 1.3.8
-            ns.AuraRefresh("toggle")
-            ns.AuraBarRefresh("toggle")
-        end, 470), 4, 38)
-        W.collectFile = pg.add(label(c, ns.L.collectFile, 500), 28, 44)
-        local row, bt = cycle(c, ns.L.role, function() return { "auto", "TANK", "HEALER", "DAMAGER" } end,
-            function() return ns.db.role end,
-            function(v) ns.RecCfg("roleSet", v); ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role"); ns.AuraBarRefresh("role") end,
-            function(v) return ns.L["role_" .. tostring(v)] or v end)
-        pg.add(row, 4, 34)
-        ns.optRole = bt
-        W.role = bt
-        -- 1.4.0: the role in effect. The height is for the longest of the three texts in this language (about 40 characters a line
-        -- in Chinese, 75 in English, 16 per line, as for the status line above).
-        local rn = 0
-        for _, t in ipairs({ ns.L.roleNowNone, ns.L.roleNowManual:format(ns.L.role_DAMAGER), ns.L.roleNowGroup:format(ns.L.role_DAMAGER) }) do
-            rn = math.max(rn, nchars(t))
-        end
-        W.roleNowHeight = 16 * math.ceil(rn / (ns.L == ns.locales.zhCN and 40 or 75)) + 8
-        W.roleNow = pg.add(label(c, "", 520), 4, W.roleNowHeight)
-        table.insert(refreshers, function() W.roleNow:SetText(roleNowText()) end)
-        W.dbm = pg.add(check(c, ns.L.dbmNotice, function() return ns.db.dbmNotice end, function(v) ns.db.dbmNotice = v end, 470), 4, 34)
-        local brow = CreateFrame("Frame", nil, c)
-        brow:SetSize(520, 26)
-        W.preview = button(brow, ns.L.preview, 120, function() ns.Preview() end)
-        W.preview:SetPoint("LEFT", brow, "LEFT", 0, 0)
-        W.resetAll = button(brow, ns.L.resetAll, 150, resetAllClick)
-        W.resetAll:SetPoint("LEFT", W.preview, "RIGHT", 8, 0)
-        pg.add(brow, 4, 34)
-        W.homeItems = pg.items
-        table.insert(refreshers, pg.layout)
-    end
-
-    ------------------------------------------------------------------ encounters
-    -- 1.4.0: two scroll frames side by side under a page that does not scroll: the encounter buttons on the left (160 wide, its
-    -- scroll bar takes 22 more) and the mechanism rows of the selected encounter on the right (320 wide, scroll bar 22), 524 of
-    -- the 530 the page offers. Selecting an encounter scrolls only the right one back to the top.
-    do
-        local pg = newPage("boss", true)
-        local page = pg.frame
-        local LEFT_W, RIGHT_W, BAR_W = 160, 320, 22
-        local COL_TOP = -32                      -- under the check box of the briefing card
-        local VIEW_H = 466 + COL_TOP             -- visible height of both columns
-        local BTN_W, BTN_H = 150, 22
-        local CX = { 160, 212, 264 }             -- the three switches of a row, 24 wide each (right edge 288)
-        local TOP = -4
-        local sel
-        W.briefWipe = check(page, ns.L.briefWipe, function() return ns.db.briefWipe == true end,
-            function(v) ns.db.briefWipe = v end, 470)
-        W.briefWipe:SetPoint("TOPLEFT", page, "TOPLEFT", 4, -4)
-
-        local left = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
-        left:SetSize(LEFT_W, VIEW_H)
-        left:SetPoint("TOPLEFT", page, "TOPLEFT", 0, COL_TOP)
-        local lc = CreateFrame("Frame", nil, left)
-        lc:SetSize(LEFT_W, VIEW_H)
-        left:SetScrollChild(lc)
-        local right = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
-        right:SetSize(RIGHT_W, VIEW_H)
-        right:SetPoint("TOPLEFT", page, "TOPLEFT", LEFT_W + BAR_W, COL_TOP)
-        local rc = CreateFrame("Frame", nil, right)
-        rc:SetSize(RIGHT_W, VIEW_H)
-        right:SetScrollChild(rc)
-        W.bossLeft, W.bossRight, W.bossLeftContent, W.bossRightContent = left, right, lc, rc
-        W.bossViewHeight = VIEW_H
-
-        local listed, hy, de, on, dg = {}, {}, {}, {}, {}
-        for id, b in pairs(ns.bosses) do
-            if not b.hidden and not b.shared then
-                listed[id] = b
-                if b.dungeon then dg[#dg + 1] = id
-                elseif b.map == 3052 then de[#de + 1] = id
-                elseif b.map == 249 then on[#on + 1] = id
-                else hy[#hy + 1] = id end        -- a raid encounter on any other map stays in the Hyjal group
-            end
-        end
-        table.sort(hy); table.sort(de); table.sort(on); table.sort(dg)
-        W.bossIds = { hyjal = hy, deeps = de, onyxia = on, dungeon = dg }
-        W.bossButtons = {}
-        W.bossHeaders = {}
-        W.bossButtonTops = {}        -- distance of the top of each button from the top of the left content (known when it is made)
-        W.bossButtonHeight = BTN_H
-
-        local selectBoss
-        local firstId
-        local y = TOP
-        local function group(key, text, ids, hh)
-            local h = header(lc, text, BTN_W); h:SetPoint("TOPLEFT", lc, "TOPLEFT", 4, y)
-            W.bossHeaders[key] = h
-            y = y - hh
-            for _, id in ipairs(ids) do
-                local btn = button(lc, ns.BossName(listed[id]), BTN_W, function() selectBoss(id) end)
-                btn:SetPoint("TOPLEFT", lc, "TOPLEFT", 4, y)
-                W.bossButtons[id] = btn
-                W.bossButtonTops[id] = -y
-                firstId = firstId or id
-                y = y - 24
-            end
-        end
-        group("hyjal", ns.L.zoneHyjal, hy, 22)
-        y = y - 8
-        group("deeps", ns.L.zoneDeeps, de, 22)
-        y = y - 8
-        group("onyxia", ns.L.zoneOnyxia, on, 22)
-        y = y - 8
-        group("dungeon", ns.L.dungeons, dg, 36)
-        local leftH = -y + 16
-        lc:SetHeight(leftH)
-        W.bossLeftHeight = leftH
-
-        -- right column: encounter name, briefing card button, column heads, mechanism rows (a pool, bound on selection)
-        W.bossTitle = header(rc, "", 300); W.bossTitle:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, TOP)
-        W.showBrief = button(rc, ns.L.showBrief, 160, function() if sel and sel.brief then ns.BriefManual(sel) end end)
-        W.showBrief:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, TOP - 24)
-        W.colHeads = {}
-        for i, key in ipairs({ "colBar", "colText", "colSound" }) do
-            local h = label(rc, ns.L[key], 52); h:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[i], TOP - 56)
-            W.colHeads[i] = h
-        end
-        W.noMechs = label(rc, ns.L.noMechs, 300); W.noMechs:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, TOP - 80)
-        local most = 0
-        for _, b in pairs(listed) do most = math.max(most, #expand(b)) end
-        W.mechRows = {}
-        W.rowTops = {}               -- distance of the top of each row from the top of the right content; a row is 34 high
-        W.rowHeight = 34
-        for i = 1, most do
-            local ry = TOP - 76 - (i - 1) * 34
-            W.rowTops[i] = -ry
-            local row = {}
-            row.label = label(rc, "", 150); row.label:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, ry - 2)
-            row.cover = rc:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-            row.cover:SetWidth(150); row.cover:SetJustifyH("LEFT")
-            row.cover:SetPoint("TOPLEFT", rc, "TOPLEFT", 4, ry - 16)
-            row.cover:Hide()
-            for k, chan in ipairs({ "bar", "text", "sound" }) do
-                row[chan] = check(rc, nil, function()
-                    return row.b ~= nil and ns.MechOn(row.b, row.m, chan)
-                end, function(v)
-                    local b, m = row.b, row.m
-                    if not b then return end
-                    ns.SetMech(b, m, chan, v)
-                    if chan == "bar" and not v then
-                        if ns.BarStop(m.key, "switched_off") then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
-                        if ns.BarsStopPrefix("cast:" .. m.key .. ":", "switched_off") > 0 then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
-                    end
-                    for _, other in pairs(ns.bosses) do
-                        if other.shared == b.id then ns.SetMech(other, m, chan, v) end
-                    end
-                end)
-                row[chan]:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[k], ry)
-                row[chan]:Hide()
-            end
-            row.label:Hide()
-            W.mechRows[i] = row
-        end
-
-        selectBoss = function(id)
-            local b = listed[id]
-            if not b then return false end
-            sel = b
-            ns.db.ui.boss = id
-            for bid, btn in pairs(W.bossButtons) do
-                btn.selected = (bid == id)
-                if bid == id then btn:LockHighlight() else btn:UnlockHighlight() end
-            end
-            W.bossTitle:SetText(ns.BossName(b))
-            if b.brief then W.showBrief:Show() else W.showBrief:Hide() end
-            local list = expand(b)
-            for i, row in ipairs(W.mechRows) do
-                local m = list[i]
-                row.b, row.m = m and b or nil, m
-                if m then
-                    row.label:SetText(ns.SpellName(m)); row.label:Show()
-                    row.cover:SetText(ns.CoverText(m)); row.cover:Show()
-                    for _, chan in ipairs({ "bar", "text", "sound" }) do
-                        if b.dungeon and chan == "bar" and m.on ~= "START" then row[chan]:Hide() else row[chan]:Show() end
-                    end
-                else
-                    row.label:Hide(); row.cover:Hide()
-                    for _, chan in ipairs({ "bar", "text", "sound" }) do row[chan]:Hide() end
-                end
-            end
-            for _, h in ipairs(W.colHeads) do if #list > 0 then h:Show() else h:Hide() end end
-            if #list > 0 then W.noMechs:Hide() else W.noMechs:Show() end
-            W.rightHeight = math.max(110, 80 + #list * 34) + 16
-            rc:SetHeight(W.rightHeight)
-            right:SetVerticalScroll(0)      -- the mechanism rows start at the top of the right column; the left column keeps its place
-            ns.OptionsRefresh()
-            return true
-        end
-        W.selectBoss = selectBoss
-        -- Brings the button of an encounter into the left column: nothing when it is fully inside already, otherwise the smallest
-        -- move that makes it fully visible. The first button goes to the top so that the heading above it shows too. Only
-        -- ns.OpenOptions calls this; clicking a button or changing the page never moves the left column. The top of each button
-        -- is a number kept when it was made, only the current scroll value is read from our own scroll frame.
-        W.revealBoss = function(id)
-            local top = W.bossButtonTops[id]
-            if not top then return false end
-            local target
-            if id == firstId then
-                target = 0
-            else
-                local cur = left:GetVerticalScroll()
-                local bottom = top + BTN_H
-                if top < cur then target = top
-                elseif bottom > cur + VIEW_H then target = bottom - VIEW_H
-                else return true end
-            end
-            target = math.max(0, math.min(math.max(0, leftH - VIEW_H), target))
-            left:SetVerticalScroll(target)
-            return true
-        end
-        -- which encounter is selected when the window opens
-        W.pickBoss = function()
-            local e = ns.enc and ns.enc.boss
-            if e and listed[e.id] then return e.id end
-            local saved = ns.db.ui.boss
-            if saved and listed[saved] then return saved end
-            return hy[1] or dg[1]
-        end
-        W.selectedBoss = function() return sel end
-    end
-
-    ------------------------------------------------------------------ appearance and positions
-    do
-        local pg = newPage("look")
-        local c = pg.content
-        local brow = CreateFrame("Frame", nil, c)
-        brow:SetSize(520, 26)
-        W.unlock = button(brow, ns.L.unlock, 170, function()
-            ns.SetUnlocked(not ns.unlocked)
-            ns.OptionsRefresh()
-        end)
-        W.unlock:SetPoint("LEFT", brow, "LEFT", 0, 0)
-        table.insert(refreshers, function() W.unlock:SetText(ns.unlocked and ns.L.lock or ns.L.unlock) end)
-        W.resetPage = button(brow, ns.L.resetPage, 200, function()
-            local d = ns.defaults
-            ns.RecCfg("lead", d.lead)           -- the only setting of this page that the recording lists
-            for name, a in pairs(d.anchors) do ns.db.anchors[name] = ns.copy(a) end
-            for _, k in ipairs({ "barWidth", "emphSeparate", "snap", "font", "texture", "emphasize", "lead" }) do
-                ns.db[k] = d[k]
-            end
-            ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
-            ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.OptionsRefresh()
-        end)
-        W.resetPage:SetPoint("LEFT", W.unlock, "RIGHT", 8, 0)
-        pg.add(brow, 4, 36)
-
-        pg.add(header(c, ns.L.secBlocks), 4, 24)
-        W.anchorRows = {}
-        local function anchorRow(name, vis)
-            local row = stepper(c, ns.L["anchor_" .. name] .. " " .. ns.L.scale,
-                function() return ns.db.anchors[name].scale end,
-                function(v) ns.db.anchors[name].scale = v; ns.ApplyLayout() end, 0.1, 0.6, 2.0, "%.1f", 170)
-            row.center = button(row, ns.L.center, 140, function() ns.CenterAnchor(name); ns.OptionsRefresh() end)
-            row.center:SetPoint("LEFT", row.plus, "RIGHT", 10, 0)
-            row.reset = button(row, ns.L.reset, 80, function() ns.ResetAnchor(name); ns.OptionsRefresh() end)
-            row.reset:SetPoint("LEFT", row.center, "RIGHT", 6, 0)
-            W.anchorRows[name] = row
-            pg.add(row, 4, 28, vis)
-        end
-        for _, name in ipairs(ANCHORS) do
-            anchorRow(name)
-            if name == "bars" then anchorRow("emph", function() return ns.db.emphSeparate == true end) end
-        end
-        W.snap = pg.add(check(c, ns.L.snap, function() return ns.db.snap end, function(v) ns.db.snap = v end, 470), 4, 28)
-        W.emphSeparate = pg.add(check(c, ns.L.emphSeparate, function() return ns.db.emphSeparate end,
-            function(v) ns.db.emphSeparate = v; ns.ApplyLayout() end, 470), 4, 34)
-
-        pg.add(header(c, ns.L.secAuraBar), 4, 24)
-        local function barCheck(key, text, row, cb)
-            local box = check(c, text, function() return ns.db.auraBar[key] ~= false end, function(v)
-                ns.db.auraBar[key] = v
-                ns.AuraBarRefresh("toggle")
-            end, row and 330 or 470)
-            if row then
-                local st = statusLabel(box, 160); st:SetPoint("LEFT", box, "LEFT", 366, 0)
-                table.insert(refreshers, function() st:SetText(ns.L["ab_" .. ns.AuraBarStatus(row)] or ns.AuraBarStatus(row)) end)
-                W[cb .. "Status"] = st
-            end
-            W[cb] = box
-            return box
-        end
-        pg.add(barCheck("self", ns.L.auraBarSelf, "self", "auraBarSelf"), 4, 28)
-        pg.add(barCheck("cotank", ns.L.auraBarCotank, "cotank", "auraBarCotank"), 4, 28)
-        pg.add(barCheck("bossOnly", ns.L.auraBarBossOnly, nil, "auraBarBossOnly"), 4, 46)
-        W.auraBarNote = pg.add(label(c, ns.L.auraBarNote, 500), 24, 44)
-
-        pg.add(header(c, ns.L.secStyle), 4, 24)
-        local row, bt = cycle(c, ns.L.font, function() return { "standard", "name", "damage" } end,
-            function() return ns.db.font end, function(v) ns.db.font = v; ns.ApplyStyle() end,
-            function(v) return ns.L["font_" .. tostring(v)] or ns.L.font_standard end)
-        pg.add(row, 4, 32); W.font = bt
-        row, bt = cycle(c, ns.L.texture, function() return { "classic", "flat", "smooth" } end,
-            function() return ns.db.texture end, function(v) ns.db.texture = v; ns.ApplyStyle() end,
-            function(v) return ns.L["texture_" .. tostring(v)] or ns.L.texture_classic end)
-        pg.add(row, 4, 36); W.texture = bt
-
-        pg.add(header(c, ns.L.secTiming), 4, 24)
-        W.barWidth = pg.add(stepper(c, ns.L.barWidth, function() return ns.db.barWidth end,
-            function(v) ns.db.barWidth = v; ns.ApplyLayout() end, 10, 140, 400, "%d"), 4, 28)
-        W.emphasize = pg.add(stepper(c, ns.L.emphasize, function() return ns.db.emphasize end,
-            function(v) ns.db.emphasize = v end, 1, 0, 15, "%d"), 4, 28)
-        W.lead = pg.add(stepper(c, ns.L.lead, function() return ns.db.lead end,
-            function(v) ns.RecCfg("lead", v); ns.db.lead = v end, 5, 0, 60, "%d"), 4, 28)
-        table.insert(refreshers, pg.layout)
-    end
-
-    ------------------------------------------------------------------ sounds
-    do
-        local pg = newPage("sound")
-        local c = pg.content
-        local channels = { "Master", "SFX", "Dialog" }
-        local row, bt = cycle(c, ns.L.channel, function() return channels end,
-            function() return ns.db.channel end,
-            function(v) ns.RecCfg("channel", v); ns.db.channel = v; ns.AuraRefresh("channel") end,
-            function(v) return ns.L["channel_" .. tostring(v)] or tostring(v) end, 120)
-        pg.add(row, 4, 34); W.channel = bt
-        row, bt = cycle(c, ns.L.voice, function()
-                local list = { "auto", "none" }
-                for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
-                return list
-            end,
-            function() return ns.db.voice end, function(v)
-                ns.db.voice = v
-                if ns.Recording() then ns.RecCfg("voice", v, ns.VoiceCurrent() or 0) end    -- the pack in use after the change
-                ns.AuraRefresh("voice")
-            end,
-            function(v)
-                if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent() or ns.L.voice_nonefound) end
-                if v == "none" then return ns.L.voice_none end
-                return v
-            end)
-        pg.add(row, 4, 34); ns.optVoice = bt; W.voice = bt
-        W.auraVoice = pg.add(check(c, ns.L.auraVoice, function() return ns.db.auraVoice ~= false end,
-            function(v) ns.db.auraVoice = v; ns.AuraRefresh("auravoice") end, 470), 4, 34)
-        W.timerVoice = pg.add(check(c, ns.L.timerVoice, function() return ns.db.timerVoice ~= false end,
-            function(v) ns.RecCfg("timerVoice", v); ns.db.timerVoice = v end, 470), 4, 34)
-        W.voiceCount = pg.add(label(c, "", 500), 24, 20)
-        table.insert(refreshers, function()
-            local v, b = 0, 0
-            if ns.AuraModes then v, b = ns.AuraModes() end
-            W.voiceCount:SetText(ns.L.voiceCount:format(v, b))
-        end)
-        row, bt = cycle(c, ns.L.castSound, function() return { "builtin", "off" } end,
-            function() return ns.db.castSound == "off" and "off" or "builtin" end, function(v) ns.db.castSound = v end,
-            function(v) return ns.L["castSound_" .. (v == "off" and "off" or "builtin")] end)
-        pg.add(row, 4, 30); ns.optCastSound = bt; W.castSound = bt
-        W.castSoundNote = pg.add(label(c, ns.L.castSoundNote, 500), 24, 56)
-
-        -- 1.3.8: one selector for every voice key and a Play button. The request goes through the preview path of ns.Voice (the gap
-        -- state of real alerts is neither read nor written); the result line says what the request did, from the return values.
-        local function auditionKeys()
-            local list = {}
-            for k in pairs(ns.VoiceRule) do list[#list + 1] = k end
-            table.sort(list)
-            return list
-        end
-        W.auditionKeys = auditionKeys
-        W.auditionKey = auditionKeys()[1]
-        row, bt = cycle(c, ns.L.auditionPick, auditionKeys, function() return W.auditionKey end,
-            function(v) W.auditionKey = v end, function(v) return ns.L.voiceText[v] or v end)
-        pg.add(row, 4, 34); W.auditionPick = bt
-        local arow = CreateFrame("Frame", nil, c)
-        arow:SetSize(520, 26)
-        -- the result line wraps: its row is as high as the longest result of this language needs
-        local function chars(str) return (select(2, str:gsub("[^\128-\191]", ""))) end
-        local longest, longestKey = 0, 0
-        for _, k in ipairs({ "voice", "missing", "refused", "nopack", "muted", "failed" }) do longest = math.max(longest, chars(ns.L["audRes_" .. k])) end
-        for _, t in pairs(ns.L.voiceText) do longestKey = math.max(longestKey, chars(t)) end
-        local nch = longest + longestKey + chars(ns.L.auditionSep)
-        local perLine = ns.L == ns.locales.zhCN and 26 or 58      -- about, for a 420 wide line
-        W.auditionHeight = math.max(34, 14 * math.ceil(nch / perLine) + 12)
-        W.audition = button(arow, ns.L.audition, 80, function()
-            local key = W.auditionKey
-            if not ns.db.enabled then      -- collect-only mode plays nothing
-                print(ns.L.title .. ": " .. ns.L.collectBlocked)
-                W.auditionLabel:SetText(ns.L.collectBlocked)
-                return
-            end
-            local res, why, trace = ns.Voice(key, 2, true)
-            W.auditionLabel:SetText((ns.L.voiceText[key] or key) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace))
-        end)
-        W.audition:SetPoint("TOPLEFT", arow, "TOPLEFT", 0, 0)
-        W.auditionLabel = label(arow, ns.L.auditionNone, 420)
-        W.auditionLabel:SetPoint("TOPLEFT", W.audition, "TOPRIGHT", 10, -4)
-        pg.add(arow, 4, W.auditionHeight)
-
-        W.auraChecks = {}
-        local function auraRow(a)
-            local k = ns.AuraKey(a)
-            local m = { spell = a.spell }
-            local text = ns.SpellName(m) .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
-            local cb = check(c, text, function() return ns.db.aura[k] ~= false end, function(v)
-                if v then ns.db.aura[k] = nil else ns.db.aura[k] = false end
-                ns.AuraRefresh("toggle")
-            end, 330)
-            local st = statusLabel(cb, 160); st:SetPoint("LEFT", cb, "LEFT", 366, 0)
-            table.insert(refreshers, function()
-                local status = ns.AuraStatus(a)
-                local text = ns.L["st_" .. status] or status
-                local mode = status == "registered" and ns.AuraMode and ns.AuraMode(a)
-                if mode then text = text .. ns.L.modeSep .. ns.L["mode_" .. mode] end
-                st:SetText(text)
-            end)
-            W.auraChecks[k] = { check = cb, status = st }
-            pg.add(cb, 4, 26)
-        end
-        -- Two groups, each under its own heading: debuffs on the player, then swap sounds for another tank.
-        pg.add(header(c, ns.L.secAura), 4, 26)
-        for _, a in ipairs(ns.auraList) do if a.unit == nil then auraRow(a) end end
-        pg.add(header(c, ns.L.secSwap), 4, 26)
-        for _, a in ipairs(ns.auraList) do if a.unit == "cotank" then auraRow(a) end end
-        table.insert(refreshers, pg.layout)
-    end
-
-    ------------------------------------------------------------------ recordings and trial items
-    do
-        local pg = newPage("data")
-        local c = pg.content
-        pg.add(header(c, ns.L.secRecord), 4, 26)
-        local brow = CreateFrame("Frame", nil, c)
-        brow:SetSize(520, 26)
-        W.openLog = button(brow, ns.L.openLog, 200, function() ns.ShowLog() end)
-        W.openLog:SetPoint("LEFT", brow, "LEFT", 0, 0)
-        pg.add(brow, 4, 32)
-        W.collectFileData = pg.add(label(c, ns.L.collectFile, 500), 4, 48)
-
-        pg.add(header(c, ns.L.secTrial, 520), 4, 44)
-        W.trial = {}
-        for _, key in ipairs({ "raidcast", "pattern", "resync", "dgid", "dgcast", "dgaura" }) do
-            W.trial[key] = pg.add(check(c, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v)
-                ns.RecCfg("trial:" .. key, v and true or false)
-                ns.db.trial[key] = v and true or false
-                if key == "dgaura" then ns.AuraRefresh("trial") end
-                if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end
-                if ns.CastEnd and not v then
-                    if key == "dgcast" then ns.CastEnd("switched_off", "dungeon")
-                    elseif key == "raidcast" then ns.CastEnd("switched_off", "raid") end
-                end
-            end, 470), 4, 34)
-        end
-        -- a setting of the cast display trial
-        W.castText = pg.add(check(c, ns.L.castText, function() return ns.db.castText end, function(v)
-            ns.db.castText = v
-            if not v then ns.CastTextHide() end
-        end, 450), 24, 30)
-        table.insert(refreshers, pg.layout)
     end
 
     for _, p in pairs(pages) do p.layout() end
     win:Hide()
+end
+
+function ns.OptionsShown()
+    return win ~= nil and win:IsShown()
 end
 
 function ns.OpenOptions()
@@ -874,6 +994,7 @@ function ns.OpenOptions()
     ns.AuraRefresh("open")
     ns.OptionsRefresh()
     ns.optWidgets.showPage(ns.db.ui.page)
+    ns.optWidgets.clearSearch()      -- 1.5.0: a new search each time; the whole list is there for the button to be brought into view
     local id = ns.optWidgets.pickBoss()
     if id then
         ns.optWidgets.selectBoss(id)
@@ -902,26 +1023,6 @@ function ns.OptionsInit()
         Settings.RegisterAddOnCategory(Settings.RegisterCanvasLayoutCategory(launcher, ns.L.title))
     elseif InterfaceOptions_AddCategory then
         InterfaceOptions_AddCategory(launcher)
-    end
-    -- Everything on screen goes: cast display, bars (previews included), large text, briefing cards, unlock samples.
-    function ns.MasterOff()
-        if ns.CastEnd then ns.CastEnd("disabled") end
-        ns.BarsClear("disabled"); ns.TextClear()
-        if ns.unlocked then ns.SetUnlocked(false) end
-        if ns.BriefMasterOff then ns.BriefMasterOff() end
-        if ns.OptionsRefresh then ns.OptionsRefresh() end
-    end
-    -- Collect-only mode is the master switch turned off: nothing is shown or played, the recorder keeps running.
-    function ns.SetCollectOnly(on)
-        ns.RecCfg("collect", on and true or false)        -- the same effect on the output as enabled = 0, but written as it was asked for
-        local was = ns.db.enabled
-        ns.db.enabled = not on
-        if on then ns.MasterOff() end
-        if not on and not was and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end     -- 1.3.8
-        ns.AuraRefresh("enabled")
-        ns.AuraBarRefresh("enabled")
-        print(ns.L.title .. ": " .. (on and ns.L.collectOn or ns.L.collectOff))
-        if on then print(ns.L.title .. ": " .. ns.L.collectFile) end
     end
     SLASH_FRA1 = "/fra"
     SlashCmdList.FRA = function(msg)

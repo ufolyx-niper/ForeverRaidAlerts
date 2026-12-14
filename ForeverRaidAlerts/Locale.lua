@@ -55,6 +55,8 @@ local zh = {
     audRes_nopack = "当前选择的语音包不可用。已请求内置提示音",
     audRes_muted = "语音已关闭。已请求内置提示音",
     audRes_failed = "客户端没有确认接受任何播放请求",
+    audRes_nokey = "这一条没有语音。已请求内置提示音",
+    audRes_off = "这一条的声音开关已关闭，实战中不会播放",
     editHint = "拖动蓝色方块调整位置。开战时自动锁定。", editDone = "完成", editCancel = "取消", editReset = "恢复默认位置",
     voiceText = {
         kickcast = "打断", interruptsoon = "准备打断", defensive = "开减伤", attacktotem = "打图腾",
@@ -75,6 +77,8 @@ local zh = {
     snap = "拖动时吸附到屏幕竖直中线", emphSeparate = "单独显示临近强调条",
     font = "字体", font_standard = "标准", font_name = "单位名称字体", font_damage = "伤害数字字体",
     texture = "计时条材质", texture_classic = "经典", texture_flat = "纯色", texture_smooth = "平滑",
+    targetProbe = "记录敌对目标的减益是否可读（只写入记录，不显示）",
+    barStyle = "计时条样式", barStyle_solid = "实心条", barStyle_line = "细线条",
     resetPage = "恢复本页默认设置", unlockBlocked = "首领战中无法解锁位置。",
     zoneHyjal = "海加尔山", zoneDeeps = "深穴", zoneOnyxia = "奥妮克希亚的巢穴", showBrief = "查看要点卡", noMechs = "本场没有可单独设置的机制提醒。",
     pvSample = "样例条", pvCastSample = "样例：首领读条", pvCastText = "样例：读条文字",
@@ -93,6 +97,12 @@ local zh = {
     resetAllConfirm = "把全部设置恢复为默认值，包括位置、各项开关和语音选择。已保存的战斗记录保留。",
     resetAllDo = "恢复默认", resetAllCancel = "取消",
     resetAllNoDialog = "无法显示确认窗口，设置未改动。",
+    -- 1.5.0: settings window
+    secNotes = "说明", secAlerts = "提醒", secActions = "操作", secAudition = "语音试听",
+    cardOn = "已启用", cardOff = "只采集数据",
+    cardRole = "生效职责", cardRoleNone = "未识别", cardRoleManual = "手动选择", cardRoleGroup = "团队职责",
+    cardVoiceAuto = "自动选择",
+    searchHint = "搜索首领", searchNone = "没有匹配的首领",
 }
 local en = {
     title = "Forever Raid Alerts",
@@ -149,6 +159,8 @@ local en = {
     audRes_nopack = "The selected voice pack is not available. The built-in sound was requested",
     audRes_muted = "Voice is turned off. The built-in sound was requested",
     audRes_failed = "The client did not confirm any sound request",
+    audRes_nokey = "This item has no voice clip. The built-in sound was requested",
+    audRes_off = "The sound switch of this item is off and it stays silent in an encounter",
     editHint = "Drag the blue blocks to move them. Positions lock when a fight starts.", editDone = "Done", editCancel = "Cancel", editReset = "Reset positions",
     voiceText = {
         kickcast = "Interrupt", interruptsoon = "Prepare to interrupt", defensive = "Use a defensive", attacktotem = "Attack the totem",
@@ -169,6 +181,8 @@ local en = {
     snap = "Snap to the vertical centre line", emphSeparate = "Show emphasized bars separately",
     font = "Font", font_standard = "Standard", font_name = "Unit name font", font_damage = "Damage number font",
     texture = "Bar texture", texture_classic = "Classic", texture_flat = "Flat", texture_smooth = "Smooth",
+    targetProbe = "Record whether debuffs on a hostile target are readable (written to the recording only)",
+    barStyle = "Timer bar style", barStyle_solid = "Solid", barStyle_line = "Thin line",
     resetPage = "Reset page settings", unlockBlocked = "Positions cannot be unlocked during a boss fight.",
     zoneHyjal = "Hyjal Summit", zoneDeeps = "The Barrow Deeps", zoneOnyxia = "Onyxia's Lair", showBrief = "Show briefing card", noMechs = "No individual mechanic alerts are available for this encounter.",
     pvSample = "Sample bar", pvCastSample = "Sample: boss cast", pvCastText = "Sample: cast text",
@@ -187,6 +201,12 @@ local en = {
     resetAllConfirm = "Reset every setting to its default, including positions, switches and the voice choice. Saved fight recordings are kept.",
     resetAllDo = "Reset", resetAllCancel = "Cancel",
     resetAllNoDialog = "The confirmation window could not be shown. No setting was changed.",
+    -- 1.5.0: settings window
+    secNotes = "Notes", secAlerts = "Alerts", secActions = "Actions", secAudition = "Voice clip audition",
+    cardOn = "On", cardOff = "Collect only",
+    cardRole = "Role in effect", cardRoleNone = "Not found", cardRoleManual = "Set manually", cardRoleGroup = "Group role",
+    cardVoiceAuto = "Automatic",
+    searchHint = "Search bosses", searchNone = "No matching boss",
 }
 ns.locales = { zhCN = zh, enUS = en }
 ns.L = (GetLocale() == "zhCN" or GetLocale() == "zhTW") and zh or en

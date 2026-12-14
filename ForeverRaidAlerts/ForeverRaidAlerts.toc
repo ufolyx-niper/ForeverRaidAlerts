@@ -3,12 +3,13 @@
 ## Title-zhCN: 永恒团本警报
 ## Notes: Briefing cards after a wipe, expected-timing bars, boss cast display, sounds for debuffs on you, debuff icons, and an encounter recorder.
 ## Notes-zhCN: 灭团后要点卡、预计计时条、首领读条显示、本人减益声音、减益图标栏和首领战记录器。
-## Version: 1.4.0
+## Version: 1.5.0
 ## Author: ufolyx-niper
 ## SavedVariables: FRA2DB, ForeverRaidAlertsDB
 Core.lua
 Locale.lua
 Recorder.lua
+Skin.lua
 Bars.lua
 Alerts.lua
 Brief.lua
@@ -16,6 +17,7 @@ AuraSounds.lua
 AuraBar.lua
 Timeline.lua
 Signals.lua
+Probe.lua
 Data/Bandalar.lua
 Data/Decay.lua
 Data/Hyjal.lua
@@ -24,4 +26,5 @@ Data/Onyxia.lua
 Data/Dungeons.lua
 Data/VoiceKeys.lua
 Data/AuraList.lua
+Settings.lua
 Options.lua

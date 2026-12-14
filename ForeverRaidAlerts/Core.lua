@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.4.0"
+ns.version = "1.5.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -41,19 +41,20 @@ ns.defaults = {
     channel = "Master",
     lead = 0,
     anchors = {
-        bars = { x = 300, y = 120, scale = 1.0 },
+        bars = { x = 420, y = 120, scale = 1.0 },
         emph = { x = 0, y = 180, scale = 1.2 },
         text = { x = 0, y = 260, scale = 1.0 },
-        brief = { x = -420, y = 60, scale = 1.0 },
+        brief = { x = -470, y = 60, scale = 1.0 },
         cast = { x = 0, y = 138, scale = 1.0 },     -- where the cast bar sat in 1.2.0: 122 below the centre of the text block
-        aura = { x = -300, y = -60, scale = 1.0 },      -- debuff icons on you
-        cotank = { x = -300, y = -160, scale = 1.0 },   -- debuff icons on the other tank (-130 up to 1.3.3)
+        aura = { x = -470, y = 240, scale = 1.0 },      -- debuff icons on you (-300, -60 up to 1.4.0)
+        cotank = { x = -470, y = 150, scale = 1.0 },   -- debuff icons on the other tank (-130 up to 1.3.3, -300 -160 up to 1.4.0)
     },
-    schema = 4,              -- layout of this table; saves from 1.2.0 and earlier have no such key; 3 = 1.3.4 sizes, 4 = 1.3.6
+    schema = 5,              -- layout of this table; saves from 1.2.0 and earlier have no such key; 3 = 1.3.4 sizes, 4 = 1.3.6, 5 = 1.5.0
     emphSeparate = false,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
     snap = true,             -- a block dropped within 12 of the vertical centre line of the screen goes onto it
     font = "standard",       -- "standard", "name" or "damage"
-    texture = "classic",     -- "classic", "flat" or "smooth"
+    texture = "flat",        -- "classic", "flat" or "smooth" (classic up to 1.4.0)
+    barStyle = "solid",      -- timer bar drawing: "solid" or "line" (anything else counts as "solid")
     ui = { page = "home" },  -- settings window: last page, last encounter
     barWidth = 280,           -- 220 up to 1.3.3
     voice = "auto",          -- "auto", "none" or the id of an installed voice pack
@@ -65,6 +66,7 @@ ns.defaults = {
     auraBar = { self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
     trial = { raidcast = true, pattern = true },     -- pattern: the Soul Tether shape recogniser, not yet tried in a real fight; the three dungeon items are off unless the player turns them on
+    targetProbe = true,      -- 1.5.0: record whether the debuffs of an attackable target are readable (recording only)
     auraVoice = true,        -- debuff sounds use the voice pack clip when the pack has it
     timerVoice = true,       -- the two timer sounds that have a clip use it
     aura = {},
@@ -142,11 +144,21 @@ local function upgrade4(db)
     db.schema = 4
 end
 
+-- 1.5.0: the default bar texture is "flat". A save that still has "classic" gets "flat" once (a player's own choice of classic
+-- cannot be told apart and is set again in the appearance page). Only the texture and the schema change. Runs once, before the
+-- defaults are filled in.
+local function upgrade5(db)
+    if db.schema ~= 4 then return end
+    if db.texture == "classic" then db.texture = "flat" end
+    db.schema = 5
+end
+
 function ns.InitDB()
     if type(FRA2DB) ~= "table" then FRA2DB = {} end
     upgrade(FRA2DB)
     upgrade3(FRA2DB)
     upgrade4(FRA2DB)
+    upgrade5(FRA2DB)
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
 end
@@ -273,6 +285,7 @@ ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     pcall(ns.DiagStart)      -- record-only; a failing probe must never stop the timeline below
     if ns.enc.boss then ns.TimelineStart(ns.enc.boss) end      -- 1.3.8: the plan is kept with the master switch off, outputs check it when due
     ns.BriefOnStart(ns.enc.boss)
+    if ns.TargetProbeStart then pcall(ns.TargetProbeStart) end      -- 1.5.0: record-only, see Probe.lua
 end)
 
 ns.On("ENCOUNTER_END", function(_, id, name, difficulty, size, success)

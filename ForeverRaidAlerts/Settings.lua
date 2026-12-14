@@ -1,0 +1,219 @@
+local ADDON, ns = ...
+
+-- Setting functions: what a change in the settings window does besides the window itself. The controls in Options.lua only call
+-- these; nothing here touches a widget. ns.X calls are looked up when they run.
+
+-- Range and step of the stepper controls: { low, high, step }.
+ns.limits = {
+    scale = { 0.6, 2.0, 0.1 },
+    barWidth = { 140, 400, 10 },
+    emphasize = { 0, 15, 1 },
+    lead = { 0, 60, 5 },
+}
+
+-- Everything on screen goes: cast display, bars (previews included), large text, briefing cards, unlock samples.
+function ns.MasterOff()
+    if ns.CastEnd then ns.CastEnd("disabled") end
+    ns.BarsClear("disabled"); ns.TextClear()
+    if ns.unlocked then ns.SetUnlocked(false) end
+    if ns.BriefMasterOff then ns.BriefMasterOff() end
+    if ns.OptionsRefresh then ns.OptionsRefresh() end
+end
+
+-- Collect-only mode is the master switch turned off: nothing is shown or played, the recorder keeps running.
+function ns.SetCollectOnly(on)
+    ns.RecCfg("collect", on and true or false)        -- the same effect on the output as enabled = 0, but written as it was asked for
+    local was = ns.db.enabled
+    ns.db.enabled = not on
+    if on then ns.MasterOff() end
+    if not on and not was and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end     -- 1.3.8
+    ns.AuraRefresh("enabled")
+    ns.AuraBarRefresh("enabled")
+    print(ns.L.title .. ": " .. (on and ns.L.collectOn or ns.L.collectOff))
+    if on then print(ns.L.title .. ": " .. ns.L.collectFile) end
+end
+
+-- Settings by key. ns.Set returns false for a key it does not know (nothing is written), true otherwise.
+local setters = {}
+
+setters.enabled = function(v)
+    ns.RecCfg("enabled", v)
+    local was = ns.db.enabled
+    ns.db.enabled = v
+    if not v then ns.MasterOff() end
+    if v and not was and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end     -- 1.3.8
+    ns.AuraRefresh("toggle")
+    ns.AuraBarRefresh("toggle")
+end
+setters.role = function(v)
+    ns.RecCfg("roleSet", v); ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
+end
+setters.dbmNotice = function(v) ns.db.dbmNotice = v end
+setters.briefWipe = function(v) ns.db.briefWipe = v end
+setters.snap = function(v) ns.db.snap = v end
+setters.emphSeparate = function(v) ns.db.emphSeparate = v; ns.ApplyLayout() end
+setters.font = function(v) ns.db.font = v; ns.ApplyStyle() end
+setters.texture = function(v) ns.db.texture = v; ns.ApplyStyle() end
+setters.barStyle = function(v) ns.db.barStyle = v; ns.ApplyStyle() end
+setters.barWidth = function(v) ns.db.barWidth = v; ns.ApplyLayout() end
+setters.emphasize = function(v) ns.db.emphasize = v end
+setters.lead = function(v) ns.RecCfg("lead", v); ns.db.lead = v end
+setters.channel = function(v) ns.RecCfg("channel", v); ns.db.channel = v; ns.AuraRefresh("channel") end
+setters.voice = function(v)
+    ns.db.voice = v
+    if ns.Recording() then ns.RecCfg("voice", v, ns.VoiceCurrent() or 0) end    -- the pack in use after the change
+    ns.AuraRefresh("voice")
+end
+setters.auraVoice = function(v) ns.db.auraVoice = v; ns.AuraRefresh("auravoice") end
+setters.timerVoice = function(v) ns.RecCfg("timerVoice", v); ns.db.timerVoice = v end
+setters.castSound = function(v) ns.db.castSound = v end
+setters.targetProbe = function(v) ns.db.targetProbe = v end     -- 1.5.0: read when an encounter starts and at every probe tick
+setters.castText = function(v)
+    ns.db.castText = v
+    if not v then ns.CastTextHide() end
+end
+
+function ns.Set(key, v)
+    local f = setters[key]
+    if not f then return false end
+    f(v)
+    return true
+end
+
+function ns.SetAnchorScale(name, v)
+    ns.db.anchors[name].scale = v; ns.ApplyLayout()
+end
+
+function ns.SetAuraBar(key, v)
+    ns.db.auraBar[key] = v
+    ns.AuraBarRefresh("toggle")
+end
+
+function ns.SetAura(k, v)
+    if v then ns.db.aura[k] = nil else ns.db.aura[k] = false end
+    ns.AuraRefresh("toggle")
+end
+
+function ns.SetTrial(key, v)
+    ns.RecCfg("trial:" .. key, v and true or false)
+    ns.db.trial[key] = v and true or false
+    if key == "dgaura" then ns.AuraRefresh("trial") end
+    if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end
+    if ns.CastEnd and not v then
+        if key == "dgcast" then ns.CastEnd("switched_off", "dungeon")
+        elseif key == "raidcast" then ns.CastEnd("switched_off", "raid") end
+    end
+end
+
+-- One switch (channel) of a mechanism row; b is the encounter, m the mechanism, nil b does nothing.
+function ns.SetMechSwitch(b, m, chan, v)
+    if not b then return end
+    ns.SetMech(b, m, chan, v)
+    if chan == "bar" and not v then
+        if ns.BarStop(m.key, "switched_off") then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
+        if ns.BarsStopPrefix("cast:" .. m.key .. ":", "switched_off") > 0 then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
+    end
+    for _, other in pairs(ns.bosses) do
+        if other.shared == b.id then ns.SetMech(other, m, chan, v) end
+    end
+end
+
+-- Appearance page: back to the defaults.
+function ns.ResetLook()
+    local d = ns.defaults
+    ns.RecCfg("lead", d.lead)           -- the only setting of this page that the recording lists
+    for name, a in pairs(d.anchors) do ns.db.anchors[name] = ns.copy(a) end
+    for _, k in ipairs({ "barWidth", "emphSeparate", "snap", "font", "texture", "barStyle", "emphasize", "lead" }) do
+        ns.db[k] = d[k]
+    end
+    ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
+    ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.OptionsRefresh()
+end
+
+-- Plays the voice key as a preview and returns the text for the result line.
+function ns.Audition(key)
+    if not ns.db.enabled then      -- collect-only mode plays nothing
+        print(ns.L.title .. ": " .. ns.L.collectBlocked)
+        return ns.L.collectBlocked
+    end
+    local res, why, trace = ns.Voice(key, 2, true)
+    return (ns.L.voiceText[key] or key) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace)
+end
+
+-- 1.5.0: audition of one mechanism row (b the encounter, m the mechanism). Same preview path as ns.Audition (the gap state of real
+-- alerts is neither read nor written) with the voice key and severity of the row. A row whose sound switch is off is auditioned
+-- as well and the text says so; nothing is changed in any setting. Returns the text for the result line.
+function ns.AuditionMech(b, m)
+    if not ns.db.enabled then      -- collect-only mode plays nothing
+        print(ns.L.title .. ": " .. ns.L.collectBlocked)
+        return ns.L.collectBlocked
+    end
+    local res, why, trace = ns.Voice(m.voice, m.sev or 2, true)
+    local text = ns.SpellName(m) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace)
+    if b and not ns.MechOn(b, m, "sound") then text = ns.L.audRes_off .. ns.L.auditionSep .. text end
+    return text
+end
+
+-- Values of the voice selector: automatic, none, then the installed voice packs.
+function ns.VoiceChoices()
+    local list = { "auto", "none" }
+    for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
+    return list
+end
+
+-- Voice keys of the audition selector.
+function ns.AuditionKeys()
+    local list = {}
+    for k in pairs(ns.VoiceRule) do list[#list + 1] = k end
+    table.sort(list)
+    return list
+end
+
+-- Mechanism rows of one encounter: each mechanism followed by its followers, then the spells.
+local parentOf = {}
+function ns.MechList(b)
+    local list = {}
+    for _, m in ipairs(b.mechs or {}) do
+        list[#list + 1] = m
+        for _, f in ipairs(m.follow or {}) do list[#list + 1] = f; parentOf[f] = m end
+    end
+    for _, m in ipairs(b.spells or {}) do list[#list + 1] = m end
+    return list
+end
+
+-- Grey line under a mechanism row: how far the data covers the fight (generated from the data).
+function ns.CoverText(m)
+    local parent = parentOf[m]
+    if parent then return ns.L.coverFollow:format(ns.SpellName(parent)) end
+    if m.kind == "list" then return ns.L.coverList:format(#(m.times or {})) end
+    if m.kind == "cycle" then return ns.L.coverCycle end
+    if m.kind == "event" then return ns.L.coverEvent end
+    if m.on then return ns.L.coverSpell end         -- dungeon spell entries
+    return ""
+end
+
+-- The listed encounters and their groups, worked out when called. Returns { listed, hyjal, deeps, onyxia, dungeon }, the
+-- groups sorted by id.
+function ns.BossGroups()
+    local listed, hy, de, on, dg = {}, {}, {}, {}, {}
+    for id, b in pairs(ns.bosses) do
+        if not b.hidden and not b.shared then
+            listed[id] = b
+            if b.dungeon then dg[#dg + 1] = id
+            elseif b.map == 3052 then de[#de + 1] = id
+            elseif b.map == 249 then on[#on + 1] = id
+            else hy[#hy + 1] = id end        -- a raid encounter on any other map stays in the Hyjal group
+        end
+    end
+    table.sort(hy); table.sort(de); table.sort(on); table.sort(dg)
+    return { listed = listed, hyjal = hy, deeps = de, onyxia = on, dungeon = dg }
+end
+
+-- Which encounter is selected when the window opens; g is the result of ns.BossGroups.
+function ns.PickBoss(g)
+    local e = ns.enc and ns.enc.boss
+    if e and g.listed[e.id] then return e.id end
+    local saved = ns.db.ui.boss
+    if saved and g.listed[saved] then return saved end
+    return g.hyjal[1] or g.dungeon[1]
+end
