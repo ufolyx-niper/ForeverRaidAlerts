@@ -1,6 +1,6 @@
 local _, ns = ...
 
--- 1.5.1 research capture. Record only: nothing here shows, plays or decides anything. In the three raid maps an encounter writes
+-- 1.5.1 research capture. Record only: nothing here shows, plays or decides anything. In the three raid maps and in Blackrock Spire (1.6.1) an encounter writes
 -- extra rows into session.xrows (never into session.rows) and a status table into session.xcap. Row formats (after the time column):
 --   <t>|grp|<seq>|<rows>|<hp members, comma separated>|<school>=<members>;<school>=<members>     one segment of one frame
 --   <t>|np+|<seq>|<rows>|<unit>|<hostile>|<level>|<class>|<in combat>
@@ -12,7 +12,7 @@ local _, ns = ...
 -- Values of events and of Unit calls are checked with issecretvalue before they are read; the amount of UNIT_COMBAT is never touched.
 
 local MAX_GRP, MAX_OTHER, KEEP_SESSIONS = 6000, 1500, 30
-local RAID_MAPS = { [2981] = true, [3052] = true, [249] = true }
+local RAID_MAPS = { [2981] = true, [3052] = true, [249] = true, [229] = true }     -- 1.6.1: 229 is Blackrock Spire (the upper encounters; the map number is shared with the lower dungeon)
 
 local regFail = 0   -- handlers that ns.On refused to register at load time (written into xcap.regFail at the start of an encounter)
 local S      -- capture state of the encounter being recorded, nil when this encounter is not captured

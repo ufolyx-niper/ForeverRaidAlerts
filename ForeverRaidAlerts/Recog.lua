@@ -575,6 +575,143 @@ end
 MODS[3489] = mod3489
 
 -- ---------------------------------------------------------------------------------------------
+-- 1.6.1 Upper Blackrock Spire (Data/Spire.lua). The cast tracker below is new and does not use pairStep: the five-man bosses are
+-- not boss level in every client, so the rules ask for a hostile unit only. A candidate { t, s, guid, level } only records the cast
+-- time of a cast (rows dur_ok, dur_off, dur_stopped, dur_replaced, dur_expired, elapsed seconds and, for a success, the level, in the
+-- verdict field joined by ";"). Whether a start counts (a prompt or a re-plan) is decided by the dedupe interval of each rule alone.
+
+local JOIN_WINDOW = 1.0                                  -- a start this soon after the candidate began is the same cast on another token
+
+local function lvlText(level) return type(level) == "number" and tostring(level) or "?" end
+
+-- Hostile and level are the values after ns.pub. Returns true when the event may be used (hostile is true).
+local function trackCast(r, rule, key, tr, rc, short, guid, hostile, level)
+    if short ~= "START" and short ~= "SUCCEEDED" and short ~= "STOP" and short ~= "INTERRUPTED" then return false end
+    if hostile == nil then
+        unreadable(r, short)          -- every kind of event: "the end event was unreadable" differs from "the end event never came"
+        return false
+    end
+    if hostile ~= true then return false end
+    local now = GetTime()
+    local band = rc.castDur
+    local c = tr.c
+    if c and now - c.t > band[2] + 1.5 then
+        tr.c = nil
+        note(r, rule, key, "dur_expired;-", c.s)
+        c = nil
+    end
+    if short == "START" then
+        if c then
+            if now - c.t < JOIN_WINDOW then return true end
+            note(r, rule, key, string.format("dur_replaced;%.2f", now - c.t), c.s)
+        end
+        tr.c = { t = now, s = ns.Now(), guid = guid, level = level }
+    elseif not c then
+        return true
+    elseif guid ~= nil and c.guid ~= nil and guid ~= c.guid then
+        return true                                      -- the end of another cast
+    elseif short == "SUCCEEDED" then
+        local d = now - c.t
+        if d < (rc.minDur or DEF_MIN_DUR) then return true end
+        tr.c = nil
+        local inBand = d >= band[1] - EPS and d <= band[2] + EPS
+        note(r, rule, key, string.format("%s;%.2f;lvl=%s", inBand and "dur_ok" or "dur_off", d, lvlText(c.level)), c.s)
+    elseif now - c.t >= STOP_GRACE then
+        tr.c = nil
+        note(r, rule, key, string.format("dur_stopped;%.2f", now - c.t), c.s)
+    end
+    return true
+end
+
+-- The end of the fight (ns.RecogEnd, before the timing row): a candidate that is still open is written, so that a lost end event
+-- leaves its evidence. Older than the upper edge of the band plus the margin: dur_expired;-, else dur_open;<seconds so far>.
+local function finishCast(r, rule, key, tr, rc)
+    local c = tr.c
+    if not c then return end
+    tr.c = nil
+    local now = GetTime()
+    if now - c.t > rc.castDur[2] + 1.5 then note(r, rule, key, "dur_expired;-", c.s)
+    else note(r, rule, key, string.format("dur_open;%.2f", now - c.t), c.s) end
+end
+
+-- A start that counts: none counted yet or the gap to the last counted one is the dedupe interval or more.
+local function counts(st, field, t, dedupe)
+    if st[field] ~= nil and t - st[field] < dedupe - EPS then return false end
+    st[field] = t
+    return true
+end
+
+-- 3069 General Drakkisath: Flamestrike (cast start) and Thunderclap (nature damage on a member), both prompts only.
+local R3069f = { name = "3069", trial = "recast" }
+local R3069t = { name = "3069", trial = "reraid" }
+local mod3069 = {}
+
+function mod3069.init(r) r.s = { tr = {}, lastCast = nil, lastHit = nil } end
+
+function mod3069.cast(r, short, unit, guid, hostile, level)
+    local rc, st = r.rc, r.s
+    if not trackCast(r, R3069f, "flamestrike", st.tr, rc, short, guid, hostile, level) then return end
+    if short ~= "START" then return end
+    local t = ns.Now()
+    if counts(st, "lastCast", t, rc.castDedupe) then emit(r, R3069f, "flamestrike", "cast", nil, "live", t) end
+end
+
+function mod3069.combat(r, unit, school)
+    local rc, st = r.rc, r.s
+    if school ~= rc.natureSchool then return end
+    if memberOf(r, unit, GetTime()) == nil then return end
+    local t = ns.Now()
+    if counts(st, "lastHit", t, rc.hitDedupe) then emit(r, R3069t, "thunderclap", "wound", nil, "live", t) end
+end
+function mod3069.finish(r) finishCast(r, R3069f, "flamestrike", r.s.tr, r.rc) end
+MODS[3069] = mod3069
+
+-- 3068 The Beast: Fireball re-plans the next one (never a prompt); Flamebreak is a prompt when two members take fire damage in one frame.
+local R3068f = { name = "3068", trial = "recast" }
+local R3068b = { name = "3068", trial = "reraid" }
+local mod3068 = {}
+
+function mod3068.init(r) r.s = { tr = {}, lastCast = nil, lastBurst = nil, frameT = nil, frameId = 0, frameN = 0, seen = {} } end
+
+function mod3068.cast(r, short, unit, guid, hostile, level)
+    local rc, st = r.rc, r.s
+    if not trackCast(r, R3068f, "fireball", st.tr, rc, short, guid, hostile, level) then return end
+    if short ~= "START" then return end
+    local t = ns.Now()
+    if counts(st, "lastCast", t, rc.castDedupe) then
+        local g = rc.fireballNext
+        emit(r, R3068f, "fireball", "cast", { { t + g[1], t + g[2] } }, "plan", t)
+    end
+end
+
+function mod3068.combat(r, unit, school)
+    local rc, st = r.rc, r.s
+    if school ~= rc.fireSchool then return end
+    local now = GetTime()
+    local idx = memberOf(r, unit, now)
+    if idx == nil then return end
+    if now ~= st.frameT then st.frameT = now; st.frameId = st.frameId + 1; st.frameN = 0 end
+    if st.seen[idx] == st.frameId then return end
+    st.seen[idx] = st.frameId
+    st.frameN = st.frameN + 1
+    if st.frameN ~= rc.burstNeed then return end
+    local t = ns.Now()
+    if counts(st, "lastBurst", t, rc.burstDedupe) then emit(r, R3068b, "burst", "fire", nil, "live", t) end
+end
+function mod3068.finish(r) finishCast(r, R3068f, "fireball", r.s.tr, r.rc) end
+MODS[3068] = mod3068
+
+-- 3063 Warchief Rend Blackhand (Gyth): Breath of Fire, the cast time is recorded only.
+local R3063 = { name = "3063", trial = nil }
+local mod3063 = {}
+function mod3063.init(r) r.s = { tr = {} } end
+function mod3063.cast(r, short, unit, guid, hostile, level)
+    trackCast(r, R3063, "firebreath", r.s.tr, r.rc, short, guid, hostile, level)
+end
+function mod3063.finish(r) finishCast(r, R3063, "firebreath", r.s.tr, r.rc) end
+MODS[3063] = mod3063
+
+-- ---------------------------------------------------------------------------------------------
 -- Entry points
 
 -- Called by Signals.lua after the raw row of a cast event is written; independent of the master switch. The arguments have been
@@ -601,7 +738,7 @@ function ns.RecogStart(boss)
         mod.init(r)
         local schools = {}
         local rc = boss.recog
-        for _, k in ipairs({ "fireSchool", "frostSchool" }) do
+        for _, k in ipairs({ "fireSchool", "frostSchool", "natureSchool" }) do
             if type(rc[k]) == "number" then schools[rc[k]] = true end
         end
         r.schools = schools
@@ -613,6 +750,7 @@ function ns.RecogEnd()
     local r = R
     R = nil
     if not r then return end
+    if not r.dead and r.mod.finish then guarded(r, "end", r.mod.finish) end      -- R is already nil: a second call finds nothing and writes nothing
     pcall(function()
         if r.clocked then ns.Rec("rule", "recog", "ms", string.format("%.3f", r.ms), string.format("%.3f", r.maxMs)) end
     end)

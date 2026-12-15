@@ -666,8 +666,8 @@ local function buildBoss(W, pg)
                 row.cover:SetText(ns.CoverText(m)); row.cover:Show()
                 row.sep:Show()
                 for _, chan in ipairs({ "bar", "text", "sound" }) do
-                    -- no bar switch for a five-man item that is not a cast start, nor for a mechanism that is only ever shown when recognised
-                    if (b.dungeon and chan == "bar" and m.on ~= "START") or (chan == "bar" and m.kind == "live") then row[chan]:Hide() else row[chan]:Show() end
+                    -- no bar switch for a five-man item by spell id that is not a cast start (1.6.1: m.on ~= nil, a list mechanism of a five-man encounter keeps its bar switch), nor for a mechanism that is only ever shown when recognised
+                    if (b.dungeon and chan == "bar" and m.on ~= nil and m.on ~= "START") or (chan == "bar" and m.kind == "live") then row[chan]:Hide() else row[chan]:Show() end
                 end
                 if m.liveVoice then row.live:Show(); anyLive = true else row.live:Hide() end
                 row.audition:Show()
