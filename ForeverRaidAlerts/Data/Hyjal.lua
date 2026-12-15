@@ -1,18 +1,20 @@
 local _, ns = ...
 -- Hyjal Summit encounters other than 3337 (Bandalar.lua) and 3344 (Decay.lua).
 -- brief: briefing card, three lines per role, from 证据/机制表/<id>.md section 2 ("开打前要点卡"). Every encounter has one.
--- mechs: predicted bars only for mechanisms that run on the pull clock (证据/调查/阶段与血量分析.md). The windows come from
--- tools/fit_cycles.py (证据/调查/时间表重算-1.3.4.md): each mechanism is fitted to a pull-clock grid; it gets a cycle (first and
--- gap) only when at least 8 fights agree, at least 95 percent of the casts fall inside the windows and the window at round 6 is
--- narrow; otherwise a list of fixed opening moments (each seen in at least 90 percent of the fights that reached it, at most
--- 12 s wide); otherwise no bar. Windows are rounded outward to 0.1 s. Anything driven by health, phase, kill order or the time
--- since another unit became active has no bar and appears only in the briefing.
+-- mechs: since 1.6.4 every boss ability that matters has a mechanism (证据/覆盖/海加尔-1.6.4.csv lists them all). Windows come from
+-- two tools. tools/fit_cycles.py (证据/调查/时间表重算-1.3.4.md) fits a cycle (first and gap) only when at least 8 fights agree, at
+-- least 95 percent of the casts fall inside the windows and the window at round 6 is narrow, otherwise a list of fixed opening
+-- moments; src = FIT marks these. tools/cover_windows.py (证据/覆盖/海加尔窗口-1.6.4.json) writes a list with one window per round
+-- seen in at least three public fights (src = COV, guess = true where the rounds are assumed); lead = 25 shows its bars early.
+-- Mechanisms that only a recognition can place have kind "list" with empty times (planned by TimelinePlan) or kind "live" (a prompt
+-- without a bar).
 -- src names the evidence file the windows come from; n is the number of fights in the fit (public kills plus local pulls).
 -- kind "event": no prediction. It fires when Signals.lua recognises the shape of the cast (see pattern on the boss).
 -- act: one action sentence per audience (TANK, HEALER, DAMAGER, ALL), only where the sentence holds for the whole role.
 -- voice: key of a voice pack clip (plan 11.1: the mechanism then has sound = true and plays it at the start of its window) (Data/VoiceKeys.lua lists the keys and packs that have the file).
 local function T(zh, en) return { zh = zh, en = en } end
 local FIT = "时间表重算-1.3.4.md"
+local COV = "海加尔窗口-1.6.4.json"
 local MAP = 2981
 
 -- 3338 Old Gloomlurker. Chinese encounter names follow the zhCN achievement wording (cross-checked against two sources;
@@ -37,26 +39,37 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "beseech", spell = 1315307, zh = "祈求迷雾", en = "Beseech the Mists", kind = "cycle",
-          first = { 29.2, 31.3 }, gap = { 43.6, 43.7 }, bar = true, text = true, sound = true, sev = 2, voice = "mobsoon",
-          src = FIT, n = 17,
-          act = { HEALER = T("开群疗顶住持续伤害", "Use group healing"), DAMAGER = T("集火迷雾小怪", "Focus the mist adds") } },
-        { key = "mournful", spell = 1306438, zh = "悲哀之击", en = "Mournful Blow", kind = "cycle",
-          first = { 35.0, 37.0 }, gap = { 35.1, 35.2 }, bar = true, text = false, sound = true, voice = "defensive", sev = 2,
-          role = { TANK = true, HEALER = true },
-          src = FIT, n = 17 },
-        { key = "gruesome", spell = 1271848, zh = "阴森哀嚎", en = "Gruesome Wail", kind = "list",
-          times = { { 15.6, 20.3 }, { 33.9, 42.0 } }, bar = true, text = false, sound = true, voice = "aesoon", sev = 1,
-          role = { HEALER = true },
-          src = FIT, n = 17 },
+        { key = "beseech", spell = 1315307, zh = "祈求迷雾", en = "Beseech the Mists", kind = "cycle", first = { 29.2, 31.3 }, gap = { 43.6, 43.7 },
+          bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon", HEALER = "aesoon" }, src = FIT, n = 17,
+          act = { TANK = T("拉首领离开小怪", "Pull the boss off the adds"), HEALER = T("小怪在场持续掉血", "Steady damage while adds live"), DAMAGER = T("立刻转火小怪", "Switch to the adds now") },
+          follow = {
+              -- guess: follows beseech
+              { key = "fog", spell = 1289927, zh = "复苏之雾", en = "Revitalizing Mist", off = { 3.0, 5.0 },
+                bar = false, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true }, voice = "moveboss", src = COV, n = 14, guess = true,
+                act = { TANK = T("拉首领离开迷雾", "Pull the boss out of the mist") } },
+          } },
+        { key = "mournful", spell = 1306438, zh = "悲哀之击", en = "Mournful Blow", kind = "cycle", first = { 35.0, 37.0 }, gap = { 35.1, 35.2 },
+          bar = true, text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "pushbackincoming" }, src = FIT, n = 17,
+          act = { TANK = T("防击退，准备接怪", "Brace for the knockback, pick up adds"), HEALER = T("抬满坦克", "Top up the tank") } },
+        { key = "gruesome", spell = 1271848, zh = "阴森哀嚎", en = "Gruesome Wail", kind = "list", times = { { 15.6, 20.3 }, { 33.9, 42.0 }, { 49.8, 61.8 }, { 69.6, 81.6 }, { 91.6, 103.6 }, { 112.0, 124.0 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14, guess = true,
+          act = { HEALER = T("抬满全团", "Top up the raid") } },
     },
 })
 
--- 3339 Time-Lost Battalion. Three bosses swap by health; their abilities count from the moment each one enters.
--- Only the opening casts of Vaelorian, Metamorphosis and Fel Kindling, and the first wave of Bear Form are fixed enough for a
--- bar. Avalanche Wave has no bar: its first cast is spread over about 30 s.
+-- 3339 Time-Lost Battalion. Three bosses swap by health; their abilities count from the moment each one enters. The add wave is a cycle from the
+-- recorded yells; Avalanche Wave and Boulder Toss are planned by the yell recognition (RecogYell) and are empty lists until it fires.
 ns.Boss({
     id = 3339, map = MAP, zh = "迷时军团", en = "Time-Lost Battalion",
+    -- 1.6.4: Boulder Toss and Avalanche Wave are told apart by when the monster yell arrives (only the arrival time is used, never the text).
+    -- A yell 0.24 to 0.42 s before the cast start: Boulder Toss. A yell 0.06 to 0.27 s after the start: Avalanche Wave; with no yell, a cast
+    -- that is still running 3.3 s after its start is taken for Avalanche Wave. The offsets are cast start to the next cast start (public fights).
+    recog = {
+        drives = { "avalanche", "boulder" },
+        yellBefore = { 0.24, 0.42 }, yellAfter = { 0.06, 0.27 }, fallback = 3.3,
+        avalancheNext = { 25.4, 32.8 },
+        boulderAfterAvalanche = { 6.5, 17.4 }, boulderAfterBoulder = { 15.7, 33.1 },
+    },
     brief = {
         TANK = {
             T("新首领上场时，没拉首领的坦克立刻接住它。", "When a new boss steps in, the tank not holding a boss picks it up at once."),
@@ -65,7 +78,7 @@ ns.Boss({
         },
         HEALER = {
             T("恶魔变形期间全团持续受伤，开群疗。", "During Metamorphosis the whole raid takes steady damage. Use group healing."),
-            T("邪能薪火每轮点四至五人，驱散魔法。", "Fel Kindling marks four to five players each round. Dispel magic."),
+            T("邪能薪火每轮点四至五人，驱散魔法；奥术绽放先让人跑出人群再驱散。", "Fel Kindling marks four to five players each round. Dispel magic. For Arcane Bloom, the player runs out of the group first, then dispel."),
             T("阿斯特蕾亚在场时留意全团血量，提前抬血。", "While Astraea is active, watch raid health and raise it in advance."),
         },
         DAMAGER = {
@@ -75,25 +88,64 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "meta", spell = 1291019, zh = "恶魔变形", en = "Metamorphosis", kind = "list",
-          times = { { 30.0, 39.8 } }, bar = true, text = true, sound = true, voice = "aesoon", sev = 2,
-          role = { HEALER = true },
-          src = FIT, n = 22,
-          act = { HEALER = T("开群疗顶住持续伤害", "Use group healing") } },
-        { key = "kindling", spell = 1290729, zh = "邪能薪火", en = "Fel Kindling", kind = "list",
-          times = { { 10.5, 20.4 } }, bar = true, text = true, sound = false, sev = 1,
-          role = { HEALER = true },
-          src = FIT, n = 22,
-          act = { HEALER = T("准备驱散魔法", "Get ready to dispel magic") } },
-        { key = "bear", spell = 1294092, zh = "熊形态", en = "Bear Form", kind = "list",
-          times = { { 91.3, 95.5 } }, bar = true, text = false, sound = true, voice = "mobsoon", sev = 1,
-          src = FIT, n = 22 },
+        -- first 19.9 to 20.5 s; recorded yells are 59.64 to 60.36 s apart (7 recorder fights)
+        { key = "bear", spell = 1294092, ownName = true, zh = "小怪波次", en = "Add wave", kind = "cycle", first = { 19.9, 20.5 }, gap = { 60.0, 60.0 },
+          bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon" }, src = "WoWCombatLog-121226_211157.txt", n = "local log",
+          act = { TANK = T("接住小怪", "Pick up the adds"), HEALER = T("留意副坦，准备解毒", "Watch the off-tank, ready to cure"), DAMAGER = T("转火小怪，打断弓箭手", "Kill the adds, kick the archers") } },
+        { key = "kindling", spell = 1290729, zh = "邪能薪火", en = "Fel Kindling", kind = "list", times = { { 10.5, 20.4 } },
+          bar = true, text = true, sound = true, sev = 2, say = { HEALER = "dispelnow", ALL = "scatter" }, src = FIT, n = 22,
+          act = { HEALER = T("立即驱散魔法", "Dispel magic now"), ALL = T("分散站位", "Spread out") } },
+        { key = "meta", spell = 1291019, zh = "恶魔变形", en = "Metamorphosis", kind = "list", times = { { 30.0, 39.8 } },
+          bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon", ALL = "scatter" }, src = FIT, n = 22,
+          act = { TANK = T("分散，开减伤", "Spread out, use a defensive"), HEALER = T("分散，开群疗", "Spread out, use group heals"), ALL = T("分散站位", "Spread out") },
+          follow = {
+              -- public: the cast takes 3 s and the form lasts at most 20 s, median 18.8 s (WCL check 2026-12-15)
+              { key = "metaend", spell = 1291019, ownName = true, zh = "变形结束", en = "Metamorphosis ends", off = { 18.0, 23.1 },
+                bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true }, voice = "swapsoon", src = COV, n = 14,
+                act = { TANK = T("仇恨重置，重新接怪", "Threat reset, pick him up again") } },
+          } },
+        -- public 36.2 to 50.6 s, local log 48.2 to 55.5 s
+        { key = "basaltus", zh = "巴萨图斯上场", en = "Basaltus enters", kind = "list", times = { { 36.2, 55.5 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon", DAMAGER = "phasechange" }, src = COV, n = 14, guess = true,
+          act = { TANK = T("准备接住新首领", "Get ready to take the new boss"), HEALER = T("准备解除诅咒", "Get ready to remove curses"), DAMAGER = T("按约定转火", "Switch targets as agreed") },
+          follow = {
+              { key = "curse", spell = 1313152, zh = "山脉诅咒", en = "Mountain's Curse", off = { 1.9, 13.4 },
+                bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = "WoWCombatLog-121226_211157.txt", n = "local log",
+                act = { HEALER = T("优先解巨石路径上的人", "Cleanse players in the boulder path first") } },
+          } },
+        -- public 87.9 to 128.7 s, local log 121.8 to 151.3 s
+        { key = "astraea", zh = "阿斯特蕾亚上场", en = "Astraea enters", kind = "list", times = { { 87.9, 151.3 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
+          act = { TANK = T("准备接住新首领", "Get ready to take the new boss"), HEALER = T("留减伤，准备群疗", "Save defensives, ready group heals"), DAMAGER = T("准备打破护盾", "Get ready to break the shield") } },
+        { key = "aegis", spell = 1291148, zh = "棱彩神盾", en = "Prismatic Aegis", kind = "list", times = { { 114.0, 161.0 }, { 163.0, 215.2 }, { 215.3, 277.4 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "attackshield", HEALER = "aesoon", TANK = "attackshield" }, src = COV, n = 14, guess = true,
+          act = { TANK = T("稳住首领，躲开地面", "Hold the boss, avoid the ground"), HEALER = T("开群疗，躲开地面", "Use group heals, avoid the ground"), DAMAGER = T("全力打破护盾", "Break the shield with everything") } },
+        -- public 143.2 to 227.3 s, local log 201.1 to 246.0 s
+        { key = "return", zh = "瓦洛里安回场", en = "Vaelorian returns", kind = "list", times = { { 143.2, 246.0 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
+          act = { TANK = T("准备接回首领", "Get ready to take the boss back"), HEALER = T("留意新坦克", "Watch the new tank"), DAMAGER = T("等坦克接稳再打", "Wait for the tank to settle") } },
+        { key = "bouldernow", spell = 1291084, zh = "投掷巨石", en = "Boulder Toss", kind = "live",
+          text = true, sound = true, sev = 3, voice = "frontal", src = COV, n = 14,
+          act = { TANK = T("首领背对团队", "Face away from the raid"), ALL = T("横向躲开巨石", "Step sideways out of the boulder line") } },
+        { key = "avalanchenow", spell = 1291107, zh = "雪崩之浪", en = "Avalanche Wave", kind = "live",
+          text = true, sound = true, sev = 3, voice = "pushbackincoming", src = COV, n = 14,
+          act = { HEALER = T("即将击飞，准备群疗", "Knockback soon, ready group heals"), ALL = T("即将击飞，站好位置", "Knockback soon, hold your position") } },
+        -- planned after the avalanche is recognised {25.4, 32.8}
+        { key = "avalanche", spell = 1291107, ownName = true, zh = "下一次雪崩", en = "Next avalanche", kind = "list", times = {},
+          bar = true, text = false, sound = false, sev = 2, lead = 25, src = COV, n = 14 },
+        -- planned after a recognition: after an avalanche {6.5, 17.4}, after a boulder {15.7, 33.1}
+        { key = "boulder", spell = 1291084, ownName = true, zh = "下一次巨石", en = "Next boulder", kind = "list", times = {},
+          bar = true, text = false, sound = false, sev = 2, lead = 25, role = { TANK = true }, src = COV, n = 14 },
     },
 })
 
--- 3340 Sylvestris Dusksong. Two health thresholds (about 79% and 59%); only the first two Charged Shots come before the first one.
+-- 3340 Sylvestris Dusksong. Two health thresholds (about 79% and 59%). Charged Shot has a live prompt (chargednow) from the long cast recognition.
 ns.Boss({
     id = 3340, map = MAP, zh = "希尔维斯翠丝·暮歌", en = "Sylvestris Dusksong",
+    -- 1.6.4: a boss level cast still running 2.3 s after its start is Charged Shot (a four second cast; the other casts end sooner).
+    recog = {
+        long = { { key = "chargednow", after = 2.3, dedupe = 5.0 } },
+    },
     brief = {
         TANK = {
             T("Charged Shot 读条四秒，一开始就开减伤。", "Charged Shot is a four second cast. Use a defensive cooldown from the start."),
@@ -108,20 +160,38 @@ ns.Boss({
         DAMAGER = {
             T("Rain of Arrows 落在脚下，立刻走出。", "Move out of Rain of Arrows at once when it lands at your feet."),
             T("Ricochet 读条前拉开间距，躲完不要重新叠在一起。", "Spread out before Ricochet is cast and do not stack up again afterwards."),
-            T("Elune's Grace 出现后打没有护盾的一个，持续伤害两边都挂。", "After Elune's Grace, attack the one without a shield. Apply damage over time to both."),
+            T("双首领开场带护盾，Elune's Grace 出现后也一样，打没有护盾的一个，持续伤害两边都挂。", "Both bosses start with a shield, and again after Elune's Grace. Attack the one without a shield and apply damage over time to both."),
         },
     },
     mechs = {
-        { key = "charged", spell = 1272771, zh = "Charged Shot", en = "Charged Shot", kind = "list",
-          times = { { 10.5, 14.8 }, { 27.6, 33.0 } }, bar = true, text = false, sound = true, voice = "defensive", sev = 2,
-          role = { TANK = true, HEALER = true },
-          src = FIT, n = 14 },
+        { key = "charged", spell = 1272771, zh = "Charged Shot", en = "Charged Shot", kind = "list", times = { { 10.5, 14.8 }, { 27.6, 33.0 } },
+          bar = true, text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = FIT, n = 14,
+          act = { TANK = T("开减伤，防击退", "Use a defensive, brace for the knockback"), HEALER = T("抬满坦克", "Top up the tank") } },
+        { key = "chargednow", spell = 1272771, zh = "Charged Shot", en = "Charged Shot", kind = "live",
+          text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "defensive" }, src = COV, n = 14,
+          act = { TANK = T("开减伤，防击退", "Use a defensive, brace for the knockback"), HEALER = T("抬满坦克", "Top up the tank") } },
+        { key = "ricochet", spell = 1272758, zh = "弹射", en = "Ricochet", kind = "list", times = { { 8.7, 16.7 }, { 18.4, 26.4 }, { 28.8, 37.4 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = COV, n = 14,
+          act = { HEALER = T("分散，准备群疗", "Spread out, ready group heals"), ALL = T("分散站位", "Spread out") } },
+        -- public first events 49.9 to 67.9 s
+        { key = "phase2", spell = 1272794, ownName = true, zh = "双首领", en = "Two bosses", kind = "list", times = { { 49.9, 67.9 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14, guess = true,
+          act = { TANK = T("接住另一名首领", "Pick up the other boss"), HEALER = T("转看新坦克", "Watch the new tank"), DAMAGER = T("转火无盾目标", "Attack the target without a shield") } },
+        -- WCL 2026-12-15: offsets from the second boss joining (10.9-17.0, 35.2-42.5, 58.3-70.4, 83.8-95.9, 106.8-122.2) added to the two boss window 49.9 to 67.9; overlaps cut at the middle
+        { key = "ruin", spell = 1272973, zh = "毁灭诅咒", en = "Ruination", kind = "list", times = { { 60.8, 84.9 }, { 85.1, 109.3 }, { 109.3, 136.0 }, { 136.0, 160.3 }, { 160.3, 190.1 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = COV, n = 14, guess = true,
+          act = { HEALER = T("准备解除诅咒", "Get ready to remove curses") } },
+        { key = "leap", spell = 1272959, zh = "风暴之跃", en = "Storm Leap", kind = "list", times = { { 60.6, 75.0 }, { 77.6, 91.7 }, { 92.4, 108.0 }, { 109.4, 123.8 }, { 125.1, 140.1 }, { 140.9, 157.1 }, { 157.2, 173.8 }, { 173.9, 190.4 }, { 190.5, 206.4 }, { 206.5, 227.1 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = COV, n = 14, guess = true,
+          act = { HEALER = T("分散，准备群疗", "Spread out, ready group heals"), ALL = T("分散站位", "Spread out") } },
+        -- public 99.5 to 138.3 s
+        { key = "aura", spell = 1307007, zh = "闪电光环", en = "Lightning Aura", kind = "list", times = { { 99.0, 139.0 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = COV, n = 14, guess = true,
+          act = { HEALER = T("持续群疗", "Keep group healing"), ALL = T("分散站位", "Spread out") } },
     },
 })
 
--- 3341 Anara Chillwind. Pure pull clock. The opening of the first moon phase has two timetables of unknown cause,
--- so Lunar Mark, Lunar Fire and Starfall have no bar. Singularity was seen in 7 kills only. Umbral Mark and Umbral Fire come in
--- pairs about 31 s apart and then irregularly, so they have the first two moments only.
+-- 3341 Anara Chillwind. Windows come from the coverage file (tools/cover_windows.py); the marks and fires have one window per public round.
 ns.Boss({
     id = 3341, map = MAP, zh = "阿娜拉·寒风", en = "Anara Chillwind",
     brief = {
@@ -142,52 +212,110 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "bulwark", spell = 1271632, zh = "Astral Bulwark", en = "Astral Bulwark", kind = "cycle",
-          first = { 60.1, 61.5 }, gap = { 141.2, 141.3 }, bar = true, text = true, sound = true, voice = "aesoon", sev = 2,
-          src = FIT, n = 14,
+        -- keep
+        { key = "bulwark", spell = 1271632, zh = "Astral Bulwark", en = "Astral Bulwark", kind = "cycle", first = { 60.1, 61.5 }, gap = { 141.2, 141.3 },
+          bar = true, text = true, sound = true, sev = 2, voice = "aesoon", src = FIT, n = 14,
           act = { ALL = T("准备承受三波伤害", "Prepare for three waves of damage"), HEALER = T("抬满团血", "Raise the raid to full health") } },
-        { key = "cascade", spell = 1288388, zh = "Lunar Cascade", en = "Lunar Cascade", kind = "cycle",
-          first = { 63.2, 65.2 }, gap = { 141.9, 142.0 }, bar = true, text = true, sound = true, voice = "pushbackincoming", sev = 2,
-          src = FIT, n = 14,
-          act = { ALL = T("避免被击退进地面效果", "Avoid being knocked back into ground effects"), HEALER = T("抬满团血", "Raise the raid to full health") } },
-        { key = "umark", spell = 1271352, zh = "Umbral Mark", en = "Umbral Mark", kind = "list",
-          times = { { 80.2, 82.2 }, { 111.8, 114.9 } }, bar = true, text = true, sound = false, sev = 2,
-          src = FIT, n = 14,
-          act = { ALL = T("远离虚空地面", "Stay away from the void ground"), TANK = T("避免把首领拉进虚空", "Do not pull the boss into the void") } },
-        { key = "ufire", spell = 1270651, zh = "Umbral Fire", en = "Umbral Fire", kind = "list",
-          times = { { 89.9, 91.9 }, { 121.5, 124.5 } }, bar = true, text = false, sound = true, voice = "swapsoon", sev = 2,
-          role = { TANK = true, HEALER = true },
-          src = FIT, n = 14 },
+        -- keep
+        { key = "cascade", spell = 1288388, zh = "Lunar Cascade", en = "Lunar Cascade", kind = "cycle", first = { 63.2, 65.2 }, gap = { 141.9, 142.0 },
+          bar = true, text = true, sound = true, sev = 2, voice = "pushbackincoming", src = FIT, n = 14,
+          act = { ALL = T("避免被击退进地面效果", "Avoid being knocked into ground effects"), HEALER = T("抬满团血", "Raise the raid to full health") } },
+        { key = "lmark", spell = 1271351, zh = "月之印记", en = "Lunar Mark", kind = "list", times = { { 5.0, 12.6 }, { 26.5, 34.8 }, { 48.4, 59.1 }, { 147.1, 153.1 }, { 169.5, 175.0 }, { 191.3, 199.3 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, src = COV, n = 14,
+          act = { HEALER = T("到外圈后再驱散", "Dispel at the outer edge"), ALL = T("点名去外圈放池", "Marked, go to the edge") } },
+        { key = "lfire", spell = 1270650, zh = "月光之火", en = "Lunar Fire", kind = "list", times = { { 8.1, 11.0 }, { 40.0, 43.4 }, { 149.4, 152.9 }, { 181.0, 185.4 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "swapsoon" }, src = COV, n = 14,
+          act = { TANK = T("换坦，中火者跑远", "Swap tanks, the burned tank runs away"), HEALER = T("坦克跑远再驱散", "Dispel once the tank is far") } },
+        { key = "starfall", spell = 1286114, zh = "星辰坠落", en = "Starfall", kind = "list", times = { { 15.4, 19.1 }, { 33.6, 37.3 }, { 51.8, 55.5 }, { 157.3, 159.2 }, { 175.5, 177.4 }, { 193.8, 195.6 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "keepmove", src = COV, n = 14,
+          act = { HEALER = T("抬满，读完移开三码", "Top up, move three yards after the cast"), ALL = T("读条结束移开三码", "Move three yards after the cast") } },
+        { key = "umark", spell = 1271352, zh = "暗影印记", en = "Umbral Mark", kind = "list", times = { { 80.2, 82.2 }, { 111.8, 114.9 }, { 222.3, 223.4 }, { 253.9, 254.9 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, src = COV, n = 14,
+          act = { HEALER = T("到外圈后再驱散", "Dispel at the outer edge"), ALL = T("点名去外圈放池", "Marked, go to the edge") } },
+        { key = "ufire", spell = 1270651, zh = "黯影之火", en = "Umbral Fire", kind = "list", times = { { 89.9, 91.9 }, { 121.5, 124.5 }, { 232.0, 233.0 }, { 263.7, 264.6 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "swapsoon" }, src = COV, n = 14,
+          act = { TANK = T("换坦，中火者跑远", "Swap tanks, the burned tank runs away"), HEALER = T("坦克跑远再驱散", "Dispel once the tank is far") } },
+        { key = "singularity", spell = 1293989, zh = "奇点", en = "Singularity", kind = "list", times = { { 138.5, 139.6 }, { 280.0, 281.3 } },
+          bar = true, text = true, sound = true, sev = 3, lead = 25, voice = "keepmove", src = COV, n = 14,
+          act = { HEALER = T("持续向外跑，边跑边治疗", "Run outward and heal on the move"), ALL = T("持续向外跑", "Keep running outward") } },
     },
 })
 
--- 3342 Elder Minderel. Phase 2 starts on a condition that cannot be read (the friendly Ala'ro at full health),
--- and the abilities seen in phase 1 either stop at that moment or are too scattered, so there is no bar.
+-- 3342 Elder Minderel. Phase 1 is planned from the pull; phase 2 from the first Cyclone, which Recog.lua recognises (empty lists until then).
 ns.Boss({
     id = 3342, map = MAP, zh = "长者敏德雷尔", en = "Elder Minderel",
+    -- 1.6.4: the first boss level cast of 1.85 to 2.15 s that ends with a success is the anchor of phase 2 (in the public fights it is the first
+    -- Cyclone). Everything of phase 2 is planned from its start. A later 2 s cast less than cycloneMin after the last
+    -- Cyclone is Prismatic Affliction (prismnow), any other a Cyclone (cyclonenow, announced at its start).
+    recog = {
+        drives = { "cyclone", "ffire", "moonfire", "crystal" },
+        castDur = { 1.85, 2.15 }, minDur = 0.5, cycloneMin = 21.9,
+        -- offsets from the start of the anchor (the first Cyclone) in the 14 public fights (tools/cover_check.py data, WCL 2026-12-15)
+        ffire = { { 3.2, 4.1 }, { 40.4, 41.4 }, { 71.5, 73.7 } }, moonfire = { 2.1, 4.1 },
+        -- the 2nd to the 8th Cyclone; the 8th ranges over 15 s in the records, so it is the median 161.2 s plus and minus 3 s (a hand window)
+        cyclone = { { 22.2, 25.5 }, { 45.1, 49.7 }, { 68.0, 72.9 }, { 91.3, 96.0 }, { 114.4, 119.1 }, { 137.4, 143.1 }, { 158.2, 164.2 } },
+        cycloneNext = { 22.1, 26.7 },
+        crystal = { { 30.4, 31.4 }, { 75.4, 76.4 }, { 120.4, 121.4 }, { 165.4, 166.4 } },
+    },
     brief = {
         TANK = {
             T("两个坦克各拉一个 Huntress 并分开，第三个收其余小怪集中顺劈。", "Two tanks each pick up one Huntress and keep them apart. The third gathers the other adds for cleave."),
             T("不要把小怪拉进边缘的水里，会重置。", "Do not pull adds into the water at the edge. It resets them."),
-            T("Faerie Fire 落在当前坦克身上时换坦。", "Swap tanks when Faerie Fire lands on the current tank."),
+            T("精灵之火降低当前坦克护甲，落到身上时开减伤。", "Faerie Fire reduces the armor of the current tank. Use a defensive when it lands on you."),
         },
         HEALER = {
             T("阶段 1 把友方野神 Ala'ro 奶满，才能进入阶段 2。", "In phase 1 heal the friendly Ala'ro to full health. Only then does phase 2 start."),
             T("Moonfire 全团持续受伤，Cyclone 之前把团血抬高。", "Moonfire damages the whole raid over time. Raise raid health before Cyclone."),
-            T("开怪前分配好解诅咒（Enfeeble）、解毒（Bloom）、驱散魔法（Lucent Beam）的人。", "Before the pull, assign who removes curses (Enfeeble), poison (Bloom) and magic (Lucent Beam)."),
+            T("棱彩折磨分诅咒、毒、疾病三种，开怪前分配解除的人。辉光射线靠抬血。", "Prismatic Affliction is a curse, a poison or a disease. Assign who removes each before the pull. Heal through Lucent Beam."),
         },
         DAMAGER = {
             T("阶段 1 不要打 Minderel，去杀小怪。", "In phase 1 do not attack Minderel. Kill the adds."),
-            T("Druid of the Claw 一出现就集火并控制，不让它靠近治疗。", "Focus and control Druid of the Claw as soon as it appears. Keep it away from healers."),
+            T("Druid of the Claw 一出现就集火并控制，不让它靠近治疗；小怪也会放精灵之火和增益。", "Focus and control Druid of the Claw as soon as it appears. Keep it away from healers. The adds also cast Faerie Fire and a strength buff."),
             T("Cyclone 沿首领面朝方向飞出，看朝向，横向离开直线。", "Cyclone flies in the direction the boss faces. Watch the facing and step sideways out of the line."),
         },
     },
-    mechs = {},
+    mechs = {
+        { key = "glaive", spell = 1288471, zh = "飞刃", en = "Glaive", kind = "list", times = { { 5.2, 6.4 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = COV, n = 14,
+          act = { ALL = T("分散站位", "Spread out") } },
+        { key = "beam", spell = 1288490, zh = "辉光射线", en = "Lucent Beam", kind = "list", times = { { 15.3, 16.2 }, { 47.2, 52.2 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = COV, n = 14,
+          act = { HEALER = T("抬满被点名的人", "Top up the marked player") } },
+        { key = "debil", spell = 1307882, zh = "衰弱", en = "Debilitate", kind = "list", times = { { 34.7, 36.0 }, { 64.8, 66.0 }, { 94.7, 96.7 }, { 124.8, 126.0 }, { 154.9, 155.7 }, { 184.9, 185.9 }, { 214.8, 215.8 }, { 244.8, 245.8 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
+          act = { HEALER = T("奶满友方目标", "Heal the friendly target to full") } },
+        { key = "rage", spell = 1306794, zh = "月之怒", en = "Lunar Rage", kind = "list", times = { { 23.5, 41.6 }, { 41.7, 85.2 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "runout", src = COV, n = 14, guess = true,
+          act = { ALL = T("远离女猎手", "Stay away from the huntress") } },
+        { key = "claw", spell = 1331089, ownName = true, zh = "利爪德鲁伊狂暴", en = "Druid of the Claw enrages", kind = "list", times = { { 70.0, 78.0 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "slamincoming", DAMAGER = "killmob" }, src = COV, n = 14, guess = true,
+          act = { TANK = T("开减伤", "Use a defensive"), HEALER = T("抬满坦克", "Top up the tank"), DAMAGER = T("集火利爪德鲁伊", "Focus the Druid of the Claw") } },
+        { key = "cyclonenow", spell = 1289916, zh = "龙卷风", en = "Cyclone", kind = "live",
+          text = true, sound = true, sev = 2, voice = "frontal", src = COV, n = 14,
+          act = { TANK = T("首领背对团队，横向躲开", "Face away, step sideways"), ALL = T("横向躲开往返旋风", "Step sideways out of the cyclone") } },
+        -- anchor + seven windows (the 2nd to the 8th Cyclone minus the first; the 8th is a hand window: median 161.2 +- 3 s)
+        { key = "cyclone", spell = 1289916, zh = "龙卷风", en = "Cyclone", kind = "list", times = {},
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "frontal", src = COV, n = 14,
+          act = { TANK = T("首领背对团队，横向躲开", "Face away, step sideways"), ALL = T("横向躲开往返旋风", "Step sideways out of the cyclone") } },
+        { key = "prismnow", spell = 1286043, zh = "棱彩折磨", en = "Prismatic Affliction", kind = "live",
+          text = true, sound = true, sev = 2, say = { HEALER = "dispelnow" }, src = COV, n = 14,
+          act = { HEALER = T("解诅咒、解毒、驱疾病", "Remove the curse, poison and disease"), ALL = T("中减益等待驱散", "Afflicted, wait for a dispel") } },
+        -- anchor + {3.2, 4.1}, {40.4, 41.4}, {71.5, 73.7}
+        { key = "ffire", spell = 1288561, zh = "精灵之火", en = "Faerie Fire", kind = "list", times = {},
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = COV, n = 14,
+          act = { TANK = T("护甲降低，开减伤", "Armor is reduced, use a defensive"), HEALER = T("抬满坦克", "Top up the tank") } },
+        -- anchor + {2.1, 4.1}
+        { key = "moonfire", spell = 1331079, zh = "月火术", en = "Moonfire", kind = "list", times = {},
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
+          act = { HEALER = T("全团持续掉血", "Steady raid damage") } },
+        -- anchor + {30.4, 31.4}, {75.4, 76.4}, {120.4, 121.4}, {165.4, 166.4}
+        { key = "crystal", spell = 1293889, zh = "结晶", en = "Crystal", kind = "list", times = {},
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "dpshard" }, src = COV, n = 14,
+          act = { HEALER = T("补满全团", "Top up the raid"), DAMAGER = T("火焰技能打易伤", "Use fire spells on the vulnerable boss") } },
+    },
 })
 
--- 3343 Tracker Stillwind. Pure pull clock; Enrage comes at about 15% health and is in the briefing only. Multi-Shot and Howling
--- Wind come in pairs and then after a long pause, so they are lists. Serrated Barb and Freezing Arrow have first windows too
--- wide to draw, and Pierce Armor is instant with no single repeat interval.
+-- 3343 Tracker Stillwind. Pure pull clock; Enrage comes at about 15% health and is in the briefing only.
 ns.Boss({
     id = 3343, map = MAP, zh = "追踪者静风", en = "Tracker Stillwind",
     brief = {
@@ -198,7 +326,7 @@ ns.Boss({
         },
         HEALER = {
             T("Serrated Barb 点名后立刻抬血并顶住流血。", "After Serrated Barb marks a player, raise their health at once and cover the bleed."),
-            T("Multi-Shot 之后补满被击中的人。", "After Multi-Shot, top up everyone who was hit."),
+            T("Multi-Shot 之后补满被击中的人；酷寒一直在，不单独提醒。", "After Multi-Shot, top up everyone who was hit. Biting Cold is always on and has no separate prompt."),
             T("被 Freezing Trap 冻住的人，在下一次 Multi-Shot 前抬满。", "Raise anyone frozen by a Freezing Trap to full health before the next Multi-Shot."),
         },
         DAMAGER = {
@@ -208,27 +336,46 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "multishot", spell = 1293958, zh = "Multi-Shot", en = "Multi-Shot", kind = "list", loop = 2,
-          times = { { 10.5, 12.2 }, { 31.1, 32.8 }, { 102.6, 104.6 }, { 123.2, 125.2 }, { 193.5, 196.6 }, { 214.2, 217.2 } }, bar = true, text = true, sound = true, voice = "frontal", sev = 2,
-          src = FIT, n = 14,
+        { key = "barb", spell = 1287976, zh = "锯齿倒刺", en = "Serrated Barb", kind = "list", times = { { 5.6, 16.4 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = COV, n = 14,
+          act = { HEALER = T("抬满被点名的人", "Top up the marked player") } },
+        { key = "multishot", spell = 1293958, zh = "Multi-Shot", en = "Multi-Shot", kind = "list", times = { { 10.5, 12.2 }, { 31.1, 32.8 }, { 102.6, 104.6 }, { 123.2, 125.2 }, { 193.5, 196.6 }, { 214.2, 217.2 } }, loop = 2,
+          bar = true, text = true, sound = true, sev = 2, voice = "frontal", src = FIT, n = 14,
           act = { ALL = T("横向走出锥形", "Step sideways out of the cone"), HEALER = T("补满被击中的人", "Top up everyone who was hit") } },
-        { key = "howling", spell = 1285990, zh = "Howling Wind", en = "Howling Wind", kind = "list", loop = 2,
-          times = { { 55.8, 57.2 }, { 84.6, 86.3 }, { 148.0, 149.4 }, { 177.2, 178.5 } }, bar = true, text = true, sound = true, voice = "movecenter", sev = 2,
-          src = FIT, n = 14,
+        { key = "howling", spell = 1285990, zh = "Howling Wind", en = "Howling Wind", kind = "list", times = { { 55.8, 57.2 }, { 84.6, 86.3 }, { 148.0, 149.4 }, { 177.2, 178.5 } }, loop = 2,
+          bar = true, text = true, sound = true, sev = 2, voice = "movecenter", src = FIT, n = 14,
           act = { ALL = T("回场地中间集合", "Gather in the middle of the platform") } },
+        { key = "frost", spell = 1294274, zh = "冰霜武装", en = "Frost Armament", kind = "list", times = { { 45.1, 46.5 }, { 137.1, 138.5 }, { 228.7, 230.8 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14,
+          act = { TANK = T("保持在场地中央", "Stay in the middle of the platform"), HEALER = T("准备群疗", "Get ready for group heals"), ALL = T("准备放陷阱", "Get ready to drop traps") } },
+        { key = "fire", spell = 1294270, zh = "火焰武装", en = "Fire Armament", kind = "list", times = { { 91.0, 92.5 }, { 183.2, 184.6 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14,
+          act = { TANK = T("首领背对团队", "Face away from the raid"), HEALER = T("加强抬坦", "Heal the tank harder"), ALL = T("离开首领正面", "Leave the front of the boss") } },
+        { key = "arrow", spell = 1288850, zh = "冰冻箭", en = "Freezing Arrow", kind = "list", times = { { 51.8, 60.6 }, { 68.8, 77.6 }, { 88.3, 89.9 }, { 143.4, 148.2 }, { 160.5, 165.2 }, { 180.8, 182.2 }, { 234.8, 240.2 }, { 251.9, 256.0 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "watchstep", src = COV, n = 14,
+          act = { ALL = T("点名放边，立即离开", "Marked, drop it at the edge and leave") } },
+        { key = "pierce", spell = 1288908, zh = "刺穿护甲", en = "Pierce Armor", kind = "list", times = { { 60.7, 62.2 }, { 82.0, 88.7 }, { 152.9, 154.3 }, { 173.7, 181.9 }, { 244.5, 246.5 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "swapsoon" }, src = COV, n = 14,
+          act = { TANK = T("准备换坦", "Get ready to swap"), HEALER = T("抬满坦克", "Top up the tank") } },
+        -- guess
+        { key = "enrage", spell = 1288972, zh = "狂怒", en = "Enrage", kind = "list", times = { { 170.0, 230.0 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming", HEALER = "aesoon" }, src = COV, n = 14, guess = true,
+          act = { TANK = T("轮流减伤", "Take turns on defensives"), HEALER = T("留好团队减伤", "Save raid defensives") } },
     },
 })
 
--- 3345 Gharalis the Abyssal. Gharalis falls at 54 to 68 s and Kathris takes over for about 35 s, so only the first casts
--- of phase 1 are on the pull clock, so both mechanisms are lists. The two instant abilities have no single repeat interval, so
--- they have no bar.
+-- 3345 Gharalis the Abyssal. Gharalis falls at 54 to 68 s and Kathris takes over for about 35 s. Possession and Piercing Wail are planned after the
+-- recognised health events (empty lists until then); the arrival of Kathris is a live prompt.
 ns.Boss({
     id = 3345, map = MAP, zh = "深渊者加拉里斯", en = "Gharalis the Abyssal",
     recog = {
-        drives = { "spit", "scream" },
+        drives = { "spit", "scream", "possess", "wail" },
         spitGap = { 15.3, 20.7 },          -- measured (tools/recog_fit.py): Rotting Spit start to the next start while the boss is out
         bands = { scream = { 1.7, 2.5 }, spit = { 2.5, 3.5 } },       -- cast duration classes, seconds [lo, hi)
         minDur = 0.5, maxWidth = 6.0,
+        -- 1.6.4: the boss leaves twice, at least 10 s apart (Kathris takes over, then Gharalis comes back). First exit: Kathris appears and Possession
+        -- is planned; second exit: Piercing Wail is planned.
+        exitGap = 10.0, possessAfter = { 33.0, 37.0 }, wailAfter = { 17.0, 22.0 },
     },
     brief = {
         TANK = {
@@ -244,23 +391,37 @@ ns.Boss({
         DAMAGER = {
             T("点到恶臭瘴气，立刻离开人群。", "If marked by Reeking Miasma, leave the group at once."),
             T("加拉里斯到 0% 后转火卡斯里斯，约 35 秒后加拉里斯复活。", "When Gharalis reaches 0%, switch to Kathris. Gharalis revives about 35 seconds later."),
-            T("加拉里斯倒下后约 35 秒复活，爆发时机按团队约定。", "Gharalis revives about 35 seconds after falling. Use burst cooldowns as your raid agreed."),
+            T("加拉里斯倒下后约 35 秒复活，爆发时机按团队约定；深渊护盾未证实，先打破再输出。", "Gharalis revives about 35 seconds after falling. Use burst cooldowns as your raid agreed. The Abyssal shield is not confirmed: break it first if it appears."),
         },
     },
     mechs = {
-        { key = "spit", spell = 1263726, zh = "腐烂喷吐", en = "Rotting Spit", kind = "list",
-          times = { { 8.0, 8.9 }, { 24.2, 28.4 }, { 41.1, 48.4 } }, bar = true, text = true, sound = true, voice = "watchstep", sev = 1,
-          src = FIT, n = 15,
+        -- keep
+        { key = "spit", spell = 1263726, zh = "腐烂喷吐", en = "Rotting Spit", kind = "list", times = { { 8.0, 8.9 }, { 24.2, 28.4 }, { 41.1, 48.4 } },
+          bar = true, text = true, sound = true, sev = 2, voice = "watchstep", src = FIT, n = 15,
           act = { ALL = T("走出紫色酸液", "Move out of the purple acid"), TANK = T("让首领背对团队", "Face the boss away from the raid") } },
-        { key = "scream", spell = 1263086, zh = "沸腾尖啸", en = "Boiling Scream", kind = "list",
-          times = { { 11.0, 12.6 }, { 44.6, 48.4 } }, bar = true, text = false, sound = true, voice = "aesoon", sev = 2,
-          src = FIT, n = 15 },
+        { key = "scream", spell = 1263086, zh = "沸腾尖啸", en = "Boiling Scream", kind = "list", times = { { 11.0, 12.6 }, { 44.6, 48.4 } },
+          bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon", TANK = "defensive" }, src = FIT, n = 15,
+          act = { TANK = T("开减伤", "Use a defensive"), HEALER = T("抬满全团", "Top up the raid") } },
+        { key = "miasma", spell = 1298627, zh = "恶臭瘴气", en = "Reeking Miasma", kind = "list", times = { { 14.2, 16.0 }, { 30.2, 35.2 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, src = COV, n = 14,
+          act = { HEALER = T("不要驱散", "Do not dispel"), ALL = T("点名远离，清水洗掉", "Marked, move away, wash it off") } },
+        { key = "bite", spell = 1263129, zh = "恶毒之咬", en = "Vicious Bite", kind = "list", times = { { 20.3, 21.0 }, { 38.5, 45.1 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = COV, n = 14,
+          act = { TANK = T("流血，开减伤", "Bleeding, use a defensive"), HEALER = T("抬满流血坦克", "Top up the bleeding tank") } },
+        { key = "kathris", zh = "卡斯里斯出现", en = "Kathris appears", kind = "live",
+          text = true, sound = true, sev = 2, voice = "phasechange", src = COV, n = 14,
+          act = { TANK = T("接住卡斯里斯", "Pick up Kathris"), DAMAGER = T("转火卡斯里斯", "Switch to Kathris") } },
+        { key = "possess", spell = 1287664, ownName = true, zh = "首领复活", en = "Gharalis revives", kind = "list", times = {},
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon", DAMAGER = "dpshard" }, src = COV, n = 14,
+          act = { TANK = T("接住首领", "Pick up the boss"), HEALER = T("集中抬坦", "Focus the tank"), DAMAGER = T("首领易伤，开爆发", "The boss is vulnerable, burst") } },
+        { key = "wail", spell = 1287735, zh = "穿透哀嚎", en = "Piercing Wail", kind = "list", times = {},
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { ALL = "stunsoon", HEALER = "aesoon" }, src = COV, n = 14,
+          act = { TANK = T("提前开减伤", "Use a defensive early"), HEALER = T("眩晕前抬满", "Top up before the stun"), ALL = T("即将眩晕，准备自保", "Stun soon, get ready") } },
     },
 })
 
--- 3346 Kathris the Haunted. Soul Tether comes at 30%, 20% and 10% health, so everything after the opening is health driven.
--- Tortured Mind is instant with no single repeat interval and has no bar. The opening casts are lists. The Soul Tether itself
--- is recognised from the shape of its events (pattern), not predicted: the "tether" event shows text, voice and a 30 s bar.
+-- 3346 Kathris the Haunted. The opening casts are lists; Shriek is replanned after the soul bind is recognised. The Soul Tether itself is
+-- recognised from the shape of its events (pattern), not predicted: the "tether" event shows text, voice and a 30 s bar, followed by souls and plague.
 -- shadow: what is only written to the recording (the first Haunt after the channel, 0.6 to 9.6 s after it ends).
 ns.Boss({
     id = 3346, map = MAP, zh = "鬼影缠身的卡斯里斯", en = "Kathris the Haunted",
@@ -269,12 +430,15 @@ ns.Boss({
     -- cast is when the channel starts (证据/调查/识别数值-1.6.3.md, tools/recog_fit.py --check). Haunt: a prompt now and the next Haunt is planned;
     -- Soul Tether: the next Haunt is planned (the tether itself is shown by the shape recognition above).
     recog = {
-        drives = { "haunt" },
+        drives = { "haunt", "shriek" },
         hauntAt = { 1.35, 1.70 },          -- age of the cast at the channel start: Haunt (measured 1.49 to 1.55 s)
         tetherAt = { 2.70, 3.30 },         -- Soul Tether (measured 3.00 to 3.03 s); older than this: channel_off, the candidate is dropped
         hauntNext = { 26.6, 34.0 },        -- Haunt start to the next Haunt start while no Soul Tether is between
         tetherNext = { 33.6, 42.6 },       -- Soul Tether start to the next Haunt start
         hauntDedupe = 5.0, tetherDedupe = 20.0,      -- engineering: the same channel arriving on another unit token
+        -- 1.6.4: Shriek after a Soul Tether: cast start of the tether to the window of each of the next four Shrieks (public range of each round,
+        -- overlaps cut at the middle of the overlap)
+        shriekAfter = { { 33.0, 44.35 }, { 44.35, 55.2 }, { 55.2, 68.4 }, { 68.4, 76.6 } },
         maxWidth = 9.0,
     },
     brief = {
@@ -295,39 +459,48 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "bolt", spell = 1269404, zh = "笼罩之箭", en = "Shrouding Bolt", kind = "list",
-          times = { { 4.4, 5.8 }, { 27.7, 37.6 } }, bar = true, text = false, sound = true, voice = "defensive", sev = 1,
-          role = { TANK = true, HEALER = true },
-          src = FIT, n = 20 },
-        { key = "shriek", spell = 1269546, zh = "尖啸", en = "Shriek", kind = "list",
-          times = { { 6.6, 8.2 }, { 14.3, 19.1 }, { 27.1, 34.8 } }, bar = true, text = false, sound = true, voice = "kickcast", sev = 2,
-          src = FIT, n = 20 },
-        { key = "haunt", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "list",
-          times = { { 20.3, 25.4 } }, bar = true, text = false, sound = false, sev = 1,
-          src = FIT, n = 20 },
-        -- 1.6.3: never predicted. Shown when a Haunt channel starts (trial "recast"); no voice key, the built-in sound plays.
+        { key = "bolt", spell = 1269404, zh = "笼罩之箭", en = "Shrouding Bolt", kind = "list", times = { { 4.4, 5.8 }, { 27.7, 37.6 } },
+          bar = true, text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = FIT, n = 20,
+          act = { TANK = T("开减伤", "Use a defensive"), HEALER = T("抬满坦克", "Top up the tank") } },
+        -- round 4 added by hand (before the first tether); widened to 36.0 to 44.8 s because two local casts (36.1 and 44.6 s) lay outside 36.3 to 41.3
+        { key = "shriek", spell = 1269546, zh = "尖啸", en = "Shriek", kind = "list", times = { { 6.6, 8.2 }, { 14.3, 19.1 }, { 27.1, 34.8 }, { 36.0, 44.8 } },
+          bar = true, text = true, sound = true, sev = 2, voice = "kickcast", src = FIT, n = 20,
+          act = { HEALER = T("准备群疗", "Get ready for group heals"), ALL = T("打断尖啸", "Interrupt Shriek") } },
+        -- keep
+        { key = "haunt", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "list", times = { { 20.3, 25.4 } },
+          bar = true, text = false, sound = false, sev = 2, src = FIT, n = 20 },
+        -- guess: public first events 15.4 to 33.7 s
+        { key = "mind", spell = 1289435, zh = "受折磨的心智", en = "Tortured Mind", kind = "list", times = { { 15.4, 33.7 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = COV, n = 14, guess = true,
+          act = { HEALER = T("准备解除诅咒", "Get ready to remove curses") } },
         { key = "hauntnow", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "live",
-          text = true, sound = true, sev = 2, src = FIT, n = 17,
+          text = true, sound = true, sev = 2, voice = "aesoon", src = COV, n = 14,
           act = { ALL = T("全团受伤，抬血", "Raid damage, heal the raid") } },
+        -- the Shattered Souls appear 8.0 to 8.1 s after the cast starts; the shape is recognised 2.7 to 3.3 s after it (证据/机制表/3346.md)
         { key = "tether", spell = 1270498, zh = "灵魂束缚", en = "Soul Tether", kind = "event", dur = 30.0,
           bar = true, text = true, sound = true, sev = 3, voice = "ghostsoon",
           src = FIT, n = 11,
           act = { ALL = T("灵魂即将出现", "The souls are about to appear") },
-          -- the Shattered Souls appear 8.0 to 8.1 s after the cast starts; the shape is recognised 2.7 to 3.3 s after it (证据/机制表/3346.md)
-          follow = { { key = "souls", zh = "破碎之魂", en = "Shattered Souls", off = { 4.7, 5.4 }, bar = true, text = true, sound = true,
-              voice = "killspirit", sev = 3, act = { ALL = T("转火破碎之魂", "Switch to the Shattered Souls") } } },
+          follow = {
+              { key = "souls", zh = "破碎之魂", en = "Shattered Souls", off = { 4.7, 5.4 },
+                bar = true, text = true, sound = true, sev = 3, say = { TANK = "killspirit", DAMAGER = "killspirit" }, src = FIT, n = 11,
+                act = { ALL = T("转火破碎之魂", "Switch to the Shattered Souls"), DAMAGER = T("转火灵魂，阻止首领吸收", "Kill the souls so the boss cannot absorb them") } },
+              -- follows the soul tether recognition, same time as the souls
+              { key = "plague", spell = 1270427, ownName = true, zh = "疾病风险", en = "Malady risk", off = { 4.7, 5.4 },
+                bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14, guess = true,
+                act = { HEALER = T("灵魂爆炸叠疾病，留减伤", "Souls stack disease, save defensives") } },
+          },
           shadow = { { key = "haunt2", spell = 1269872, off = { 0.6, 9.6 } } } },
     },
 })
 
--- 3347 Council of Thorns. Pure pull clock, each druid has its own cycle. Barkskin and Maul are left out as the evidence
--- table advises (Barkskin is nearly permanent, Maul repeats every 6 s). Berserk has no cast event.
+-- 3347 Council of Thorns. Pure pull clock, each druid has its own cycle or list of windows. Berserk has no cast event.
 ns.Boss({
     id = 3347, map = MAP, zh = "荆棘议会", en = "Council of Thorns",
     brief = {
         TANK = {
-            T("四个德鲁伊的坦克分配和站位按团队约定；森达瑞尔的坦克带他远离团队。", "Tank assignments and positions for the four druids follow your raid's plan. The tank on Sendariel takes him away from the raid."),
-            T("贝林·灰叶变熊后重殴约每 6 秒一次，坦克轮流开减伤。", "After Baelin Ashleaf turns into a bear, Maul lands about every 6 seconds. Tanks take turns using defensive cooldowns."),
+            T("四个德鲁伊的坦克分配和站位按团队约定，首领之间分开站；森达瑞尔的坦克带他远离团队。", "Tank assignments and positions for the four druids follow your raid's plan, and the bosses stand apart. The tank on Sendariel takes him away from the raid."),
+            T("贝林·灰叶变熊后重殴约每 6 秒一次，坦克轮流开减伤。奥术虚弱会一直挂在一名坦克身上，不单独提醒。", "After Baelin Ashleaf turns into a bear, Maul lands about every 6 seconds. Tanks take turns using defensive cooldowns. Arcane Weakness stays on one tank the whole time and has no alert of its own."),
             T("飓风读条时先出圈，再转目标。", "Move out of the Hurricane circle first during the cast, then change targets."),
         },
         HEALER = {
@@ -342,32 +515,61 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "tranq", spell = 1280634, zh = "宁静", en = "Tranquility", kind = "list",
-          times = { { 20.2, 20.9 }, { 40.9, 43.8 }, { 61.6, 65.9 }, { 82.3, 88.3 }, { 104.0, 110.1 }, { 124.6, 132.5 }, { 145.2, 154.6 }, { 165.8, 176.4 }, { 189.0, 199.5 }, { 210.9, 221.3 }, { 231.5, 243.2 }, { 253.4, 265.0 }, { 278.1, 286.8 } }, bar = true, text = false, sound = true, voice = "kickcast", sev = 2,
-          src = FIT, n = 14 },
-        { key = "hurricane", spell = 1289129, zh = "飓风", en = "Hurricane", kind = "cycle",
-          first = { 30.0, 31.2 }, gap = { 33.6, 34.0 }, bar = true, text = true, sound = true, voice = "runout", sev = 2,
-          src = FIT, n = 14,
+        { key = "tranq", spell = 1280634, zh = "宁静", en = "Tranquility", kind = "list", times = { { 20.2, 20.9 }, { 40.9, 43.8 }, { 61.6, 65.9 }, { 82.3, 88.3 }, { 104.0, 110.1 }, { 124.6, 132.5 }, { 145.2, 154.6 }, { 165.8, 176.4 }, { 186.4, 199.5 }, { 207.0, 221.3 }, { 228.9, 243.2 }, { 253.4, 265.0 }, { 274.1, 286.8 }, { 294.7, 307.5 }, { 315.3, 325.2 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "kickcast", src = COV, n = 14,
+          act = { ALL = T("打断宁静", "Interrupt Tranquility") } },
+        -- keep
+        { key = "hurricane", spell = 1289129, zh = "飓风", en = "Hurricane", kind = "cycle", first = { 30.0, 31.2 }, gap = { 33.6, 34.0 },
+          bar = true, text = true, sound = true, sev = 2, voice = "runout", src = FIT, n = 14,
           act = { ALL = T("跑出飓风范围", "Run out of the Hurricane area"), HEALER = T("抬满全团", "Raise the raid to full health") } },
-        { key = "swarm", spell = 1289133, zh = "群体虫群", en = "Mass Insect Swarm", kind = "list",
-          times = { { 45.7, 50.7 }, { 91.8, 99.4 }, { 137.9, 146.7 }, { 184.0, 195.4 } }, bar = true, text = true, sound = false, sev = 2,
-          src = FIT, n = 14,
-          act = { HEALER = T("抬高中毒者血量", "Raise the health of poisoned players") } },
-        { key = "treants", spell = 1281765, zh = "自然之力", en = "Force of Nature", kind = "list",
-          times = { { 15.3, 21.9 }, { 42.0, 49.8 }, { 70.6, 82.5 }, { 102.0, 111.3 } }, bar = true, text = true, sound = true, voice = "mobsoon", sev = 1,
-          src = FIT, n = 14,
-          act = { DAMAGER = T("顺劈清掉树人", "Cleave down the Treants") } },
-        { key = "roar", spell = 1289145, zh = "强化咆哮", en = "Empowering Roar", kind = "cycle",
-          first = { 60.7, 62.0 }, gap = { 70.5, 70.6 }, bar = true, text = false, sound = false, sev = 1,
-          src = FIT, n = 14 },
+        { key = "swarm", spell = 1289133, zh = "群体虫群", en = "Mass Insect Swarm", kind = "list", times = { { 45.7, 50.7 }, { 91.8, 99.4 }, { 137.9, 146.7 }, { 184.0, 196.4 }, { 230.1, 245.2 }, { 277.0, 292.4 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
+          act = { HEALER = T("准备解毒", "Get ready to cure the poison") } },
+        { key = "treants", spell = 1281765, zh = "自然之力", en = "Force of Nature", kind = "list", times = { { 15.3, 21.9 }, { 42.0, 49.8 }, { 70.6, 83.8 }, { 102.0, 111.3 }, { 129.9, 145.3 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "mobsoon", DAMAGER = "mobsoon" }, src = COV, n = 14,
+          act = { TANK = T("接住树人", "Pick up the Treants"), DAMAGER = T("转火击杀树人", "Switch to the Treants and kill them") } },
+        { key = "roar", spell = 1289145, zh = "强化咆哮", en = "Empowering Roar", kind = "cycle", first = { 60.7, 62.0 }, gap = { 70.5, 70.6 },
+          bar = true, text = true, sound = true, sev = 2, role = { TANK = true }, voice = "moveboss", src = FIT, n = 14,
+          act = { TANK = T("拉开首领间距", "Keep the bosses apart") } },
+        { key = "cat", spell = 1289136, zh = "猎豹形态", en = "Cheetah Form", kind = "list", times = { { 5.1, 6.2 }, { 20.7, 22.0 }, { 75.5, 76.6 }, { 91.3, 92.3 }, { 145.8, 147.3 }, { 161.6, 163.1 }, { 216.5, 217.7 }, { 232.3, 233.5 }, { 287.1, 288.0 }, { 302.9, 303.8 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "phasechange" }, src = COV, n = 14,
+          act = { TANK = T("留好减伤", "Keep a defensive ready"), HEALER = T("重点抬坦", "Focus the tank") },
+          follow = {
+              -- public offset from the cat cast
+              { key = "bite", spell = 1289142, zh = "凶猛撕咬", en = "Vicious Bite", off = { 6.0, 6.5 },
+                bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = COV, n = 14,
+                act = { TANK = T("开减伤", "Use a defensive"), HEALER = T("抬满坦克", "Top up the tank") } },
+          } },
+        { key = "bearform", spell = 1289137, zh = "巨熊形态", en = "Bear Form", kind = "list", times = { { 35.1, 36.2 }, { 105.5, 106.5 }, { 175.8, 177.3 }, { 246.2, 247.7 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, src = COV, n = 14,
+          act = { TANK = T("留好减伤", "Keep a defensive ready"), HEALER = T("重点抬坦", "Focus the tank") },
+          follow = {
+              -- public offset; later Mauls every 6.1 s are the same response
+              { key = "maul", spell = 1289144, zh = "重殴", en = "Maul", off = { 3.9, 5.6 },
+                bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = COV, n = 14,
+                act = { TANK = T("连续重击，轮流减伤", "Repeated hits, take turns on defensives"), HEALER = T("连续抬满坦克", "Keep the tank topped up") } },
+          } },
+        { key = "rip", spell = 1289141, zh = "割裂", en = "Rip", kind = "list", times = { { 15.7, 17.1 }, { 86.4, 87.5 }, { 156.7, 158.2 }, { 227.5, 228.6 }, { 298.0, 299.0 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, src = COV, n = 14,
+          act = { TANK = T("流血，开减伤", "Bleeding, use a defensive"), HEALER = T("持续抬坦", "Keep the tank up") } },
+        { key = "bark", spell = 1289128, zh = "树皮术", en = "Barkskin", kind = "list", times = { { 10.5, 11.2 }, { 31.1, 34.2 }, { 51.7, 54.9 }, { 72.3, 76.4 }, { 92.9, 97.1 }, { 113.5, 117.7 }, { 136.5, 139.6 }, { 157.1, 160.2 }, { 177.8, 180.8 }, { 198.4, 203.9 }, { 219.0, 224.6 }, { 239.6, 245.2 }, { 260.3, 262.0 }, { 280.9, 282.7 }, { 301.9, 306.2 }, { 322.6, 326.9 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, role = { DAMAGER = true }, src = COV, n = 14,
+          act = { DAMAGER = T("首领减伤，爆发留后", "The boss takes less damage, hold bursts") } },
+        { key = "stun", spell = 1289143, zh = "昏迷", en = "Stun", kind = "list", times = { { 65.1, 66.2 }, { 135.5, 136.6 }, { 205.8, 207.3 }, { 263.4, 277.7 }, { 323.0, 336.4 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "dpshard" }, src = COV, n = 14,
+          act = { TANK = T("贝林昏迷，稳住位置", "Baelin is stunned, hold your position"), HEALER = T("趁机补满全团", "Top up the raid now"), DAMAGER = T("贝林昏迷，全力输出", "Baelin is stunned, full damage") } },
     },
 })
 
--- 3348 Nythus the Dreambound. Unstable Dream happens once at 47 to 54 s, but what drives it (time, health or energy) is
--- not known, so it and Dreamless Waking are in the briefing only. Crushing Brambles has no bar: the waves are 50 to 56 s apart
--- with too much spread (see 时间表重算-1.3.4.md).
+-- 3348 Nythus the Dreambound. Windows come from the coverage file; the dream and the waking are live prompts from the long cast recognition.
 ns.Boss({
     id = 3348, map = MAP, zh = "缚梦者尼苏斯", en = "Nythus the Dreambound",
+    -- 1.6.4: a boss level cast still running 3.3 s after its start is Unstable Dream: the prompt now, and the Dreamless Waking comes 34.9 to
+    -- 35.1 s after the cast start. A boss level thorn or huntress with a long cast would be taken for the dream too.
+    recog = {
+        drives = { "waking" },
+        long = { { key = "dreamnow", after = 3.3, dedupe = 5.0, plan = { { key = "waking", off = { 34.9, 35.1 } } } } },
+    },
     brief = {
         TANK = {
             T("腐朽吐息会叠层，换坦层数按团队约定。", "Breath of Decay stacks. Swap tanks at the stack count your raid agreed on."),
@@ -386,21 +588,35 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "lightning", spell = 1296416, zh = "翡翠闪电", en = "Emerald Lightning", kind = "list",
-          times = { { 8.3, 10.2 }, { 21.6, 26.6 }, { 36.3, 43.6 }, { 58.1, 64.1 }, { 71.6, 79.8 }, { 94.4, 103.2 }, { 108.1, 117.1 } }, bar = true, text = true, sound = true, voice = "scatter", sev = 2,
-          src = FIT, n = 14,
+        { key = "lightning", spell = 1296416, zh = "翡翠闪电", en = "Emerald Lightning", kind = "list", times = { { 8.3, 10.2 }, { 21.6, 26.6 }, { 36.3, 43.6 }, { 58.1, 64.1 }, { 71.6, 79.8 }, { 94.4, 103.2 }, { 108.1, 121.4 }, { 125.0, 138.4 }, { 139.1, 151.8 }, { 152.2, 167.8 }, { 167.9, 183.4 }, { 185.1, 201.1 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = COV, n = 14, guess = true,
           act = { ALL = T("拉开和他人的距离", "Keep your distance from others"), HEALER = T("抬满全团", "Raise the raid to full health") } },
-        { key = "decay", spell = 1315237, zh = "腐朽吐息", en = "Breath of Decay", kind = "list",
-          times = { { 12.5, 15.0 }, { 29.5, 33.9 } }, bar = true, text = false, sound = true, voice = "breathsoon", sev = 1,
-          role = { TANK = true, HEALER = true },
-          src = FIT, n = 14 },
+        { key = "decay", spell = 1315237, zh = "腐朽吐息", en = "Breath of Decay", kind = "list", times = { { 12.5, 15.0 }, { 29.5, 33.9 }, { 46.1, 65.2 }, { 73.7, 88.8 }, { 88.9, 103.8 }, { 105.4, 121.4 }, { 125.3, 141.3 }, { 143.3, 159.3 }, { 161.1, 177.1 }, { 179.7, 195.7 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "breathsoon", src = COV, n = 14, guess = true,
+          act = { TANK = T("首领背对团队，准备换坦", "Face away, get ready to swap"), HEALER = T("抬满高层坦克", "Top up the tank with stacks"), ALL = T("离开首领正面", "Leave the front of the boss") } },
+        { key = "bramble", spell = 1334278, zh = "碾压荆棘", en = "Crushing Brambles", kind = "list", times = { { 33.0, 37.3 }, { 83.2, 90.7 }, { 134.1, 143.9 }, { 185.1, 196.1 }, { 236.0, 250.7 }, { 287.0, 298.4 } },
+          bar = true, text = true, sound = true, sev = 3, lead = 25, say = { TANK = "killmob", DAMAGER = "killmob", HEALER = "aesoon" }, src = COV, n = 14,
+          act = { TANK = T("帮忙击杀荆棘", "Help kill the brambles"), HEALER = T("抬满被困目标", "Top up the trapped player"), DAMAGER = T("击杀荆棘，必要时晕", "Kill the brambles, stun if needed") } },
+        { key = "dream", spell = 1270643, zh = "不稳定之梦", en = "Unstable Dream", kind = "list", times = { { 47.1, 54.4 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14,
+          act = { TANK = T("稳住位置", "Hold your position"), HEALER = T("全力治疗", "Heal with everything"), DAMAGER = T("集中输出", "Focus your damage") } },
+        { key = "dreamnow", spell = 1270643, zh = "不稳定之梦", en = "Unstable Dream", kind = "live",
+          text = true, sound = true, sev = 2, voice = "phasechange", src = COV, n = 14,
+          act = { TANK = T("稳住位置", "Hold your position"), HEALER = T("全力治疗", "Heal with everything"), DAMAGER = T("集中输出", "Focus your damage") } },
+        { key = "waking", spell = 1270648, zh = "无梦觉醒", en = "Dreamless Waking", kind = "list", times = { { 82.1, 89.4 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "dpshard" }, src = COV, n = 14,
+          act = { TANK = T("保持朝向", "Keep facing the boss"), HEALER = T("补满全团", "Top up the raid"), DAMAGER = T("开爆发打易伤", "Burst the vulnerable boss") } },
     },
 })
 
--- 3349 The Wild King. The first four shape shift windows are fixed on the pull clock (the form order is random); the fifth is
--- wider than 12 s. The three health driven events (Dreamfall, Convoke the Spirits, Wild Form) are in the briefing only.
+-- 3349 The Wild King. Windows come from the coverage file; the health driven events (Dreamfall, Convoke the Spirits, Wild Form) are live prompts or planned after one.
 ns.Boss({
     id = 3349, map = MAP, zh = "荒野之王", en = "The Wild King",
+    -- 1.6.4: a boss level cast still running 3.3 s after its start is Wild Form, recognised once per fight; the green pool follows 15.7 to 21.9 s later.
+    recog = {
+        drives = { "pool" },
+        long = { { key = "wildformnow", after = 3.3, dedupe = 5.0, once = true, plan = { { key = "pool", off = { 15.7, 21.9 } } } } },
+    },
     brief = {
         TANK = {
             T("Dire Laceration 留下流血，换坦时机按团队约定。", "Dire Laceration leaves a bleed. Swap tanks as your raid agreed."),
@@ -419,10 +635,28 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "shift", zh = "变形", en = "Shape Shift", kind = "list",
-          times = { { 20.2, 22.2 }, { 55.5, 58.6 }, { 100.5, 103.5 }, { 136.4, 140.8 } },   -- the four fixed changes; later ones drift
-          bar = true, text = true, sound = false, sev = 1,
-          src = FIT, n = 14,
-          act = { ALL = T("准备应对新形态", "Get ready for the new form") } },
+        { key = "shift", spell = 1268815, zh = "变形", en = "Shape Shift", kind = "list", times = { { 20.2, 22.2 }, { 55.5, 58.6 }, { 100.5, 103.5 }, { 136.4, 140.8 }, { 173.3, 186.4 }, { 217.5, 221.2 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14,
+          act = { TANK = T("准备换坦", "Get ready to swap"), HEALER = T("准备群疗", "Get ready for group heals"), ALL = T("准备应对新形态", "Get ready for the new form") },
+          follow = {
+              { key = "formskill", spell = 1269904, ownName = true, zh = "形态技能", en = "Form ability", off = { 9.7, 18.2 },
+                bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "watchstep", src = COV, n = 14, guess = true,
+                act = { TANK = T("防恐惧，躲开落点", "Fear ward, avoid the landing"), HEALER = T("准备解毒、驱散恐惧", "Ready to cure poison and fear"), DAMAGER = T("见茧集火，见砸分散", "Burst cocoons, spread for slams") } },
+          } },
+        -- public first events 47.0 to 94.1 s
+        { key = "dreamfall", spell = 1269045, zh = "梦境陨落", en = "Dreamfall", kind = "list", times = { { 47.0, 94.1 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14, guess = true,
+          act = { HEALER = T("大团伤，留好减伤", "Big raid damage, save defensives") } },
+        -- public first events 112.5 to 142.6 s
+        { key = "convoke", spell = 1269047, zh = "召唤众灵", en = "Convoke the Spirits", kind = "list", times = { { 112.5, 142.6 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "ghostsoon", src = COV, n = 14, guess = true,
+          act = { TANK = T("留出风筝路线", "Leave a kiting route"), HEALER = T("抬满被追的人", "Top up the chased player"), DAMAGER = T("立即转火灵魂", "Switch to the spirits now") } },
+        { key = "wildformnow", spell = 1269150, zh = "野性形态", en = "Wild Form", kind = "live",
+          text = true, sound = true, sev = 3, voice = "phasechange", src = COV, n = 14,
+          act = { TANK = T("准备连续换坦", "Get ready to swap repeatedly"), HEALER = T("抬满全团", "Top up the raid"), DAMAGER = T("准备爆发", "Get ready to burst") } },
+        -- planned after the wild form is recognised {15.7, 21.9}
+        { key = "pool", spell = 1269048, zh = "同化", en = "Assimilation", kind = "list", times = {},
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "moveboss", DAMAGER = "watchstep", HEALER = "watchstep" }, src = COV, n = 14,
+          act = { TANK = T("拉首领离开绿池", "Pull the boss out of the green pool"), ALL = T("离开绿池", "Leave the green pool") } },
     },
 })

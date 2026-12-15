@@ -154,7 +154,9 @@ function ns.AuditionMech(b, m)
         print(ns.L.title .. ": " .. ns.L.collectBlocked)
         return ns.L.collectBlocked
     end
-    local res, why, trace = ns.Voice(m.voice, m.sev or 2, true)
+    local sel = ns.SelectVoice(m)      -- 1.6.4: the key of the player's role (say table)
+    if sel.silent then return ns.SpellName(m) .. ns.L.auditionSep .. ns.L.audRes_silent end      -- silent in an encounter, silent here
+    local res, why, trace = ns.Voice(sel.key, m.sev or 2, true)
     local text = ns.SpellName(m) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace)
     if b and not ns.MechOn(b, m, "sound") then text = ns.L.audRes_off .. ns.L.auditionSep .. text end
     return text
@@ -214,6 +216,7 @@ function ns.CoverText(m)
             local last = full[#full]
             return ns.L.coverLoop:format(#(m.times or {}), math.floor((last[2] or last[1]) + 0.5)) .. recogCover(m)
         end
+        if #(m.times or {}) == 0 then return ns.L.coverRecogOnly end      -- 1.6.4: nothing before a recognition plans it
         return ns.L.coverList:format(#(m.times or {})) .. recogCover(m)
     end
     if m.kind == "cycle" then return ns.L.coverCycle .. recogCover(m) end

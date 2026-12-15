@@ -4,6 +4,7 @@ local _, ns = ...
 -- brief and act: see Bandalar.lua (source 证据/机制表/3344.md sections 2 and 4).
 local function T(zh, en) return { zh = zh, en = en } end
 local LOG = "WoWCombatLog-121126_210430.txt"
+local COV = "海加尔窗口-1.6.4.json"
 ns.Boss({
     id = 3344, map = 2981, zh = "腐朽古树", en = "Ancient of Decay", resync = "putre",
     brief = {
@@ -24,18 +25,22 @@ ns.Boss({
         },
     },
     mechs = {
-        { key = "putre", spell = 1258974, zh = "腐化", en = "Putrefaction", kind = "cycle",
-          first = { 23.6, 29.0 }, gap = { 48.4, 53.4 }, bar = true, text = true, sound = false, sev = 2,
-          src = LOG, n = "local log",
-          act = { ALL = T("走出蘑菇范围", "Move out of the mushroom area"), HEALER = T("抬满全团", "Raise the raid to full health") },
+        { key = "putre", spell = 1258974, zh = "腐化", en = "Putrefaction", kind = "cycle", first = { 23.6, 29.0 }, gap = { 48.4, 53.4 },
+          bar = true, text = true, sound = true, sev = 2, voice = "watchstep", src = LOG, n = "local log",
+          act = { TANK = T("带首领离开蘑菇", "Take the boss away from the mushrooms"), HEALER = T("躲开蘑菇，准备群疗", "Avoid the mushrooms, ready group heals"), ALL = T("离开蘑菇范围", "Leave the mushroom area") },
           follow = {
-              { key = "spore", zh = "孢子爆炸", en = "Spore Explosion", off = { 5.8, 13.1 }, bar = true, text = true, sound = false, sev = 2,
-                src = LOG, n = "local log",
-                act = { ALL = T("远离读条的蘑菇", "Stay away from casting mushrooms") } },
+              { key = "spore", spell = 1315458, zh = "孢子爆炸", en = "Spore Explosion", off = { 5.8, 13.1 },
+                bar = true, text = true, sound = true, sev = 2, voice = "runout", src = LOG, n = "local log",
+                act = { TANK = T("带首领离开蘑菇", "Take the boss away from the mushrooms"), HEALER = T("躲开蘑菇，准备群疗", "Avoid the mushrooms, ready group heals"), ALL = T("离开蘑菇范围", "Leave the mushroom area") } },
           } },
-        { key = "breath", spell = 1258572, zh = "腐烂吐息", en = "Rotting Breath", kind = "list",
-          times = { { 15.4, 15.9 }, { 32.8, 37.3 } }, bar = true, text = false, sound = false, sev = 1,
-          role = { TANK = true, HEALER = true },
-          src = LOG, n = "local log" },
+        { key = "strike", spell = 1258277, zh = "腐烂打击", en = "Putrid Strike", kind = "list", times = { { 5.1, 11.0 }, { 17.1, 27.0 }, { 29.1, 43.0 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = COV, n = 14, guess = true,
+          act = { TANK = T("开减伤", "Use a defensive"), HEALER = T("抬满坦克", "Top up the tank") } },
+        { key = "mycosis", spell = 1258747, zh = "真菌感染", en = "Mycosis", kind = "list", times = { { 8.7, 14.6 }, { 22.7, 34.6 }, { 36.7, 54.6 } },
+          bar = true, text = true, sound = false, sev = 2, lead = 25, src = COV, n = 14, guess = true,
+          act = { HEALER = T("到驱散侧再解疾病", "Cure the disease at the dispel side"), ALL = T("中感染先去驱散侧", "Infected, go to the dispel side first") } },
+        { key = "breath", spell = 1258572, zh = "腐烂吐息", en = "Rotting Breath", kind = "list", times = { { 15.3, 16.1 }, { 32.8, 36.5 }, { 49.5, 55.8 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "breathsoon", src = COV, n = 14,
+          act = { TANK = T("首领背对团队，准备换坦", "Face away, get ready to swap"), HEALER = T("抬满高层坦克", "Top up the tank with stacks"), ALL = T("离开首领正面", "Leave the front of the boss") } },
     },
 })

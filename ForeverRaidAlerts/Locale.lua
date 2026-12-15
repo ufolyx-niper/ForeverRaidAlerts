@@ -40,10 +40,10 @@ local zh = {
     role = "我的职责", role_auto = "自动（取团队职责）", role_TANK = "坦克", role_HEALER = "治疗", role_DAMAGER = "输出", role_NONE = "全部职责",
     trial_raidcast = "团本：显示首领读条（技能名、图标、目标，未实战）",
     trial_pattern = "鬼影缠身的卡斯里斯：按事件形状识别灵魂束缚并提示（未实战）",
-    trial_recast = "读条识别（试用，团本未实测）：Chillhowl、长者纠爪、阿梅斯拉克斯、深渊者加拉里斯、鬼影缠身的卡斯里斯、黑石塔上层的达基萨斯将军与比斯巨兽",
+    trial_recast = "读条识别（试用，团本未实测）：Chillhowl、长者纠爪、阿梅斯拉克斯、海加尔山的迷时军团、希尔维斯翠丝·暮歌、长者敏德雷尔、深渊者加拉里斯、鬼影缠身的卡斯里斯、缚梦者尼苏斯、荒野之王，以及黑石塔上层的达基萨斯将军与比斯巨兽",
     trial_reraid = "团员受伤识别（试用，团本未实测）：悲伤之井与长者纠爪（仅 10 人深穴）、黑石塔上层的达基萨斯将军与比斯巨兽",
     colLive = "识别语音",
-    coverLive = "仅在认出时提示", coverRecog = "；开启试用识别后重排",
+    coverLive = "仅在认出时提示", coverRecog = "；开启试用识别后重排", coverRecogOnly = "识别后显示，需开启试用识别",
     eventAct = "%s：%s",
     auraVoice = "本人减益和换坦提示使用语音包音频（语音包无该音频时用内置音）",
     timerVoice = "到点提示使用语音包音频（语音包无该音频时用内置音）",
@@ -60,6 +60,7 @@ local zh = {
     audRes_muted = "语音已关闭。已请求内置提示音",
     audRes_failed = "客户端没有确认接受任何播放请求",
     audRes_nokey = "这一条没有语音。已请求内置提示音",
+    audRes_silent = "当前职责没有声音",
     audRes_off = "这一条的声音开关已关闭，实战中不会播放",
     editHint = "拖动蓝色方块调整位置。开战时自动锁定。", editDone = "完成", editCancel = "取消", editReset = "恢复默认位置",
     voiceText = {
@@ -69,8 +70,11 @@ local zh = {
         killmob = "转火小怪", runout = "跑出范围", keepmove = "保持移动", frontal = "躲开正面",
         movecenter = "移到中间", watchstep = "注意脚下", pushbackincoming = "击退即将到来", slamincoming = "重击即将到来",
         changemt = "换坦", tauntboss = "嘲讽首领",
+        phasechange = "准备转阶段", fearsoon = "准备防恐惧", stunsoon = "即将眩晕", moveboss = "拉开首领",
+        dpshard = "开爆发打易伤", attackshield = "打破护盾", dispelnow = "立即驱散",
+        bleedyou = "你中了流血", poisonyou = "你中了毒", curseyou = "你中了诅咒", silenceyou = "你被沉默",
     },
-    wideText = { defensive = "准备减伤", attacktotem = "图腾即将出现" },
+    wideText = { defensive = "准备减伤", attacktotem = "图腾即将出现", dispelnow = "准备驱散" },
     dbmNotice = "检测到 DBM-Raids-Forever 时在聊天框提示一次（下次登录生效）",
     dbmNoticeMsg = "检测到 DBM-Raids-Forever 团本模块，两者可能重复显示。建议在插件列表里停用 DBM-Raids-Forever，保留核心与语音包。可在设置窗口关闭本提示。",
     expectedAct = "预计 · %s：%s", barExpected = "预计 · %s",
@@ -150,10 +154,10 @@ local en = {
     role = "My role", role_auto = "Automatic (group role)", role_TANK = "Tank", role_HEALER = "Healer", role_DAMAGER = "Damage", role_NONE = "All roles",
     trial_raidcast = "Raids: show boss casts (name, icon, target, untested in real raids)",
     trial_pattern = "Kathris the Haunted: recognise Soul Tether from the shape of its events and show a prompt (untested)",
-    trial_recast = "Recognition from boss casts (trial, untested in raids): Chillhowl, Elder Tangleclaw, Amethrax, Gharalis the Abyssal, Kathris the Haunted, General Drakkisath and The Beast (Upper Blackrock Spire)",
+    trial_recast = "Recognition from boss casts (trial, untested in raids): Chillhowl, Elder Tangleclaw, Amethrax, in Hyjal Summit Time-Lost Battalion, Sylvestris Dusksong, Elder Minderel, Gharalis the Abyssal, Kathris the Haunted, Nythus the Dreambound, The Wild King, General Drakkisath and The Beast (Upper Blackrock Spire)",
     trial_reraid = "Recognition from damage on group members (trial, untested in raids): Well of Sorrow and Elder Tangleclaw (10-player Barrow Deeps only), General Drakkisath and The Beast (Upper Blackrock Spire)",
     colLive = "Live",
-    coverLive = "Shown only when recognised", coverRecog = "; re-planned when recognised (trial)",
+    coverLive = "Shown only when recognised", coverRecog = "; re-planned when recognised (trial)", coverRecogOnly = "Planned only after a recognition (trial)",
     eventAct = "%s: %s",
     auraVoice = "Use voice pack clips for debuffs on you and for tank swap alerts (the built-in sound when the pack lacks the clip)",
     timerVoice = "Use voice pack clips for timer sounds (the built-in sound when the pack lacks the clip)",
@@ -170,6 +174,7 @@ local en = {
     audRes_muted = "Voice is turned off. The built-in sound was requested",
     audRes_failed = "The client did not confirm any sound request",
     audRes_nokey = "This item has no voice clip. The built-in sound was requested",
+    audRes_silent = "No sound for your role",
     audRes_off = "The sound switch of this item is off and it stays silent in an encounter",
     editHint = "Drag the blue blocks to move them. Positions lock when a fight starts.", editDone = "Done", editCancel = "Cancel", editReset = "Reset positions",
     voiceText = {
@@ -179,8 +184,11 @@ local en = {
         killmob = "Switch to the adds", runout = "Run out", keepmove = "Keep moving", frontal = "Avoid the front",
         movecenter = "Move to the centre", watchstep = "Watch your step", pushbackincoming = "Knockback incoming", slamincoming = "Slam incoming",
         changemt = "Swap tanks", tauntboss = "Taunt the boss",
+        phasechange = "Prepare for the phase change", fearsoon = "Prepare for fear", stunsoon = "Stun incoming", moveboss = "Move the boss",
+        dpshard = "Burst the vulnerable boss", attackshield = "Break the shield", dispelnow = "Dispel now",
+        bleedyou = "Bleed on you", poisonyou = "Poison on you", curseyou = "Curse on you", silenceyou = "Silence on you",
     },
-    wideText = { defensive = "Prepare a defensive", attacktotem = "Totem incoming" },
+    wideText = { defensive = "Prepare a defensive", attacktotem = "Totem incoming", dispelnow = "Prepare to dispel" },
     dbmNotice = "Notify once in chat when DBM-Raids-Forever is loaded (takes effect at next login)",
     dbmNoticeMsg = "DBM-Raids-Forever is loaded and both may show the same things. Consider disabling DBM-Raids-Forever in the addon list and keeping the core and voice packs. This notice can be turned off in the settings window.",
     expectedAct = "Expected · %s: %s", barExpected = "Expected · %s",
@@ -223,8 +231,9 @@ local en = {
 ns.locales = { zhCN = zh, enUS = en }
 ns.L = (GetLocale() == "zhCN" or GetLocale() == "zhTW") and zh or en
 
+-- ownName (1.6.4): the row borrows the spell of another ability for its icon, so the name of the data is shown, not the client's spell name.
 function ns.SpellName(m)
-    if m.spell then
+    if m.spell and not m.ownName then
         local name
         if C_Spell and C_Spell.GetSpellName then
             local ok, v = pcall(C_Spell.GetSpellName, m.spell)

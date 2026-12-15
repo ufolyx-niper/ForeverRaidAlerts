@@ -6,6 +6,7 @@ local _, ns = ...
 -- whole role (section 4); the predicted large text uses the one for the player's role, else ALL.
 local function T(zh, en) return { zh = zh, en = en } end
 local LOG = "WoWCombatLog-121126_210430.txt"
+local COV = "海加尔窗口-1.6.4.json"
 ns.Boss({
     id = 3337, map = 2981, zh = "班达拉尔", en = "Bandalar", resync = "fon",
     brief = {
@@ -22,24 +23,23 @@ ns.Boss({
         DAMAGER = {
             T("树人出现就转火清完，下一波一分钟后到。", "Switch to the Treants as soon as they appear and kill them all. The next wave comes a minute later."),
             T("被点名苍穹之怒，立刻跑出人群。", "If marked by Heaven's Wrath, run out of the group at once."),
-            T("站首领侧面或背后，不吃正面挥砍。", "Stand at the side or back of the boss to avoid the frontal slash."),
+            T("站首领侧面或背后；荆棘光环反伤，血量低时停手。", "Stand at the side or back of the boss. Thorn Aura reflects damage, so stop attacking at low health."),
         },
     },
     mechs = {
-        { key = "fon", spell = 1250316, zh = "自然之力", en = "Force of Nature", kind = "cycle",
-          first = { 20.6, 20.7 }, gap = { 60.7, 60.8 }, bar = true, text = true, sound = true, voice = "mobsoon", sev = 2,
-          src = LOG, n = "local log",
-          act = { DAMAGER = T("转火击杀树人", "Kill the Treants") },
+        { key = "fon", spell = 1250316, zh = "自然之力", en = "Force of Nature", kind = "cycle", first = { 20.6, 20.7 }, gap = { 60.7, 60.8 },
+          bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon" }, src = LOG, n = "local log",
+          act = { TANK = T("接住树人", "Pick up the Treants"), HEALER = T("留意副坦", "Watch the off-tank"), DAMAGER = T("转火击杀树人", "Kill the Treants") },
           follow = {
-              { key = "roots", spell = 1250381, zh = "纠缠根须", en = "Entangling Roots", off = { 25.5, 25.6 }, bar = true, text = false, sound = false, sev = 1,
-                src = LOG, n = "local log" },
-              { key = "wrath", spell = 1250387, zh = "苍穹之怒", en = "Heaven's Wrath", off = { 29.1, 29.2 }, bar = true, text = true, sound = true, voice = "scatter", sev = 2,
-                src = LOG, n = "local log",
-                act = { HEALER = T("分散站位", "Spread out") } },
+              { key = "roots", spell = 1250381, zh = "纠缠根须", en = "Entangling Roots", off = { 25.5, 25.6 },
+                bar = true, text = true, sound = true, sev = 2, say = { HEALER = "dispelnow" }, src = LOG, n = "local log",
+                act = { HEALER = T("先驱散爆炸目标", "Dispel the blast target first"), ALL = T("被定身等驱散", "Rooted, wait for a dispel") } },
+              { key = "wrath", spell = 1250387, zh = "苍穹之怒", en = "Heaven's Wrath", off = { 29.1, 29.2 },
+                bar = true, text = true, sound = true, sev = 2, voice = "scatter", src = LOG, n = "local log",
+                act = { HEALER = T("分散，准备群疗", "Spread out, ready group heals"), ALL = T("分散站位", "Spread out") } },
           } },
-        { key = "slash", spell = 1250494, zh = "狂野挥砍", en = "Wild Slash", kind = "list", times = { { 13.3, 13.3 } },
-          bar = true, text = true, sound = false, sev = 1, role = { TANK = true, HEALER = true },
-          src = LOG, n = "local log",
-          act = { TANK = T("让首领背对团队", "Face the boss away from the raid"), HEALER = T("补满坦克血量", "Top up the tank") } },
+        { key = "slash", spell = 1250494, zh = "狂野挥砍", en = "Wild Slash", kind = "list", times = { { 10.7, 16.0 }, { 31.2, 36.3 }, { 51.0, 56.8 }, { 68.8, 76.6 }, { 91.8, 98.1 }, { 111.8, 118.7 }, { 129.9, 135.7 }, { 152.6, 155.7 }, { 173.1, 175.1 } },
+          bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "slamincoming", DAMAGER = "frontal" }, src = COV, n = 14,
+          act = { TANK = T("首领背对团队，开减伤", "Face away, use a defensive"), HEALER = T("抬满坦克", "Top up the tank"), ALL = T("离开首领正面", "Leave the front of the boss") } },
     },
 })

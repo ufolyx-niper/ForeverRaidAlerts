@@ -611,6 +611,8 @@ end)
 ns.On("CHAT_MSG_MONSTER_YELL", function(_, text, name)
     if not ns.enc then return end
     ns.Rec("YELL", ns.readable(text), ns.readable(name))
+    -- 1.6.4: the recognition of the boss gets the arrival only (no text, no name), not through boss.pattern
+    if ns.RecogYell and ns.enc.boss then pcall(ns.RecogYell, ns.enc.boss) end
 end)
 
 -- 1.3.7: the boss emote line (DBM-Raids-Vanilla reads its arrival as a Deep Breath in the restricted branch). Same rule as the yell

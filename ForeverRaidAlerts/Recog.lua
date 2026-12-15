@@ -505,12 +505,12 @@ local R3345 = { name = "3345", trial = "recast" }
 local mod3345 = {}
 
 function mod3345.init(r)
-    r.s = { p = newPair(), exited = false }
+    r.s = { p = newPair(), exited = 0, lastExit = nil }
 end
 
 function mod3345.cast(r, short, unit, guid, hostile, level)
     local rc, st = r.rc, r.s
-    if st.exited then return end
+    if st.exited > 0 then return end
     if short ~= "START" and short ~= "SUCCEEDED" and short ~= "STOP" and short ~= "INTERRUPTED" then return end
     if not bossLevel(r, short, hostile, level) then return end
     local name, s = pairStep(r, st.p, rc, rc.bands, short, guid)
@@ -524,18 +524,30 @@ function mod3345.cast(r, short, unit, guid, hostile, level)
     end
 end
 
+-- 1.6.4: the exits are counted. The first one voids the spit and the scream, announces Kathris and plans Possession; the second one
+-- plans Piercing Wail. A second event less than exitGap seconds after the one before is the same exit (another unit token).
 function mod3345.targetable(r, unit)
-    local st = r.s
-    if st.exited then return end
+    local rc, st = r.rc, r.s
+    if st.exited >= 2 then return end
     if isSecret(unit) or type(unit) ~= "string" or friendlyToken(unit) then return end
     local level = query(UnitLevel, unit)
     local attackable = query(UnitCanAttack, "player", unit)
     if level ~= -1 or attackable ~= false then return end
-    st.exited = true
-    st.p.has = false
     local t = ns.Now()
-    emit(r, R3345, "spit", "exit", nil, "void", t)
-    emit(r, R3345, "scream", "exit", nil, "void", t)
+    if st.lastExit ~= nil and t - st.lastExit < (rc.exitGap or 10.0) - EPS then return end
+    st.lastExit = t
+    st.exited = st.exited + 1
+    if st.exited == 1 then
+        st.p.has = false
+        emit(r, R3345, "spit", "exit", nil, "void", t)
+        emit(r, R3345, "scream", "exit", nil, "void", t)
+        emit(r, R3345, "kathris", "exit", nil, "live", t)
+        local g = rc.possessAfter
+        emit(r, R3345, "possess", "exit1", { { t + g[1], t + g[2] } }, "plan", t)
+    else
+        local g = rc.wailAfter
+        emit(r, R3345, "wail", "exit2", { { t + g[1], t + g[2] } }, "plan", t)
+    end
 end
 MODS[3345] = mod3345
 
@@ -770,6 +782,12 @@ function mod3346.cast(r, short, unit, guid, hostile, level)
                 local w = chain(c.s + g[1], c.s + g[2], 0, 0, 0, rc.maxWidth)
                 if #w == 0 then note(r, R3346, "haunt", "toowide", c.s)
                 else emit(r, R3346, "haunt", "tether", w, "plan", c.s) end
+                -- 1.6.4: the next Shrieks (this runs after the shape recognition has cancelled the lists, see Signals.lua)
+                if type(rc.shriekAfter) == "table" then
+                    local sw = {}
+                    for i, a in ipairs(rc.shriekAfter) do sw[i] = { c.s + a[1], c.s + a[2] } end
+                    emit(r, R3346, "shriek", "tether", sw, "plan", c.s)
+                end
             end
         else
             st.c = nil
@@ -780,6 +798,225 @@ function mod3346.cast(r, short, unit, guid, hostile, level)
     end
 end
 MODS[3346] = mod3346
+
+-- ---------------------------------------------------------------------------------------------
+-- 1.6.4 candidates of a boss level cast, shared by the long cast rule, 3339 and 3342. A candidate { t, s, guid, units, fired } is made by a
+-- START. The same cast arriving on another unit token (same readable cast id, or an unreadable id within JOIN_WINDOW) joins it. An end event
+-- (STOP, INTERRUPTED, SUCCEEDED) ends it only when its cast id equals the candidate's; with an unreadable id only a STOP or INTERRUPTED of a
+-- unit the candidate has seen ends it (a SUCCEEDED may be an instant ability) unless the rule allows the success of a known unit.
+
+local function candStart(r, st, guid, unit, now)
+    local c = st.c
+    if c then
+        local same
+        if guid ~= nil and c.guid ~= nil then same = guid == c.guid
+        else same = now - c.t < JOIN_WINDOW end
+        if same then c.units[unit] = true; return c, false end
+    end
+    c = { t = now, s = ns.Now(), guid = guid, units = { [unit] = true } }
+    st.c = c
+    return c, true
+end
+
+-- The candidate an end event ends, or nil. allowUnitSuccess: with unreadable ids a SUCCEEDED of a unit the candidate has seen counts too.
+local function candEnd(st, short, guid, unit, now, allowUnitSuccess)
+    local c = st.c
+    if not c then return nil end
+    if guid ~= nil and c.guid ~= nil then
+        if guid ~= c.guid then return nil end
+    else
+        if not c.units[unit] then return nil end
+        if short == "SUCCEEDED" and not allowUnitSuccess then return nil end
+    end
+    if short ~= "SUCCEEDED" and now - c.t < STOP_GRACE then return nil end      -- a stop this soon after the start belongs to something else
+    st.c = nil
+    return c
+end
+
+local function isCastEvent(short)
+    return short == "START" or short == "SUCCEEDED" or short == "STOP" or short == "INTERRUPTED"
+end
+
+-- Runs fn(r, c) after `delay` seconds when the candidate is still the live one. The callback is guarded and checks the fight generation.
+local function after(r, c, delay, fn)
+    if not C_Timer or not C_Timer.After then return end
+    pcall(C_Timer.After, delay, function()
+        if R ~= r or r.dead or r.s.c ~= c then return end
+        guarded(r, "timer", fn, c)
+    end)
+end
+
+local function plan1(r, rule, key, verdict, c, off)
+    emit(r, rule, key, verdict, { { c.s + off[1], c.s + off[2] } }, "plan", c.s)
+end
+
+-- ---------------------------------------------------------------------------------------------
+-- Long cast rule (3340, 3348, 3349 and any boss whose recog table has `long`): a boss level cast still running `after` seconds after its
+-- start is the named ability. long = { { key, after, dedupe, once, plan = { { key, off } } } }. A prompt is `live`; plan entries are
+-- planned from the cast start. Nothing here reads a cast id, a name or a spell.
+
+local GEN = {}
+
+function GEN.init(r)
+    r.s = { c = nil, last = {}, done = {} }
+    r.rule = { name = tostring(r.boss.id), trial = "recast" }
+end
+
+local function genFire(r, c, L)
+    local st = r.s
+    if c.fired and c.fired[L.key] then return end
+    c.fired = c.fired or {}
+    c.fired[L.key] = true
+    if L.once and st.done[L.key] then return end
+    if st.last[L.key] ~= nil and c.s - st.last[L.key] < (L.dedupe or 5.0) - EPS then return end
+    st.last[L.key] = c.s
+    st.done[L.key] = true
+    emit(r, r.rule, L.key, "long", nil, "live", c.s)
+    for _, p in ipairs(L.plan or {}) do plan1(r, r.rule, p.key, "long", c, p.off) end
+end
+
+function GEN.cast(r, short, unit, guid, hostile, level)
+    local st = r.s
+    if not isCastEvent(short) then return end
+    if not bossLevel(r, short, hostile, level) then return end
+    local now = GetTime()
+    if short == "START" then
+        local c, new = candStart(r, st, guid, unit, now)
+        if new then
+            for _, L in ipairs(r.rc.long) do after(r, c, L.after, function(rr, cc) genFire(rr, cc, L) end) end
+        end
+    else
+        candEnd(st, short, guid, unit, now, false)
+    end
+end
+MODS.generic = GEN
+
+-- ---------------------------------------------------------------------------------------------
+-- 3339 Time-Lost Battalion. Boulder Toss and Avalanche Wave are told apart by the arrival time of the monster yell (CHAT_MSG_MONSTER_YELL,
+-- ns.RecogYell: the time only, never the text). A yell yellBefore seconds before a cast start: Boulder Toss. A yell yellAfter seconds after
+-- the start: Avalanche Wave. No yell and the cast still running after `fallback` seconds: Avalanche Wave. A candidate that is named is never
+-- named again.
+
+local R3339 = { name = "3339", trial = "recast" }
+local mod3339 = {}
+
+function mod3339.init(r) r.s = { c = nil, yells = {} } end
+
+local function named3339(r, c, kind, why)
+    if c.kind then return end
+    local rc = r.rc
+    c.kind = kind
+    if kind == "boulder" then
+        emit(r, R3339, "bouldernow", why, nil, "live", c.s)
+        plan1(r, R3339, "boulder", why, c, rc.boulderAfterBoulder)
+    else
+        emit(r, R3339, "avalanchenow", why, nil, "live", c.s)
+        plan1(r, R3339, "avalanche", why, c, rc.avalancheNext)
+        plan1(r, R3339, "boulder", why, c, rc.boulderAfterAvalanche)
+    end
+end
+
+function mod3339.yell(r, now)
+    local st, rc = r.s, r.rc
+    local y = st.yells
+    y[#y + 1] = now
+    while #y > 4 do table.remove(y, 1) end
+    local c = st.c
+    if c and not c.kind then
+        local d = now - c.t
+        if d >= rc.yellAfter[1] - EPS and d <= rc.yellAfter[2] + EPS then named3339(r, c, "avalanche", "yell_after") end
+    end
+end
+
+function mod3339.cast(r, short, unit, guid, hostile, level)
+    local st, rc = r.s, r.rc
+    if not isCastEvent(short) then return end
+    if not bossLevel(r, short, hostile, level) then return end
+    local now = GetTime()
+    if short == "START" then
+        local c, new = candStart(r, st, guid, unit, now)
+        if not new then return end
+        for _, t in ipairs(st.yells) do
+            local d = now - t
+            if d >= rc.yellBefore[1] - EPS and d <= rc.yellBefore[2] + EPS then named3339(r, c, "boulder", "yell_before"); return end
+        end
+        after(r, c, rc.fallback, function(rr, cc) named3339(rr, cc, "avalanche", "fallback") end)
+    else
+        candEnd(st, short, guid, unit, now, false)
+    end
+end
+MODS[3339] = mod3339
+
+-- ---------------------------------------------------------------------------------------------
+-- 3342 Elder Minderel (1.6.4, WCL 2026-12-15). The anchor is the first boss level cast of castDur seconds that ends with a success (the first Cyclone of phase 2
+-- in the public fights); everything of phase 2 is planned from its start. Cyclone and Prismatic Affliction are both 2 s casts. Two Cyclones
+-- are never closer than 22 s (103 public gaps), so a cast less than cycloneMin after the last Cyclone is Prismatic Affliction and a later
+-- one is taken for a Cyclone (the few Prismatic Afflictions that come just before a late Cyclone are announced as Cyclone, see the replay
+-- report). A Cyclone is announced at its start and plans the next one at its success. The success of a unit seen at the start counts even when the cast ids are unreadable.
+
+local R3342 = { name = "3342", trial = "recast" }
+local mod3342 = {}
+
+function mod3342.init(r) r.s = { c = nil, anchor = nil, lastCyc = nil } end
+
+-- Is a 2 s cast that started at s a Cyclone? (after the anchor only)
+local function isCyclone(st, rc, s)
+    return s - st.lastCyc >= rc.cycloneMin - EPS
+end
+
+local function setAnchor3342(r, c)
+    local st, rc = r.s, r.rc
+    st.anchor = c.s
+    st.lastCyc = c.s
+    local fw, cw, xw = {}, {}, {}
+    for i, w in ipairs(rc.ffire) do fw[i] = { c.s + w[1], c.s + w[2] } end
+    for i, w in ipairs(rc.cyclone) do cw[i] = { c.s + w[1], c.s + w[2] } end
+    for i, w in ipairs(rc.crystal) do xw[i] = { c.s + w[1], c.s + w[2] } end
+    st.base = cw
+    emit(r, R3342, "ffire", "anchor", fw, "plan", c.s)
+    plan1(r, R3342, "moonfire", "anchor", c, rc.moonfire)
+    emit(r, R3342, "cyclone", "anchor", cw, "plan", c.s)
+    emit(r, R3342, "crystal", "anchor", xw, "plan", c.s)
+end
+
+function mod3342.cast(r, short, unit, guid, hostile, level)
+    local st, rc = r.s, r.rc
+    if not isCastEvent(short) then return end
+    if not bossLevel(r, short, hostile, level) then return end
+    local now = GetTime()
+    if short == "START" then
+        local c, new = candStart(r, st, guid, unit, now)
+        if new and st.anchor and isCyclone(st, rc, c.s) then
+            c.cyc = true
+            emit(r, R3342, "cyclonenow", "start", nil, "live", c.s)
+        end
+    else
+        -- with unreadable ids a success before the cast can be over is an instant ability of the same unit: the candidate stays
+        local p = st.c
+        if p and short == "SUCCEEDED" and (guid == nil or p.guid == nil) and now - p.t < rc.castDur[1] - EPS then return end
+        local c = candEnd(st, short, guid, unit, now, true)
+        if c and short == "SUCCEEDED" then
+            local d = now - c.t
+            if d >= rc.castDur[1] - EPS and d <= rc.castDur[2] + EPS then
+                if not st.anchor then
+                    setAnchor3342(r, c)
+                elseif isCyclone(st, rc, c.s) then
+                    st.lastCyc = c.s
+                    if not c.cyc then emit(r, R3342, "cyclonenow", "success", nil, "live", c.s) end
+                    -- re-plan the next Cyclone from this cast; the windows planned from the anchor that lie later stay, and every
+                    -- window planned so far keeps counting for the test above (a later Cyclone must not be taken for Prismatic Affliction)
+                    local g = rc.cycloneNext
+                    local w = { { c.s + g[1], c.s + g[2] } }
+                    for _, b in ipairs(st.base) do if b[1] > w[1][2] + 1.0 then w[#w + 1] = b end end
+                    emit(r, R3342, "cyclone", "cyclone", w, "plan", c.s)
+                else
+                    emit(r, R3342, "prismnow", "success", nil, "live", c.s)
+                end
+            end
+        end
+    end
+end
+MODS[3342] = mod3342
 
 -- ---------------------------------------------------------------------------------------------
 -- Entry points
@@ -794,11 +1031,21 @@ function ns.RecogCast(boss, short, unit, guid, hostile, level)
     guarded(r, "cast", fn, short, unit, guid, hostile, level)
 end
 
+-- Called by Signals.lua when a monster yell arrives: the arrival time only, the text and the name are never passed. 1.6.4.
+function ns.RecogYell(boss)
+    local r = R
+    if not r or r.dead or r.boss ~= boss then return end
+    local fn = r.mod.yell
+    if not fn then return end
+    guarded(r, "yell", fn, GetTime())
+end
+
 -- Called when an encounter starts (after the recorder row of the session exists) and when it ends (before the recorder closes).
 function ns.RecogStart(boss)
     R = nil
     if type(boss) ~= "table" or type(boss.recog) ~= "table" then return end
     local mod = MODS[boss.id]
+    if not mod and type(boss.recog.long) == "table" then mod = MODS.generic end      -- 1.6.4: bosses with a `long` rule and no module of their own
     if not mod then return end
     local r = { boss = boss, rc = boss.recog, mod = mod, taken = { recast = {}, reraid = {} }, suppressed = {}, rows = 0, errs = 0, unread = {},
         ms = 0, maxMs = 0, timed = 0 }

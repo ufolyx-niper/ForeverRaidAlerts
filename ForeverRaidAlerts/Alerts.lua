@@ -180,7 +180,15 @@ ns.VoiceRule = {
     kickcast = { class = 3, wide = "interruptsoon" },
     defensive = { class = 3, wide = false },
     attacktotem = { class = 3, wide = false },
-    killspirit = { class = 3 }, killmob = { class = 3 },
+    killspirit = { class = 3 }, killmob = { class = 3, wide = "mobsoon" },
+    -- 1.6.4: exact-timing keys that fall back to an announcement for a wide range, a movement key, the announcement keys of a phase,
+    -- a fear and a stun, the dispel order (no sentence for a wide range) and the four self debuff keys (they are only played by the
+    -- game for a debuff, listed here so that the settings window can audition them)
+    dpshard = { class = 3, wide = "phasechange" }, attackshield = { class = 3, wide = "phasechange" },
+    dispelnow = { class = 3, wide = false },
+    moveboss = { class = 2 },
+    phasechange = { class = 1 }, fearsoon = { class = 1 }, stunsoon = { class = 1 },
+    bleedyou = { class = 1 }, poisonyou = { class = 1 }, curseyou = { class = 1 }, silenceyou = { class = 1 },
     scatter = { class = 2, wide = "scattersoon" },
     runout = { class = 2 }, keepmove = { class = 2 }, frontal = { class = 2 }, movecenter = { class = 2 },
     watchstep = { class = 2 }, pushbackincoming = { class = 2 }, slamincoming = { class = 2 },

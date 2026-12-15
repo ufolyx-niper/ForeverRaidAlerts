@@ -22,7 +22,7 @@ local function actSentence(m)
 end
 
 -- Generic action of a voice key (Locale voiceText). With noSentence the key had no sentence for a wide range
--- (wideText of the original key).
+-- (wideText of the original key, which is the role's own key `raw` when the mechanism has a say table).
 local function keyAction(key, noSentence)
     if not key then return nil end
     local tbl = noSentence and ns.L.wideText or ns.L.voiceText
@@ -30,55 +30,85 @@ local function keyAction(key, noSentence)
 end
 
 -- Large text of a predicted alert: the action sentence of the mechanism, else the generic action of the selected
--- voice key, else only the name. Always with the "expected" prefix.
-local function expectedText(m, key, noSentence)
+-- voice key, else only the name. Always with the "expected" prefix. raw: the key of the player's role before the
+-- wide range replaced it (see selectKey).
+local function expectedText(m, key, noSentence, raw)
     local nm = name(m)
-    local sentence = actSentence(m) or keyAction(noSentence and m.voice or key, noSentence)
+    local sentence = actSentence(m) or keyAction(noSentence and raw or key, noSentence)
     if sentence ~= nil and ns.L.expectedAct then return ns.L.expectedAct:format(nm, sentence) end
     return ns.L.expected:format(nm)
 end
 
 -- Large text of a recognised event: the action sentence with the mechanism name, no "expected" in front.
-local function eventText(m, key, noSentence)
+local function eventText(m, key, noSentence, raw)
     local nm = name(m)
-    local sentence = actSentence(m) or keyAction(noSentence and m.voice or key, noSentence)
+    local sentence = actSentence(m) or keyAction(noSentence and raw or key, noSentence)
     if sentence ~= nil and ns.L.eventAct then return ns.L.eventAct:format(nm, sentence) end
     return nm
 end
 
--- The voice key a prediction with range [e, l] uses (plan 3.1): the original key, the replacement for a wide range, or nil
--- with noSentence = true when the key has no sentence for a wide range. A live confirmation (e == nil) uses the original key.
+-- 1.6.4: the voice key of a mechanism for the player's role. A mechanism with a say table uses say[role], else say.ALL, else no
+-- key at all; an unknown role (NONE) uses say.ALL only. A mechanism without say uses m.voice as before. The second value says
+-- whether the mechanism has a say table: with it a nil key means "silent for this role" (no sound of any kind), without it a
+-- nil key keeps the old behaviour (the built-in sound, reason "nokey").
+local function roleKey(m)
+    local say = m.say
+    if say == nil then return m.voice, false end
+    local role = ns.Role()
+    local k
+    if role ~= "NONE" then k = say[role] end
+    if k == nil then k = say.ALL end
+    return k, true
+end
+
+-- The voice key a prediction with range [e, l] uses (plan 3.1): the original key of the player's role, the replacement for a wide
+-- range, or nil with noSentence = true when the key has no sentence for a wide range. A live confirmation (e == nil) uses the
+-- original key. Returns key, noSentence, raw (the role's key before any replacement) and silent (say table without a key for the role).
 local function selectKey(m, e, l)
-    local key = m.voice
+    local raw, hasSay = roleKey(m)
+    local key = raw
     if key and e and (l - e) > ns.VOICE_WIDE + 1e-6 then
         local rule = ns.VoiceRule[key]
-        if rule and rule.wide == false then return nil, true end
-        if rule and rule.wide then return rule.wide, false end
+        if rule and rule.wide == false then return nil, true, raw, false end
+        if rule and rule.wide then return rule.wide, false, raw, false end
     end
-    return key, false
+    return key, false, raw, hasSay and raw == nil
+end
+
+-- The same selection for the tests and the settings window: { raw, key, noSentence, silent }.
+function ns.SelectVoice(m, e, l)
+    local key, noSentence, raw, silent = selectKey(m, e, l)
+    return { raw = raw, key = key, noSentence = noSentence, silent = silent }
 end
 
 -- Sound of a mechanism, one function for the three places that play it (plan 3.2).
 -- e, l: planned range of a prediction (nil for a live confirmation, which always uses the original key).
--- Returns the output word, the reason no sentence played (see ns.Voice; "nokey", "muted" and "wide" are decided here),
--- the key that was selected (nil: none) and whether a wide range took the sentence away.
+-- Returns the output word, the reason no sentence played (see ns.Voice; "nokey", "muted" and "wide" are decided here, "silent" when the
+-- role has no key in the say table: nothing is requested, no gap stamp is written), the key that was selected (nil: none), whether a
+-- wide range took the sentence away and the key of the role before that.
 local function emitSound(boss, m, round, basis, e, l)
-    local key, noSentence = selectKey(m, e, l)
+    local key, noSentence, raw, silent = selectKey(m, e, l)
+    local rng = e and string.format("%.1f-%.1f", e, l) or nil
+    if silent then
+        ns.Out(m.key, round, "sound", "silent", basis, rng)
+        ns.Rec("snd", m.key, round, basis, "-", "silent", "silent", "none/none")
+        return "silent", "silent", nil, false, nil
+    end
     local res, why, trace = ns.Voice(key, m.sev or 2, false)
-    if m.voice == nil then why = "nokey"
+    if raw == nil then why = "nokey"
     elseif ns.db.timerVoice == false or ns.db.voice == "none" then why = "muted"
     elseif noSentence then why = "wide" end
-    ns.Out(m.key, round, "sound", res, basis, e and string.format("%.1f-%.1f", e, l) or nil)
+    ns.Out(m.key, round, "sound", res, basis, rng)
     -- 1.3.7: what the request did, right after its output row (key and round as in the row, then the basis, the selected voice
     -- key, the result, the final reason and "<voice attempt>/<built-in attempt>"). Not written by the two paths that play a sound
     -- without this function (id recognition, raid cast display), which are outside what the recording can replay.
     ns.Rec("snd", m.key, round, basis, key, res, why, trace)
-    return res, why, key, noSentence
+    return res, why, key, noSentence, raw
 end
 
 -- Does the player still need the large text after this sound? (plan 4.2 table)
 local function needsText(res, why)
-    if why == "nokey" or why == "muted" then return false end
+    if why == "nokey" or why == "muted" or why == "silent" then return false end
     if why == "wide" then return true end
     if res == "voice" then return false end
     if res == "play" then return why == "nopack" end
@@ -86,12 +116,12 @@ local function needsText(res, why)
 end
 
 -- Sound plus the large-text fallback. shown: the large text was already shown for this alert.
--- text(key, noSentence) gives the text of the fallback.
+-- text(key, noSentence, raw) gives the text of the fallback.
 local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
-    local res, why, key, noSentence = emitSound(boss, m, round, basis, e, l)
-    if shown or m.voice == nil or not needsText(res, why) then return end
+    local res, why, key, noSentence, raw = emitSound(boss, m, round, basis, e, l)
+    if shown or raw == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
-    ns.Text(text(key, noSentence), m.sev or 2, m.key)
+    ns.Text(text(key, noSentence, raw), m.sev or 2, m.key)
     ns.Out(m.key, round, "text", "fallback", basis, e and string.format("%.1f-%.1f", e, l) or nil)
 end
 
@@ -130,8 +160,8 @@ local function alert(boss, m, round, basis, e, l)
         shown = true
     end
     if ns.MechOn(boss, m, "sound") then
-        soundAndFallback(boss, m, round, basis, e, l, shown, function(key, noSentence)
-            return expectedText(m, key, noSentence)
+        soundAndFallback(boss, m, round, basis, e, l, shown, function(key, noSentence, raw)
+            return expectedText(m, key, noSentence, raw)
         end)
     end
 end
@@ -157,10 +187,20 @@ end
 -- Shows a bar for [e, l] (seconds since pull) from `from` (seconds since pull) on.
 -- The plan is kept in s.pending whatever the master switch says: `at` is the display time used for the schedule, and `fired`
 -- is set when the scheduled call ran (shown or not), which is what ns.TimelineResume goes by.
+-- 1.6.4: how many seconds before its range a bar may appear. The player's setting 0 means no limit, so the mechanism's own `lead`
+-- (if any) applies; two positive values give the smaller. With no `lead` on the mechanism the setting alone decides, as before.
+function ns.EffectiveLead(m)
+    local user = ns.db.lead or 0
+    local own = m.lead
+    if type(own) ~= "number" or own <= 0 then return user end
+    if user <= 0 then return own end
+    return math.min(user, own)
+end
+
 local function bar(boss, m, round, from, e, l, basis)
     local s = st[m.key]
     local gen = s.gen
-    local lead = ns.db.lead or 0
+    local lead = ns.EffectiveLead(m)
     local at = from
     if lead > 0 and e - lead > from then at = e - lead end
     local it = { round = round, at = at, e = e, l = l, basis = basis, gen = gen, fired = false }
@@ -310,7 +350,11 @@ local function scheduleList(boss, m)
     for i, t in ipairs(ns.ListTimes(m)) do
         local e, l = t[1], t[2] or t[1]
         bar(boss, m, i, from, e, l, "clock")
-        later(m, e, function() alert(boss, m, i, "clock", e, l) end)
+        -- 1.6.4: a list item starts its follow-ups at the earliest moment of its range, like a cycle round
+        later(m, e, function()
+            alert(boss, m, i, "clock", e, l)
+            followers(boss, m, i, e, e, l, "clock")
+        end)
         later(m, l, function() if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, i, "bar", "end", "clock") end end)
         from = l
     end
@@ -353,12 +397,12 @@ function ns.TimelineEvent(boss, key)
     if ns.db.enabled then
         local shown = false
         if ns.MechOn(boss, m, "text") then
-            ns.Text(eventText(m, m.voice), m.sev or 2, m.key)
+            ns.Text(eventText(m, selectKey(m)), m.sev or 2, m.key)
             ns.Out(m.key, round, "text", "show", "pattern")
             shown = true
         end
         if ns.MechOn(boss, m, "sound") then
-            soundAndFallback(boss, m, round, "pattern", nil, nil, shown, function(key, noSentence) return eventText(m, key, noSentence) end)
+            soundAndFallback(boss, m, round, "pattern", nil, nil, shown, function(key, noSentence, raw) return eventText(m, key, noSentence, raw) end)
         end
         if ns.MechOn(boss, m, "bar") and m.dur then
             local now = GetTime()
@@ -426,12 +470,12 @@ function ns.TimelineSignal(m, dry)
     if verdict == "round" then
         local shown = false
         if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "text") then
-            ns.Text(eventText(m, m.voice), m.sev or 2, m.key)     -- with the action, like a recognised event
+            ns.Text(eventText(m, selectKey(m)), m.sev or 2, m.key)     -- with the action, like a recognised event
             ns.Out(m.key, round, "text", "show", "signal")
             shown = true
         end
         if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "sound") then
-            soundAndFallback(boss, m, round, "signal", nil, nil, shown, function(key, noSentence) return eventText(m, key, noSentence) end)
+            soundAndFallback(boss, m, round, "signal", nil, nil, shown, function(key, noSentence, raw) return eventText(m, key, noSentence, raw) end)
         end
     end
     followers(boss, m, round, t, t, t, "signal")
@@ -494,12 +538,13 @@ function ns.TimelineLive(boss, key)
     if not ns.db.enabled or not ns.RoleOK(m) then return false end
     s.live = (s.live or 0) + 1
     local round = s.live
-    local function text(k, noSentence)
-        return LT(m.liveText) or eventText(m, k, noSentence)
+    local function text(k, noSentence, raw)
+        return LT(m.liveText) or eventText(m, k, noSentence, raw)
     end
     local shown = false
     if ns.MechOn(boss, m, "text") then
-        ns.Text(text(m.liveVoice or m.voice), m.sev or 2, m.key)
+        if m.liveVoice then ns.Text(text(m.liveVoice, false, m.liveVoice), m.sev or 2, m.key)
+        else ns.Text(text(selectKey(m)), m.sev or 2, m.key) end
         ns.Out(m.key, round, "text", "show", "recog")
         shown = true
     end
