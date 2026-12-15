@@ -130,6 +130,8 @@ local function clock()
     return nil
 end
 
+local SLOW_MS, SLOW_CAP = 2.0, 10
+
 -- Runs fn(r, ...) isolated and timed.
 local function body(r, where, fn, ...)
     local t0 = clock()
@@ -142,6 +144,14 @@ local function body(r, where, fn, ...)
             r.ms = r.ms + d
             r.clocked = true
             if d > r.maxMs then r.maxMs = d end
+            -- 1.6.2: a single call of 2.0 ms or more is written (at most SLOW_CAP per fight, its own count, outside the row budget). Formatting and
+            -- writing are isolated: a failure here is neither an error of the recognition nor does it stop it.
+            if d >= SLOW_MS and (r.slow or 0) < SLOW_CAP then
+                pcall(function()
+                    r.slow = (r.slow or 0) + 1
+                    ns.Rec("rule", "recog", "slow", where, string.format("%.3f", d), r.timed)
+                end)
+            end
         end
     end
     if not ok then fail(r, where) end

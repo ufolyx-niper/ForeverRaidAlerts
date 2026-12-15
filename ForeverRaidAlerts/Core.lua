@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.6.1"
+ns.version = "1.6.2"
 ns.bosses = {}
 ns.zones = {}
 
@@ -65,7 +65,7 @@ ns.defaults = {
     dbmNotice = true,        -- one chat notice per login when the DBM-Raids-Forever module is loaded
     auraBar = { self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
-    trial = { raidcast = true, pattern = true },     -- 1.6.0: recast and reraid (recognition in the fight) have no key here: a save without them counts as off. pattern: the Soul Tether shape recogniser, not yet tried in a real fight; the three dungeon items are off unless the player turns them on
+    trial = { raidcast = true, pattern = true, recast = true, reraid = true, resync = true },     -- 1.6.2: the recognition switches (recast, reraid, resync) are on by default; a save without the keys is filled with true, a saved false (turned off by the player) stays. pattern: the Soul Tether shape recogniser; the three dungeon items (dgid, dgcast, dgaura) are off unless the player turns them on
     targetProbe = true,      -- 1.5.0: record whether the debuffs of an attackable target are readable (recording only)
     xcap = true,             -- 1.5.1: research capture in raid encounters (Capture.lua); a save without the key counts as on
     auraVoice = true,        -- debuff sounds use the voice pack clip when the pack has it
@@ -180,7 +180,11 @@ function ns.ResetAll()
     -- the defaults switch alerts on: bars that came due while they were off are shown again (after the cfg rows above)
     if not wasOn and ns.db.enabled and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end
     if ns.CastEnd then ns.CastEnd("reset") end     -- the trial switch is off again
-    if ns.RecogTrialOff then ns.RecogTrialOff("recast"); ns.RecogTrialOff("reraid") end     -- 1.6.0: both recognition switches are off again
+    -- 1.6.2: the defaults switch recast and reraid on; only a switch that is off after the restore voids what it had taken over
+    if ns.RecogTrialOff then
+        if not ns.TrialOn("recast") then ns.RecogTrialOff("recast") end
+        if not ns.TrialOn("reraid") then ns.RecogTrialOff("reraid") end
+    end
     if ns.ApplyLayout then ns.ApplyLayout() end
     ns.ApplyStyle()
     if ns.AuraRefresh then ns.AuraRefresh("reset") end
