@@ -44,6 +44,16 @@ ns.Aura(2981, 1291383, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:20", nil,
 ns.Aura(2981, 1291147, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:13 (commented out upstream)", nil, nil, "debuffyou")
 ns.Aura(2981, 1313330, 0, "danger", "HyjalSummit/TimeLostBattalion.lua:14 (commented out upstream)", nil, nil, "helpdispel")
 ns.Aura(2981, 1288908, 0, "danger", "HyjalSummit/TrackerStillwind.lua:12", nil, nil, "debuffyou")
+-- 1.6.3: eight self debuffs that DBM does not carry. Source: 证据/点名后本人提醒-0.6.11.md and 证据/机制默认策略.csv (rows personal<id>). The ids come from the debuff pages of public
+-- records; how the sound plays in game is not verified. "Own:" sources are checked by tools/voice_keys.py against the evidence file, not against DBM.
+ns.Aura(2981, 1313148, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "watchfeet")
+ns.Aura(2981, 1272973, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "helpdispel")
+ns.Aura(2981, 1270651, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "runout")
+ns.Aura(2981, 1288560, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "helpdispel")
+ns.Aura(2981, 1300821, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "dotyou")
+ns.Aura(2981, 1294444, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "stunyou")
+ns.Aura(2981, 1289141, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "dotyou")
+ns.Aura(2981, 1289941, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "debuffyou")
 -- Five-man candidates (trial): debuffs DBM-Party-Vanilla watches with SPELL_AURA_APPLIED. Not verified on this client.
 ns.Aura(289, 17820, 0, "danger", "DBM-Party-Vanilla/Shared/Scholomance_Old/LordAlexeiBarov.lua", true)
 ns.Aura(329, 16867, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/BaronessAnastari.lua", true)

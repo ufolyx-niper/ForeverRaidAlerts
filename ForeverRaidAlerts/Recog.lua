@@ -722,6 +722,66 @@ function mod3063.finish(r) finishCast(r, R3063, "firebreath", r.s.tr, r.rc) end
 MODS[3063] = mod3063
 
 -- ---------------------------------------------------------------------------------------------
+-- 3346 Kathris the Haunted (1.6.3). Haunt (a 1.5 s cast) and Soul Tether (a 3.0 s cast) both turn into a channel. A boss level hostile
+-- unit's cast start is the candidate; the age of the candidate when CHANNEL_START arrives names the cast. Only event types, hostile,
+-- level and GetTime are read. All numbers are in boss.recog.
+--   age < hauntAt[1]            channel_early;<age>: the candidate stays (a channel of another ability, or an early start)
+--   hauntAt                     Haunt: the prompt "hauntnow" now, the next Haunt is planned hauntNext after the cast start
+--   hauntAt[2] < age < tetherAt[1]   stays, nothing written
+--   tetherAt                    Soul Tether: the next Haunt is planned tetherNext after the cast start (the tether itself: Signals.lua pattern)
+--   age > tetherAt[2]           channel_off;<age>, the candidate is dropped
+-- STOP, SUCCEEDED and INTERRUPTED drop the candidate; CHANNEL_STOP is not one of them (a channel that ends is not the end of a cast).
+-- A START with a candidate younger than JOIN_WINDOW is the same cast on another token; a later one replaces the candidate.
+
+local R3346 = { name = "3346", trial = "recast" }
+local mod3346 = {}
+
+function mod3346.init(r) r.s = { c = nil, lastHaunt = nil, lastTether = nil } end
+
+function mod3346.cast(r, short, unit, guid, hostile, level)
+    local rc, st = r.rc, r.s
+    if short ~= "START" and short ~= "CHANNEL_START" and short ~= "STOP" and short ~= "SUCCEEDED" and short ~= "INTERRUPTED" then return end
+    if not bossLevel(r, short, hostile, level) then return end
+    local now = GetTime()
+    if short == "START" then
+        if st.c and now - st.c.t < JOIN_WINDOW then return end
+        st.c = { t = now, s = ns.Now() }
+    elseif short == "CHANNEL_START" then
+        local c = st.c
+        if not c then return end
+        local age = now - c.t
+        if age < rc.hauntAt[1] - EPS then
+            note(r, R3346, "haunt", string.format("channel_early;%.2f", age), c.s)
+        elseif age <= rc.hauntAt[2] + EPS then
+            st.c = nil
+            if counts(st, "lastHaunt", c.s, rc.hauntDedupe) then
+                local g = rc.hauntNext
+                local w = chain(c.s + g[1], c.s + g[2], 0, 0, 0, rc.maxWidth)
+                emit(r, R3346, "hauntnow", "haunt", nil, "live", c.s)
+                if #w == 0 then note(r, R3346, "haunt", "toowide", c.s)
+                else emit(r, R3346, "haunt", "haunt", w, "plan", c.s) end
+            end
+        elseif age < rc.tetherAt[1] - EPS then
+            return
+        elseif age <= rc.tetherAt[2] + EPS then
+            st.c = nil
+            if counts(st, "lastTether", c.s, rc.tetherDedupe) then
+                local g = rc.tetherNext
+                local w = chain(c.s + g[1], c.s + g[2], 0, 0, 0, rc.maxWidth)
+                if #w == 0 then note(r, R3346, "haunt", "toowide", c.s)
+                else emit(r, R3346, "haunt", "tether", w, "plan", c.s) end
+            end
+        else
+            st.c = nil
+            note(r, R3346, "haunt", string.format("channel_off;%.2f", age), c.s)
+        end
+    else
+        st.c = nil
+    end
+end
+MODS[3346] = mod3346
+
+-- ---------------------------------------------------------------------------------------------
 -- Entry points
 
 -- Called by Signals.lua after the raw row of a cast event is written; independent of the master switch. The arguments have been

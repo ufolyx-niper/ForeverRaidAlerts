@@ -265,6 +265,18 @@ ns.Boss({
 ns.Boss({
     id = 3346, map = MAP, zh = "鬼影缠身的卡斯里斯", en = "Kathris the Haunted",
     pattern = { key = "tether", yell = { -0.3, 0.6 }, channelAt = { 2.7, 3.3 } },
+    -- 1.6.3: Haunt (a 1.5 s cast that turns into a channel) and Soul Tether (a 3.0 s cast that turns into a channel) are told apart by how old the
+    -- cast is when the channel starts (证据/调查/识别数值-1.6.3.md, tools/recog_fit.py --check). Haunt: a prompt now and the next Haunt is planned;
+    -- Soul Tether: the next Haunt is planned (the tether itself is shown by the shape recognition above).
+    recog = {
+        drives = { "haunt" },
+        hauntAt = { 1.35, 1.70 },          -- age of the cast at the channel start: Haunt (measured 1.49 to 1.55 s)
+        tetherAt = { 2.70, 3.30 },         -- Soul Tether (measured 3.00 to 3.03 s); older than this: channel_off, the candidate is dropped
+        hauntNext = { 26.6, 34.0 },        -- Haunt start to the next Haunt start while no Soul Tether is between
+        tetherNext = { 33.6, 42.6 },       -- Soul Tether start to the next Haunt start
+        hauntDedupe = 5.0, tetherDedupe = 20.0,      -- engineering: the same channel arriving on another unit token
+        maxWidth = 9.0,
+    },
     brief = {
         TANK = {
             T("开战前把首领拉到房间边缘，她传送到中央时离团队远。", "Before the pull, drag the boss to the edge of the room so that she is far from the raid when she teleports to the middle."),
@@ -293,6 +305,10 @@ ns.Boss({
         { key = "haunt", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "list",
           times = { { 20.3, 25.4 } }, bar = true, text = false, sound = false, sev = 1,
           src = FIT, n = 20 },
+        -- 1.6.3: never predicted. Shown when a Haunt channel starts (trial "recast"); no voice key, the built-in sound plays.
+        { key = "hauntnow", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "live",
+          text = true, sound = true, sev = 2, src = FIT, n = 17,
+          act = { ALL = T("全团受伤，抬血", "Raid damage, heal the raid") } },
         { key = "tether", spell = 1270498, zh = "灵魂束缚", en = "Soul Tether", kind = "event", dur = 30.0,
           bar = true, text = true, sound = true, sev = 3, voice = "ghostsoon",
           src = FIT, n = 11,
