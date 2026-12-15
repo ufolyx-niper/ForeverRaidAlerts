@@ -12,6 +12,9 @@ local _, ns = ...
 -- src names the evidence file; n is the number of fights in the fit (public kills plus local pulls).
 -- sev is 2 for every voiced mechanism: two voice requests less than 2.0 s apart with the same severity play only the first.
 -- Names: Chinese names come from the local combat log of 2026-12-10 only. 3489 and 3491 have none, so zh is the English name.
+-- recog (1.6.0, read by Recog.lua): every number of the in-fight recognition of an encounter. "Measured" values are ranges of the
+-- evidence (tools/recog_fit.py computes them, --check compares them with this file); "engineering" values are thresholds chosen
+-- with a margin to the measured ranges (证据/调查/识别数值-1.6.0.md).
 local function T(zh, en) return { zh = zh, en = en } end
 local FIT = "时间表-深穴-1.3.5.md"
 local MAP = 3052
@@ -19,6 +22,14 @@ local MAP = 3052
 -- 3483 Well of Sorrow. Power Overwhelming and Summon Tears run on cycles, Merciless Flood on three opening moments.
 ns.Boss({
     id = 3483, map = MAP, zh = "悲伤之井", en = "Well of Sorrow",
+    recog = {
+        drives = { "flood" },              -- keys of the mechanisms this recognition re-plans (the settings window says so on their rows)
+        floodNext = { 21.0, 32.0 },        -- measured: window of the next Merciless Flood cast start after a hit
+        floodNeed = 6,                     -- engineering: members hit by frost damage in one frame (Flood hits 7 to 10 while at least 6 are alive; see 识别数值-1.6.0.md for the other frost sources)
+        floodSize = 10,                    -- engineering: the rule is for the 10 player instance only
+        floodDedupe = 20, floodEarliest = 15,
+        frostSchool = 16,                  -- damage type of frost in UNIT_COMBAT
+    },
     brief = {
         TANK = {
             T("腐化之泪出现后立刻拉住，保护治疗。", "Pick up the Corrupted Tears as soon as they appear and protect the healers."),
@@ -65,6 +76,18 @@ ns.Boss({
 -- so Geode Pulse keeps two list items. Jagged Wounds (1303673) has a tank swap sound in AuraList.lua.
 ns.Boss({
     id = 3484, map = MAP, zh = "阿梅斯拉克斯", en = "Amethrax",
+    recog = {
+        drives = { "attune", "expulsion", "breaker", "geode" },
+        -- measured (tools/recog_fit.py)
+        attuneGap = { 60.2, 61.2 }, expulsionGap = { 60.3, 60.9 },     -- start to start of the same long cast
+        breakerFirst = { 5.8, 8.0 },       -- end of Attunement to the first Crystal Breaker start
+        geodeFirst = { 5.9, 6.8 },         -- end of Expulsion to the first Geode Pulse start
+        breakerGap = { 9.5, 9.9 }, geodeGap = { 12.1, 12.9 },          -- start to start
+        bands = { breaker = { 0.7, 1.45 }, geode = { 1.45, 2.5 }, long = { 2.5, 3.5 } },     -- cast duration classes, seconds [lo, hi)
+        -- engineering
+        slack = 1.0, minDur = 0.5, maxWidth = 6.0, chainRounds = 5,
+        breakerPad = 1.1, geodePad = 2.0,  -- a planned Breaker (Geode) whose upper edge plus this reaches the next Expulsion (Attunement) is dropped
+    },
     brief = {
         TANK = {
             T("水晶破坏者连续三次，每次命中后另一名坦克立刻嘲讽。", "Crystal Breaker comes three times in a row. The other tank taunts right after each hit."),
@@ -108,6 +131,18 @@ ns.Boss({
 -- 3486 Elder Tangleclaw. The second Summon Totem window is 10.9 s wide: the clip plays at its start as an early notice.
 ns.Boss({
     id = 3486, map = MAP, zh = "长者纠爪", en = "Elder Tangleclaw",
+    recog = {
+        drives = { "chain" },
+        chainGap = { 12.1, 15.9 },         -- measured: Chain Lightning start to the next start
+        chainDedupe = 4.0,                 -- engineering: a second cast start within this is the same cast
+        fireSize = 10,                     -- engineering: the Fire Totem prompt is for the 10 player instance only (size of the encounter)
+        fireSchool = 4, fireDedupe = 4.0, firePrompt = 20,             -- Fire Totem: fire damage on members, no second prompt within 20 s
+        -- recorded only (no prompt, no re-plan)
+        frostSchool = 16, waterGap = 8,    -- Water Totem: frost damage on members after this long without any
+        summonWindow = 0.3,                -- Summon Totem: the second matching nameplate within this
+        windDedupe = 5,                    -- Wind Totem: a channel start of a hostile unit that is not boss level
+        maxWidth = 6.0,
+    },
     brief = {
         TANK = {
             T("狂暴突袭让首领每次近战命中叠一层攻击速度，层数高时开减伤。", "Furious Assault adds attack speed on each melee hit. Use a defensive when the stacks are high."),
@@ -135,12 +170,21 @@ ns.Boss({
           times = { { 4.5, 6.1 }, { 17.9, 20.9 }, { 31.6, 36.3 } }, bar = true, text = false, sound = false, sev = 1,
           src = FIT, n = 16,
           act = { ALL = T("互相保持5码以上间距", "Chain Lightning jumps up to 5 times. Stay at least 5 yards apart") } },
+        -- 1.6.0: never predicted. Shown when group members take fire damage (trial "reraid"); the large text and the voice come from the
+        -- recognition, so there is no bar. The Chinese text is a placeholder until the wording is final.
+        { key = "firetotem", spell = 1298794, zh = "火焰图腾", en = "Fire Totem", kind = "live",
+          text = true, sound = true, sev = 2, voice = "attacktotem", role = { DAMAGER = true },
+          liveText = T("火焰图腾在场", "Fire Totem is up") },
     },
 })
 
 -- 3489 Khalith the Dreadspinner (with Broodweaver Arrax, who casts both mechanisms). No Chinese names are documented.
 ns.Boss({
     id = 3489, map = MAP, zh = "Khalith the Dreadspinner", en = "Khalith the Dreadspinner",
+    recog = {
+        pierceDur = { 1.8, 2.3 },          -- measured: Dreadful Pierce cast time (recorded only, nothing is planned or shown)
+        minDur = 0.5,
+    },
     brief = {
         TANK = {
             T("一名坦克只拉 Broodweaver Arrax，Khalith 追人不用坦。", "One tank holds Broodweaver Arrax only. Khalith chases players and is not tanked."),
@@ -176,6 +220,14 @@ ns.Boss({
 -- opening moments get bars. Frigid Squall and Furious Smash windows are 11.5 s wide: text only, no sound.
 ns.Boss({
     id = 3491, map = MAP, zh = "Chillhowl", en = "Chillhowl",
+    recog = {
+        drives = { "squall", "smash", "snowlder" },
+        squallGap = { 50.1, 51.2 },        -- measured: Frigid Squall start to the next start
+        smashOff = { 9.9, 10.1 },          -- measured: Furious Smash cast start after the squall start
+        snowlderOff = { 18.2, 20.5 },      -- measured: first Snowlder Toss cast start after the squall start
+        visWindow = 15.0,                  -- engineering: the boss must have been seen casting this recently to trust a first squall start
+        dedupe = 20, kMax = 3, slack = 1.0, maxWidth = 6.0,
+    },
     brief = {
         TANK = {
             T("Rime Slam 每次叠一层 Bitter Cold，整场不消失，两名坦克保持层数接近。", "Each Rime Slam adds a Bitter Cold stack that never fades. Keep both tanks' stacks close."),
@@ -209,6 +261,7 @@ ns.Boss({
           act = { ALL = T("保持5码以上间距", "Stay at least 5 yards apart, 8 yards for ranged") } },
         { key = "squall", spell = 1302882, zh = "Frigid Squall", en = "Frigid Squall", kind = "list",
           times = { { 34.0, 45.5 }, { 85.1, 96.6 } }, bar = true, text = true, sound = false, sev = 1,
+          liveVoice = "runout",      -- 1.6.0: played only when the squall is recognised (trial "recast"); sound = false keeps the prediction silent
           src = FIT, n = 14,
           act = { ALL = T("向外跑，离首领20码以上", "Run outward. Be at least 20 yards from the boss when the channel ends") } },
         { key = "smash", spell = 1304936, zh = "Furious Smash", en = "Furious Smash", kind = "list",

@@ -462,7 +462,7 @@ local function buildBoss(W, pg)
     local RES_H = 52
     local RIGHT_H = PAGE_H - 60 - (12 + RES_H + 8)
     local ROW_H = 38
-    local CX = { 168, 214, 260 }                     -- left edge of the three switches of a row (44 wide each)
+    local CX = { 168, 214, 260, 306 }                -- left edge of the switches of a row (44 wide each); the fourth, "voice when recognised", only on rows with a liveVoice
     local sel
 
     local strip = S.Panel(page, nil, "card")
@@ -593,6 +593,10 @@ local function buildBoss(W, pg)
         h:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[i], -42)
         W.colHeads[i] = h
     end
+    -- 1.6.0: head of the fourth column, shown only for an encounter that has a mechanism with a liveVoice (not part of W.colHeads)
+    W.colLive = S.Text(rc, ns.L.colLive, 44, "GameFontDisableSmall", "CENTER")
+    W.colLive:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[4], -42)
+    W.colLive:Hide()
     W.noMechs = S.Text(rc, ns.L.noMechs, RIGHT_W - 40, "GameFontDisableSmall")
     W.noMechs:SetPoint("TOPLEFT", rc, "TOPLEFT", 12, -74)
 
@@ -629,10 +633,15 @@ local function buildBoss(W, pg)
             t:Hide()
             row[chan] = t
         end
-        row.audition = button(rc, ns.L.audition, 76, function()
+        row.live = S.Toggle(rc, nil, function() return row.b ~= nil and ns.LiveVoiceOn(row.b, row.m) end,
+            function(v) ns.SetMechSwitch(row.b, row.m, "live", v) end, 44, ROW_H, { noLabel = true })
+        row.live:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[4], ry)
+        table.insert(refreshers, row.live.Update)
+        row.live:Hide()
+        row.audition = button(rc, ns.L.audition, 64, function()
             if row.b and row.m then W.mechResult:SetText(ns.AuditionMech(row.b, row.m)) end
         end)
-        row.audition:SetPoint("TOPLEFT", rc, "TOPLEFT", 326, ry - 7)
+        row.audition:SetPoint("TOPLEFT", rc, "TOPLEFT", 352, ry - 7)
         row.audition:Hide()
         row.label:Hide(); row.cover:Hide(); row.sep:Hide()
         W.mechRows[i] = row
@@ -648,6 +657,7 @@ local function buildBoss(W, pg)
         if b.brief then W.showBrief:Show() else W.showBrief:Hide() end
         W.mechResult:SetText(ns.L.auditionNone)
         local list = ns.MechList(b)
+        local anyLive = false
         for i, row in ipairs(W.mechRows) do
             local m = list[i]
             row.b, row.m = m and b or nil, m
@@ -656,15 +666,19 @@ local function buildBoss(W, pg)
                 row.cover:SetText(ns.CoverText(m)); row.cover:Show()
                 row.sep:Show()
                 for _, chan in ipairs({ "bar", "text", "sound" }) do
-                    if b.dungeon and chan == "bar" and m.on ~= "START" then row[chan]:Hide() else row[chan]:Show() end
+                    -- no bar switch for a five-man item that is not a cast start, nor for a mechanism that is only ever shown when recognised
+                    if (b.dungeon and chan == "bar" and m.on ~= "START") or (chan == "bar" and m.kind == "live") then row[chan]:Hide() else row[chan]:Show() end
                 end
+                if m.liveVoice then row.live:Show(); anyLive = true else row.live:Hide() end
                 row.audition:Show()
             else
                 row.label:Hide(); row.cover:Hide(); row.sep:Hide()
                 for _, chan in ipairs({ "bar", "text", "sound" }) do row[chan]:Hide() end
+                row.live:Hide()
                 row.audition:Hide()
             end
         end
+        if anyLive then W.colLive:Show() else W.colLive:Hide() end
         for _, h in ipairs(W.colHeads) do if #list > 0 then h:Show() else h:Hide() end end
         if #list > 0 then W.noMechs:Hide(); rowsCard:Show() else W.noMechs:Show(); rowsCard:Hide() end
         rowsCard:SetHeight(#list * ROW_H + 6)
@@ -874,7 +888,7 @@ local function buildData(W, pg)
 
     cd = pg.section(ns.L.secTrial)
     W.trial = {}
-    for _, key in ipairs({ "raidcast", "pattern", "resync", "dgid", "dgcast", "dgaura" }) do
+    for _, key in ipairs({ "raidcast", "pattern", "resync", "recast", "reraid", "dgid", "dgcast", "dgaura" }) do
         W.trial[key] = addToggle(cd, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v) ns.SetTrial(key, v) end)
     end
     -- a setting of the cast display trial

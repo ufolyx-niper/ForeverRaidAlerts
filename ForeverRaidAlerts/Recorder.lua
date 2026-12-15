@@ -66,7 +66,7 @@ function ns.RecorderStart()
             cur.cfg[key] = (ns.MechOn(e.boss, m, "bar") and "1" or "0") .. (ns.MechOn(e.boss, m, "text") and "1" or "0") .. (ns.MechOn(e.boss, m, "sound") and "1" or "0")
         end
     end
-    for _, k in ipairs({ "resync", "dgid", "dgcast", "dgaura", "raidcast", "pattern" }) do cur.trial[k] = ns.TrialOn(k) end
+    for _, k in ipairs({ "resync", "dgid", "dgcast", "dgaura", "raidcast", "pattern", "recast", "reraid" }) do cur.trial[k] = ns.TrialOn(k) end
     for k, v in pairs(settingsHeader(e)) do cur[k] = v end
     lastRole = cur.role
     local list = ns.db.sessions

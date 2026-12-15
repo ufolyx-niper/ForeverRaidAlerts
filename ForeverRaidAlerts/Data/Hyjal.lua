@@ -224,6 +224,12 @@ ns.Boss({
 -- they have no bar.
 ns.Boss({
     id = 3345, map = MAP, zh = "深渊者加拉里斯", en = "Gharalis the Abyssal",
+    recog = {
+        drives = { "spit", "scream" },
+        spitGap = { 15.3, 20.7 },          -- measured (tools/recog_fit.py): Rotting Spit start to the next start while the boss is out
+        bands = { scream = { 1.7, 2.5 }, spit = { 2.5, 3.5 } },       -- cast duration classes, seconds [lo, hi)
+        minDur = 0.5, maxWidth = 6.0,
+    },
     brief = {
         TANK = {
             T("凶猛撕咬留下 20 秒流血，换坦时机按团队约定。", "Vicious Bite leaves a 20 second bleed. Swap tanks as your raid agreed."),

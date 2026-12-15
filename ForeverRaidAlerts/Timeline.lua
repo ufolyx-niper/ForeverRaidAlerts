@@ -401,6 +401,8 @@ function ns.TimelineSignal(m, dry)
     local boss = ns.enc and ns.enc.boss
     local s = st and m and st[m.key]
     if not boss or not s then return "nostate", 0 end
+    -- 1.6.0: a mechanism that recognition has taken over keeps no clock of its own, so a signal has nothing to resync
+    if s.driven then return "driven", 0 end
     local t = ns.Now()
     local verdict, round
     if not s.stopped and s.e and t >= s.e - 5 and t <= s.l + 2 then
@@ -435,6 +437,86 @@ function ns.TimelineSignal(m, dry)
     followers(boss, m, round, t, t, t, "signal")
     scheduleRound(boss, m, round + 1, t)
     return verdict, round
+end
+
+-- 1.6.0 recognition, see Recog.lua. Three entry points; none of them is called while the trial switch of the rule is off.
+
+-- Replaces everything planned for mechanism `key` from now on by `windows` (array of { e, l } in seconds since pull, ascending, may be
+-- empty). One gen bump voids every callback planned before (opening list, cycle, continuation, follow-up, an earlier recognition), so
+-- a mechanism that was taken over never keeps a stale prediction. Returns whether the mechanism took it.
+local function plan(boss, key, windows)
+    local m = boss and boss.byKey and boss.byKey[key]
+    local s = st and st[key]
+    if not ns.enc or ns.enc.boss ~= boss or not m or not s or m.kind == "live" then return false end
+    s.gen = s.gen + 1
+    s.driven = true
+    s.pending = nil
+    if ns.BarStop(key, "recog") then ns.Out(key, s.n or 0, "bar", "cancel", "recog", "recog") end
+    local now = ns.Now()
+    local items = {}
+    for _, w in ipairs(type(windows) == "table" and windows or {}) do
+        local e, l = w[1], w[2]
+        if type(e) == "number" and type(l) == "number" and l >= e and l > now then items[#items + 1] = { e, l } end
+    end
+    table.sort(items, function(a, b) return a[1] < b[1] end)
+    local from = now
+    for _, w in ipairs(items) do
+        local e, l = w[1], w[2]
+        s.n = (s.n or 0) + 1
+        local round = s.n
+        -- one bar at a time: the next item may show only when the one before it is over
+        bar(boss, m, round, from, e, l, "recog")
+        if e > now then
+            later(m, e, function()
+                alert(boss, m, round, "recog", e, l)
+                followers(boss, m, round, e, e, l, "recog")
+            end)
+        end
+        later(m, l, function() if ns.BarStop(key, "elapsed") then ns.Out(key, round, "bar", "end", "recog") end end)
+        from = l
+    end
+    return true
+end
+ns.TimelinePlan = plan
+
+-- Same as a plan with no window: the bar goes, nothing later shows, the mechanism counts as driven.
+function ns.TimelineVoid(boss, key)
+    return plan(boss, key, {})
+end
+
+-- A mechanism that was just recognised (any kind): large text and voice now, nothing predicted. m.liveText is the sentence of the
+-- large text when the mechanism has one of its own. With m.liveVoice the voice is that key, played when the "live" switch is not off
+-- and the player has not switched the sound of the mechanism off explicitly; without it the voice follows the sound switch.
+function ns.TimelineLive(boss, key)
+    local s = st and st[key]
+    local m = boss and boss.byKey and boss.byKey[key]
+    if not ns.enc or ns.enc.boss ~= boss or not s or not m then return false end
+    if not ns.db.enabled or not ns.RoleOK(m) then return false end
+    s.live = (s.live or 0) + 1
+    local round = s.live
+    local function text(k, noSentence)
+        return LT(m.liveText) or eventText(m, k, noSentence)
+    end
+    local shown = false
+    if ns.MechOn(boss, m, "text") then
+        ns.Text(text(m.liveVoice or m.voice), m.sev or 2, m.key)
+        ns.Out(m.key, round, "text", "show", "recog")
+        shown = true
+    end
+    local playSound, view
+    if m.liveVoice then
+        local mech = ns.db.mech
+        local prefix = boss.id .. ":" .. m.key
+        playSound = ns.LiveVoiceOn(boss, m) and mech[prefix .. ":sound"] ~= false
+        view = setmetatable({ voice = m.liveVoice }, { __index = m })
+    else
+        playSound = ns.MechOn(boss, m, "sound")
+        view = m
+    end
+    if playSound then
+        soundAndFallback(boss, view, round, "recog", nil, nil, shown, text)
+    end
+    return true
 end
 
 -- Named cast recognised by a readable spell id (five-man trial).

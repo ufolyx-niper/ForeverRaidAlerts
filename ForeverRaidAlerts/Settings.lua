@@ -104,6 +104,7 @@ function ns.SetTrial(key, v)
     ns.db.trial[key] = v and true or false
     if key == "dgaura" then ns.AuraRefresh("trial") end
     if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end
+    if (key == "recast" or key == "reraid") and not v and ns.RecogTrialOff then ns.RecogTrialOff(key) end     -- 1.6.0: what it took over is voided
     if ns.CastEnd and not v then
         if key == "dgcast" then ns.CastEnd("switched_off", "dungeon")
         elseif key == "raidcast" then ns.CastEnd("switched_off", "raid") end
@@ -186,6 +187,23 @@ function ns.MechList(b)
     return list
 end
 
+-- 1.6.0: the mechanisms a recognition rule re-plans (boss.recog.drives lists their keys), found once from the data. The cover line
+-- of such a mechanism says so; the trial switches decide whether it happens in a fight.
+local drivenSet
+local function recogCover(m)
+    if not drivenSet then
+        drivenSet = {}
+        for _, b in pairs(ns.bosses) do
+            local d = b.recog and b.recog.drives
+            for _, key in ipairs(d or {}) do
+                local dm = b.byKey and b.byKey[key]
+                if dm then drivenSet[dm] = true end
+            end
+        end
+    end
+    return drivenSet[m] and ns.L.coverRecog or ""
+end
+
 -- Grey line under a mechanism row: how far the data covers the fight (generated from the data).
 function ns.CoverText(m)
     local parent = parentOf[m]
@@ -194,12 +212,13 @@ function ns.CoverText(m)
         if m.loop and ns.LoopCheck(m) then
             local full = ns.ListTimes(m)
             local last = full[#full]
-            return ns.L.coverLoop:format(#(m.times or {}), math.floor((last[2] or last[1]) + 0.5))
+            return ns.L.coverLoop:format(#(m.times or {}), math.floor((last[2] or last[1]) + 0.5)) .. recogCover(m)
         end
-        return ns.L.coverList:format(#(m.times or {}))
+        return ns.L.coverList:format(#(m.times or {})) .. recogCover(m)
     end
-    if m.kind == "cycle" then return ns.L.coverCycle end
+    if m.kind == "cycle" then return ns.L.coverCycle .. recogCover(m) end
     if m.kind == "event" then return ns.L.coverEvent end
+    if m.kind == "live" then return ns.L.coverLive end      -- 1.6.0: never predicted, shown when recognised
     if m.on then return ns.L.coverSpell end         -- dungeon spell entries
     return ""
 end

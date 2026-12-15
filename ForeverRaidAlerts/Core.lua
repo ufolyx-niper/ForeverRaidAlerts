@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.5.1"
+ns.version = "1.6.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -65,7 +65,7 @@ ns.defaults = {
     dbmNotice = true,        -- one chat notice per login when the DBM-Raids-Forever module is loaded
     auraBar = { self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
-    trial = { raidcast = true, pattern = true },     -- pattern: the Soul Tether shape recogniser, not yet tried in a real fight; the three dungeon items are off unless the player turns them on
+    trial = { raidcast = true, pattern = true },     -- 1.6.0: recast and reraid (recognition in the fight) have no key here: a save without them counts as off. pattern: the Soul Tether shape recogniser, not yet tried in a real fight; the three dungeon items are off unless the player turns them on
     targetProbe = true,      -- 1.5.0: record whether the debuffs of an attackable target are readable (recording only)
     xcap = true,             -- 1.5.1: research capture in raid encounters (Capture.lua); a save without the key counts as on
     auraVoice = true,        -- debuff sounds use the voice pack clip when the pack has it
@@ -180,6 +180,7 @@ function ns.ResetAll()
     -- the defaults switch alerts on: bars that came due while they were off are shown again (after the cfg rows above)
     if not wasOn and ns.db.enabled and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end
     if ns.CastEnd then ns.CastEnd("reset") end     -- the trial switch is off again
+    if ns.RecogTrialOff then ns.RecogTrialOff("recast"); ns.RecogTrialOff("reraid") end     -- 1.6.0: both recognition switches are off again
     if ns.ApplyLayout then ns.ApplyLayout() end
     ns.ApplyStyle()
     if ns.AuraRefresh then ns.AuraRefresh("reset") end
@@ -194,6 +195,10 @@ function ns.MechOn(boss, mech, channel)
     local v = ns.db.mech[key]
     if v == nil then return mech[channel] and true or false end
     return v
+end
+-- 1.6.0: the "recognised" voice switch of a mechanism that has a liveVoice. On unless the player turned it off (key <encounter>:<mechanism>:live).
+function ns.LiveVoiceOn(boss, mech)
+    return ns.db.mech[boss.id .. ":" .. mech.key .. ":live"] ~= false
 end
 function ns.SetMech(boss, mech, channel, on)
     local key = boss.id .. ":" .. mech.key .. ":" .. channel
@@ -262,6 +267,7 @@ local function stop(reason, success)
     if not ns.enc then return end
     local boss = ns.enc.boss        -- taken before ns.enc is cleared
     if ns.CastEnd then ns.CastEnd("encounter") end      -- before the recorder closes, so the end row is kept
+    if ns.RecogEnd then pcall(ns.RecogEnd) end       -- 1.6.0: its timing row goes into the recording before it closes
     ns.RecorderEnd(reason, success)
     ns.token = ns.token + 1
     ns.enc = nil

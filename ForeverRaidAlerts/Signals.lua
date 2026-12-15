@@ -155,10 +155,12 @@ end)
 -- Encounter end: the recognition state is emptied at both ends of an encounter (start: SignalsReset).
 function ns.SignalsEnd()
     patternReset()
+    if ns.RecogEnd then pcall(ns.RecogEnd) end       -- normally already closed by ns.StopEncounter before the recorder; this only makes sure nothing stays
 end
 
 function ns.SignalsReset()
     patternReset()
+    if ns.RecogStart then pcall(ns.RecogStart, ns.enc and ns.enc.boss) end
     ns.VoiceReset()
     if ns.CastEnd then ns.CastEnd("reset") end
     for i = #owned, 1, -1 do owned[i] = nil end
@@ -488,6 +490,8 @@ local function onCast(event, unit, castGUID, spellID)
     if short == "START" then dur = castTimes(unit, false) elseif short == "CHANNEL_START" then dur = castTimes(unit, true) end
     -- 1. raw record, no pairing
     ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
+    -- 1.6.0: in-fight recognition (Recog.lua) sees every cast event once the raw row is written; it isolates its own errors
+    if ns.RecogCast then pcall(ns.RecogCast, e.boss, short, unit, guid, hostile, level) end      -- nothing of the recognition may reach this handler
 
     -- 1.3.8: with the master switch off only the two parts that keep the timeline state (shape recognition and the resync
     -- below) run; everything that shows or plays something waits for the switch. With it on the order is the one of 1.3.7.
