@@ -200,6 +200,9 @@ ns.VoiceRule = {
     watchstep = { class = 2 }, pushbackincoming = { class = 2 }, slamincoming = { class = 2 },
     aesoon = { class = 1 }, mobsoon = { class = 1 }, breathsoon = { class = 1 }, interruptsoon = { class = 1 },
     scattersoon = { class = 1 }, swapsoon = { class = 1 }, ghostsoon = { class = 1 },
+    -- 1.6.6: the Barrow Deeps
+    watchorb = { class = 2 }, chargemove = { class = 2 }, breaklos = { class = 2 }, findmc = { class = 2 },
+    gathershare = { class = 2, wide = "soakincoming" }, soakincoming = { class = 1 }, newportal = { class = 1 },
 }
 local function classOf(key)
     local r = key and ns.VoiceRule[key]

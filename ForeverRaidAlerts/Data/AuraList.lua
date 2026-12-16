@@ -92,6 +92,23 @@ ns.Aura(329, 6016, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/Narubenkan.
 ns.Aura(329, 17405, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/Balnazzar.lua", true)
 -- 1084 Onyxia (map 249): Bellowing Roar, the fear on you. DBM-Raids-Vanilla rev 20261213020456, the call is enabled in the restricted branch.
 ns.Aura(249, 22686, 0, "danger", "Vanilla:VanillaOnyxia/Onyxia.lua:23", nil, nil, "fearyou")
+-- 1.6.6 Barrow Deeps (map 3052): the debuffs of the coverage table that no public add-on carries. The ids come from public records; the sound in the game is not verified.
+ns.Aura(3052, 1306262, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
+ns.Aura(3052, 1292397, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runout")
+ns.Aura(3052, 1292407, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runout")
+ns.Aura(3052, 1292412, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
+ns.Aura(3052, 1295651, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runout")
+ns.Aura(3052, 1297904, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
+ns.Aura(3052, 1295687, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "debuffyou")
+ns.Aura(3052, 1295704, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runout")
+ns.Aura(3052, 1295767, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runout")
+ns.Aura(3052, 1295809, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
+ns.Aura(3052, 1295722, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
+ns.Aura(3052, 1292387, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "debuffyou")
+ns.Aura(3052, 1305343, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
+ns.Aura(3052, 1305350, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "debuffyou")
+ns.Aura(3052, 1310753, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "breaklos")
+ns.Aura(3052, 1305338, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
 -- Tank swap sounds: the debuff lands on another tank of the group. Registered only while the player is a tank.
 ns.Aura(2981, 1258572, 1, "taunt", "HyjalSummit/AncientofDecay.lua:23", nil, "cotank", "tauntboss")
 ns.Aura(2981, 1315237, 0, "taunt", "HyjalSummit/NythustheDreambound.lua:14", nil, "cotank", "tauntboss")
@@ -103,6 +120,9 @@ ns.Aura(2981, 1270651, 0, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil,
 ns.Aura(2981, 1291147, 1, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil, "cotank", "tauntboss")
 -- trial entry (about half of the groups swap on it: 19 swaps and 20 holds in the public records); on by default like the recognition items, the player can switch it off
 ns.Aura(2981, 1269404, 0, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil, "cotank", "swapsoon")
--- 3484 Amethrax (map 3052): Jagged Wounds from Crystal Breaker. Trigger 0 only (gained): the stack increase of a third hit does not sound.
--- No voice: the table of 3484 does not say that every hit is a swap (17 hits in two local fights: 12 gained, 5 stack increases).
-ns.Aura(3052, 1303673, 0, "taunt", "BarrowDeeps/Amethrax.lua:12", nil, "cotank")
+-- Tank swaps: Jagged Wounds of 3484 sounds when the other tank gains it and when a further hit adds a stack; Arcane Vulnerability of 3487 (83 of 108 hits in the
+-- records were followed by a swap) and Shadow Strike of 3490 (110 of 143).
+ns.Aura(3052, 1303673, 0, "taunt", "BarrowDeeps/Amethrax.lua:12", nil, "cotank", "tauntboss")
+ns.Aura(3052, 1303673, 1, "taunt", "BarrowDeeps/Amethrax.lua:12", nil, "cotank", "tauntboss")
+ns.Aura(3052, 1298674, 0, "taunt", "Own:证据/覆盖/深穴-1.6.6.csv", nil, "cotank", "tauntboss")
+ns.Aura(3052, 1292387, 0, "taunt", "Own:证据/覆盖/深穴-1.6.6.csv", nil, "cotank", "tauntboss")
