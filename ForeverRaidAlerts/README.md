@@ -1,8 +1,14 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.6.6，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未用 1.6.6 实战。
+版本 1.6.7，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未用 1.6.6 实战。
 
 ## 本版内容
+
+- **计时条重排。** 仅显示计时条的轮次在重排后保留原有设置。同一轮的预计范围缩小时，已经播过的提醒不会重复，后续轮次仍保留。首领施法得到识别后，按新时间表决定是否显示大字和播放声音。
+- **安装与设置。** 每名首领的数据和识别规则已按副本分开，仍只需安装一个插件。已有设置、手动关闭的提醒和战斗记录继续保留，无需重置。
+- **验证范围。** 本版已通过历史战斗记录回放和模拟测试，尚未在游戏内实测。
+
+## 以往版本
 
 - **深穴九个首领（1.6.6）。** 新增萨亚德的折磨、德利纳尔·歌木、翁布里诺斯和索尼娅·暗影之谷，补充原有五个首领的提醒。九个首领都有计时条、按职责显示的大字和语音，要点卡为每种职责各列三行。恐网者卡利斯和寒嚎改用官方中文名。
 - **整场计时条（1.6.6）。** 按 195 场公开战斗记录和本机 12 月 10 日的 7 场战斗日志，排到各首领最长一场战斗结束。按开战时刻固定排出的轮次，样本少于 3 场或预计时间范围宽于 12 秒时，只显示计时条。认出技能后，按实际施放时刻调整后续计时。原本带大字或语音的技能，校准后恢复相应提醒。隐藏首领翁布里诺斯的记录较少，多处时间标为估计。
@@ -274,7 +280,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.6.6-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.6.7-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -322,7 +328,13 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.6.6 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none of them has been fought with 1.6.6.
+Version 1.6.7 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none of them has been fought with 1.6.6.
+
+- **Timer updates.** Bar-only rounds stay quiet when rescheduled. A narrower estimate for the same round keeps later rounds and does not repeat alerts already delivered. When the addon recognises a cast, the new schedule determines which text and sound alerts apply.
+- **Installation and settings.** Encounter files are now grouped by instance. Install one addon as before. Existing settings, disabled alerts and recorded fights are preserved.
+- **Testing.** Version 1.6.7 has been tested with recorded fights and simulations. It has not been tested in game.
+
+### Earlier versions
 
 - Barrow Deeps, all nine encounters (1.6.6). New: Torment of the Sayaad, Del'lynar Songwood, Umbrinoth and Sonya Darkhallow. The alerts of the first five encounters were checked one by one, and missing ones were added. Every encounter has timer bars, large text and voice by role, and a briefing card with three lines for tanks, healers and damage dealers.
 - Bars for the whole fight (1.6.6). The times come from 195 public combat logs and from 7 fights we logged ourselves on 10 December, and the bars run to the end of the longest recorded fight of each encounter. Among the rounds planned from the pull, one seen in fewer than 3 fights, or one with a range wider than 12 seconds, has only a bar. After a cast is recognised, the later rounds are planned again from that cast. Abilities that have large text or voice get them back once their times have been corrected. Umbrinoth is a hidden boss with few records, so many of its times are estimates.

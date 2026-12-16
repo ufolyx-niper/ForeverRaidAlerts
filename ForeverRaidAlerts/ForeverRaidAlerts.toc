@@ -3,11 +3,11 @@
 ## Title-zhCN: 永恒团本警报
 ## Notes: Briefing cards after a wipe, expected-timing bars, boss cast display, sounds for debuffs on you, debuff icons, and an encounter recorder.
 ## Notes-zhCN: 灭团后要点卡、预计计时条、首领读条显示、本人减益声音、减益图标栏和首领战记录器。
-## Version: 1.6.6
+## Version: 1.6.7
 ## Author: ufolyx-niper
 ## SavedVariables: FRA2DB, ForeverRaidAlertsDB
 Core.lua
-Locale.lua
+Data/Locale.lua
 Recorder.lua
 Skin.lua
 Bars.lua
@@ -18,16 +18,48 @@ AuraBar.lua
 Timeline.lua
 Signals.lua
 Recog.lua
-RecogDeeps.lua
 Probe.lua
 Capture.lua
-Data/Bandalar.lua
-Data/Decay.lua
-Data/Hyjal.lua
-Data/Deeps.lua
-Data/Onyxia.lua
-Data/Dungeons.lua
-Data/Spire.lua
+Data/Hyjal/3337.lua
+Data/Hyjal/3344.lua
+Data/Hyjal/3338.lua
+Data/Hyjal/3339.lua
+Data/Hyjal/3340.lua
+Data/Hyjal/3341.lua
+Data/Hyjal/3342.lua
+Data/Hyjal/3343.lua
+Data/Hyjal/3345.lua
+Data/Hyjal/3346.lua
+Data/Hyjal/3347.lua
+Data/Hyjal/3348.lua
+Data/Hyjal/3349.lua
+Data/Deeps/3483.lua
+Data/Deeps/3484.lua
+Data/Deeps/3486.lua
+Data/Deeps/3489.lua
+Data/Deeps/3491.lua
+Data/Deeps/3485.lua
+Data/Deeps/3487.lua
+Data/Deeps/3488.lua
+Data/Deeps/3490.lua
+Data/Onyxia/1084.lua
+Data/DungeonSpells.lua
+Data/Scholomance/463.lua
+Data/Stratholme/478.lua
+Data/Stratholme/476.lua
+Data/Stratholme/473.lua
+Data/Stratholme/477.lua
+Data/Stratholme/482.lua
+Data/Stratholme/481.lua
+Data/Stratholme/480.lua
+Data/Stratholme/483.lua
+Data/Stratholme/475.lua
+Data/DungeonCapture.lua
+Data/Spire/3069.lua
+Data/Spire/3068.lua
+Data/Spire/3063.lua
+Data/Spire/3062.lua
+Data/Spire/3070.lua
 Data/VoiceKeys.lua
 Data/AuraList.lua
 Settings.lua

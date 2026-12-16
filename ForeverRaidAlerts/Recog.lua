@@ -210,10 +210,12 @@ local ADV_MAX_W = 12.0            -- an extra round that is projected from one r
 local ADV_FIND = 3.0              -- without an earlier recognition a cast belongs to the round whose window, widened by this much, holds it
 local GUESS_PAD = 3.0             -- rounds seen in fewer than three public fights (marked guess in the data) are widened by this much on both sides
 
--- 1.6.6 (recog.quietGuess, the Barrow Deeps): a round that is a guess (marked `true` in the data) or wider than QUIET_W shows its bar only, as in the opening
+-- 1.6.6 (recog.quietGuess, bar-only guesses): a round that is a guess (marked `true` in the data) or wider than QUIET_W shows its bar only, as in the opening
 -- schedule, until a recognition has calibrated it.
 local QUIET_W = 12.0
-local function isQuiet(r, it) return r.rc.quietGuess == true and not it.cal and (it.guess == true or it.l - it.e > QUIET_W + 1e-9) end
+local function isQuiet(r, it)
+    return not it.cal and (it.guess == true or (r.rc.quietGuess == true and it.l - it.e > QUIET_W + 1e-9))
+end
 
 local function itemId(it) return it.ph .. ":" .. it.n end
 
@@ -231,7 +233,7 @@ local function qGet(r, key)
         local shown = {}
         for _, w in ipairs(ns.CutOverlaps(src)) do shown[w.src] = w end
         for i, t in ipairs(full) do
-            local it = { ph = "0", n = i, e = t[1], l = t[2] or t[1], done = {}, guess = r.rc.quietGuess and t[3] == true or nil }
+            local it = { ph = "0", n = i, e = t[1], l = t[2] or t[1], done = {}, guess = t[3] == true or nil }
             local w = shown[i]
             -- what the opening schedule of the timeline has already shown is not shown again
             if (w and w[1] <= now) or (not w and it.l <= now) then
@@ -437,7 +439,7 @@ end
 -- An anchor of a new phase `ph` at time `start`: offs = { { lo, hi [, guess] } } by round. opt.adopt: the table that is there holds the rounds
 -- of the same phase of the fight in the same order (its round i is offs[i]); every old item is taken over by index (kept done state, new range) and
 -- the old ones beyond #offs stay as the later rounds of the new phase. Without adopt the old items stay where they are and a new round is added
--- only when no old round that is still to come overlaps it ("the correspondence is not known": nothing that is valid is overwritten).
+-- unless it conflicts with a different future round. A narrower range for the same opening round replaces it.
 local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
     opt = opt or {}
     local q = qGet(r, key)
@@ -446,6 +448,14 @@ local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
         local e, l = start + o[1], start + o[2]
         if o[3] then e, l = e - GUESS_PAD, l + GUESS_PAD end
         return e, l
+    end
+    -- A fixed window's third field explicitly disables speech. The same field
+    -- on an offset only widens a small sample. It must not mute a new
+    -- interrupt or tank warning with no later calibration path.
+    local function offset(i, o, e, l, done, old)
+        return { ph = ph, n = i, e = e, l = l, done = done or {},
+                 guess = old and old.guess and not old.cal or nil,
+                 lowRate = (type(o[4]) == "number" and o[4] < 0.5) or nil }
     end
     if opt.adopt then
         local old, rest = {}, {}
@@ -468,7 +478,8 @@ local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
         local nxt = rest
         for i, o in ipairs(offs) do
             local e, l = win(o)
-            nxt[#nxt + 1] = { ph = ph, n = i, e = e, l = l, done = got[i] and got[i].done or {}, lowRate = (type(o[4]) == "number" and o[4] < 0.5) or nil }
+            -- Explicit takeover is a fresh prediction. Only the delivered channels carry over.
+            nxt[#nxt + 1] = offset(i, o, e, l, got[i] and got[i].done)
         end
         for i, it in ipairs(tail) do
             it.ph, it.n, it.cal, it.calL = ph, #offs + i, nil, nil
@@ -486,17 +497,27 @@ local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
         for i, o in ipairs(offs) do
             local e, l = win(o)
             local it = qFindN(q, ph, i)
-            if it then it.e, it.l = e, l
+            if it then
+                it.e, it.l = e, l
             else
-                local clash = false
-                for _, o2 in ipairs(q.items) do
-                    if o2.ph ~= ph and o2.l > now and o2.e <= l and o2.l >= e then clash = true; break end
+                -- A phase anchor can narrow its own opening round. Overlap alone
+                -- cannot identify a cast in another phase or a different round.
+                local clash, match
+                for k, old in ipairs(q.items) do
+                    if old.ph ~= ph and old.l > now and old.e <= l and old.l >= e then
+                        if old.ph == "0" and old.n == i and e >= old.e and l <= old.l then match = k
+                        else clash = true; break end
+                    end
                 end
                 local done = {}
                 for k, o2 in ipairs(opt.carry or {}) do      -- the table was replaced: a round that was announced and means the same cast is not announced again
                     if o2.l >= e and o2.e <= l then done = o2.done; table.remove(opt.carry, k); break end
                 end
-                if not clash then q.items[#q.items + 1] = { ph = ph, n = i, e = e, l = l, done = done, lowRate = (type(o[4]) == "number" and o[4] < 0.5) or nil } end
+                if match and not clash then
+                    q.items[match] = offset(i, o, e, l, q.items[match].done, q.items[match])
+                elseif not clash then
+                    q.items[#q.items + 1] = offset(i, o, e, l, done)
+                end
             end
         end
     end
@@ -546,7 +567,7 @@ function ns.RecogMark(boss, key, id, channel)
     if it and (channel == "bar" or not it.hushed) then it.done[channel] = true end      -- a round that showed its bar only was not announced
 end
 
--- TimelineEvent (the shape recognition of 3346) has voided every list of the boss: the remaining windows of these lists are void in the table too.
+-- TimelineEvent has voided every list of the boss: the remaining windows of these lists are void in the table too.
 -- Nothing is submitted here; the recognition that follows (Signals.lua runs it after the shape) builds the new phase.
 function ns.RecogListsCancelled(boss)
     local r = R
@@ -609,102 +630,10 @@ local function pairStep(r, p, rc, bands, short, guid)
 end
 
 local MODS = {}
-ns.RecogMods = MODS      -- the modules of the Barrow Deeps are in RecogDeeps.lua
+ns.RecogMods = MODS
 
 -- ---------------------------------------------------------------------------------------------
--- 3345 Gharalis the Abyssal. Rotting Spit (long) and Boiling Scream (short) by duration. Before the first exit a spit plans the next spit; the
--- boss leaves twice (targetable changes and it cannot be attacked). 1.6.5: the first exit clears the four repeating keys and plans every round
--- of the second part from the revive window (exit + possessAfter) plus the offsets of each round (rc.revive, public fights); in that part a spit
--- and a scream are rolled on (advance). The second exit clears the four keys again and plans Piercing Wail; the recognition of casts stops there.
--- The second part is recognised from the first revive, the rounds are told by the table, see qAdvance.
-
-local R3345 = { name = "3345", trial = "recast" }
-local mod3345 = {}
-local KEYS3345 = { "spit", "scream", "miasma", "bite" }
-
-function mod3345.init(r)
-    r.s = { p = newPair(), exited = 0, lastExit = nil }
-end
-
-function mod3345.cast(r, short, unit, guid, hostile, level)
-    local rc, st = r.rc, r.s
-    if st.exited >= 2 then return end
-    if short ~= "START" and short ~= "SUCCEEDED" and short ~= "STOP" and short ~= "INTERRUPTED" then return end
-    if not bossLevel(r, short, hostile, level) then return end
-    local name, s = pairStep(r, st.p, rc, rc.bands, short, guid)
-    if name == "spit" then
-        qAdvance(r, R3345, "spit", "named", s, rc.spitGap, { maxFirst = rc.maxWidth, maxW = rc.maxWidth })
-    elseif name == "scream" then
-        if st.exited == 1 and rc.screamGap then qAdvance(r, R3345, "scream", "named", s, rc.screamGap, { rounds = 0 })
-        else note(r, R3345, "scream", "named", s) end
-    end
-end
-
--- 1.6.4: the exits are counted. The first one clears the repeating keys, announces Kathris and plans Possession and every round of the second
--- part; the second one clears them again and plans Piercing Wail. A second event less than exitGap seconds after the one before is the same exit
--- (another unit token).
-function mod3345.targetable(r, unit)
-    local rc, st = r.rc, r.s
-    if st.exited >= 2 then return end
-    if isSecret(unit) or type(unit) ~= "string" or friendlyToken(unit) then return end
-    local level = query(UnitLevel, unit)
-    local attackable = query(UnitCanAttack, "player", unit)
-    if level ~= -1 or attackable ~= false then return end
-    local t = ns.Now()
-    if st.lastExit ~= nil and t - st.lastExit < (rc.exitGap or 10.0) - EPS then return end
-    st.lastExit = t
-    st.exited = st.exited + 1
-    st.p.has = false
-    for _, k in ipairs(KEYS3345) do qClear(r, R3345, k, "exit", t) end
-    if st.exited == 1 then
-        emit(r, R3345, "kathris", "exit", nil, "live", t)
-        local g = rc.possessAfter
-        emit(r, R3345, "possess", "exit1", { { t + g[1], t + g[2] } }, "plan", t)
-        for _, k in ipairs(KEYS3345) do
-            local offs = {}
-            for i, o in ipairs(rc.revive[k] or {}) do offs[i] = { g[1] + o[1], g[2] + o[2], o[3] } end
-            qAppend(r, R3345, k, "exit1", "revive", t, offs)
-        end
-    else
-        local g = rc.wailAfter
-        emit(r, R3345, "wail", "exit2", { { t + g[1], t + g[2] } }, "plan", t)
-    end
-end
-MODS[3345] = mod3345
-
--- ---------------------------------------------------------------------------------------------
--- 3344 Ancient of Decay (1.6.5). The putrefaction cycle and the spore follow-up stay as they are. Three small adds that begin a cast within
--- burst.window seconds of each other are one wave of spores: the corruption it belongs to is told by the cycle windows of Putrefaction (when it
--- cannot be told, the time is only recorded), and the rounds of Putrid Strike, Mycosis and Rotting Breath of that corruption are added by offset
--- from the first start (burst.lead seconds earlier at the lower edge). The first corruption takes over the fixed rounds of the keys by index.
-
-local R3344 = { name = "3344", trial = "recast" }
-local mod3344 = {}
-local KEYS3344 = { "strike", "mycosis", "breath" }
-
-function mod3344.init(r) r.s = { last = nil, n = 0 } end
-
--- 1.6.5: the boss itself channels at the start of every Putrefaction (the first channel of the boss in the records, 4 of 4 fights). The first boss
--- level CHANNEL_START (30 s dedupe over all unit tokens) plans the rounds of strike, mycosis and breath of that corruption by offset. Putrefaction
--- and the spores are not touched here: the cycle and the resync keep them.
-function mod3344.cast(r, short, unit, guid, hostile, level)
-    local st, rc = r.s, r.rc
-    if short ~= "CHANNEL_START" then return end
-    if not bossLevel(r, short, hostile, level) then return end
-    local t = ns.Now()
-    if st.last ~= nil and t - st.last < rc.anchorDedupe - EPS then return end
-    st.last = t
-    st.n = st.n + 1
-    local ph = "c" .. st.n
-    for _, key in ipairs(KEYS3344) do
-        qAppend(r, R3344, key, "anchor", ph, t, rc.rounds[key] or {}, { adopt = (st.n == 1) and "0" or nil, drop = "c" })
-    end
-end
-
-MODS[3344] = mod3344
-
--- ---------------------------------------------------------------------------------------------
--- 1.6.1 Upper Blackrock Spire (Data/Spire.lua). The cast tracker below is new and does not use pairStep: the five-man bosses are
+-- 1.6.1 Hostile cast tracker. The cast tracker below is new and does not use pairStep: the five-man bosses are
 -- not boss level in every client, so the rules ask for a hostile unit only. A candidate { t, s, guid, level } only records the cast
 -- time of a cast (rows dur_ok, dur_off, dur_stopped, dur_replaced, dur_expired, elapsed seconds and, for a success, the level, in the
 -- verdict field joined by ";"). Whether a start counts (a prompt or a re-plan) is decided by the dedupe interval of each rule alone.
@@ -770,159 +699,8 @@ local function counts(st, field, t, dedupe)
     return true
 end
 
--- 3069 General Drakkisath: Flamestrike (cast start) and Thunderclap (nature damage on a member), both prompts only.
-local R3069f = { name = "3069", trial = "recast" }
-local R3069t = { name = "3069", trial = "reraid" }
-local mod3069 = {}
-
-function mod3069.init(r) r.s = { tr = {}, lastCast = nil, lastHit = nil } end
-
-function mod3069.cast(r, short, unit, guid, hostile, level)
-    local rc, st = r.rc, r.s
-    if not trackCast(r, R3069f, "flamestrike", st.tr, rc, short, guid, hostile, level) then return end
-    if short ~= "START" then return end
-    local t = ns.Now()
-    if counts(st, "lastCast", t, rc.castDedupe) then emit(r, R3069f, "flamestrike", "cast", nil, "live", t) end
-end
-
-function mod3069.combat(r, unit, school)
-    local rc, st = r.rc, r.s
-    if school ~= rc.natureSchool then return end
-    if memberOf(r, unit, GetTime()) == nil then return end
-    local t = ns.Now()
-    if counts(st, "lastHit", t, rc.hitDedupe) then emit(r, R3069t, "thunderclap", "wound", nil, "live", t) end
-end
-function mod3069.finish(r) finishCast(r, R3069f, "flamestrike", r.s.tr, r.rc) end
-MODS[3069] = mod3069
-
--- 3068 The Beast: Fireball re-plans the next one (never a prompt); Flamebreak is a prompt when two members take fire damage in one frame.
-local R3068f = { name = "3068", trial = "recast" }
-local R3068b = { name = "3068", trial = "reraid" }
-local mod3068 = {}
-
-function mod3068.init(r) r.s = { tr = {}, lastCast = nil, lastBurst = nil, frameT = nil, frameId = 0, frameN = 0, seen = {} } end
-
-function mod3068.cast(r, short, unit, guid, hostile, level)
-    local rc, st = r.rc, r.s
-    if not trackCast(r, R3068f, "fireball", st.tr, rc, short, guid, hostile, level) then return end
-    if short ~= "START" then return end
-    local t = ns.Now()
-    if counts(st, "lastCast", t, rc.castDedupe) then
-        local g = rc.fireballNext
-        emit(r, R3068f, "fireball", "cast", { { t + g[1], t + g[2] } }, "plan", t)
-    end
-end
-
-function mod3068.combat(r, unit, school)
-    local rc, st = r.rc, r.s
-    if school ~= rc.fireSchool then return end
-    local now = GetTime()
-    local idx = memberOf(r, unit, now)
-    if idx == nil then return end
-    if now ~= st.frameT then st.frameT = now; st.frameId = st.frameId + 1; st.frameN = 0 end
-    if st.seen[idx] == st.frameId then return end
-    st.seen[idx] = st.frameId
-    st.frameN = st.frameN + 1
-    if st.frameN ~= rc.burstNeed then return end
-    local t = ns.Now()
-    if counts(st, "lastBurst", t, rc.burstDedupe) then emit(r, R3068b, "burst", "fire", nil, "live", t) end
-end
-function mod3068.finish(r) finishCast(r, R3068f, "fireball", r.s.tr, r.rc) end
-MODS[3068] = mod3068
-
--- 3063 Warchief Rend Blackhand (Gyth): Breath of Fire, the cast time is recorded only.
-local R3063 = { name = "3063", trial = nil }
-local mod3063 = {}
-function mod3063.init(r) r.s = { tr = {} } end
-function mod3063.cast(r, short, unit, guid, hostile, level)
-    trackCast(r, R3063, "firebreath", r.s.tr, r.rc, short, guid, hostile, level)
-end
-function mod3063.finish(r) finishCast(r, R3063, "firebreath", r.s.tr, r.rc) end
-MODS[3063] = mod3063
-
 -- ---------------------------------------------------------------------------------------------
--- 3346 Kathris the Haunted (1.6.3). Haunt (a 1.5 s cast) and Soul Tether (a 3.0 s cast) both turn into a channel. A boss level hostile
--- unit's cast start is the candidate; the age of the candidate when CHANNEL_START arrives names the cast. Only event types, hostile,
--- level and GetTime are read. All numbers are in boss.recog.
---   age < hauntAt[1]            channel_early;<age>: the candidate stays (a channel of another ability, or an early start)
---   hauntAt                     Haunt: the prompt "hauntnow" now, the next Haunt is rolled on (advance), the first Shrouding Bolt that is
---                               still to come is corrected from this Haunt (refine, nothing new is made)
---   hauntAt[2] < age < tetherAt[1]   stays, nothing written
---   tetherAt                    Soul Tether: 1.6.5 every Tether starts a period: the haunt, shriek, bolt and mind of the period before are
---                               cleared (whether or not the shape recognition is on), and the rounds of the new period are added by offset
---                               (rc.tetherRounds, the public range of each round of every Tether period, not cut)
---   age > tetherAt[2]           channel_off;<age>, the candidate is dropped
--- STOP, SUCCEEDED and INTERRUPTED drop the candidate; CHANNEL_STOP is not one of them (a channel that ends is not the end of a cast).
--- A START with a candidate younger than JOIN_WINDOW is the same cast on another token; a later one replaces the candidate.
-
-local R3346 = { name = "3346", trial = "recast" }
-local mod3346 = {}
-local KEYS3346 = { "haunt", "shriek", "bolt", "mind", "nexttether" }
-
-function mod3346.init(r) r.s = { c = nil, lastHaunt = nil, lastTether = nil, tethers = 0 } end
-
-function mod3346.cast(r, short, unit, guid, hostile, level)
-    local rc, st = r.rc, r.s
-    if short ~= "START" and short ~= "CHANNEL_START" and short ~= "STOP" and short ~= "SUCCEEDED" and short ~= "INTERRUPTED" then return end
-    if not bossLevel(r, short, hostile, level) then return end
-    local now = GetTime()
-    if short == "START" then
-        if st.c and (now - st.c.t < JOIN_WINDOW or (st.c.units[unit] and now - st.c.t < rc.tetherAt[2])) then      -- the same cast (see REPEAT_MAX)
-            -- the repeat arrives on every token the unit has: the first of them is the alternative
-            if now - st.c.t >= STOP_GRACE and not (st.c.alt and now - st.c.alt.t < JOIN_WINDOW) then st.c.alt = { t = now, s = ns.Now(), units = st.c.units } end
-            st.c.units[unit] = true
-            return
-        end
-        st.c = { t = now, s = ns.Now(), units = { [unit] = true } }
-    elseif short == "CHANNEL_START" then
-        local c = st.c
-        if not c then return end
-        local age = now - c.t
-        local function fits(a) return (a >= rc.hauntAt[1] - EPS and a <= rc.hauntAt[2] + EPS) or (a >= rc.tetherAt[1] - EPS and a <= rc.tetherAt[2] + EPS) end
-        if c.alt and not fits(age) and fits(now - c.alt.t) then st.c = c.alt; c = st.c; age = now - c.t end      -- the first start belongs to a cast that was given up
-        if age < rc.hauntAt[1] - EPS then
-            note(r, R3346, "haunt", string.format("channel_early;%.2f", age), c.s)
-        elseif age <= rc.hauntAt[2] + EPS then
-            st.c = nil
-            if counts(st, "lastHaunt", c.s, rc.hauntDedupe) then
-                emit(r, R3346, "hauntnow", "haunt", nil, "live", c.s)
-                qAdvance(r, R3346, "haunt", "haunt", c.s, rc.hauntNext, { free = true, maxFirst = rc.maxWidth, maxW = rc.maxWidth })
-                local b = rc.boltAfterHaunt
-                if b then qRefine(r, R3346, "bolt", "haunt", nil, c.s + b[1], c.s + b[2], c.s) end
-            end
-        elseif age < rc.tetherAt[1] - EPS then
-            return
-        elseif age <= rc.tetherAt[2] + EPS then
-            st.c = nil
-            if counts(st, "lastTether", c.s, rc.tetherDedupe) then
-                st.tethers = st.tethers + 1
-                -- 1.6.5: the cast is registered first; when the shape did not confirm it the event runs from here (only with the shape switch and
-                -- this one on: with the shape off nothing is triggered from here, with this one off only the rows are written)
-                if ns.CastClaim(c.t) and ns.TrialOn("pattern") and ns.TrialOn("recast") then
-                    row(r, "tether_event", "3346", string.format("%.3f", c.s))
-                    pcall(ns.TimelineEvent, r.boss, "tether")
-                end
-                local ph = "t" .. st.tethers
-                for _, k in ipairs(KEYS3346) do qClear(r, R3346, k, "tether", c.s) end
-                for _, k in ipairs(KEYS3346) do
-                    local offs = rc.tetherRounds[k]
-                    if offs then qAppend(r, R3346, k, "tether", ph, c.s, offs) end
-                end
-                -- the next Soul Tether: 43.6 to 81.6 s after this one (the first one of the fight is the fixed table of the key)
-                qAppend(r, R3346, "nexttether", "tether", ph, c.s, { rc.nextAfter })
-            end
-        else
-            st.c = nil
-            note(r, R3346, "haunt", string.format("channel_off;%.2f", age), c.s)
-        end
-    else
-        st.c = nil
-    end
-end
-MODS[3346] = mod3346
-
--- ---------------------------------------------------------------------------------------------
--- 1.6.4 candidates of a boss level cast, shared by the long cast rule, 3339 and 3342. A candidate { t, s, guid, units, fired } is made by a
+-- 1.6.4 candidates of a boss level cast, shared by multiple recognition rules. A candidate { t, s, guid, units, fired } is made by a
 -- START. The same cast arriving on another unit token (same readable cast id, or an unreadable id within JOIN_WINDOW) joins it. An end event
 -- (STOP, INTERRUPTED, SUCCEEDED) ends it only when its cast id equals the candidate's; with an unreadable id only a STOP or INTERRUPTED of a
 -- unit the candidate has seen ends it (a SUCCEEDED may be an instant ability) unless the rule allows the success of a known unit.
@@ -986,15 +764,77 @@ local function later(r, delay, fn)
     end)
 end
 
-ns.RecogLib = { isSecret = isSecret, query = query, memberOf = memberOf, unreadable = unreadable, bossLevel = bossLevel, emit = emit, note = note,
-    after = after, later = later, qGet = qGet, qSorted = qSorted, qAdvance = qAdvance, qAppend = qAppend, qSubmit = qSubmit, qClear = qClear,
-    candStart = candStart, candEnd = candEnd, isCastEvent = isCastEvent }
-
 local function plan1(r, rule, key, verdict, c, off)
     emit(r, rule, key, verdict, { { c.s + off[1], c.s + off[2] } }, "plan", c.s)
 end
 
--- ---------------------------------------------------------------------------------------------
+local FIND = 3.0
+local function within(v, b) return v >= b[1] - EPS and v <= b[2] + EPS end
+
+-- The windows of a new phase take the place of every older round up to the end of the last new one; later rounds of the old table stay behind them.
+local REPLACE = { adopt = true }
+
+-- A cast of the boss on one clock (st.c). Returns the candidate and "start" for a new cast, or the candidate, "done" and its duration for a success.
+local function castStep(r, short, unit, guid)
+    local st, now = r.s, GetTime()
+    if short == "START" then
+        local c, new = candStart(r, st, guid, unit, now)
+        if new then return c, "start" end
+        return nil
+    end
+    local c0 = st.c
+    -- an instant ability of the same unit brings a success as well: the cast that runs stays
+    if short == "SUCCEEDED" and c0 and now - c0.t < (r.rc.minDur or DEF_MIN_DUR) and (guid == nil or c0.guid == nil) then return nil end
+    local c = candEnd(st, short, guid, unit, now, true)
+    if c and short == "SUCCEEDED" then return c, "done", now - c.t end
+    return nil
+end
+
+-- A token that no longer points at the unit leaves the candidate; the candidate ends when no token is left.
+local function candGone(r, unit)
+    local c = r.s.c
+    if c and c.units[unit] then
+        c.units[unit] = nil
+        if next(c.units) == nil then r.s.c = nil end
+    end
+end
+
+-- Casts of several hostile units at once, one candidate for each token: st.tok[unit] = { t, s, guid, alt }. A second START on the token while the first is
+-- younger than `keep` seconds may be a repeat: the first one counts and the later one is kept as `alt`.
+local function tokenStart(r, unit, guid, keep)
+    local st, now = r.s, GetTime()
+    local c = st.tok[unit]
+    if c and now - c.t < keep and (guid == nil or c.guid == nil or guid == c.guid) then
+        if now - c.t >= STOP_GRACE then c.alt = { t = now, s = ns.Now() } end
+        return nil
+    end
+    c = { t = now, s = ns.Now(), guid = guid }
+    st.tok[unit] = c
+    return c
+end
+
+local function tokenOK(unit)
+    return unit == "target" or unit == "focus" or unit:find("^nameplate%d+$") ~= nil
+end
+
+local function duration(c, now, b)
+    if within(now - c.t, b) then return c.s end
+    if c.alt and within(now - c.alt.t, b) then return c.alt.s end
+end
+
+ns.RecogLib = {
+    DEF_MIN_DUR = DEF_MIN_DUR, EPS = EPS, FIND = FIND, JOIN_WINDOW = JOIN_WINDOW,
+    REPLACE = REPLACE, STOP_GRACE = STOP_GRACE, after = after, bossLevel = bossLevel,
+    candEnd = candEnd, candGone = candGone, candStart = candStart, castStep = castStep,
+    counts = counts, duration = duration, emit = emit, finishCast = finishCast,
+    friendlyToken = friendlyToken, isCastEvent = isCastEvent, isSecret = isSecret, later = later,
+    memberOf = memberOf, newPair = newPair, note = note, pairStep = pairStep,
+    plan1 = plan1, qAdvance = qAdvance, qAppend = qAppend, qClear = qClear,
+    qConsume = qConsume, qGet = qGet, qRefine = qRefine, qSorted = qSorted,
+    qSubmit = qSubmit, query = query, row = row, tokenOK = tokenOK,
+    tokenStart = tokenStart, trackCast = trackCast, unreadable = unreadable, within = within,
+}
+
 -- ---------------------------------------------------------------------------------------------
 -- The generic rules (any boss whose recog table has one of long, casts, hit, burst, emote, twin; each field is checked on its own). Four states
 -- are kept apart: the candidate of a boss level cast (st.c), the small add casts (st.burst), the group damage frame (st.frame*) and the boss level
@@ -1210,200 +1050,6 @@ function GEN.tokenGone(r, unit)
     end
 end
 MODS.generic = GEN
-
--- ---------------------------------------------------------------------------------------------
--- 3339 Time-Lost Battalion. Boulder Toss and Avalanche Wave are told apart by the arrival time of the monster yell (CHAT_MSG_MONSTER_YELL,
--- ns.RecogYell: the time only, never the text). A yell yellBefore seconds before a cast start: Boulder Toss. A yell yellAfter seconds after
--- the start: Avalanche Wave. No yell and the cast still running after `fallback` seconds: Avalanche Wave. A candidate that is named is never
--- named again.
-
-local R3339 = { name = "3339", trial = "recast" }
-local mod3339 = {}
-
-function mod3339.init(r)
-    r.s = { c = nil, yells = {} }
-    r.qopt.meta = { nofollow = true }          -- 1.6.5: no follow-up of a Metamorphosis window (the end of the form is a key of its own)
-end
-
-local function named3339(r, c, kind, why)
-    if c.kind then return end
-    local rc = r.rc
-    c.kind = kind
-    if kind == "boulder" then
-        emit(r, R3339, "bouldernow", why, nil, "live", c.s)
-        plan1(r, R3339, "boulder", why, c, rc.boulderAfterBoulder)
-        plan1(r, R3339, "curse", why, c, rc.curseAfterBoulder)
-    else
-        emit(r, R3339, "avalanchenow", why, nil, "live", c.s)
-        plan1(r, R3339, "avalanche", why, c, rc.avalancheNext)
-        plan1(r, R3339, "boulder", why, c, rc.boulderAfterAvalanche)
-        plan1(r, R3339, "curse", why, c, rc.curseAfterAvalanche)
-    end
-end
-
-function mod3339.yell(r, now)
-    local st, rc = r.s, r.rc
-    local y = st.yells
-    y[#y + 1] = now
-    while #y > 4 do table.remove(y, 1) end
-    local c = st.c
-    if c and not c.kind then
-        local d = now - c.t
-        if d >= rc.yellAfter[1] - EPS and d <= rc.yellAfter[2] + EPS then named3339(r, c, "avalanche", "yell_after") end
-    end
-end
-
--- 1.6.5: Prismatic Aegis is a channel of the boss (CHANNEL_START, 4 of 4 fights); the same channel arrives again on other tokens 6 to 16 s later, so
--- the first valid arrival counts and the 25 s after it are the same one (an ignored repeat does not move the start). At most two a cycle: more than 70 s
--- after the one before (or the first of the fight) is the first of the cycle and the next one is expected aegisAfter[1] later, otherwise it is the second
--- and the next one comes aegisAfter[2] later. Every recognition replaces all the windows of aegis that are still to come.
-local function aegis3339(r, short, hostile, level)
-    local st, rc = r.s, r.rc
-    if not bossLevel(r, short, hostile, level) then return end
-    local t = ns.Now()
-    if st.aegisAt ~= nil and t - st.aegisAt < rc.aegisDedupe - EPS then return end
-    local first = st.aegisLast == nil or t - st.aegisLast > rc.aegisCycle
-    st.aegisAt, st.aegisLast = t, t
-    st.aegisN = (st.aegisN or 0) + 1
-    emit(r, R3339, "aegisnow", "channel", nil, "live", t)
-    local offs = first and { rc.aegisAfter[1], rc.aegisAfter[3] } or { rc.aegisAfter[2] }      -- some cycles have only one Aegis
-    st.aegisFirst = first and t or nil
-    qClear(r, R3339, "aegis", "aegisnow", t)
-    qAppend(r, R3339, "aegis", first and "first" or "second", "g" .. st.aegisN, t, offs)
-end
-
-function mod3339.cast(r, short, unit, guid, hostile, level)
-    local st, rc = r.s, r.rc
-    if short == "CHANNEL_START" then aegis3339(r, short, hostile, level); return end
-    if not isCastEvent(short) then return end
-    if not bossLevel(r, short, hostile, level) then return end
-    local now = GetTime()
-    if short == "START" then
-        local c, new = candStart(r, st, guid, unit, now)
-        if not new then return end
-        for _, t in ipairs(st.yells) do
-            local d = now - t
-            if d >= rc.yellBefore[1] - EPS and d <= rc.yellBefore[2] + EPS then named3339(r, c, "boulder", "yell_before"); return end
-        end
-        after(r, c, rc.fallback, function(rr, cc) named3339(rr, cc, "avalanche", "fallback") end)
-    else
-        -- 1.6.5: a cast of the boss that ends with a success is a Fel Kindling (a 1.5 s cast) or a Metamorphosis (3.0 s) by its duration. The same
-        -- candidate as the boulder and the avalanche: one that is named already is never named again, and the earlier rules go first.
-        local c0 = st.c
-        if short == "SUCCEEDED" and c0 and not c0.kind and rc.kindDur then
-            local d = now - c0.t
-            local kind
-            if d >= rc.kindDur[1] - EPS and d <= rc.kindDur[2] + EPS then kind = "kindling"
-            elseif d >= rc.metaDur[1] - EPS and d <= rc.metaDur[2] + EPS then kind = "meta" end
-            if kind then
-                local c = candEnd(st, short, guid, unit, now, true)
-                if c then
-                    c.kind = kind
-                    if kind == "kindling" then
-                        -- the first Metamorphosis that is still to come comes metaAfterKindling after this cast
-                        local g = rc.metaAfterKindling
-                        qRefine(r, R3339, "meta", "kindling", nil, c.s + g[1], c.s + g[2], c.s)
-                        if c.s > 100 then plan1(r, R3339, "curse", "kindling", c, rc.curseAfterKindling) end      -- the first cycle has its own table
-                        -- the end of that form cannot come before the latest Metamorphosis plus its offset: the round of the table before
-                        -- that (it starts before the form has even begun) is moved there, so no end of the form is announced early; the
-                        -- Metamorphosis itself puts it in its place from its own start
-                        if st.aegisFirst then      -- a new cycle: the prediction of a second Aegis in the old one is over
-                            qClear(r, R3339, "aegis", "kindling", c.s)
-                            qAppend(r, R3339, "aegis", "next", "g" .. st.aegisN .. "n", st.aegisFirst, { rc.aegisAfter[3] })
-                            st.aegisFirst = nil
-                        end
-                        local e = rc.metaEnd
-                        if e then qRefine(r, R3339, "metaend", "kindling", nil, c.s + g[2] + e[1], c.s + g[2] + e[2], c.s) end
-                    else
-                        -- the end of this form: from the start of the cast, merged with the round of the fixed table of the end
-                        local g = rc.metaEnd
-                        qRefine(r, R3339, "metaend", "meta", nil, c.s + g[1], c.s + g[2], c.s)
-                        qConsume(r, R3339, "meta", "meta", c.s)      -- the form has begun: its own bar is over
-                    end
-                    return
-                end
-            end
-        end
-        candEnd(st, short, guid, unit, now, false)
-    end
-end
-MODS[3339] = mod3339
-
--- ---------------------------------------------------------------------------------------------
--- 3342 Elder Minderel (1.6.4, WCL 2026-12-15). The anchor is the first boss level cast of castDur seconds that ends with a success (the first Cyclone of phase 2
--- in the public fights); everything of phase 2 is planned from its start. Cyclone and Prismatic Affliction are both 2 s casts. Two Cyclones
--- are never closer than 22 s (103 public gaps), so a cast less than cycloneMin after the last Cyclone is Prismatic Affliction and a later
--- one is taken for a Cyclone (the few Prismatic Afflictions that come just before a late Cyclone are announced as Cyclone, see the replay
--- report). A Cyclone is announced at its start and plans the next one at its success. The success of a unit seen at the start counts even when the cast ids are unreadable.
-
-local R3342 = { name = "3342", trial = "recast" }
-local mod3342 = {}
-
-function mod3342.init(r) r.s = { c = nil, anchor = nil, lastCyc = nil } end
-
--- Is a 2 s cast that started at s a Cyclone? (after the anchor only)
-local function isCyclone(st, rc, s)
-    return s - st.lastCyc >= rc.cycloneMin - EPS
-end
-
-local function setAnchor3342(r, c)
-    local st, rc = r.s, r.rc
-    st.anchor = c.s
-    st.lastCyc = c.s
-    local fw, cw, xw = {}, {}, {}
-    for i, w in ipairs(rc.ffire) do fw[i] = { c.s + w[1], c.s + w[2] } end
-    for i, w in ipairs(rc.cyclone) do cw[i] = { c.s + w[1], c.s + w[2] } end
-    for i, w in ipairs(rc.crystal) do xw[i] = { c.s + w[1], c.s + w[2] } end
-    st.base = cw
-    emit(r, R3342, "ffire", "anchor", fw, "plan", c.s)
-    local mw = {}
-    for i, w in ipairs(rc.moonfire) do mw[i] = { c.s + w[1], c.s + w[2] } end
-    emit(r, R3342, "moonfire", "anchor", mw, "plan", c.s)
-    for _, k in ipairs(rc.voidAfterAnchor or {}) do
-        if r.boss.byKey and r.boss.byKey[k] then emit(r, R3342, k, "anchor_void", nil, "void", c.s) end
-    end
-    emit(r, R3342, "cyclone", "anchor", cw, "plan", c.s)
-    emit(r, R3342, "crystal", "anchor", xw, "plan", c.s)
-end
-
-function mod3342.cast(r, short, unit, guid, hostile, level)
-    local st, rc = r.s, r.rc
-    if not isCastEvent(short) then return end
-    if not bossLevel(r, short, hostile, level) then return end
-    local now = GetTime()
-    if short == "START" then
-        local c, new = candStart(r, st, guid, unit, now)
-        if new and st.anchor and isCyclone(st, rc, c.s) then
-            c.cyc = true
-            emit(r, R3342, "cyclonenow", "start", nil, "live", c.s)
-        end
-    else
-        -- with unreadable ids a success before the cast can be over is an instant ability of the same unit: the candidate stays
-        local p = st.c
-        if p and short == "SUCCEEDED" and (guid == nil or p.guid == nil) and now - p.t < rc.castDur[1] - EPS then return end
-        local c = candEnd(st, short, guid, unit, now, true)
-        if c and short == "SUCCEEDED" then
-            local d = now - c.t
-            if d >= rc.castDur[1] - EPS and d <= rc.castDur[2] + EPS then
-                if not st.anchor then
-                    setAnchor3342(r, c)
-                elseif isCyclone(st, rc, c.s) then
-                    st.lastCyc = c.s
-                    if not c.cyc then emit(r, R3342, "cyclonenow", "success", nil, "live", c.s) end
-                    -- re-plan the next Cyclone from this cast; the windows planned from the anchor that lie later stay, and every
-                    -- window planned so far keeps counting for the test above (a later Cyclone must not be taken for Prismatic Affliction)
-                    local g = rc.cycloneNext
-                    local w = { { c.s + g[1], c.s + g[2] } }
-                    for _, b in ipairs(st.base) do if b[1] > w[1][2] + 1.0 then w[#w + 1] = b end end
-                    emit(r, R3342, "cyclone", "cyclone", w, "plan", c.s)
-                else
-                    emit(r, R3342, "prismnow", "success", nil, "live", c.s)
-                end
-            end
-        end
-    end
-end
-MODS[3342] = mod3342
 
 -- ---------------------------------------------------------------------------------------------
 -- Entry points

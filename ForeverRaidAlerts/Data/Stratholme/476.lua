@@ -1,0 +1,3 @@
+local _, ns = ...
+local S = ns.DungeonSpell
+ns.Boss({ id = 476, dungeon = true, map = 329, zh = "指挥官玛洛尔", en = "Commander Malor", spells = { S("volley", 15245, "START", true), S("smash", 12734, "SUCCEEDED") } })

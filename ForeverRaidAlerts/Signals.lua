@@ -79,15 +79,14 @@ for i, d in ipairs(tlEvents) do
     tlReg[d[1]] = pcall(ns.On, d[1], onTimeline) and true or false
 end
 
--- Shape recognition (boss.pattern, 3346 Soul Tether). Spell ids, cast times and yell texts are protected in raids, so only the
+-- Shape recognition (boss.pattern). Spell ids, cast times and yell texts are protected in raids, so only the
 -- order and spacing of events is used: a boss level hostile unit starts a cast (START), a yell arrives within 0.6 s of it,
 -- and 2.7 to 3.3 s after the start the same cast turns into a channel (CHANNEL_START). Only event types, the public unit
 -- token class, level and hostile after ns.pub, and GetTime are read. Nothing protected is compared or stored.
 -- cand = { t = start time, yell = bool }; yellAt = time of the latest yell that came before any candidate; lockUntil = no
 -- second hit before this time. The shape does not use the raidcast display slot and works when that trial is off.
 local cand, yellAt, lockUntil = nil, nil, 0
-local PAT_EARLY, PAT_EXPIRE, PAT_LOCK, PAT_YELL_BEFORE = 2.7, 3.5, 20, 0.3
--- 1.6.5: the casts that were confirmed as a Soul Tether, by the start time of the cast (GetTime). The shape and the recognition of Recog.lua share it:
+-- 1.6.5: the casts that were confirmed as a pattern match, by the start time of the cast (GetTime). The shape and the recognition of Recog.lua share it:
 -- whichever confirms first registers the cast and runs the event, the other finds it registered and does nothing, whatever was shown or not.
 local claims = {}
 
@@ -109,8 +108,8 @@ local function patternMiss(why)
 end
 
 -- Drops a candidate that waited too long. Called whenever a relevant event arrives.
-local function patternExpire(now)
-    if cand and now - cand.t > PAT_EXPIRE then
+local function patternExpire(now, pat)
+    if cand and now - cand.t > pat.expire then
         cand = nil
         patternMiss("expired")
     end
@@ -123,14 +122,14 @@ local function patternEvent(boss, short, hostile, level)
         if hostile == nil or level == nil then patternMiss("unreadable"); return end
     end
     if not (hostile == true and level == -1) then return end
-    patternExpire(now)
+    patternExpire(now, pat)
     if short == "START" then
         if cand then return end               -- the same cast on another unit token, or a repeated start
         cand = { t = now }
-        if yellAt and now - yellAt <= PAT_YELL_BEFORE then cand.yell = true end
+        if yellAt and now - yellAt <= -pat.yell[1] then cand.yell = true end
         yellAt = nil
     elseif short == "STOP" or short == "SUCCEEDED" or short == "INTERRUPTED" then
-        if cand and now - cand.t < PAT_EARLY then
+        if cand and now - cand.t < pat.channelAt[1] then
             cand = nil
             patternMiss("early_end")
         end
@@ -140,8 +139,8 @@ local function patternEvent(boss, short, hostile, level)
         local age = now - c.t                 -- the raw difference, nothing rounded
         if age < pat.channelAt[1] then
             -- 1.6.5: a channel that starts too early is no verdict: the candidate stays (its life is not extended) and the real channel can still come
-            -- (1.708 s early, 2.995 s real). One of the age of a Haunt is the end of the question for this candidate.
-            local ha = boss.recog and boss.recog.hauntAt
+            -- (1.708 s early, 2.995 s real). One of the age of a competing channel is the end of the question for this candidate.
+            local ha = boss.recog and boss.recog[pat.cancelAt]
             if ha and age >= ha[1] and age <= ha[2] then cand = nil end
             patternMiss("channel_early")
             return
@@ -150,7 +149,7 @@ local function patternEvent(boss, short, hostile, level)
         if not c.yell then patternMiss("noyell"); return end
         if age < pat.channelAt[1] or age > pat.channelAt[2] then patternMiss("channel_window"); return end
         if now < lockUntil then patternMiss("locked"); return end
-        lockUntil = now + PAT_LOCK
+        lockUntil = now + pat.lock
         if ns.TrialOn("pattern") then
             if not ns.CastClaim(c.t) then ns.Rec("rule", "pattern", "dup"); return end
             ns.Rec("rule", "pattern", "hit")
@@ -165,8 +164,9 @@ ns.On("CHAT_MSG_MONSTER_YELL", function()
     local e = ns.enc
     if not e or not e.boss or not e.boss.pattern then return end
     local now = GetTime()
-    patternExpire(now)
-    if cand and now - cand.t <= 0.6 then
+    local pat = e.boss.pattern
+    patternExpire(now, pat)
+    if cand and now - cand.t <= pat.yell[2] then
         cand.yell = true
     else
         yellAt = now
@@ -490,7 +490,7 @@ end
 local function onCast(event, unit, castGUID, spellID)
     local e = ns.enc
     if not e then return end
-    if e.boss and e.boss.pattern then patternExpire(GetTime()) end      -- before any filter, so an expiry is recorded promptly
+    if e.boss and e.boss.pattern then patternExpire(GetTime(), e.boss.pattern) end      -- before any filter, so an expiry is recorded promptly
     pcall(function() ns.Count(event:sub(16) .. ":" .. tokenClass(unit)) end)      -- before any filter
     unit = ns.pub(unit)
     if type(unit) ~= "string" or friendlyToken(unit) then return end
@@ -512,8 +512,8 @@ local function onCast(event, unit, castGUID, spellID)
     -- 1. raw record, no pairing
     ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
     -- 1.6.0: in-fight recognition (Recog.lua) sees every cast event once the raw row is written; it isolates its own errors
-    -- 3346 (1.6.3) is dispatched after the shape recognition below: its re-plan of the next Haunt must come after what a Soul Tether hit voids
-    local lateRecog = e.boss and e.boss.id == 3346
+    -- A module may need to re-plan only after the shape rule voids its pending reminders.
+    local lateRecog = e.boss and e.boss.lateRecog
     if ns.RecogCast and not lateRecog then pcall(ns.RecogCast, e.boss, short, unit, guid, hostile, level) end      -- nothing of the recognition may reach this handler
 
     -- 1.3.8: with the master switch off only the two parts that keep the timeline state (shape recognition and the resync
