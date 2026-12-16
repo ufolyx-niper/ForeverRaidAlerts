@@ -7,6 +7,15 @@ local LOG = "WoWCombatLog-121126_210430.txt"
 local COV = "海加尔窗口-1.6.4.json"
 ns.Boss({
     id = 3344, map = 2981, zh = "腐朽古树", en = "Ancient of Decay", resync = "putre",
+    -- 1.6.5: the boss channels at the start of every Putrefaction (first boss level CHANNEL_START, 30 s dedupe): the rounds of the three keys of that
+    -- corruption are planned from it (offsets from the channel start, public fights, all corruptions pooled, not cut; true: seen in fewer than three fights).
+    recog = {
+        drives = { "strike", "mycosis", "breath" },
+        anchorDedupe = 30.0,
+        rounds = { strike = { { 7.9, 10.4 }, { 18.8, 25.4 }, { 30.6, 40.0 }, { 42.6, 48.1 } },
+                   mycosis = { { 8.3, 10.4 }, { 17.2, 23.8 }, { 26.1, 37.0 }, { 37.0, 48.1 }, { 46.8, 47.6, true } },
+                   breath = { { 7.9, 16.4 }, { 23.7, 34.6 }, { 40.7, 48.0 } } },
+    },
     brief = {
         TANK = {
             T("腐烂吐息会叠层，换坦层数按团队约定。", "Rotting Breath stacks. Swap tanks at the stack count your raid agreed on."),

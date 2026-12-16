@@ -87,9 +87,21 @@ end
 -- second hit before this time. The shape does not use the raidcast display slot and works when that trial is off.
 local cand, yellAt, lockUntil = nil, nil, 0
 local PAT_EARLY, PAT_EXPIRE, PAT_LOCK, PAT_YELL_BEFORE = 2.7, 3.5, 20, 0.3
+-- 1.6.5: the casts that were confirmed as a Soul Tether, by the start time of the cast (GetTime). The shape and the recognition of Recog.lua share it:
+-- whichever confirms first registers the cast and runs the event, the other finds it registered and does nothing, whatever was shown or not.
+local claims = {}
+
+-- Returns true when this cast (start time t) was not registered yet, and registers it.
+function ns.CastClaim(t)
+    if type(t) ~= "number" then return false end
+    for _, x in ipairs(claims) do if math.abs(x - t) < 1.0 then return false end end
+    claims[#claims + 1] = t
+    return true
+end
 
 local function patternReset()
     cand, yellAt, lockUntil = nil, nil, 0
+    claims = {}
 end
 
 local function patternMiss(why)
@@ -124,14 +136,23 @@ local function patternEvent(boss, short, hostile, level)
         end
     elseif short == "CHANNEL_START" then
         local c = cand
-        cand = nil                            -- hit or not, the candidate is used up
         if not c then return end
-        local age = now - c.t
+        local age = now - c.t                 -- the raw difference, nothing rounded
+        if age < pat.channelAt[1] then
+            -- 1.6.5: a channel that starts too early is no verdict: the candidate stays (its life is not extended) and the real channel can still come
+            -- (1.708 s early, 2.995 s real). One of the age of a Haunt is the end of the question for this candidate.
+            local ha = boss.recog and boss.recog.hauntAt
+            if ha and age >= ha[1] and age <= ha[2] then cand = nil end
+            patternMiss("channel_early")
+            return
+        end
+        cand = nil                            -- hit or not, the candidate is used up
         if not c.yell then patternMiss("noyell"); return end
         if age < pat.channelAt[1] or age > pat.channelAt[2] then patternMiss("channel_window"); return end
         if now < lockUntil then patternMiss("locked"); return end
         lockUntil = now + PAT_LOCK
         if ns.TrialOn("pattern") then
+            if not ns.CastClaim(c.t) then ns.Rec("rule", "pattern", "dup"); return end
             ns.Rec("rule", "pattern", "hit")
             ns.TimelineEvent(boss, pat.key)
         else
@@ -620,6 +641,8 @@ end)
 ns.On("CHAT_MSG_MONSTER_EMOTE", function(_, text, name)
     if not ns.enc then return end
     ns.Rec("EMOTE", ns.readable(text), ns.readable(name))
+    -- 1.6.5: the recognition of the boss gets the arrival only (no text, no name), like the yell
+    if ns.RecogEmote and ns.enc.boss then pcall(ns.RecogEmote, ns.enc.boss) end
 end)
 
 -- Probe: can the addon see the player's own listed debuffs during the encounter?

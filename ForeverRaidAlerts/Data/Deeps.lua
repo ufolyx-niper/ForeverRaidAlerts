@@ -17,6 +17,7 @@ local _, ns = ...
 -- with a margin to the measured ranges (证据/调查/识别数值-1.6.0.md).
 local function T(zh, en) return { zh = zh, en = en } end
 local FIT = "时间表-深穴-1.3.5.md"
+local TAIL = "尾项窗口-1.6.5.json"
 local MAP = 3052
 
 -- 3483 Well of Sorrow. Power Overwhelming and Summon Tears run on cycles, Merciless Flood on three opening moments.
@@ -24,7 +25,8 @@ ns.Boss({
     id = 3483, map = MAP, zh = "悲伤之井", en = "Well of Sorrow",
     recog = {
         drives = { "flood" },              -- keys of the mechanisms this recognition re-plans (the settings window says so on their rows)
-        floodNext = { 21.0, 32.0 },        -- measured: window of the next Merciless Flood cast start after a hit
+        floodNext = { 23.0, 34.0 },        -- measured (tools/tail_windows.py): the next Merciless Flood cast start after a hit (1.6.5: all intervals up to 60 s, 63 samples)
+        floodCast = 2.0,                   -- measured: the frost damage comes at the success of the 2.0 s cast, the gap of floodNext counts from the cast start
         floodNeed = 6,                     -- engineering: members hit by frost damage in one frame (Flood hits 7 to 10 while at least 6 are alive; see 识别数值-1.6.0.md for the other frost sources)
         floodSize = 10,                    -- engineering: the rule is for the 10 player instance only
         floodDedupe = 20, floodEarliest = 15,
@@ -59,14 +61,14 @@ ns.Boss({
           src = FIT, n = 17,
           act = { TANK = T("拉住腐化之泪", "Pick up the Corrupted Tears"), DAMAGER = T("顺劈击杀腐化之泪", "Cleave the Corrupted Tears down") } },
         { key = "flood", spell = 1293569, zh = "无情洪水", en = "Merciless Flood", kind = "list",
-          times = { { 20.4, 25.6 }, { 47.0, 53.0 }, { 70.1, 79.9 } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",
-          src = FIT, n = 17,
+          times = { { 20.4, 25.6 }, { 47.1, 53.0 }, { 74.7, 85.8 }, { 99.5, 113.7 }, { 128.7, 141.6 }, { 151.8, 173.1 }, { 177.3, 182.3 } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",
+          src = TAIL, n = 14,
           act = { ALL = T("团队伤害，残血开减伤", "Unavoidable raid damage. Low players use a defensive"),
                   HEALER = T("读条前抬满全团", "Top the raid off before the cast ends") } },
         { key = "press", spell = 1293599, zh = "水流重压", en = "Hydraulic Press", kind = "list",
-          times = { { 15.5, 20.5 } }, bar = true, text = false, sound = false, sev = 1,
+          times = { { 15.5, 20.4 }, { 32.3, 38.9 }, { 51.8, 57.2 }, { 69.0, 79.1 }, { 87.2, 98.5 }, { 106.4, 119.2 }, { 124.5, 139.8 }, { 140.3, 152.6 }, { 157.2, 169.6 }, { 177.3, 186.6 } }, bar = true, text = false, sound = false, sev = 1,
           role = { TANK = true, HEALER = true },
-          src = FIT, n = 17,
+          src = TAIL, n = 14,
           act = { HEALER = T("保持坦克血量", "Keep the tank's health high") } },
     },
 })
@@ -142,6 +144,7 @@ ns.Boss({
         summonWindow = 0.3,                -- Summon Totem: the second matching nameplate within this
         windDedupe = 5,                    -- Wind Totem: a channel start of a hostile unit that is not boss level
         maxWidth = 6.0,
+        -- 1.6.5: Summon Totem casts come 43 to 115 s apart: the four rounds of the fixed table are all there is (the last two are wide, an exception)
     },
     brief = {
         TANK = {
@@ -162,9 +165,9 @@ ns.Boss({
     },
     mechs = {
         { key = "totem", spell = 1298801, zh = "召唤图腾", en = "Summon Totem", kind = "list",
-          times = { { 13.0, 14.7 }, { 55.9, 66.8 } }, bar = true, text = true, sound = true, sev = 2, voice = "attacktotem",
+          times = { { 13.0, 14.7 }, { 55.9, 68.2 }, { 103.3, 181.5 }, { 201.8, 212.2 } }, bar = true, text = true, sound = true, sev = 2, voice = "attacktotem",
           role = { DAMAGER = true },
-          src = FIT, n = 16,
+          src = TAIL, n = 14,
           act = { DAMAGER = T("图腾即将出现，出现后转火", "Totems are about to appear. Switch to them once they appear") } },
         { key = "chain", spell = 1302131, zh = "闪电链", en = "Chain Lightning", kind = "list",
           times = { { 4.5, 6.1 }, { 17.9, 20.9 }, { 31.6, 36.3 } }, bar = true, text = false, sound = false, sev = 1,
@@ -182,7 +185,10 @@ ns.Boss({
 ns.Boss({
     id = 3489, map = MAP, zh = "Khalith the Dreadspinner", en = "Khalith the Dreadspinner",
     recog = {
-        pierceDur = { 1.8, 2.3 },          -- measured: Dreadful Pierce cast time (recorded only, nothing is planned or shown)
+        drives = { "pierce" },
+        pierceDur = { 1.8, 2.3 },          -- measured: Dreadful Pierce cast time (1.6.5: a success inside it rolls the table, advance)
+        pierceGap = { 12.1, 17.2 },            -- measured (tools/tail_windows.py): the start of a cast to the next start, 151 samples
+        pierceDedupe = 8.0,                -- engineering: starts less than this apart on two tokens are one cast
         minDur = 0.5,
     },
     brief = {
@@ -209,9 +215,9 @@ ns.Boss({
           src = FIT, n = 14,
           act = { HEALER = T("一人盯坦，能解毒者解毒", "One healer stays on the tank. Those who can cleanse do so") } },
         { key = "pierce", spell = 1292327, zh = "Dreadful Pierce", en = "Dreadful Pierce", kind = "list",
-          times = { { 10.1, 11.2 }, { 24.1, 28.1 } }, bar = true, text = true, sound = true, sev = 2, voice = "defensive",
+          times = { { 10.1, 11.2 }, { 24.1, 28.1 }, { 38.0, 44.8 }, { 52.1, 60.6 }, { 65.4, 74.5 }, { 82.2, 91.5 }, { 95.8, 104.9 }, { 110.4, 120.7 }, { 125.0, 136.1 }, { 138.3, 149.9 }, { 151.7, 166.2 }, { 167.9, 183.2 }, { 182.9, 200.2 }, { 198.7, 205.0 } }, bar = true, text = true, sound = true, sev = 2, voice = "defensive",
           role = { TANK = true, HEALER = true },
-          src = FIT, n = 14,
+          src = TAIL, n = 14,
           act = { TANK = T("开减伤或药水", "Use a defensive or a potion"), HEALER = T("读条前给坦克套盾", "Shield the tank before the cast ends") } },
     },
 })
@@ -221,10 +227,17 @@ ns.Boss({
 ns.Boss({
     id = 3491, map = MAP, zh = "Chillhowl", en = "Chillhowl",
     recog = {
-        drives = { "squall", "smash", "snowlder" },
+        drives = { "squall", "smash", "snowlder", "rime", "stalagmite" },
+        -- 1.6.5: a 1.0 s cast of the boss that succeeds is Furious Smash when it starts 9 to 11 s after a squall start, otherwise Rime Slam (public
+        -- fights: 0.85 to 1.18 s); Rime Slam rolls its table (advance). Rime Slam is never cast from the next squall to noCast seconds after it.
+        bands = { cast1 = { 0.8, 1.25 } }, minDur = 0.5, smashAfter = { 9.0, 11.0 }, noCast = 11.0, rimeGap = { 9.0, 13.4 },
+        -- the rounds after every squall (cast start of the squall + offset), public ranges of all squalls together, not cut; true: seen in fewer than three fights
+        rimeAfter = { { 11.0, 13.5 }, { 20.7, 24.4 }, { 30.4, 34.1 }, { 41.3, 46.3 } },
+        stalagmiteAfter = { { 11.8, 13.5 }, { 20.6, 24.4 }, { 29.2, 35.4 }, { 38.9, 46.3 }, { 48.7, 48.8, true } },
         squallGap = { 50.1, 51.2 },        -- measured: Frigid Squall start to the next start
         smashOff = { 9.9, 10.1 },          -- measured: Furious Smash cast start after the squall start
-        snowlderOff = { 18.2, 20.5 },      -- measured: first Snowlder Toss cast start after the squall start
+        snowlderOff = { 18.2, 20.5 },      -- measured: first Snowlder Toss cast start after the squall start (the first of snowlderAfter; kept for tools/recog_fit.py)
+        snowlderAfter = { { 18.2, 20.5 }, { 38.9, 44.8 } },      -- measured: both Snowlder Toss casts after a squall (cast start of the squall + offset, public ranges of all squalls)
         visWindow = 15.0,                  -- engineering: the boss must have been seen casting this recently to trust a first squall start
         dedupe = 20, kMax = 3, slack = 1.0, maxWidth = 6.0,
     },
@@ -247,17 +260,17 @@ ns.Boss({
     },
     mechs = {
         { key = "rime", spell = 1302623, zh = "Rime Slam", en = "Rime Slam", kind = "list",
-          times = { { 8.1, 9.0 }, { 17.8, 18.7 }, { 27.1, 28.5 } }, bar = true, text = true, sound = true, sev = 2, voice = "slamincoming",
+          times = { { 8.1, 9.0 }, { 17.8, 18.7 }, { 27.1, 28.5 }, { 36.4, 39.3 } }, bar = true, text = true, sound = true, sev = 2, voice = "slamincoming",
           role = { TANK = true, HEALER = true },
-          src = FIT, n = 14,
+          src = TAIL, n = 14,
           act = { TANK = T("两坦克层数保持接近", "Keep both tanks' Bitter Cold stacks close"), HEALER = T("命中后重点治疗坦克", "Focus the tank after the hit") } },
         { key = "snowlder", spell = 1302770, zh = "Snowlder Toss", en = "Snowlder Toss", kind = "list",
-          times = { { 15.0, 16.2 } }, bar = true, text = false, sound = false, sev = 1,
-          src = FIT, n = 14,
+          times = { { 15.0, 16.2 }, { 36.3, 41.6 } }, bar = true, text = false, sound = false, sev = 1,
+          src = TAIL, n = 14,
           act = { ALL = T("点名者走开，其余离开阴影", "The targeted player moves away and everyone else leaves the shadow") } },
         { key = "stalagmite", spell = 1302987, zh = "Stalagmite Upheaval", en = "Stalagmite Upheaval", kind = "list",
-          times = { { 10.7, 12.6 }, { 19.2, 22.4 }, { 28.8, 32.7 } }, bar = true, text = false, sound = false, sev = 1,
-          src = FIT, n = 14,
+          times = { { 10.7, 12.6 }, { 19.2, 22.4 }, { 28.8, 32.7 }, { 37.8, 42.5 } }, bar = true, text = false, sound = false, sev = 1,
+          src = TAIL, n = 14,
           act = { ALL = T("保持5码以上间距", "Stay at least 5 yards apart, 8 yards for ranged") } },
         { key = "squall", spell = 1302882, zh = "Frigid Squall", en = "Frigid Squall", kind = "list",
           times = { { 34.0, 45.5 }, { 85.1, 96.6 } }, bar = true, text = true, sound = false, sev = 1,

@@ -125,6 +125,12 @@ end
 function ns.TextShown()
     return lines and lines[1].msg
 end
+-- every line on screen, top to bottom (the tests read it when two texts are shown at once)
+function ns.TextAll()
+    local r = {}
+    if lines then for i = 1, TEXT_ROWS do if lines[i] and lines[i].msg then r[#r + 1] = lines[i].msg end end end
+    return r
+end
 
 function ns.Sound(sev)
     local id = ns.sounds[bySev[sev] or "warn"]

@@ -148,18 +148,28 @@ end
 
 -- e, l: the planned range this alert belongs to; written on the row so text and sound can be checked
 -- without a bar. A sound row says "play" only when the client accepted the request.
-local function alert(boss, m, round, basis, e, l)
+-- 1.6.5: a planned window can carry a stable round id (see TimelinePlan). The three channels of a window are reported to the recognition
+-- (ns.RecogMark) when they are due, so that a later re-plan of the same round (same id) can leave the large text and the voice out.
+-- mark = { id, quiet = { bar, text, sound } }; nil for everything planned without an id (the behaviour of 1.6.4).
+local function report(boss, m, mark, channel)
+    if mark and mark.id and ns.RecogMark then pcall(ns.RecogMark, boss, m.key, mark.id, channel) end
+end
+
+local function alert(boss, m, round, basis, e, l, mark)
+    local quiet = mark and mark.quiet
+    report(boss, m, mark, "text"); report(boss, m, mark, "sound")
     if not ns.db.enabled or not ns.RoleOK(m) then return end
     local rng = e and string.format("%.1f-%.1f", e, l) or nil
     local shown = false
-    if ns.MechOn(boss, m, "text") then
+    if quiet and quiet.text then shown = true end          -- the large text of this round was shown before: no text now, and none as a fallback of the voice
+    if not shown and ns.MechOn(boss, m, "text") then
         local txt = name(m)
         if rng then txt = expectedText(m, selectKey(m, e, l)) end   -- a range means this is a prediction
         ns.Text(txt, m.sev or 2, m.key)
         ns.Out(m.key, round, "text", "show", basis, rng)
         shown = true
     end
-    if ns.MechOn(boss, m, "sound") then
+    if not (quiet and quiet.sound) and ns.MechOn(boss, m, "sound") then
         soundAndFallback(boss, m, round, basis, e, l, shown, function(key, noSentence, raw)
             return expectedText(m, key, noSentence, raw)
         end)
@@ -197,7 +207,7 @@ function ns.EffectiveLead(m)
     return math.min(user, own)
 end
 
-local function bar(boss, m, round, from, e, l, basis)
+local function bar(boss, m, round, from, e, l, basis, mark)
     local s = st[m.key]
     local gen = s.gen
     local lead = ns.EffectiveLead(m)
@@ -208,6 +218,8 @@ local function bar(boss, m, round, from, e, l, basis)
     local function show()
         if st[m.key] ~= s or s.gen ~= gen then return end
         it.fired = true
+        report(boss, m, mark, "bar")
+        if mark and mark.quiet and mark.quiet.bar then return end
         -- switches are read when the bar is due, so turning something off mid-fight holds
         if not ns.db.enabled or not ns.RoleOK(m) or not ns.MechOn(boss, m, "bar") then return end
         startBar(m, it)
@@ -345,14 +357,47 @@ function ns.ListTimes(m)
     return out
 end
 
+-- 1.6.5: windows of a list are stored as measured (uncut, they may overlap). Overlaps are handled only when a list is shown: the display
+-- window of each item. items = { { e, l, cal } } in order of e (cal: a calibrated round, never cut at its end or its start, see Recog.lua).
+-- A calibrated round keeps its whole range and pushes the start of the next one to its end; the next one is cut at the middle of the
+-- overlap when neither is calibrated; a window that is calibrated is never cut by one that is not. Returns { { e, l, src = index } }
+-- without the items cut down to nothing (an item whose own edges are equal stays a point). Windows that touch (end == start) do not overlap.
+function ns.CutOverlaps(items)
+    local out = {}
+    for i, it in ipairs(items) do out[i] = { e = it.e, l = it.l, cal = it.cal, calL = it.calL, point = it.e >= it.l, src = it.src or i } end
+    for i = 2, #out do
+        local p, c = out[i - 1], out[i]
+        if c.e < p.l - 1e-9 then
+            if p.cal then
+                -- the calibrated range (s + the gap) is protected; what was merged in from an older window behind it is not: a later round
+                -- whose own start lies in that part starts there, and the calibrated round ends where the next one begins
+                local prot = p.calL and math.min(p.calL, p.l) or p.l
+                local at = math.max(prot, c.e)
+                p.l = at; c.e = at
+            elseif c.cal then p.l = c.e
+            else local mid = (c.e + p.l) / 2; p.l = mid; c.e = mid end
+        end
+    end
+    local res = {}
+    for _, w in ipairs(out) do
+        if w.point or w.e < w.l - 1e-9 then res[#res + 1] = { w.e, w.l, src = w.src, cal = w.cal } end
+    end
+    return res
+end
+
 local function scheduleList(boss, m)
     local from = 0
-    for i, t in ipairs(ns.ListTimes(m)) do
-        local e, l = t[1], t[2] or t[1]
+    local full = ns.ListTimes(m)
+    local src = {}
+    for i, t in ipairs(full) do src[i] = { e = t[1], l = t[2] or t[1] } end
+    local BAR_ONLY = { quiet = { text = true, sound = true } }       -- 1.6.5: a third entry `true` in a window: this round shows its bar only (a guess)
+    local cut = ns.CutOverlaps(src)
+    for _, w in ipairs(cut) do
+        local e, l, i = w[1], w[2], w.src
         bar(boss, m, i, from, e, l, "clock")
         -- 1.6.4: a list item starts its follow-ups at the earliest moment of its range, like a cycle round
         later(m, e, function()
-            alert(boss, m, i, "clock", e, l)
+            alert(boss, m, i, "clock", e, l, full[i] and full[i][3] == true and BAR_ONLY or nil)
             followers(boss, m, i, e, e, l, "clock")
         end)
         later(m, l, function() if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, i, "bar", "end", "clock") end end)
@@ -388,6 +433,8 @@ function ns.TimelineEvent(boss, key)
             if ns.BarStop(o.key, "event") then ns.Out(o.key, 0, "bar", "cancel", "pattern", "event") end
         end
     end
+    -- 1.6.5: the recognition keeps its own table of the remaining windows of these lists: the old ones are void there too
+    if ns.RecogListsCancelled then pcall(ns.RecogListsCancelled, boss) end
     -- recorded only: what would come next (plan 9.1)
     for _, f in ipairs(m.shadow or {}) do
         ns.Rec("shadow", f.key, string.format("%.1f-%.1f", f.off[1], f.off[2]))
@@ -500,7 +547,11 @@ local function plan(boss, key, windows)
     local items = {}
     for _, w in ipairs(type(windows) == "table" and windows or {}) do
         local e, l = w[1], w[2]
-        if type(e) == "number" and type(l) == "number" and l >= e and l > now then items[#items + 1] = { e, l } end
+        -- 1.6.5: id (stable round), quiet (channels done for this round) and nofollow (no follow-up mechanisms) are optional;
+        -- a window without them behaves as in 1.6.4
+        if type(e) == "number" and type(l) == "number" and l >= e and l > now then
+            items[#items + 1] = { e, l, id = w.id, quiet = w.quiet, nofollow = w.nofollow }
+        end
     end
     table.sort(items, function(a, b) return a[1] < b[1] end)
     local from = now
@@ -508,12 +559,14 @@ local function plan(boss, key, windows)
         local e, l = w[1], w[2]
         s.n = (s.n or 0) + 1
         local round = s.n
+        local mark = w.id and { id = w.id, quiet = w.quiet } or nil
+        local nofollow = w.nofollow
         -- one bar at a time: the next item may show only when the one before it is over
-        bar(boss, m, round, from, e, l, "recog")
+        bar(boss, m, round, from, e, l, "recog", mark)
         if e > now then
             later(m, e, function()
-                alert(boss, m, round, "recog", e, l)
-                followers(boss, m, round, e, e, l, "recog")
+                alert(boss, m, round, "recog", e, l, mark)
+                if not nofollow then followers(boss, m, round, e, e, l, "recog") end
             end)
         end
         later(m, l, function() if ns.BarStop(key, "elapsed") then ns.Out(key, round, "bar", "end", "recog") end end)

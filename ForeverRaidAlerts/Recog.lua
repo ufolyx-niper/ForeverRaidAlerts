@@ -193,6 +193,360 @@ local function note(r, rule, key, verdict, at)
     emit(r, rule, key, verdict, nil, "none", at)
 end
 
+
+-- ---------------------------------------------------------------------------------------------
+-- 1.6.5 rolling schedule. For every key the recognition takes over it keeps the table of the windows that are still to come:
+-- r.q[key] = { items, ph, rec, ... }. An item is one round { ph, n, e, l, cal, done } with the stable id ph .. ":" .. n (ph = the phase,
+-- "0" is the fixed table from the pull; n counts inside the phase). e and l are the range as measured (never cut); `cal` marks a round that
+-- one recognition calibrated (the next round after a recognised cast); done = { bar, text, sound } is what the timeline reported for the round
+-- (ns.RecogMark). Every operation ends by handing the WHOLE remaining table to the timeline (qSubmit), so no valid round is lost to a re-plan.
+--   qAdvance  a cast was recognised at s: find its round, consume it and the earlier ones, calibrate the next round and add the two after it
+--   qAppend   an anchor of a new phase: windows by offset from `start`, merged round by round with the old table (by id, never by overlap)
+--   qRefine   another ability corrects one round: only the range changes, what was reported stays
+--   qClear    the phase is over: table, timeline and callbacks of the key are void
+-- Nothing in here reads anything but times.
+
+local ADV_MAX_W = 12.0            -- an extra round that is projected from one recognition is kept only when it is at most this wide
+local ADV_FIND = 3.0              -- without an earlier recognition a cast belongs to the round whose window, widened by this much, holds it
+local GUESS_PAD = 3.0             -- rounds seen in fewer than three public fights (marked guess in the data) are widened by this much on both sides
+
+local function itemId(it) return it.ph .. ":" .. it.n end
+
+local function qGet(r, key)
+    local q = r.q[key]
+    if q then return q end
+    q = { items = {}, ph = "0", rec = nil }
+    r.q[key] = q
+    local m = r.boss.byKey[key]
+    if m and m.kind == "list" and ns.ListTimes then
+        local src = {}
+        local full = ns.ListTimes(m)
+        for i, t in ipairs(full) do src[i] = { e = t[1], l = t[2] or t[1] } end
+        local now = ns.Now()
+        local shown = {}
+        for _, w in ipairs(ns.CutOverlaps(src)) do shown[w.src] = w end
+        for i, t in ipairs(full) do
+            local it = { ph = "0", n = i, e = t[1], l = t[2] or t[1], done = {} }
+            local w = shown[i]
+            -- what the opening schedule of the timeline has already shown is not shown again
+            if (w and w[1] <= now) or (not w and it.l <= now) then it.done.bar, it.done.text, it.done.sound = true, true, true end
+            q.items[#q.items + 1] = it
+        end
+    end
+    return q
+end
+
+local function qFind(q, id)
+    for _, it in ipairs(q.items) do if itemId(it) == id then return it end end
+end
+
+local function qFindN(q, ph, n)
+    for _, it in ipairs(q.items) do if it.ph == ph and it.n == n then return it end end
+end
+
+local function qSorted(q)
+    local list = {}
+    for _, it in ipairs(q.items) do list[#list + 1] = it end
+    table.sort(list, function(a, b) if a.e ~= b.e then return a.e < b.e end return a.n < b.n end)
+    return list
+end
+
+-- Zones in which the key is never cast (r.forbid[key]: function(r) -> { { lo, hi } }). A window that starts inside one starts at its end;
+-- one that ends inside one ends at its start; a window that holds a whole zone is kept.
+local function inForbidden(zones, e, l)
+    for _, z in ipairs(zones or {}) do
+        if e >= z[1] - EPS and e < z[2] then e = z[2]
+        elseif l > z[1] and l <= z[2] + EPS and e < z[1] then l = z[1] end
+    end
+    return e, l
+end
+
+-- The windows handed to the timeline: what is still to come (l later than now), cut for display, with the ids and what was done.
+local function qWindows(r, key)
+    local q = r.q[key]
+    local now = ns.Now()
+    local zones = r.forbid and r.forbid[key] and r.forbid[key](r) or nil
+    local live = {}
+    for _, it in ipairs(qSorted(q)) do
+        if it.l > now then
+            local e, l = it.e, it.l
+            if zones then e, l = inForbidden(zones, e, l) end
+            if l >= e and (l > e or it.l == it.e) then live[#live + 1] = { e = e, l = l, cal = it.cal, calL = it.calL, src = it } end
+        end
+    end
+    local out = {}
+    for _, w in ipairs(ns.CutOverlaps(live)) do
+        local it = w.src
+        local win = { w[1], w[2], id = itemId(it) }
+        if it.done.text or it.done.sound or it.lowRate then win.quiet = { text = it.done.text or it.lowRate, sound = it.done.sound or it.lowRate } end
+        if r.qopt[key] and r.qopt[key].nofollow then win.nofollow = true end
+        out[#out + 1] = win
+    end
+    return out
+end
+
+local MORE_CHUNK = 4
+-- The row of a submission, and the continuation rows when more than four windows go to the timeline (they stay inside the row budget).
+local function qSubmit(r, rule, key, verdict, at)
+    local list = qWindows(r, key)
+    emit(r, rule, key, verdict, list, "plan", at)
+    if #list > MORE_CHUNK then
+        for i = MORE_CHUNK + 1, #list, MORE_CHUNK do
+            local part = {}
+            for j = i, math.min(i + MORE_CHUNK - 1, #list) do part[#part + 1] = list[j] end
+            row(r, "more", key, tostring(#list), tostring(i), windowText(part))
+        end
+    end
+    return list
+end
+
+local function mid(g) return (g[1] + g[2]) / 2 end
+
+-- A cast of `key` was recognised with its start at s. gap = { lo, hi } start to the next start. opt: init (this recognition starts the phase:
+-- it is round 1 whatever the table says), rounds (how many rounds after the next one are projected, default 2), maxW.
+-- Returns the round (number) or nil when the round cannot be told (then only the time is recorded and the table is kept as it is).
+local function qAdvance(r, rule, key, verdict, s, gap, opt)
+    opt = opt or {}
+    local q = qGet(r, key)
+    local cur
+    if (opt.init or #q.items == 0) and not q.rec then
+        cur = 1
+    elseif q.rec then
+        local k = math.max(1, math.floor((s - q.rec.s) / mid(gap) + 0.5))
+        cur = q.rec.n + k
+    else
+        local best, bd
+        for _, it in ipairs(q.items) do
+            if it.ph == q.ph and s >= it.e - ADV_FIND and s <= it.l + ADV_FIND then
+                local d = math.abs(s - mid({ it.e, it.l }))
+                if not bd or d < bd then best, bd = it, d end
+            end
+        end
+        if best then cur = best.n end
+    end
+    q.last = s
+    local keepAll = false
+    if not cur and not opt.strict then
+        local now = ns.Now()
+        local fut = {}
+        for _, it in ipairs(qSorted(q)) do if it.l > now then fut[#fut + 1] = it end end
+        if #fut > 0 then
+            -- no round of the table fits this cast: the windows that are still to come stay as they are, the next round (cast + gap) is added;
+            -- when it overlaps the first of them it is merged into it
+            local F
+            for _, it in ipairs(fut) do
+                if it.e <= s + gap[2] + 1e-9 and it.l >= s + gap[1] - 1e-9 then F = it; break end
+            end
+            if F then
+                q.ph, cur = F.ph, F.n - 1
+            else
+                q.ph = fut[#fut].ph
+                local mx = 0
+                for _, it in ipairs(q.items) do if it.ph == q.ph and it.n > mx then mx = it.n end end
+                cur, keepAll = mx, true
+            end
+        else
+            -- nothing is left to come (or the key has no table): this cast is round 1
+            q.items, q.rec, q.ph = {}, nil, "0"
+            cur = 1
+        end
+    end
+    if not cur then
+        note(r, rule, key, "unplaced", s)
+        return nil
+    end
+    if opt.maxFirst and (gap[2] - gap[1]) > opt.maxFirst + 1e-9 then
+        note(r, rule, key, "toowide", s)
+        return nil
+    end
+    q.rec = { n = cur, s = s }
+    -- consume this round and the earlier ones of the phase (the ones in between were missed)
+    local keep = {}
+    for _, it in ipairs(q.items) do
+        if keepAll or not (it.ph == q.ph and it.n <= cur) then keep[#keep + 1] = it end
+    end
+    q.items = keep
+    local function put(n, e, l, calib, narrower)
+        local old = qFindN(q, q.ph, n)
+        if old then
+            if narrower then
+                if (l - e) < (old.l - old.e) - 1e-9 then old.e, old.l = e, l end
+            elseif old.l >= e - 1e-9 and old.e <= l + 1e-9 then
+                old.e, old.l = e, math.max(old.l, l)       -- the same round, overlapping: the new start, the later end
+            else
+                old.e, old.l = e, l
+            end
+            if calib then old.cal = true; old.calL = l end
+        else
+            q.items[#q.items + 1] = { ph = q.ph, n = n, e = e, l = l, cal = calib or nil, calL = calib and l or nil, done = {} }
+        end
+    end
+    put(cur + 1, s + gap[1], s + gap[2], true, false)
+    -- a later round of the table cannot come before the calibrated round: one that starts earlier is moved behind it (one that lies inside it is
+    -- dropped), so the display never shows a sliver of it in front of the calibrated window (an early second alert for the same event)
+    do
+        local cal = qFindN(q, q.ph, cur + 1)
+        if cal then
+            local k2 = {}
+            for _, it in ipairs(q.items) do
+                if it ~= cal and it.ph == q.ph and it.n > cur + 1 and it.e < cal.e - 1e-9 then
+                    local lim = cal.calL or cal.l      -- the calibrated end: what was merged in from the old table behind it is not protected
+                    if it.l > lim + 1e-9 then it.e = lim; k2[#k2 + 1] = it end
+                else
+                    k2[#k2 + 1] = it
+                end
+            end
+            q.items = k2
+        end
+    end
+    local maxW = opt.maxW or ADV_MAX_W
+    for j = 2, 1 + (opt.rounds == nil and 2 or opt.rounds) do
+        local e, l = s + gap[1] * j, s + gap[2] * j
+        if l - e <= maxW + 1e-9 then put(cur + j, e, l, false, true) end
+    end
+    qSubmit(r, rule, key, verdict, s)
+    return cur
+end
+
+-- An anchor of a new phase `ph` at time `start`: offs = { { lo, hi [, guess] } } by round. opt.adopt: the table that is there holds the rounds
+-- of the same phase of the fight in the same order (its round i is offs[i]); every old item is taken over by index (kept done state, new range) and
+-- the old ones beyond #offs stay as the later rounds of the new phase. Without adopt the old items stay where they are and a new round is added
+-- only when no old round that is still to come overlaps it ("the correspondence is not known": nothing that is valid is overwritten).
+local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
+    opt = opt or {}
+    local q = qGet(r, key)
+    local now = ns.Now()
+    local function win(o)
+        local e, l = start + o[1], start + o[2]
+        if o[3] then e, l = e - GUESS_PAD, l + GUESS_PAD end
+        return e, l
+    end
+    if opt.adopt then
+        local old, rest = {}, {}
+        for _, it in ipairs(qSorted(q)) do
+            if opt.adopt == true or it.ph == opt.adopt then old[#old + 1] = it else rest[#rest + 1] = it end
+        end
+        -- 1.6.5: an old round is the same cast as a new one only when their windows overlap (in order, one to one): then what was reported stays. An
+        -- old round that fits none is over, or it lies behind the last new one and stays as a later round.
+        local from, top, got, tail = 1, start, {}, {}
+        for _, o in ipairs(offs) do local _, l = win(o); if l > top then top = l end end
+        for _, it in ipairs(old) do
+            local hit
+            for i = from, #offs do
+                local e, l = win(offs[i])
+                if it.l >= e and it.e <= l then hit = i; break end
+            end
+            if hit then got[hit] = it; from = hit + 1
+            elseif it.e > top then tail[#tail + 1] = it end
+        end
+        local nxt = rest
+        for i, o in ipairs(offs) do
+            local e, l = win(o)
+            nxt[#nxt + 1] = { ph = ph, n = i, e = e, l = l, done = got[i] and got[i].done or {}, lowRate = (type(o[4]) == "number" and o[4] < 0.5) or nil }
+        end
+        for i, it in ipairs(tail) do
+            it.ph, it.n, it.cal, it.calL = ph, #offs + i, nil, nil
+            nxt[#nxt + 1] = it
+        end
+        q.items = nxt
+    else
+        if opt.drop then       -- the items of the earlier phases that start with this prefix are over
+            local keep = {}
+            for _, it in ipairs(q.items) do
+                if not (it.ph:sub(1, #opt.drop) == opt.drop and it.ph ~= ph) then keep[#keep + 1] = it end
+            end
+            q.items = keep
+        end
+        for i, o in ipairs(offs) do
+            local e, l = win(o)
+            local it = qFindN(q, ph, i)
+            if it then it.e, it.l = e, l
+            else
+                local clash = false
+                for _, o2 in ipairs(q.items) do
+                    if o2.ph ~= ph and o2.l > now and o2.e <= l and o2.l >= e then clash = true; break end
+                end
+                local done = {}
+                for k, o2 in ipairs(opt.carry or {}) do      -- the table was replaced: a round that was announced and means the same cast is not announced again
+                    if o2.l >= e and o2.e <= l then done = o2.done; table.remove(opt.carry, k); break end
+                end
+                if not clash then q.items[#q.items + 1] = { ph = ph, n = i, e = e, l = l, done = done, lowRate = (type(o[4]) == "number" and o[4] < 0.5) or nil } end
+            end
+        end
+    end
+    q.ph, q.rec, q.last = ph, nil, nil
+    return qSubmit(r, rule, key, verdict, start)
+end
+
+-- Another ability corrects the round `id` (or, with id nil, the first round that is still to come): only the range changes.
+local function qRefine(r, rule, key, verdict, id, e, l, at)
+    local q = qGet(r, key)
+    local now = ns.Now()
+    local it
+    if id then it = qFind(q, id)
+    else
+        for _, o in ipairs(qSorted(q)) do if o.l > now then it = o; break end end
+    end
+    if not it then note(r, rule, key, "norefine", at); return nil end
+    it.e, it.l, it.cal, it.calL = e, l, true, l
+    qSubmit(r, rule, key, verdict, at)
+    return itemId(it)
+end
+
+-- A cast of the key was confirmed at s and nothing follows from it: its round (and the earlier ones) is over, the later ones stay.
+local function qConsume(r, rule, key, verdict, s)
+    local q = qGet(r, key)
+    local keep = {}
+    for _, it in ipairs(q.items) do if it.e - ADV_FIND > s then keep[#keep + 1] = it end end
+    if #keep == #q.items then return end
+    q.items = keep
+    qSubmit(r, rule, key, verdict, s)
+end
+
+-- The phase of the key is over: table, timeline and callbacks are void.
+local function qClear(r, rule, key, verdict, at)
+    local q = qGet(r, key)
+    q.items, q.rec, q.last, q.ph = {}, nil, nil, "0"
+    emit(r, rule, key, verdict, nil, "void", at)
+end
+
+-- The rounds of the phases that start with `prefix` are taken out (their anchor was refused); the fixed table and the other phases stay.
+local function qDropPhase(r, rule, key, verdict, prefix, at)
+    local q = qGet(r, key)
+    local keep, n = {}, 0
+    for _, it in ipairs(q.items) do
+        if it.ph:sub(1, #prefix) == prefix then n = n + 1 else keep[#keep + 1] = it end
+    end
+    if n == 0 then return end
+    q.items = keep
+    if q.ph:sub(1, #prefix) == prefix then q.ph, q.rec = "0", nil end
+    qSubmit(r, rule, key, verdict, at)
+end
+
+-- The timeline reports that a round was shown / alerted / voiced (Timeline.lua: ns.RecogMark).
+function ns.RecogMark(boss, key, id, channel)
+    local r = R
+    if not r or r.dead or r.boss ~= boss then return end
+    local q = r.q[key]
+    if not q then return end
+    local it = qFind(q, id)
+    if it then it.done[channel] = true end
+end
+
+-- TimelineEvent (the shape recognition of 3346) has voided every list of the boss: the remaining windows of these lists are void in the table too.
+-- Nothing is submitted here; the recognition that follows (Signals.lua runs it after the shape) builds the new phase.
+function ns.RecogListsCancelled(boss)
+    local r = R
+    if not r or r.dead or r.boss ~= boss then return end
+    for _, m in ipairs(boss.mechs or {}) do
+        if m.kind == "list" then
+            local q = r.q[m.key]
+            if q then q.items, q.rec, q.last = {}, nil, nil
+            else r.q[m.key] = { items = {}, ph = "0" } end
+        end
+    end
+end
+
 -- ---------------------------------------------------------------------------------------------
 -- Pairing of a cast start with its success (single boss encounters). State p: has, t (GetTime), s (seconds since pull), guid.
 -- A start with a candidate in place is ignored (the same cast on another token, or a repeated start). The success names the cast by
@@ -342,12 +696,21 @@ local R3491 = { name = "3491", trial = "recast" }
 local mod3491 = {}
 
 function mod3491.init(r)
-    r.s = { lastRecog = nil, lastBossCast = nil, anchor = nil }
+    r.s = { lastRecog = nil, lastBossCast = nil, anchor = nil, p = newPair(), nsq = 0 }
+    -- 1.6.5: Rime Slam is never cast from the next Frigid Squall to noCast seconds after it (the zone is cut out of the whole table of the key)
+    r.forbid.rime = function(rr)
+        local st, rc = rr.s, rr.rc
+        if st.anchor == nil or not rc.noCast then return nil end
+        local g = rc.squallGap
+        return { { st.anchor + g[1], st.anchor + g[2] + rc.noCast } }
+    end
 end
 
 local function void3491(r, t, reason)
     note(r, R3491, "squall", "anchor_rejected|" .. reason, t)
     for _, key in ipairs({ "squall", "smash", "snowlder" }) do emit(r, R3491, key, "void", nil, "void", t) end
+    -- 1.6.5: what was planned from the refused anchor is out of the tables; the fixed rounds stay
+    for _, key in ipairs({ "rime", "stalagmite", "snowlder" }) do qDropPhase(r, R3491, key, "anchor_rejected", "sq", t) end
 end
 
 local function squall3491(r, t)
@@ -370,12 +733,18 @@ local function squall3491(r, t)
     end
     if not take then return end
     st.anchor = t
+    st.nsq = st.nsq + 1
+    local ph = "sq" .. st.nsq
+    -- 1.6.5: the rounds after this squall are added to the tables of the key by offset (the ones of the squall before are over)
+    if rc.rimeAfter then qAppend(r, R3491, "rime", "squall", ph, t, rc.rimeAfter, { drop = "sq" }) end
+    if rc.stalagmiteAfter then qAppend(r, R3491, "stalagmite", "squall", ph, t, rc.stalagmiteAfter, { drop = "sq" }) end
+    if rc.snowlderAfter then qAppend(r, R3491, "snowlder", "squall", ph, t, rc.snowlderAfter, { drop = "sq" }) end
     local g = rc.squallGap
     local later = chain(t + g[1], t + g[2], g[1], g[2], 1, rc.maxWidth)
     emit(r, R3491, "squall", "plan", later, "plan", t)
     local starts = { { t, t } }
     for _, w in ipairs(later) do starts[#starts + 1] = w end
-    for _, f in ipairs({ { "smash", rc.smashOff }, { "snowlder", rc.snowlderOff } }) do
+    for _, f in ipairs({ { "smash", rc.smashOff } }) do
         local list = {}
         for i, w in ipairs(starts) do list[i] = { w[1] + f[2][1], w[2] + f[2][2] } end
         emit(r, R3491, f[1], "plan", list, "plan", t)
@@ -386,6 +755,15 @@ function mod3491.cast(r, short, unit, guid, hostile, level)
     local rc, st = r.rc, r.s
     if not bossLevel(r, short, hostile, level) then return end
     local t = ns.Now()
+    -- 1.6.5: a 1.0 s cast of the boss that ends with a success is a Furious Smash (9 to 11 s after a squall start) or a Rime Slam
+    if rc.bands and (short == "START" or short == "SUCCEEDED" or short == "STOP" or short == "INTERRUPTED") then
+        local name, s = pairStep(r, st.p, rc, rc.bands, short, guid)
+        if name == "cast1" then
+            local d = st.lastRecog and (s - st.lastRecog) or nil
+            if d and d >= rc.smashAfter[1] - EPS and d <= rc.smashAfter[2] + EPS then note(r, R3491, "smash", "named", s)
+            else qAdvance(r, R3491, "rime", "named", s, rc.rimeGap) end
+        end
+    end
     if short == "CHANNEL_START" and (st.lastRecog == nil or t - st.lastRecog >= rc.dedupe - EPS) then
         st.lastRecog = t
         squall3491(r, t)
@@ -417,8 +795,8 @@ function mod3486.cast(r, short, unit, guid, hostile, level)
         if short ~= "START" then return end
         if st.lastChain ~= nil and t - st.lastChain < rc.chainDedupe - EPS then return end
         st.lastChain = t
-        local g = rc.chainGap
-        emit(r, R3486c, "chain", "cast", chain(t + g[1], t + g[2], 0, 0, 0, rc.maxWidth), "plan", t)
+        -- 1.6.5: the rolling table: this cast is a round of the fixed table or follows the one before; the next two rounds are projected, the rest stays
+        qAdvance(r, R3486c, "chain", "cast", t, rc.chainGap, { free = true, maxFirst = rc.maxWidth, maxW = rc.maxWidth })
     elseif short == "CHANNEL_START" then
         if st.lastWind ~= nil and t - st.lastWind < rc.windDedupe - EPS then return end
         st.lastWind = t
@@ -493,16 +871,20 @@ function mod3483.combat(r, unit, school)
     if r.size == nil then note(r, R3483, "flood", "size_unreadable", h); return end
     if r.size ~= rc.floodSize then note(r, R3483, "flood", "size_" .. tostring(r.size), h); return end
     local nx = rc.floodNext
-    emit(r, R3483, "flood", "hit", { { h + nx[1], h + nx[2] } }, "plan", h)
+    qAdvance(r, R3483, "flood", "hit", h - (rc.floodCast or 0), nx)
 end
 MODS[3483] = mod3483
 
 -- ---------------------------------------------------------------------------------------------
--- 3345 Gharalis the Abyssal. Rotting Spit (long) and Boiling Scream (short) by duration; the spit plans the next spit. When the boss
--- leaves (targetable changes and it cannot be attacked) everything planned is voided and the recognition of the fight stops.
+-- 3345 Gharalis the Abyssal. Rotting Spit (long) and Boiling Scream (short) by duration. Before the first exit a spit plans the next spit; the
+-- boss leaves twice (targetable changes and it cannot be attacked). 1.6.5: the first exit clears the four repeating keys and plans every round
+-- of the second part from the revive window (exit + possessAfter) plus the offsets of each round (rc.revive, public fights); in that part a spit
+-- and a scream are rolled on (advance). The second exit clears the four keys again and plans Piercing Wail; the recognition of casts stops there.
+-- The second part is recognised from the first revive, the rounds are told by the table, see qAdvance.
 
 local R3345 = { name = "3345", trial = "recast" }
 local mod3345 = {}
+local KEYS3345 = { "spit", "scream", "miasma", "bite" }
 
 function mod3345.init(r)
     r.s = { p = newPair(), exited = 0, lastExit = nil }
@@ -510,22 +892,21 @@ end
 
 function mod3345.cast(r, short, unit, guid, hostile, level)
     local rc, st = r.rc, r.s
-    if st.exited > 0 then return end
+    if st.exited >= 2 then return end
     if short ~= "START" and short ~= "SUCCEEDED" and short ~= "STOP" and short ~= "INTERRUPTED" then return end
     if not bossLevel(r, short, hostile, level) then return end
     local name, s = pairStep(r, st.p, rc, rc.bands, short, guid)
     if name == "spit" then
-        local g = rc.spitGap
-        local w = chain(s + g[1], s + g[2], 0, 0, 0, rc.maxWidth)
-        if #w == 0 then note(r, R3345, "spit", "toowide", s)
-        else emit(r, R3345, "spit", "named", w, "plan", s) end
+        qAdvance(r, R3345, "spit", "named", s, rc.spitGap, { maxFirst = rc.maxWidth, maxW = rc.maxWidth })
     elseif name == "scream" then
-        note(r, R3345, "scream", "named", s)
+        if st.exited == 1 and rc.screamGap then qAdvance(r, R3345, "scream", "named", s, rc.screamGap, { rounds = 0 })
+        else note(r, R3345, "scream", "named", s) end
     end
 end
 
--- 1.6.4: the exits are counted. The first one voids the spit and the scream, announces Kathris and plans Possession; the second one
--- plans Piercing Wail. A second event less than exitGap seconds after the one before is the same exit (another unit token).
+-- 1.6.4: the exits are counted. The first one clears the repeating keys, announces Kathris and plans Possession and every round of the second
+-- part; the second one clears them again and plans Piercing Wail. A second event less than exitGap seconds after the one before is the same exit
+-- (another unit token).
 function mod3345.targetable(r, unit)
     local rc, st = r.rc, r.s
     if st.exited >= 2 then return end
@@ -537,13 +918,17 @@ function mod3345.targetable(r, unit)
     if st.lastExit ~= nil and t - st.lastExit < (rc.exitGap or 10.0) - EPS then return end
     st.lastExit = t
     st.exited = st.exited + 1
+    st.p.has = false
+    for _, k in ipairs(KEYS3345) do qClear(r, R3345, k, "exit", t) end
     if st.exited == 1 then
-        st.p.has = false
-        emit(r, R3345, "spit", "exit", nil, "void", t)
-        emit(r, R3345, "scream", "exit", nil, "void", t)
         emit(r, R3345, "kathris", "exit", nil, "live", t)
         local g = rc.possessAfter
         emit(r, R3345, "possess", "exit1", { { t + g[1], t + g[2] } }, "plan", t)
+        for _, k in ipairs(KEYS3345) do
+            local offs = {}
+            for i, o in ipairs(rc.revive[k] or {}) do offs[i] = { g[1] + o[1], g[2] + o[2], o[3] } end
+            qAppend(r, R3345, k, "exit1", "revive", t, offs)
+        end
     else
         local g = rc.wailAfter
         emit(r, R3345, "wail", "exit2", { { t + g[1], t + g[2] } }, "plan", t)
@@ -552,14 +937,46 @@ end
 MODS[3345] = mod3345
 
 -- ---------------------------------------------------------------------------------------------
--- 3489 Khalith the Dreadspinner: Dreadful Pierce is only recorded. Paired per unit token (nameplateN, target, focus); a token that
--- changes its unit drops its candidate.
+-- 3344 Ancient of Decay (1.6.5). The putrefaction cycle and the spore follow-up stay as they are. Three small adds that begin a cast within
+-- burst.window seconds of each other are one wave of spores: the corruption it belongs to is told by the cycle windows of Putrefaction (when it
+-- cannot be told, the time is only recorded), and the rounds of Putrid Strike, Mycosis and Rotting Breath of that corruption are added by offset
+-- from the first start (burst.lead seconds earlier at the lower edge). The first corruption takes over the fixed rounds of the keys by index.
 
-local R3489 = { name = "3489", trial = nil }
+local R3344 = { name = "3344", trial = "recast" }
+local mod3344 = {}
+local KEYS3344 = { "strike", "mycosis", "breath" }
+
+function mod3344.init(r) r.s = { last = nil, n = 0 } end
+
+-- 1.6.5: the boss itself channels at the start of every Putrefaction (the first channel of the boss in the records, 4 of 4 fights). The first boss
+-- level CHANNEL_START (30 s dedupe over all unit tokens) plans the rounds of strike, mycosis and breath of that corruption by offset. Putrefaction
+-- and the spores are not touched here: the cycle and the resync keep them.
+function mod3344.cast(r, short, unit, guid, hostile, level)
+    local st, rc = r.s, r.rc
+    if short ~= "CHANNEL_START" then return end
+    if not bossLevel(r, short, hostile, level) then return end
+    local t = ns.Now()
+    if st.last ~= nil and t - st.last < rc.anchorDedupe - EPS then return end
+    st.last = t
+    st.n = st.n + 1
+    local ph = "c" .. st.n
+    for _, key in ipairs(KEYS3344) do
+        qAppend(r, R3344, key, "anchor", ph, t, rc.rounds[key] or {}, { adopt = (st.n == 1) and "0" or nil, drop = "c" })
+    end
+end
+
+MODS[3344] = mod3344
+
+-- ---------------------------------------------------------------------------------------------
+-- 3489 Khalith the Dreadspinner: Dreadful Pierce. Paired per unit token (nameplateN, target, focus); a token that changes its unit drops its
+-- candidate. 1.6.5: a success that names Pierce rolls the table (advance); the same cast seen on another token (starts less than pierceDedupe
+-- apart) counts once.
+
+local R3489 = { name = "3489", trial = "recast" }
 local mod3489 = {}
 
 function mod3489.init(r)
-    r.s = { tok = {} }
+    r.s = { tok = {}, lastPierce = nil }
 end
 
 local function pierceToken(unit)
@@ -585,7 +1002,14 @@ function mod3489.cast(r, short, unit, guid, hostile, level)
         local d = now - c.t
         if d < (rc.minDur or DEF_MIN_DUR) then return end
         st.tok[unit] = nil
-        if d >= rc.pierceDur[1] and d <= rc.pierceDur[2] then note(r, R3489, "pierce", "cast", c.s) end
+        if d >= rc.pierceDur[1] and d <= rc.pierceDur[2] then
+            if st.lastPierce ~= nil and math.abs(c.s - st.lastPierce) < (rc.pierceDedupe or 8.0) - EPS then
+                note(r, R3489, "pierce", "dup", c.s)
+            else
+                st.lastPierce = c.s
+                qAdvance(r, R3489, "pierce", "cast", c.s, rc.pierceGap)
+            end
+        end
     elseif now - c.t >= STOP_GRACE then
         st.tok[unit] = nil
     end
@@ -738,17 +1162,21 @@ MODS[3063] = mod3063
 -- unit's cast start is the candidate; the age of the candidate when CHANNEL_START arrives names the cast. Only event types, hostile,
 -- level and GetTime are read. All numbers are in boss.recog.
 --   age < hauntAt[1]            channel_early;<age>: the candidate stays (a channel of another ability, or an early start)
---   hauntAt                     Haunt: the prompt "hauntnow" now, the next Haunt is planned hauntNext after the cast start
+--   hauntAt                     Haunt: the prompt "hauntnow" now, the next Haunt is rolled on (advance), the first Shrouding Bolt that is
+--                               still to come is corrected from this Haunt (refine, nothing new is made)
 --   hauntAt[2] < age < tetherAt[1]   stays, nothing written
---   tetherAt                    Soul Tether: the next Haunt is planned tetherNext after the cast start (the tether itself: Signals.lua pattern)
+--   tetherAt                    Soul Tether: 1.6.5 every Tether starts a period: the haunt, shriek, bolt and mind of the period before are
+--                               cleared (whether or not the shape recognition is on), and the rounds of the new period are added by offset
+--                               (rc.tetherRounds, the public range of each round of every Tether period, not cut)
 --   age > tetherAt[2]           channel_off;<age>, the candidate is dropped
 -- STOP, SUCCEEDED and INTERRUPTED drop the candidate; CHANNEL_STOP is not one of them (a channel that ends is not the end of a cast).
 -- A START with a candidate younger than JOIN_WINDOW is the same cast on another token; a later one replaces the candidate.
 
 local R3346 = { name = "3346", trial = "recast" }
 local mod3346 = {}
+local KEYS3346 = { "haunt", "shriek", "bolt", "mind", "nexttether" }
 
-function mod3346.init(r) r.s = { c = nil, lastHaunt = nil, lastTether = nil } end
+function mod3346.init(r) r.s = { c = nil, lastHaunt = nil, lastTether = nil, tethers = 0 } end
 
 function mod3346.cast(r, short, unit, guid, hostile, level)
     local rc, st = r.rc, r.s
@@ -756,38 +1184,49 @@ function mod3346.cast(r, short, unit, guid, hostile, level)
     if not bossLevel(r, short, hostile, level) then return end
     local now = GetTime()
     if short == "START" then
-        if st.c and now - st.c.t < JOIN_WINDOW then return end
-        st.c = { t = now, s = ns.Now() }
+        if st.c and (now - st.c.t < JOIN_WINDOW or (st.c.units[unit] and now - st.c.t < rc.tetherAt[2])) then      -- the same cast (see REPEAT_MAX)
+            -- the repeat arrives on every token the unit has: the first of them is the alternative
+            if now - st.c.t >= STOP_GRACE and not (st.c.alt and now - st.c.alt.t < JOIN_WINDOW) then st.c.alt = { t = now, s = ns.Now(), units = st.c.units } end
+            st.c.units[unit] = true
+            return
+        end
+        st.c = { t = now, s = ns.Now(), units = { [unit] = true } }
     elseif short == "CHANNEL_START" then
         local c = st.c
         if not c then return end
         local age = now - c.t
+        local function fits(a) return (a >= rc.hauntAt[1] - EPS and a <= rc.hauntAt[2] + EPS) or (a >= rc.tetherAt[1] - EPS and a <= rc.tetherAt[2] + EPS) end
+        if c.alt and not fits(age) and fits(now - c.alt.t) then st.c = c.alt; c = st.c; age = now - c.t end      -- the first start belongs to a cast that was given up
         if age < rc.hauntAt[1] - EPS then
             note(r, R3346, "haunt", string.format("channel_early;%.2f", age), c.s)
         elseif age <= rc.hauntAt[2] + EPS then
             st.c = nil
             if counts(st, "lastHaunt", c.s, rc.hauntDedupe) then
-                local g = rc.hauntNext
-                local w = chain(c.s + g[1], c.s + g[2], 0, 0, 0, rc.maxWidth)
                 emit(r, R3346, "hauntnow", "haunt", nil, "live", c.s)
-                if #w == 0 then note(r, R3346, "haunt", "toowide", c.s)
-                else emit(r, R3346, "haunt", "haunt", w, "plan", c.s) end
+                qAdvance(r, R3346, "haunt", "haunt", c.s, rc.hauntNext, { free = true, maxFirst = rc.maxWidth, maxW = rc.maxWidth })
+                local b = rc.boltAfterHaunt
+                if b then qRefine(r, R3346, "bolt", "haunt", nil, c.s + b[1], c.s + b[2], c.s) end
             end
         elseif age < rc.tetherAt[1] - EPS then
             return
         elseif age <= rc.tetherAt[2] + EPS then
             st.c = nil
             if counts(st, "lastTether", c.s, rc.tetherDedupe) then
-                local g = rc.tetherNext
-                local w = chain(c.s + g[1], c.s + g[2], 0, 0, 0, rc.maxWidth)
-                if #w == 0 then note(r, R3346, "haunt", "toowide", c.s)
-                else emit(r, R3346, "haunt", "tether", w, "plan", c.s) end
-                -- 1.6.4: the next Shrieks (this runs after the shape recognition has cancelled the lists, see Signals.lua)
-                if type(rc.shriekAfter) == "table" then
-                    local sw = {}
-                    for i, a in ipairs(rc.shriekAfter) do sw[i] = { c.s + a[1], c.s + a[2] } end
-                    emit(r, R3346, "shriek", "tether", sw, "plan", c.s)
+                st.tethers = st.tethers + 1
+                -- 1.6.5: the cast is registered first; when the shape did not confirm it the event runs from here (only with the shape switch and
+                -- this one on: with the shape off nothing is triggered from here, with this one off only the rows are written)
+                if ns.CastClaim(c.t) and ns.TrialOn("pattern") and ns.TrialOn("recast") then
+                    row(r, "tether_event", "3346", string.format("%.3f", c.s))
+                    pcall(ns.TimelineEvent, r.boss, "tether")
                 end
+                local ph = "t" .. st.tethers
+                for _, k in ipairs(KEYS3346) do qClear(r, R3346, k, "tether", c.s) end
+                for _, k in ipairs(KEYS3346) do
+                    local offs = rc.tetherRounds[k]
+                    if offs then qAppend(r, R3346, k, "tether", ph, c.s, offs) end
+                end
+                -- the next Soul Tether: 43.6 to 81.6 s after this one (the first one of the fight is the fixed table of the key)
+                qAppend(r, R3346, "nexttether", "tether", ph, c.s, { rc.nextAfter })
             end
         else
             st.c = nil
@@ -805,13 +1244,22 @@ MODS[3346] = mod3346
 -- (STOP, INTERRUPTED, SUCCEEDED) ends it only when its cast id equals the candidate's; with an unreadable id only a STOP or INTERRUPTED of a
 -- unit the candidate has seen ends it (a SUCCEEDED may be an instant ability) unless the rule allows the success of a known unit.
 
+-- 1.6.5: the client sends a second START while a cast of the boss is still running (7 of 7 in the fights of 2026-12-15: 0.3 to 3.3 s after the first
+-- one, and the cast always ended 1.5, 2.0 or 4.0 s after the FIRST start). A start of a unit the candidate has seen, with no end event in between and
+-- younger than REPEAT_MAX (the longest named boss cast is 4.2 s), is the same cast: the first start counts.
+local REPEAT_MAX = 4.3
+
 local function candStart(r, st, guid, unit, now)
     local c = st.c
     if c then
         local same
         if guid ~= nil and c.guid ~= nil then same = guid == c.guid
-        else same = now - c.t < JOIN_WINDOW end
-        if same then c.units[unit] = true; return c, false end
+        else same = now - c.t < JOIN_WINDOW or (c.units[unit] == true and now - c.t < REPEAT_MAX) end
+        if same then
+            if now - c.t >= STOP_GRACE then c.alt = { t = now, s = ns.Now() } end      -- the later start, used only when the first one fits no named cast
+            c.units[unit] = true
+            return c, false
+        end
     end
     c = { t = now, s = ns.Now(), guid = guid, units = { [unit] = true } }
     st.c = c
@@ -851,15 +1299,46 @@ local function plan1(r, rule, key, verdict, c, off)
 end
 
 -- ---------------------------------------------------------------------------------------------
--- Long cast rule (3340, 3348, 3349 and any boss whose recog table has `long`): a boss level cast still running `after` seconds after its
--- start is the named ability. long = { { key, after, dedupe, once, plan = { { key, off } } } }. A prompt is `live`; plan entries are
--- planned from the cast start. Nothing here reads a cast id, a name or a spell.
+-- ---------------------------------------------------------------------------------------------
+-- The generic rules (any boss whose recog table has one of long, casts, hit, burst, emote, twin; each field is checked on its own). Four states
+-- are kept apart: the candidate of a boss level cast (st.c), the small add casts (st.burst), the group damage frame (st.frame*) and the boss level
+-- nameplates (st.plates). Nothing here reads a cast id, a name, a spell or a text.
+--   long    a boss level cast still running `after` seconds after its start is the named ability: a prompt (`live`), plan entries from the start
+--   casts   a boss level cast of a known unit that succeeds with a duration inside `dur` is the named ability at once; the candidate ends there
+--           and its long timers are void. { key, dur, gap, quiet, openRounds, phase, live, once, append, clear,
+--           id, between, needs }
+--   hit     group members hit by one damage type in one frame: { school, need, dedupe, key, gap, live }
+--   emote   ns.RecogEmote: the arrival of the boss emote line: { key, dedupe, plan }; the same key as a long rule counts once per `dedupe`
+--   twin    two boss level nameplates at once inside [from, to]: once per fight: { from, to, clear, append }
 
 local GEN = {}
 
 function GEN.init(r)
-    r.s = { c = nil, last = {}, done = {} }
+    r.s = { c = nil, last = {}, done = {}, plates = {}, burst = {}, castLast = {}, lastHit = nil,
+        frameT = nil, frameId = 0, frameN = 0, seen = {}, twinDone = false, bursts = 0 }
     r.rule = { name = tostring(r.boss.id), trial = "recast" }
+    r.ruleHit = { name = tostring(r.boss.id), trial = "reraid" }
+    GEN.scanPlates(r)
+    local T = r.rc.twin
+    if type(T) == "table" and type(T.from) == "number" and C_Timer and C_Timer.After and T.from > 0 then
+        pcall(C_Timer.After, T.from, function()
+            if R ~= r or r.dead then return end
+            guarded(r, "timer", function(rr) rr.mod.scanPlates(rr); rr.mod.twinCheck(rr) end)
+        end)
+    end
+end
+
+local function genAppend(r, rule, A, verdict, s, reset)
+    local carry
+    if reset then      -- the whole table that is left is replaced by the one counted from this cast
+        local now = ns.Now()
+        carry = {}
+        for _, it in ipairs(qSorted(qGet(r, A.key))) do
+            if it.l > now and (it.done.text or it.done.sound) then carry[#carry + 1] = it end
+        end
+        qClear(r, rule, A.key, verdict, s)
+    end
+    qAppend(r, rule, A.key, verdict, A.phase or "g", s, A.offs, { adopt = A.adopt, drop = A.drop, carry = carry })
 end
 
 local function genFire(r, c, L)
@@ -873,20 +1352,165 @@ local function genFire(r, c, L)
     st.done[L.key] = true
     emit(r, r.rule, L.key, "long", nil, "live", c.s)
     for _, p in ipairs(L.plan or {}) do plan1(r, r.rule, p.key, "long", c, p.off) end
+    -- 1.6.5: the rounds of a phase that this cast starts: the earlier table of the key is cleared first, then every round is planned
+    for _, A in ipairs(L.reset or {}) do
+        genAppend(r, r.rule, A, "long", c.s, true)
+    end
+end
+
+-- between: the start times of the fight in which a cast of this length is this ability; needs: the id of a rule that was seen before in this fight.
+local function castFits(st, E, s)
+    if E.needs and not st.done["c:" .. E.needs] then return false end
+    if not E.between then return true end
+    for _, b in ipairs(E.between) do if s >= b[1] - EPS and s <= b[2] + EPS then return true end end
+    return false
+end
+
+-- A cast of a known unit succeeded with the duration d: the cast that has such a duration is named at once.
+local function genCasts(r, c, now, again)
+    local st, rc = r.s, r.rc
+    local d = now - c.t
+    for _, E in ipairs(rc.casts) do
+        if d >= E.dur[1] - EPS and d <= E.dur[2] + EPS and castFits(st, E, c.s) then
+            c.named = E.key
+            local id = "c:" .. (E.id or E.key)
+            if E.once and st.done[id] then return end
+            st.done[id] = true
+            if E.live then emit(r, r.rule, E.live, "cast", nil, "live", c.s) end
+            if E.gap then
+                local q = qGet(r, E.key)
+                local last = st.castLast[E.key]
+                local init = false
+                -- a key that was cleared (twin) or that was silent for `quiet` seconds starts its next phase with this cast
+                if q.mute or (E.quiet and last ~= nil and c.s - last >= E.quiet) then
+                    q.mute = nil
+                    q.items, q.rec, q.ph = {}, nil, E.phase or "p3"
+                    init = true
+                end
+                st.castLast[E.key] = c.s
+                qAdvance(r, r.rule, E.key, "cast", c.s, E.gap, { init = init, rounds = (q.ph == "0") and E.openRounds or nil })
+            end
+            for _, k in ipairs(E.clear or {}) do qClear(r, r.rule, k, "cast", c.s) end      -- this cast ends the phase of these keys
+            for _, p in ipairs(E.plan or {}) do plan1(r, r.rule, p.key, "cast", c, p.off) end
+            for _, A in ipairs(E.append or {}) do
+                genAppend(r, r.rule, A, "cast", c.s, A.reset)
+            end
+            return
+        end
+    end
+    -- no named cast has this duration: a cast that was given up without an end event may have come first, so the later start is tried once
+    if c.alt and not again then c.t, c.s = c.alt.t, c.alt.s; genCasts(r, c, now, true) end
+end
+
+local function castMin(rc)
+    local m
+    for _, E in ipairs(rc.casts) do if not m or E.dur[1] < m then m = E.dur[1] end end
+    return m or 0
 end
 
 function GEN.cast(r, short, unit, guid, hostile, level)
-    local st = r.s
+    local st, rc = r.s, r.rc
     if not isCastEvent(short) then return end
     if not bossLevel(r, short, hostile, level) then return end
     local now = GetTime()
     if short == "START" then
         local c, new = candStart(r, st, guid, unit, now)
         if new then
-            for _, L in ipairs(r.rc.long) do after(r, c, L.after, function(rr, cc) genFire(rr, cc, L) end) end
+            for _, L in ipairs(rc.long or {}) do after(r, c, L.after, function(rr, cc) genFire(rr, cc, L) end) end
         end
     else
-        candEnd(st, short, guid, unit, now, false)
+        local c0 = st.c
+        -- with unreadable ids a success earlier than any named duration is an instant ability of the same unit: the candidate stays
+        if short == "SUCCEEDED" and rc.casts and c0 and (guid == nil or c0.guid == nil) and now - c0.t < castMin(rc) - EPS then return end
+        local c = candEnd(st, short, guid, unit, now, rc.casts ~= nil)
+        if c and short == "SUCCEEDED" and rc.casts and not c.named then genCasts(r, c, now) end
+    end
+end
+
+function GEN.combat(r, unit, school)
+    local st, rc = r.s, r.rc
+    local H = rc.hit
+    if type(H) ~= "table" or school ~= H.school then return end
+    local now = GetTime()
+    local idx = memberOf(r, unit, now)
+    if idx == nil then return end
+    if now ~= st.frameT then st.frameT = now; st.frameId = st.frameId + 1; st.frameN = 0 end
+    if st.seen[idx] == st.frameId then return end
+    st.seen[idx] = st.frameId
+    st.frameN = st.frameN + 1
+    if st.frameN ~= H.need then return end
+    local h = ns.Now()
+    if st.lastHit ~= nil and h - st.lastHit < (H.dedupe or 10.0) - EPS then return end
+    st.lastHit = h
+    if H.live then emit(r, r.ruleHit, H.live, "hit", nil, "live", h) end
+    if H.gap then qAdvance(r, r.ruleHit, H.key, "hit", h, H.gap, { init = H.init }) end
+end
+
+-- ns.RecogEmote: the line arrived (nothing of it is read).
+function GEN.emote(r)
+    local st, E = r.s, r.rc.emote
+    if type(E) ~= "table" then return end
+    if st.c and st.c.named then return end                  -- a candidate that is already named (a fireball) is not a breath
+    local t = ns.Now()
+    local last = st.last[E.key]
+    if last ~= nil and math.abs(t - last) < (E.dedupe or 30.0) - EPS then return end      -- the same cast as a long rule of the same key: once
+    st.last[E.key] = t
+    st.done[E.key] = true
+    emit(r, r.rule, E.key, "emote", nil, "live", t)
+end
+
+-- The plates that are there already (the boss plates of the start of the fight give no NAME_PLATE_UNIT_ADDED later): every token is read once.
+function GEN.scanPlates(r)
+    local st = r.s
+    if type(r.rc.twin) ~= "table" then return end
+    for i = 1, 40 do
+        local u = "nameplate" .. i
+        local hostile = query(UnitCanAttack, "player", u)
+        local level = query(UnitLevel, u)
+        if hostile == true and level == -1 then st.plates[u] = true
+        elseif hostile == false or (level ~= nil and level ~= -1) or query(UnitExists, u) == false then st.plates[u] = nil end      -- gone while its removal could not be read
+    end
+end
+
+function GEN.twinCheck(r)
+    local st, T = r.s, r.rc.twin
+    if type(T) ~= "table" or st.twinDone then return end
+    local t = ns.Now()
+    if T.from and t < T.from - EPS then return end
+    if T.to and t > T.to + EPS then return end
+    local n = 0
+    for _ in pairs(st.plates) do n = n + 1 end
+    if n < 2 then return end
+    st.twinDone = true       -- locked at once: the second plate exists for as little as 0.6 s, nothing is checked later
+    for _, k in ipairs(T.clear or {}) do
+        qClear(r, r.rule, k, "twin", t)
+        qGet(r, k).mute = true
+    end
+    -- the second boss appears 0.8 s before the Blessing of Elune that the table rounds are counted from (measured: 0.75 and 0.91 s)
+    local a = t + (T.anchorAfter or 0)
+    for _, A in ipairs(T.append or {}) do genAppend(r, r.rule, A, "twin", a) end
+    note(r, r.rule, "twin", "two", t)
+end
+
+function GEN.plate(r, unit)
+    local st = r.s
+    if type(r.rc.twin) ~= "table" then return end
+    if isSecret(unit) or type(unit) ~= "string" then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
+    local hostile = query(UnitCanAttack, "player", unit)
+    local level = query(UnitLevel, unit)
+    if hostile == nil or level == nil then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
+    if hostile == true and level == -1 then st.plates[unit] = true else st.plates[unit] = nil end
+    GEN.twinCheck(r)
+end
+
+-- A token that no longer points at the unit (plate removed, target or focus changed) leaves every set and the candidate.
+function GEN.tokenGone(r, unit)
+    local st = r.s
+    st.plates[unit] = nil
+    local c = st.c
+    if c and c.units[unit] then
+        c.units[unit] = nil
+        if next(c.units) == nil then st.c = nil end
     end
 end
 MODS.generic = GEN
@@ -900,7 +1524,10 @@ MODS.generic = GEN
 local R3339 = { name = "3339", trial = "recast" }
 local mod3339 = {}
 
-function mod3339.init(r) r.s = { c = nil, yells = {} } end
+function mod3339.init(r)
+    r.s = { c = nil, yells = {} }
+    r.qopt.meta = { nofollow = true }          -- 1.6.5: no follow-up of a Metamorphosis window (the end of the form is a key of its own)
+end
 
 local function named3339(r, c, kind, why)
     if c.kind then return end
@@ -909,10 +1536,12 @@ local function named3339(r, c, kind, why)
     if kind == "boulder" then
         emit(r, R3339, "bouldernow", why, nil, "live", c.s)
         plan1(r, R3339, "boulder", why, c, rc.boulderAfterBoulder)
+        plan1(r, R3339, "curse", why, c, rc.curseAfterBoulder)
     else
         emit(r, R3339, "avalanchenow", why, nil, "live", c.s)
         plan1(r, R3339, "avalanche", why, c, rc.avalancheNext)
         plan1(r, R3339, "boulder", why, c, rc.boulderAfterAvalanche)
+        plan1(r, R3339, "curse", why, c, rc.curseAfterAvalanche)
     end
 end
 
@@ -928,8 +1557,28 @@ function mod3339.yell(r, now)
     end
 end
 
+-- 1.6.5: Prismatic Aegis is a channel of the boss (CHANNEL_START, 4 of 4 fights); the same channel arrives again on other tokens 6 to 16 s later, so
+-- the first valid arrival counts and the 25 s after it are the same one (an ignored repeat does not move the start). At most two a cycle: more than 70 s
+-- after the one before (or the first of the fight) is the first of the cycle and the next one is expected aegisAfter[1] later, otherwise it is the second
+-- and the next one comes aegisAfter[2] later. Every recognition replaces all the windows of aegis that are still to come.
+local function aegis3339(r, short, hostile, level)
+    local st, rc = r.s, r.rc
+    if not bossLevel(r, short, hostile, level) then return end
+    local t = ns.Now()
+    if st.aegisAt ~= nil and t - st.aegisAt < rc.aegisDedupe - EPS then return end
+    local first = st.aegisLast == nil or t - st.aegisLast > rc.aegisCycle
+    st.aegisAt, st.aegisLast = t, t
+    st.aegisN = (st.aegisN or 0) + 1
+    emit(r, R3339, "aegisnow", "channel", nil, "live", t)
+    local offs = first and { rc.aegisAfter[1], rc.aegisAfter[3] } or { rc.aegisAfter[2] }      -- some cycles have only one Aegis
+    st.aegisFirst = first and t or nil
+    qClear(r, R3339, "aegis", "aegisnow", t)
+    qAppend(r, R3339, "aegis", first and "first" or "second", "g" .. st.aegisN, t, offs)
+end
+
 function mod3339.cast(r, short, unit, guid, hostile, level)
     local st, rc = r.s, r.rc
+    if short == "CHANNEL_START" then aegis3339(r, short, hostile, level); return end
     if not isCastEvent(short) then return end
     if not bossLevel(r, short, hostile, level) then return end
     local now = GetTime()
@@ -942,6 +1591,43 @@ function mod3339.cast(r, short, unit, guid, hostile, level)
         end
         after(r, c, rc.fallback, function(rr, cc) named3339(rr, cc, "avalanche", "fallback") end)
     else
+        -- 1.6.5: a cast of the boss that ends with a success is a Fel Kindling (a 1.5 s cast) or a Metamorphosis (3.0 s) by its duration. The same
+        -- candidate as the boulder and the avalanche: one that is named already is never named again, and the earlier rules go first.
+        local c0 = st.c
+        if short == "SUCCEEDED" and c0 and not c0.kind and rc.kindDur then
+            local d = now - c0.t
+            local kind
+            if d >= rc.kindDur[1] - EPS and d <= rc.kindDur[2] + EPS then kind = "kindling"
+            elseif d >= rc.metaDur[1] - EPS and d <= rc.metaDur[2] + EPS then kind = "meta" end
+            if kind then
+                local c = candEnd(st, short, guid, unit, now, true)
+                if c then
+                    c.kind = kind
+                    if kind == "kindling" then
+                        -- the first Metamorphosis that is still to come comes metaAfterKindling after this cast
+                        local g = rc.metaAfterKindling
+                        qRefine(r, R3339, "meta", "kindling", nil, c.s + g[1], c.s + g[2], c.s)
+                        if c.s > 100 then plan1(r, R3339, "curse", "kindling", c, rc.curseAfterKindling) end      -- the first cycle has its own table
+                        -- the end of that form cannot come before the latest Metamorphosis plus its offset: the round of the table before
+                        -- that (it starts before the form has even begun) is moved there, so no end of the form is announced early; the
+                        -- Metamorphosis itself puts it in its place from its own start
+                        if st.aegisFirst then      -- a new cycle: the prediction of a second Aegis in the old one is over
+                            qClear(r, R3339, "aegis", "kindling", c.s)
+                            qAppend(r, R3339, "aegis", "next", "g" .. st.aegisN .. "n", st.aegisFirst, { rc.aegisAfter[3] })
+                            st.aegisFirst = nil
+                        end
+                        local e = rc.metaEnd
+                        if e then qRefine(r, R3339, "metaend", "kindling", nil, c.s + g[2] + e[1], c.s + g[2] + e[2], c.s) end
+                    else
+                        -- the end of this form: from the start of the cast, merged with the round of the fixed table of the end
+                        local g = rc.metaEnd
+                        qRefine(r, R3339, "metaend", "meta", nil, c.s + g[1], c.s + g[2], c.s)
+                        qConsume(r, R3339, "meta", "meta", c.s)      -- the form has begun: its own bar is over
+                    end
+                    return
+                end
+            end
+        end
         candEnd(st, short, guid, unit, now, false)
     end
 end
@@ -974,7 +1660,12 @@ local function setAnchor3342(r, c)
     for i, w in ipairs(rc.crystal) do xw[i] = { c.s + w[1], c.s + w[2] } end
     st.base = cw
     emit(r, R3342, "ffire", "anchor", fw, "plan", c.s)
-    plan1(r, R3342, "moonfire", "anchor", c, rc.moonfire)
+    local mw = {}
+    for i, w in ipairs(rc.moonfire) do mw[i] = { c.s + w[1], c.s + w[2] } end
+    emit(r, R3342, "moonfire", "anchor", mw, "plan", c.s)
+    for _, k in ipairs(rc.voidAfterAnchor or {}) do
+        if r.boss.byKey and r.boss.byKey[k] then emit(r, R3342, k, "anchor_void", nil, "void", c.s) end
+    end
     emit(r, R3342, "cyclone", "anchor", cw, "plan", c.s)
     emit(r, R3342, "crystal", "anchor", xw, "plan", c.s)
 end
@@ -1040,15 +1731,28 @@ function ns.RecogYell(boss)
     guarded(r, "yell", fn, GetTime())
 end
 
+-- Called by Signals.lua when the emote line of the boss arrives: the arrival only (no text, no name). 1.6.5.
+function ns.RecogEmote(boss)
+    local r = R
+    if not r or r.dead or r.boss ~= boss then return end
+    local fn = r.mod.emote
+    if not fn then return end
+    guarded(r, "emote", fn)
+end
+
 -- Called when an encounter starts (after the recorder row of the session exists) and when it ends (before the recorder closes).
 function ns.RecogStart(boss)
     R = nil
     if type(boss) ~= "table" or type(boss.recog) ~= "table" then return end
     local mod = MODS[boss.id]
-    if not mod and type(boss.recog.long) == "table" then mod = MODS.generic end      -- 1.6.4: bosses with a `long` rule and no module of their own
+    if not mod then       -- bosses with one of the generic rules and no module of their own
+        for _, f in ipairs({ "long", "casts", "hit", "emote", "twin" }) do
+            if type(boss.recog[f]) == "table" then mod = MODS.generic; break end
+        end
+    end
     if not mod then return end
     local r = { boss = boss, rc = boss.recog, mod = mod, taken = { recast = {}, reraid = {} }, suppressed = {}, rows = 0, errs = 0, unread = {},
-        ms = 0, maxMs = 0, timed = 0 }
+        ms = 0, maxMs = 0, timed = 0, q = {}, qopt = {}, forbid = {} }
     R = r
     local ok = pcall(function()
         r.raid, r.raidT, r.size = isRaid(), GetTime(), encounterSize()
@@ -1058,6 +1762,7 @@ function ns.RecogStart(boss)
         for _, k in ipairs({ "fireSchool", "frostSchool", "natureSchool" }) do
             if type(rc[k]) == "number" then schools[rc[k]] = true end
         end
+        if type(rc.hit) == "table" and type(rc.hit.school) == "number" then schools[rc.hit.school] = true end
         r.schools = schools
     end)
     if not ok then fail(r, "start") end
