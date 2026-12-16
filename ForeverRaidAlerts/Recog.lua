@@ -748,8 +748,7 @@ end
 
 -- Runs fn(r, c) after `delay` seconds when the candidate is still the live one. The callback is guarded and checks the fight generation.
 local function after(r, c, delay, fn)
-    if not C_Timer or not C_Timer.After then return end
-    pcall(C_Timer.After, delay, function()
+    ns.After(delay, function()
         if R ~= r or r.dead or r.s.c ~= c then return end
         guarded(r, "timer", fn, c)
     end)
@@ -757,8 +756,7 @@ end
 
 -- Runs fn(r) after `delay` seconds while this fight is still recognised.
 local function later(r, delay, fn)
-    if not C_Timer or not C_Timer.After then return end
-    pcall(C_Timer.After, delay, function()
+    ns.After(delay, function()
         if R ~= r or r.dead then return end
         guarded(r, "timer", fn)
     end)
@@ -856,8 +854,8 @@ function GEN.init(r)
     r.ruleHit = { name = tostring(r.boss.id), trial = "reraid" }
     GEN.scanPlates(r)
     local T = r.rc.twin
-    if type(T) == "table" and type(T.from) == "number" and C_Timer and C_Timer.After and T.from > 0 then
-        pcall(C_Timer.After, T.from, function()
+    if type(T) == "table" and type(T.from) == "number" and T.from > 0 then
+        ns.After(T.from, function()
             if R ~= r or r.dead then return end
             guarded(r, "timer", function(rr) rr.mod.scanPlates(rr); rr.mod.twinCheck(rr) end)
         end)

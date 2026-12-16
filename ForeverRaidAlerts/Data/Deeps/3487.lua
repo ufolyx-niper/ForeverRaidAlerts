@@ -1,95 +1,95 @@
 local _, ns = ...
-local function T(zh, en) return { zh = zh, en = en } end
-local WIN = "深穴窗口-1.6.6.json"
-local MAP = 3052
+ns.DefineBoss(3487, function(lib)
+    local function T(zh, en) return { zh = zh, en = en } end
+    local WIN = "深穴窗口-1.6.6.json"
+    local MAP = 3052
 
--- 3487 Del'lynar Songwood. Arcane Orb (3.5 s) is the only cast the addon can read; it comes in pairs. Which orb of the pair a cast is follows from the gap to
--- the one before (recog.gaps, 方案 1.6.6 section 9 B2). Time Stop and Open Portal belong to the end of the fight: no alert.
-ns.Boss({
-    id = 3487, map = MAP, zh = "德利纳尔·歌木", en = "Del'lynar Songwood",
-    recog = {
-        quietGuess = true,
-        drives = { "orb", "advance", "tempest", "cascade" },
-        orbDur = { 3.2, 3.9 }, orbDedupe = 8.0,          -- measured: cast time 3.48 to 3.52 s
-        -- engineering, from the measured gaps: { orb before ("pull": the start of the fight, "x": not known), from, to, this orb }
-        gaps = { { "pull", 0, 30, "1" }, { "pull", 38, 45, "2" }, { "1", 19.5, 30, "2" }, { "1", 48, 66, "1" }, { "2", 30, 45, "1" }, { "2", 53.5, 66, "2" }, { "x", 19.5, 30, "2" }, { "x", 30, 45, "1" } },
-        after = {          -- measured: the starts after the first and the second orb of a pair
-            ["1"] = { orb = { { 20.5, 23.2 }, { 49.8, 64.4, false, 0 }, { 70.5, 74.0, false, 0 } }, advance = { { 21.8, 35.1, false, 0 } },
-                      tempest = { { 5.7, 9.8 }, { 27.8, 29.2, false, 0 }, { 57.1, 72.9, false, 0 } }, cascade = { { 6.7, 9.6 }, { 27.7, 30.2 }, { 36.2, 49.6, false, 0 }, { 56.9, 71.4, false, 0 } } },
-            ["2"] = { orb = { { 33.8, 41.4 }, { 54.7, 63.3 } }, advance = { { 6.0, 12.2 }, { 58.2, 74.1, false, 0 } },
-                      tempest = { { 6.0, 6.2, false, 0 }, { 41.0, 49.8 }, { 64.1, 64.5, false, 0 } }, cascade = { { 7.0, 7.2 }, { 20.0, 26.6 }, { 41.3, 48.5 }, { 62.8, 74.1 } } },
+    -- 3487 Del'lynar Songwood. Arcane Orb (3.5 s) is the only cast the addon can read; it comes in pairs. Which orb of the pair a cast is follows from the gap to
+    -- the one before (recog.gaps, 方案 1.6.6 section 9 B2). Time Stop and Open Portal belong to the end of the fight: no alert.
+    local boss = {
+        id = 3487, map = MAP, zh = "德利纳尔·歌木", en = "Del'lynar Songwood",
+        recog = {
+            quietGuess = true,
+            drives = { "orb", "advance", "tempest", "cascade" },
+            orbDur = { 3.2, 3.9 }, orbDedupe = 8.0,          -- measured: cast time 3.48 to 3.52 s
+            -- engineering, from the measured gaps: { orb before ("pull": the start of the fight, "x": not known), from, to, this orb }
+            gaps = { { "pull", 0, 30, "1" }, { "pull", 38, 45, "2" }, { "1", 19.5, 30, "2" }, { "1", 48, 66, "1" }, { "2", 30, 45, "1" }, { "2", 53.5, 66, "2" }, { "x", 19.5, 30, "2" }, { "x", 30, 45, "1" } },
+            after = {          -- measured: the starts after the first and the second orb of a pair
+                ["1"] = { orb = { { 20.5, 23.2 }, { 49.8, 64.4, false, 0 }, { 70.5, 74.0, false, 0 } }, advance = { { 21.8, 35.1, false, 0 } },
+                          tempest = { { 5.7, 9.8 }, { 27.8, 29.2, false, 0 }, { 57.1, 72.9, false, 0 } }, cascade = { { 6.7, 9.6 }, { 27.7, 30.2 }, { 36.2, 49.6, false, 0 }, { 56.9, 71.4, false, 0 } } },
+                ["2"] = { orb = { { 33.8, 41.4 }, { 54.7, 63.3 } }, advance = { { 6.0, 12.2 }, { 58.2, 74.1, false, 0 } },
+                          tempest = { { 6.0, 6.2, false, 0 }, { 41.0, 49.8 }, { 64.1, 64.5, false, 0 } }, cascade = { { 7.0, 7.2 }, { 20.0, 26.6 }, { 41.3, 48.5 }, { 62.8, 74.1 } } },
+            },
+            nextUnknown = { { 20.5, 23.2 }, { 33.8, 41.4 } },      -- the orb that was cast is not known: either of these is next
         },
-        nextUnknown = { { 20.5, 23.2 }, { 33.8, 41.4 } },      -- the orb that was cast is not known: either of these is next
-    },
-    brief = {
-        TANK = {
-            T("奥术宝珠追当前坦克，队友先拦截几层，自己接最后一层；命中后有奥术易伤，另一名坦克立刻嘲讽。", "Arcane Orb flies at the current tank. Teammates absorb charges first and the tank takes the last one. It leaves Arcane Vulnerability, so the other tank taunts at once."),
-            T("无情推进时首领和幻像列队冲过场地，提前把首领拉到空地边。", "During Inexorable Advance the boss and its images charge across the room. Bring the boss next to open ground beforehand."),
-            T("首领拉离幻像 8 码以上，幻像不受伤害，不用打。", "Keep the boss more than 8 yards from the images. They are immune to damage."),
+        brief = {
+            TANK = {
+                T("奥术宝珠追当前坦克，队友先拦截几层，自己接最后一层；命中后有奥术易伤，另一名坦克立刻嘲讽。", "Arcane Orb flies at the current tank. Teammates absorb charges first and the tank takes the last one. It leaves Arcane Vulnerability, so the other tank taunts at once."),
+                T("无情推进时首领和幻像列队冲过场地，提前把首领拉到空地边。", "During Inexorable Advance the boss and its images charge across the room. Bring the boss next to open ground beforehand."),
+                T("首领拉离幻像 8 码以上，幻像不受伤害，不用打。", "Keep the boss more than 8 yards from the images. They are immune to damage."),
+            },
+            HEALER = {
+                T("宝珠到达坦克时按剩余层数打全团，落地前抬满。", "When the orb reaches the tank it hits the whole raid for each charge left. Top the raid off before that."),
+                T("符文风暴点名者每秒掉血约 12 秒，盯住他们。", "Runic Tempest targets lose health every second for about 12 seconds. Watch them."),
+                T("自己有奥术易伤时不要再接宝珠。", "Do not touch another orb while you have Arcane Vulnerability."),
+            },
+            DAMAGER = {
+                T("轮流站到宝珠和坦克之间拦截，每次碰撞减一层；有奥术易伤的人避开（人数安排按技能说明推断）。", "Take turns standing between the orb and the tank. Each hit removes one charge. Players with Arcane Vulnerability stay clear (the rotation is inferred from the spell text)."),
+                T("符文风暴点到自己时离其他人 5 码以上。", "When Runic Tempest marks you, stay at least 5 yards from others."),
+                T("离幻像 8 码以上；无情推进时让开冲锋路线，离开地上的溢出法力。", "Stay more than 8 yards from the images. Clear the charge lanes during Inexorable Advance and leave Overflowing Mana on the ground."),
+            },
         },
-        HEALER = {
-            T("宝珠到达坦克时按剩余层数打全团，落地前抬满。", "When the orb reaches the tank it hits the whole raid for each charge left. Top the raid off before that."),
-            T("符文风暴点名者每秒掉血约 12 秒，盯住他们。", "Runic Tempest targets lose health every second for about 12 seconds. Watch them."),
-            T("自己有奥术易伤时不要再接宝珠。", "Do not touch another orb while you have Arcane Vulnerability."),
+        mechs = {
+            { key = "orb", spell = 1295752, zh = "奥术宝珠", en = "Arcane Orb", kind = "list",
+              times = { { 18.3, 20.7 }, { 39.5, 73.1, true }, { 74.5, 122.9, true }, { 95.2, 144.9, true }, { 129.1, 180.1, true }, { 150.9, 202.1, true }, { 186.6, 238.6, true }, { 207.3, 288.4, true }, { 242.6, 309.1, true }, { 264.3, 344.3, true }, { 302.4, 313.1, true }, { 322.9, 334.3, true } }, bar = true, text = true, sound = true, sev = 3, say = { TANK = "swapsoon", ALL = "watchorb" },
+              src = WIN, n = 18,
+              act = { TANK = T("接最后一层，准备换坦", "Take the last charge, prepare to swap"), HEALER = T("落地前抬满全团", "Top the raid off before it lands"), DAMAGER = T("轮流拦截，有易伤者避开", "Take turns absorbing it, not with the vulnerability") } },
+            { key = "advance", spell = 1296945, zh = "无情推进", en = "Inexorable Advance", kind = "list",
+              times = { { 42.6, 54.9, true }, { 94.9, 117.6, true }, { 150.9, 170.1, true }, { 208.1, 232.8, true }, { 260.4, 288.5, true }, { 315.1, 340.4, true } }, bar = true, text = true, sound = true, sev = 3, voice = "chargemove",
+              src = WIN, n = 18,
+              act = { ALL = T("让开冲锋路线", "Clear the charge lanes") } },
+            { key = "tempest", spell = 1296873, zh = "符文风暴", en = "Runic Tempest", kind = "list",
+              times = { { 25.1, 28.1 }, { 48.3, 85.0, true }, { 89.6, 143.4, true }, { 111.5, 199.6, true }, { 154.0, 256.4, true }, { 226.7, 311.9, true }, { 269.0, 319.2, true } }, bar = true, text = true, sound = false, sev = 2,
+              src = WIN, n = 18,
+              act = { ALL = T("点名者离人5码以上", "Marked players stay 5 yards from others"), HEALER = T("盯住点名者", "Watch the marked players") } },
+            { key = "cascade", spell = 1295636, zh = "奥术瀑流", en = "Arcane Cascade", kind = "list",
+              times = { { 4.0, 5.1 }, { 25.4, 27.8 }, { 47.1, 62.9, true }, { 60.4, 84.9, true }, { 83.1, 119.6, true }, { 104.5, 143.8, true }, { 117.9, 176.4, true }, { 141.0, 198.2, true }, { 171.1, 226.9, true }, { 184.4, 250.1, true }, { 206.3, 282.8, true }, { 228.3, 290.0, true }, { 241.7, 297.2, true }, { 263.6, 320.1, true }, { 285.4, 329.5, true }, { 298.6, 354.8, true } }, bar = true, text = true, sound = true, sev = 1, voice = "watchstep",
+              src = WIN, n = 18,
+              act = { ALL = T("离幻像8码以上", "Stay 8 yards from the images") } },
         },
-        DAMAGER = {
-            T("轮流站到宝珠和坦克之间拦截，每次碰撞减一层；有奥术易伤的人避开（人数安排按技能说明推断）。", "Take turns standing between the orb and the tank. Each hit removes one charge. Players with Arcane Vulnerability stay clear (the rotation is inferred from the spell text)."),
-            T("符文风暴点到自己时离其他人 5 码以上。", "When Runic Tempest marks you, stay at least 5 yards from others."),
-            T("离幻像 8 码以上；无情推进时让开冲锋路线，离开地上的溢出法力。", "Stay more than 8 yards from the images. Clear the charge lanes during Inexorable Advance and leave Overflowing Mana on the ground."),
-        },
-    },
-    mechs = {
-        { key = "orb", spell = 1295752, zh = "奥术宝珠", en = "Arcane Orb", kind = "list",
-          times = { { 18.3, 20.7 }, { 39.5, 73.1, true }, { 74.5, 122.9, true }, { 95.2, 144.9, true }, { 129.1, 180.1, true }, { 150.9, 202.1, true }, { 186.6, 238.6, true }, { 207.3, 288.4, true }, { 242.6, 309.1, true }, { 264.3, 344.3, true }, { 302.4, 313.1, true }, { 322.9, 334.3, true } }, bar = true, text = true, sound = true, sev = 3, say = { TANK = "swapsoon", ALL = "watchorb" },
-          src = WIN, n = 18,
-          act = { TANK = T("接最后一层，准备换坦", "Take the last charge, prepare to swap"), HEALER = T("落地前抬满全团", "Top the raid off before it lands"), DAMAGER = T("轮流拦截，有易伤者避开", "Take turns absorbing it, not with the vulnerability") } },
-        { key = "advance", spell = 1296945, zh = "无情推进", en = "Inexorable Advance", kind = "list",
-          times = { { 42.6, 54.9, true }, { 94.9, 117.6, true }, { 150.9, 170.1, true }, { 208.1, 232.8, true }, { 260.4, 288.5, true }, { 315.1, 340.4, true } }, bar = true, text = true, sound = true, sev = 3, voice = "chargemove",
-          src = WIN, n = 18,
-          act = { ALL = T("让开冲锋路线", "Clear the charge lanes") } },
-        { key = "tempest", spell = 1296873, zh = "符文风暴", en = "Runic Tempest", kind = "list",
-          times = { { 25.1, 28.1 }, { 48.3, 85.0, true }, { 89.6, 143.4, true }, { 111.5, 199.6, true }, { 154.0, 256.4, true }, { 226.7, 311.9, true }, { 269.0, 319.2, true } }, bar = true, text = true, sound = false, sev = 2,
-          src = WIN, n = 18,
-          act = { ALL = T("点名者离人5码以上", "Marked players stay 5 yards from others"), HEALER = T("盯住点名者", "Watch the marked players") } },
-        { key = "cascade", spell = 1295636, zh = "奥术瀑流", en = "Arcane Cascade", kind = "list",
-          times = { { 4.0, 5.1 }, { 25.4, 27.8 }, { 47.1, 62.9, true }, { 60.4, 84.9, true }, { 83.1, 119.6, true }, { 104.5, 143.8, true }, { 117.9, 176.4, true }, { 141.0, 198.2, true }, { 171.1, 226.9, true }, { 184.4, 250.1, true }, { 206.3, 282.8, true }, { 228.3, 290.0, true }, { 241.7, 297.2, true }, { 263.6, 320.1, true }, { 285.4, 329.5, true }, { 298.6, 354.8, true } }, bar = true, text = true, sound = true, sev = 1, voice = "watchstep",
-          src = WIN, n = 18,
-          act = { ALL = T("离幻像8码以上", "Stay 8 yards from the images") } },
-    },
-})
+    }
+    local EPS, REPLACE, bossLevel, candGone, castStep = lib.EPS, lib.REPLACE, lib.bossLevel, lib.candGone, lib.castStep
+    local isCastEvent, qAppend, within = lib.isCastEvent, lib.qAppend, lib.within
 
-local lib, MODS = ns.RecogLib, ns.RecogMods
-local EPS, REPLACE, bossLevel, candGone, castStep = lib.EPS, lib.REPLACE, lib.bossLevel, lib.candGone, lib.castStep
-local isCastEvent, qAppend, within = lib.isCastEvent, lib.qAppend, lib.within
+    -- 3487 Del'lynar Songwood. Arcane Orb is named by its duration; the time since the orb before says whether it is the first or the second of a pair, and every
+    -- table is counted from it by offset. When that cannot be told only the orb is planned (both windows, bar only); the other tables stay.
 
--- 3487 Del'lynar Songwood. Arcane Orb is named by its duration; the time since the orb before says whether it is the first or the second of a pair, and every
--- table is counted from it by offset. When that cannot be told only the orb is planned (both windows, bar only); the other tables stay.
+    local R3487 = { name = "3487", trial = "recast" }
+    local mod3487 = {}
 
-local R3487 = { name = "3487", trial = "recast" }
-local mod3487 = {}
+    function mod3487.init(r) r.s = { c = nil, last = nil, kind = "pull", n = 0 } end
 
-function mod3487.init(r) r.s = { c = nil, last = nil, kind = "pull", n = 0 } end
-
-function mod3487.cast(r, short, unit, guid, hostile, level)
-    local rc, st = r.rc, r.s
-    if not isCastEvent(short) or not bossLevel(r, short, hostile, level) then return end
-    local c, what, d = castStep(r, short, unit, guid)
-    if what ~= "done" or not within(d, rc.orbDur) then return end
-    local s = c.s
-    if st.last ~= nil and s - st.last < rc.orbDedupe - EPS then return end
-    local dt, kind = s - (st.last or 0), nil
-    for _, g in ipairs(rc.gaps) do
-        if g[1] == st.kind and within(dt, { g[2], g[3] }) then kind = g[4]; break end
+    function mod3487.cast(r, short, unit, guid, hostile, level)
+        local rc, st = r.rc, r.s
+        if not isCastEvent(short) or not bossLevel(r, short, hostile, level) then return end
+        local c, what, d = castStep(r, short, unit, guid)
+        if what ~= "done" or not within(d, rc.orbDur) then return end
+        local s = c.s
+        if st.last ~= nil and s - st.last < rc.orbDedupe - EPS then return end
+        local dt, kind = s - (st.last or 0), nil
+        for _, g in ipairs(rc.gaps) do
+            if g[1] == st.kind and within(dt, { g[2], g[3] }) then kind = g[4]; break end
+        end
+        st.last, st.kind, st.n = s, kind or "x", st.n + 1
+        local ph = "o" .. st.n
+        if not kind then
+            local offs = {}
+            for i, o in ipairs(rc.nextUnknown) do offs[i] = { o[1], o[2], false, 0 } end
+            qAppend(r, R3487, "orb", "unknown", ph, s, offs, REPLACE)
+            return
+        end
+        for _, key in ipairs({ "orb", "advance", "tempest", "cascade" }) do qAppend(r, R3487, key, "orb" .. kind, ph, s, rc.after[kind][key], REPLACE) end
     end
-    st.last, st.kind, st.n = s, kind or "x", st.n + 1
-    local ph = "o" .. st.n
-    if not kind then
-        local offs = {}
-        for i, o in ipairs(rc.nextUnknown) do offs[i] = { o[1], o[2], false, 0 } end
-        qAppend(r, R3487, "orb", "unknown", ph, s, offs, REPLACE)
-        return
-    end
-    for _, key in ipairs({ "orb", "advance", "tempest", "cascade" }) do qAppend(r, R3487, key, "orb" .. kind, ph, s, rc.after[kind][key], REPLACE) end
-end
-mod3487.tokenGone = candGone
-MODS[3487] = mod3487
+    mod3487.tokenGone = candGone
+    return boss, mod3487
+end)

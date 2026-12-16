@@ -3,7 +3,7 @@ local SCHOLO, STRAT = 289, 329
 -- Remaining encounters of both dungeons: no candidates, record only (plus the unnamed cast bar trial).
 local function rest(map, from, to)
     for id = from, to do
-        if not ns.bosses[id] then ns.Boss({ id = id, map = map, dungeon = true, spells = {}, hidden = true }) end
+        if not ns.Declared(id) then ns.Boss({ id = id, map = map, dungeon = true, spells = {}, hidden = true }) end
     end
 end
 rest(SCHOLO, 451, 463); rest(SCHOLO, 2801, 2813)

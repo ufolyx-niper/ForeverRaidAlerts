@@ -520,8 +520,8 @@ function ns.BarsClear(reason)
     local ids = {}
     for id in pairs(active) do ids[#ids + 1] = id end
     for _, id in ipairs(ids) do
-        ns.BarStop(id, reason)
-        ns.Out(id, 0, "bar", "cancel", "-", reason)
+        ns.Try("bar-end", id, ns.BarStop, id, reason)
+        ns.Try("bar-record", id, ns.Out, id, 0, "bar", "cancel", "-", reason)
     end
 end
 

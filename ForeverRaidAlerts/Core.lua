@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.6.7"
+ns.version = "1.7.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -13,6 +13,41 @@ end
 function ns.readable(v)
     if issecret(v) then return false end
     return v ~= nil
+end
+
+-- Only internal labels go to diagnostics, never exception text or event payloads.
+local startup, pending, closing = {}, {}, nil
+local function note(tag)
+    local notes = ns.db.notes or {}
+    local replace
+    for i, line in ipairs(notes) do
+        if type(line) == "string" and line:find(" fault ", 1, true) then
+            if line:sub(-#tag) == tag then return end
+            replace = replace or i
+        end
+    end
+    if #notes < 20 then ns.RecorderNote(tag)
+    elseif replace then notes[replace] = time() .. " " .. tag end
+end
+
+function ns.Fault(stage, key)
+    local e = ns.enc or closing
+    local seen = e or startup
+    local tag = "fault " .. (e and e.id or "-") .. " " .. stage .. " " .. (key or "-")
+    if not seen.faults then seen.faults = {} end
+    if seen.faults[tag] or #seen.faults >= 12 then return end
+    seen.faults[tag] = true
+    table.insert(seen.faults, tag)
+    if not ns.db then pending[#pending+1] = tag
+    elseif e and ns.Recording() and stage ~= "record" then
+        pcall(ns.Rec, "rule", "fault", stage, key)
+    else pcall(note, tag) end
+end
+
+function ns.Try(stage, key, fn, ...)
+    local ok, result = pcall(fn, ...)
+    if not ok then pcall(ns.Fault, stage, key); return false end
+    return true, result
 end
 
 local frame = CreateFrame("Frame")
@@ -32,7 +67,7 @@ end
 frame:SetScript("OnEvent", function(_, event, ...)
     local list = handlers[event]
     if not list then return end
-    for i = 1, #list do list[i](event, ...) end
+    for i = 1, #list do ns.Try(event, i, list[i], event, ...) end
 end)
 
 ns.defaults = {
@@ -162,6 +197,10 @@ function ns.InitDB()
     upgrade5(FRA2DB)
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
+    if pending then
+        for _, tag in ipairs(pending) do pcall(note, tag) end
+        pending = nil
+    end
 end
 
 function ns.ResetAnchor(name)
@@ -213,16 +252,68 @@ function ns.TrialOn(key)
     return ns.db.trial[key] == true
 end
 
-function ns.Boss(def)
-    ns.bosses[def.id] = def
-    ns.zones[def.map] = true
-    def.byKey = {}
-    for _, m in ipairs(def.mechs or {}) do
-        def.byKey[m.key] = m
-        for _, f in ipairs(m.follow or {}) do def.byKey[f.key] = f end
+-- Build indexes before publishing. A broken definition cannot poison the list of encounters.
+local function index(def)
+    assert(type(def.id) == "number" and type(def.map) == "number" and not ns.bosses[def.id])
+    local keys, spells = {}, {}
+    local function add(list, kind)
+        if list == nil then return end
+        local kept = 0
+        for i, m in ipairs(list) do
+            local valid = type(m) == "table" and type(m.key) == "string" and not keys[m.key]
+            if kind == "spell" then valid = valid and type(m.spell) == "number" and not spells[m.spell] end
+            if valid then
+                kept = kept + 1
+                list[kept], keys[m.key] = m, m
+                if kind == "spell" then spells[m.spell] = m end
+                if kind == "skill" then
+                    if m.follow and type(m.follow) ~= "table" then
+                        ns.Fault("follow:" .. def.id, m.key)
+                        m.follow = nil
+                    end
+                    add(m.follow, "follow")
+                end
+            else
+                ns.Fault(kind .. ":" .. def.id, i)
+            end
+        end
+        for i = #list, kept+1, -1 do list[i] = nil end
     end
-    def.bySpell = {}
-    for _, m in ipairs(def.spells or {}) do def.bySpell[m.spell] = m; def.byKey[m.key] = m end
+    add(def.mechs, "skill")
+    add(def.spells, "spell")
+    def.byKey, def.bySpell = keys, spells
+end
+
+function ns.Boss(def)
+    local id = type(def) == "table" and def.id
+    if not ns.Try("register", type(id) == "number" and id, index, def) then return false end
+    ns.bosses[id], ns.zones[def.map] = def, true
+    return true
+end
+
+-- One synchronous declaration per named encounter. No partial module on a failed build.
+local declared = {}
+function ns.Declared(id) return declared[id] or ns.bosses[id] ~= nil end
+
+local function define(id, build, alias)
+    assert(type(id) == "number" and not ns.Declared(id))
+    if alias then assert(type(alias) == "number" and alias ~= id and not ns.Declared(alias)) end
+    declared[id] = true
+    if alias then declared[alias] = true end
+    local def, mod = build(ns.RecogLib)
+    assert(def.id == id and (not mod or type(mod.init) == "function"))
+    assert(not alias or (def.dungeon and def.spells and not mod))
+    if not ns.Boss(def) then return false end
+    if mod then ns.RecogMods[id] = mod end
+    if alias then
+        ns.Boss({ id=alias, shared=id, map=def.map, zh=def.zh, en=def.en, dungeon=true, spells=def.spells })
+    end
+    return true
+end
+
+function ns.DefineBoss(id, build, alias)
+    local ok, registered = ns.Try("define", type(id) == "number" and id, define, id, build, alias)
+    return ok and registered
 end
 
 function ns.RoleOK(mech)
@@ -241,11 +332,33 @@ function ns.Now()
     return ns.enc and (GetTime() - ns.enc.t0) or 0
 end
 
-function ns.After(sec, fn)
-    local token = ns.token
-    C_Timer.After(sec > 0 and sec or 0, function()
-        if ns.enc and ns.token == token then fn() end
-    end)
+-- Every outstanding combat callback belongs to one pull. The generation check
+-- also protects clients without cancellable timers and callbacks already queued.
+function ns.After(sec, fn, key)
+    local e = ns.enc
+    if not e or e.closing then return end
+    local timers, token, handle = e.timers, ns.token
+    local function fire()
+        if handle then timers[handle] = nil end
+        if ns.enc and ns.token == token then ns.Try("timer", key, fn) end
+    end
+    local delay = math.max(0, sec)
+    if C_Timer.NewTimer then
+        local ok, timer = pcall(C_Timer.NewTimer, delay, fire)
+        if ok and timer then
+            handle = timer
+            timers[handle] = true
+            return
+        end
+        ns.Fault("new-timer", key)
+    end
+    C_Timer.After(delay, fire)
+end
+
+local function cancel(handle) handle:Cancel() end
+local function cancelTimers(e)
+    for handle in pairs(e.timers) do ns.Try("cancel", nil, cancel, handle) end
+    e.timers = nil
 end
 
 -- Client return values are checked before any comparison, table lookup or storage.
@@ -268,35 +381,43 @@ function ns.Role()
 end
 
 local function stop(reason, success)
-    if not ns.enc then return end
-    local boss = ns.enc.boss        -- taken before ns.enc is cleared
-    if ns.CastEnd then ns.CastEnd("encounter") end      -- before the recorder closes, so the end row is kept
-    if ns.RecogEnd then pcall(ns.RecogEnd) end       -- 1.6.0: its timing row goes into the recording before it closes
-    ns.RecorderEnd(reason, success)
+    local e = ns.enc
+    if not e or e.closing then return end
+    e.closing = true
     ns.token = ns.token + 1
-    ns.enc = nil
-    if ns.SignalsEnd then ns.SignalsEnd() end       -- the shape recognition state is emptied at the end as well
-    ns.BarsClear("end")
-    ns.TextClear()
-    ns.BriefOnEnd(boss, reason, success)
+    ns.Try("timers-end", nil, cancelTimers, e)
+    ns.Try("cast-end", nil, ns.CastEnd, "encounter")
+    ns.Try("recognition-end", nil, ns.RecogEnd)
+    if not ns.Try("record-end", nil, ns.RecorderEnd, reason, success) then
+        ns.Try("record-release", nil, ns.ReleaseRecording, reason, success)
+    end
+    ns.Try("signals-end", nil, ns.ResetPattern)
+    ns.Try("schedule-end", nil, ns.TimelineEnd)
+    closing, ns.enc = e, nil
+    ns.Try("bars-end", e.id, ns.BarsClear, "end")
+    ns.Try("text-end", e.id, ns.TextClear)
+    ns.Try("brief-end", e.id, ns.BriefOnEnd, e.boss, reason, success)
+    closing = nil
 end
 ns.StopEncounter = stop
 
 ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     if ns.enc then stop("restart") end
-    if ns.unlocked then ns.SetUnlocked(false) end     -- positions lock at a pull, before any timer starts
+    if ns.unlocked then ns.Try("lock", nil, ns.SetUnlocked, false) end     -- positions lock at a pull, before any timer starts
     ns.token = ns.token + 1
     id = ns.pub(id)
-    ns.enc = { id = id, t0 = GetTime(), wall = time(), difficulty = ns.pub(difficulty), size = ns.pub(size), map = ns.CurrentMap() }
+    ns.enc = { timers = {}, id = id, t0 = GetTime(), wall = time(), difficulty = ns.pub(difficulty), size = ns.pub(size), map = ns.CurrentMap() }
     local boss = type(id) == "number" and ns.bosses[id] or nil
     if boss and boss.map ~= ns.enc.map then boss = nil end   -- route only inside the registered instance
     ns.enc.boss = boss
-    ns.RecorderStart()
-    ns.SignalsReset()
-    pcall(ns.DiagStart)      -- record-only; a failing probe must never stop the timeline below
-    if ns.enc.boss then ns.TimelineStart(ns.enc.boss) end      -- 1.3.8: the plan is kept with the master switch off, outputs check it when due
-    ns.BriefOnStart(ns.enc.boss)
-    if ns.TargetProbeStart then pcall(ns.TargetProbeStart) end      -- 1.5.0: record-only, see Probe.lua
+    ns.Try("record-start", nil, ns.RecorderStart)
+    ns.Try("pattern-start", nil, ns.ResetPattern)
+    ns.Try("recognition-start", nil, ns.RecogStart, boss)
+    ns.Try("signals-start", nil, ns.SignalsReset)
+    ns.Try("diagnostics", nil, ns.DiagStart)
+    if boss then ns.Try("schedule-start", nil, ns.TimelineStart, boss) end
+    ns.Try("brief-start", nil, ns.BriefOnStart, boss)
+    ns.Try("probe", nil, ns.TargetProbeStart)
 end)
 
 ns.On("ENCOUNTER_END", function(_, id, name, difficulty, size, success)

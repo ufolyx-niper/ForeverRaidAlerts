@@ -173,15 +173,9 @@ ns.On("CHAT_MSG_MONSTER_YELL", function()
     end
 end)
 
--- Encounter end: the recognition state is emptied at both ends of an encounter (start: SignalsReset).
-function ns.SignalsEnd()
-    patternReset()
-    if ns.RecogEnd then pcall(ns.RecogEnd) end       -- normally already closed by ns.StopEncounter before the recorder; this only makes sure nothing stays
-end
+ns.ResetPattern = patternReset
 
 function ns.SignalsReset()
-    patternReset()
-    if ns.RecogStart then pcall(ns.RecogStart, ns.enc and ns.enc.boss) end
     ns.VoiceReset()
     if ns.CastEnd then ns.CastEnd("reset") end
     for i = #owned, 1, -1 do owned[i] = nil end

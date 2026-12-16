@@ -1,276 +1,276 @@
 local _, ns = ...
-local function T(zh, en) return { zh = zh, en = en } end
-local WIN = "深穴窗口-1.6.6.json"
-local MAP = 3052
+ns.DefineBoss(3490, function(lib)
+    local function T(zh, en) return { zh = zh, en = en } end
+    local WIN = "深穴窗口-1.6.6.json"
+    local MAP = 3052
 
--- 3490 Sonya Darkhallow. Enveloping Shadows (3.0 s, at about 75, 50 and 25 percent health) starts every clock again. Shadow Barrage has the same cast time: the
--- module below tells them apart (方案 1.6.6 sections 9 to 13). Forceful Kick is always followed by Shadow Strike 1.2 s later, Blink by Fan of Knives 0.5 s
--- later: one alert for each pair.
-ns.Boss({
-    id = 3490, map = MAP, zh = "索尼娅·暗影之谷", en = "Sonya Darkhallow",
-    recog = {
-        quietGuess = true,
-        drives = { "shroud", "barrage", "kick", "knives", "raven", "avatar" },
-        longAfter = 1.0,                   -- engineering: a cast still running after this is a 3.0 s cast (the others last 0.5 s)
-        halfDur = { 0.35, 0.85 },          -- measured: 0.5 s (Kick, Strike, Fan of Knives)
-        pair = { 0.6, 1.7 },               -- Kick to Strike: 0.8 to 1.6 s
-        first = 35.0,                      -- engineering: no Enveloping Shadows before this (earliest 40.9)
-        tentative = 25.0, sure = 58.0,     -- engineering: a new one this long after an unconfirmed / a confirmed one (shortest real gap 61.6)
-        seq = { { 6.0, 8.0 }, { 12.6, 15.3 }, { 18.7, 21.3 } },        -- the three Barrages after it (measured 6.3 to 7.7, 12.9 to 15.0, 19.0 to 21.0)
-        raven1 = { 35.5, 38.8 },           -- the first Mark of the Raven after it (measured 36.5 to 37.8): the caster is an effigy
-        kickOk = { 39.5, 42.5 }, kickShift = { 31.5, 35.5 }, kickMid = 40.7, shiftPad = 0.7,       -- the first Kick after it (measured 40.0 to 41.4); in the second range the first Barrage was taken for it
-        after = {          -- measured: starts after the start of Enveloping Shadows
-            barrage = { { 6.3, 7.7 }, { 12.9, 15.0 }, { 19.0, 21.0 } },
-            kick = { { 40.0, 41.4 }, { 60.6, 62.9 }, { 81.3, 83.8 }, { 102.0, 104.8 }, { 122.7, 123.8 }, { 143.8, 143.9, true, 0 } },
-            knives = { { 45.5, 46.8 }, { 75.7, 77.8 }, { 106.3, 108.2 }, { 137.0, 137.2, true, 0 } },
-            raven = { { 36.5, 37.8 }, { 61.8, 65.9 }, { 87.2, 91.1 }, { 112.6, 116.2 }, { 139.2, 141.8, true, 0 } },
+    -- 3490 Sonya Darkhallow. Enveloping Shadows (3.0 s, at about 75, 50 and 25 percent health) starts every clock again. Shadow Barrage has the same cast time: the
+    -- module below tells them apart (方案 1.6.6 sections 9 to 13). Forceful Kick is always followed by Shadow Strike 1.2 s later, Blink by Fan of Knives 0.5 s
+    -- later: one alert for each pair.
+    local boss = {
+        id = 3490, map = MAP, zh = "索尼娅·暗影之谷", en = "Sonya Darkhallow",
+        recog = {
+            quietGuess = true,
+            drives = { "shroud", "barrage", "kick", "knives", "raven", "avatar" },
+            longAfter = 1.0,                   -- engineering: a cast still running after this is a 3.0 s cast (the others last 0.5 s)
+            halfDur = { 0.35, 0.85 },          -- measured: 0.5 s (Kick, Strike, Fan of Knives)
+            pair = { 0.6, 1.7 },               -- Kick to Strike: 0.8 to 1.6 s
+            first = 35.0,                      -- engineering: no Enveloping Shadows before this (earliest 40.9)
+            tentative = 25.0, sure = 58.0,     -- engineering: a new one this long after an unconfirmed / a confirmed one (shortest real gap 61.6)
+            seq = { { 6.0, 8.0 }, { 12.6, 15.3 }, { 18.7, 21.3 } },        -- the three Barrages after it (measured 6.3 to 7.7, 12.9 to 15.0, 19.0 to 21.0)
+            raven1 = { 35.5, 38.8 },           -- the first Mark of the Raven after it (measured 36.5 to 37.8): the caster is an effigy
+            kickOk = { 39.5, 42.5 }, kickShift = { 31.5, 35.5 }, kickMid = 40.7, shiftPad = 0.7,       -- the first Kick after it (measured 40.0 to 41.4); in the second range the first Barrage was taken for it
+            after = {          -- measured: starts after the start of Enveloping Shadows
+                barrage = { { 6.3, 7.7 }, { 12.9, 15.0 }, { 19.0, 21.0 } },
+                kick = { { 40.0, 41.4 }, { 60.6, 62.9 }, { 81.3, 83.8 }, { 102.0, 104.8 }, { 122.7, 123.8 }, { 143.8, 143.9, true, 0 } },
+                knives = { { 45.5, 46.8 }, { 75.7, 77.8 }, { 106.3, 108.2 }, { 137.0, 137.2, true, 0 } },
+                raven = { { 36.5, 37.8 }, { 61.8, 65.9 }, { 87.2, 91.1 }, { 112.6, 116.2 }, { 139.2, 141.8, true, 0 } },
+            },
+            shroudNext = { 61.6, 127.6 }, phases = 3,
+            kickGap0 = { 15.6, 16.7 }, kickGap = { 20.4, 22.7 },      -- measured: Kick to the next Kick before the first and after any Enveloping Shadows
+            avatarAfter = { 30.1, 31.3 }, avatarEarly = { 22.4, 31.3 }, avatarCheck = 22.2,        -- measured after the third one; the early window holds while the anchor is not confirmed
         },
-        shroudNext = { 61.6, 127.6 }, phases = 3,
-        kickGap0 = { 15.6, 16.7 }, kickGap = { 20.4, 22.7 },      -- measured: Kick to the next Kick before the first and after any Enveloping Shadows
-        avatarAfter = { 30.1, 31.3 }, avatarEarly = { 22.4, 31.3 }, avatarCheck = 22.2,        -- measured after the third one; the early window holds while the anchor is not confirmed
-    },
-    brief = {
-        TANK = {
-            T("强力踢击会击退，背靠墙站；紧接着暗影打击破甲 95%，另一名坦克立刻嘲讽。", "Forceful Kick knocks back, so stand against a wall. Shadow Strike follows at once and removes 95% of armour, so the other tank taunts immediately."),
-            T("笼罩之影期间首领隐身约 22 秒，结束后重新接住。", "During Enveloping Shadows the boss is hidden for about 22 seconds. Pick it up again afterwards."),
-            T("约 25% 血量后出现复仇化身，一名坦克接化身，贴近它承接暗影法球。", "After about 25% health the Avatar of Vengeance appears. One tank takes it and stays close to take the Shadow Spheres."),
+        brief = {
+            TANK = {
+                T("强力踢击会击退，背靠墙站；紧接着暗影打击破甲 95%，另一名坦克立刻嘲讽。", "Forceful Kick knocks back, so stand against a wall. Shadow Strike follows at once and removes 95% of armour, so the other tank taunts immediately."),
+                T("笼罩之影期间首领隐身约 22 秒，结束后重新接住。", "During Enveloping Shadows the boss is hidden for about 22 seconds. Pick it up again afterwards."),
+                T("约 25% 血量后出现复仇化身，一名坦克接化身，贴近它承接暗影法球。", "After about 25% health the Avatar of Vengeance appears. One tank takes it and stays close to take the Shadow Spheres."),
+            },
+            HEALER = {
+                T("笼罩之影期间全团每秒受伤约 22 秒，占承伤约三分之一，留团队冷却。", "Enveloping Shadows hurts the whole raid every second for about 22 seconds, about a third of all damage taken. Save raid cooldowns for it."),
+                T("刀扇会留 15 秒流血，盯住首领闪现位置附近的人。", "Fan of Knives leaves a 15 second bleed. Watch the players near the spot the boss blinks to."),
+                T("化身阶段暗影法球打最近的人，是样本里最多的死因，重点抬承接的坦克。", "During the Avatar, Shadow Spheres hit the closest player. They are the most common cause of death in the records. Focus the tank who takes them."),
+            },
+            DAMAGER = {
+                T("笼罩之影期间躲开三次暗影弹幕和地上的暗影之池，避开会定身的黑夜陷阱。", "During Enveloping Shadows avoid the three Shadow Barrages, the pools they leave and the traps that root you."),
+                T("首领闪现后马上离开它的落点，随后是刀扇。", "Move away from the spot the boss blinks to. Fan of Knives follows."),
+                T("守卫雕像盯住你时躲到它看不见的地方；化身在场时首领减伤 99%，只打化身。", "When a Guardian Effigy watches you, break its line of sight. While the Avatar is up the boss takes 99% less damage, so attack only the Avatar."),
+            },
         },
-        HEALER = {
-            T("笼罩之影期间全团每秒受伤约 22 秒，占承伤约三分之一，留团队冷却。", "Enveloping Shadows hurts the whole raid every second for about 22 seconds, about a third of all damage taken. Save raid cooldowns for it."),
-            T("刀扇会留 15 秒流血，盯住首领闪现位置附近的人。", "Fan of Knives leaves a 15 second bleed. Watch the players near the spot the boss blinks to."),
-            T("化身阶段暗影法球打最近的人，是样本里最多的死因，重点抬承接的坦克。", "During the Avatar, Shadow Spheres hit the closest player. They are the most common cause of death in the records. Focus the tank who takes them."),
+        mechs = {
+            { key = "shroud", spell = 1292989, zh = "笼罩之影", en = "Enveloping Shadows", kind = "list",
+              times = { { 40.9, 76.3, true }, { 105.1, 165.6, true }, { 170.4, 286.5, true } }, bar = true, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "phasechange" },
+              src = WIN, n = 22,
+              act = { TANK = T("首领隐身，准备重新接住", "The boss hides, get ready to pick it up again"), HEALER = T("开团队冷却", "Use raid cooldowns"), DAMAGER = T("分散，躲三次弹幕", "Spread out, avoid three Barrages") } },
+            { key = "barrage", spell = 1305053, zh = "暗影弹幕", en = "Shadow Barrage", kind = "list", times = {},
+              bar = true, text = true, sound = true, sev = 2, voice = "watchstep", src = WIN, n = 22,
+              act = { ALL = T("离开落点和暗影之池", "Leave the impact and the pool") } },
+            { key = "kick", spell = 1292753, zh = "强力踢击", en = "Forceful Kick", kind = "list",
+              times = { { 15.3, 16.1 }, { 31.1, 32.5 }, { 46.8, 47.6 }, { 62.8, 63.0, true }, { 81.1, 81.2, true }, { 84.6, 86.2 }, { 89.8, 146.3, true }, { 111.0, 166.9, true }, { 136.0, 211.5, true }, { 161.1, 232.1, true }, { 182.0, 252.7, true }, { 221.1, 273.3, true }, { 247.3, 299.8, true }, { 268.2, 320.4, true }, { 290.9, 327.6, true } }, bar = true, text = true, sound = true, sev = 2, say = { TANK = "slamincoming" }, role = { TANK = true, HEALER = true },
+              src = WIN, n = 22,
+              act = { TANK = T("背靠墙，暗影打击后换坦", "Back to a wall, swap after Shadow Strike"), HEALER = T("盯住坦克，暗影打击破甲", "Watch the tank, Shadow Strike removes armour") } },
+            { key = "knives", spell = 1292396, zh = "刀扇", en = "Fan of Knives", kind = "list",
+              times = { { 20.7, 21.4 }, { 41.3, 42.0 }, { 62.1, 62.2, true }, { 87.6, 122.7, true }, { 121.8, 175.4, true }, { 165.2, 218.1, true }, { 202.0, 251.2, true }, { 232.4, 314.8, true }, { 282.7, 321.9, true }, { 313.1, 329.7, true } }, bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon" },
+              src = WIN, n = 22,
+              act = { ALL = T("首领闪现后离开落点", "Leave the spot the boss blinks to"), HEALER = T("抬住流血的人", "Heal the bleeding players") } },
+            { key = "raven", spell = 1308915, zh = "渡鸦印记", en = "Mark of the Raven", kind = "list", times = {},
+              bar = true, text = true, sound = true, sev = 2, voice = "breaklos", src = WIN, n = 22,
+              act = { ALL = T("躲到雕像看不见的地方", "Break line of sight to the effigy") } },
+            { key = "avatar", spell = 1292836, zh = "复仇化身", en = "Avatar of Vengeance", kind = "list", times = {},
+              bar = true, text = true, sound = true, sev = 3, say = { TANK = "killmob", HEALER = "aesoon", DAMAGER = "killmob" }, src = WIN, n = 17,
+              act = { TANK = T("接住化身，贴近承接法球", "Take the Avatar and stay close to take the spheres"), HEALER = T("重点抬化身坦克", "Focus the tank on the Avatar"), DAMAGER = T("停手首领，只打化身", "Stop on the boss, attack only the Avatar") } },
         },
-        DAMAGER = {
-            T("笼罩之影期间躲开三次暗影弹幕和地上的暗影之池，避开会定身的黑夜陷阱。", "During Enveloping Shadows avoid the three Shadow Barrages, the pools they leave and the traps that root you."),
-            T("首领闪现后马上离开它的落点，随后是刀扇。", "Move away from the spot the boss blinks to. Fan of Knives follows."),
-            T("守卫雕像盯住你时躲到它看不见的地方；化身在场时首领减伤 99%，只打化身。", "When a Guardian Effigy watches you, break its line of sight. While the Avatar is up the boss takes 99% less damage, so attack only the Avatar."),
-        },
-    },
-    mechs = {
-        { key = "shroud", spell = 1292989, zh = "笼罩之影", en = "Enveloping Shadows", kind = "list",
-          times = { { 40.9, 76.3, true }, { 105.1, 165.6, true }, { 170.4, 286.5, true } }, bar = true, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "phasechange" },
-          src = WIN, n = 22,
-          act = { TANK = T("首领隐身，准备重新接住", "The boss hides, get ready to pick it up again"), HEALER = T("开团队冷却", "Use raid cooldowns"), DAMAGER = T("分散，躲三次弹幕", "Spread out, avoid three Barrages") } },
-        { key = "barrage", spell = 1305053, zh = "暗影弹幕", en = "Shadow Barrage", kind = "list", times = {},
-          bar = true, text = true, sound = true, sev = 2, voice = "watchstep", src = WIN, n = 22,
-          act = { ALL = T("离开落点和暗影之池", "Leave the impact and the pool") } },
-        { key = "kick", spell = 1292753, zh = "强力踢击", en = "Forceful Kick", kind = "list",
-          times = { { 15.3, 16.1 }, { 31.1, 32.5 }, { 46.8, 47.6 }, { 62.8, 63.0, true }, { 81.1, 81.2, true }, { 84.6, 86.2 }, { 89.8, 146.3, true }, { 111.0, 166.9, true }, { 136.0, 211.5, true }, { 161.1, 232.1, true }, { 182.0, 252.7, true }, { 221.1, 273.3, true }, { 247.3, 299.8, true }, { 268.2, 320.4, true }, { 290.9, 327.6, true } }, bar = true, text = true, sound = true, sev = 2, say = { TANK = "slamincoming" }, role = { TANK = true, HEALER = true },
-          src = WIN, n = 22,
-          act = { TANK = T("背靠墙，暗影打击后换坦", "Back to a wall, swap after Shadow Strike"), HEALER = T("盯住坦克，暗影打击破甲", "Watch the tank, Shadow Strike removes armour") } },
-        { key = "knives", spell = 1292396, zh = "刀扇", en = "Fan of Knives", kind = "list",
-          times = { { 20.7, 21.4 }, { 41.3, 42.0 }, { 62.1, 62.2, true }, { 87.6, 122.7, true }, { 121.8, 175.4, true }, { 165.2, 218.1, true }, { 202.0, 251.2, true }, { 232.4, 314.8, true }, { 282.7, 321.9, true }, { 313.1, 329.7, true } }, bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon" },
-          src = WIN, n = 22,
-          act = { ALL = T("首领闪现后离开落点", "Leave the spot the boss blinks to"), HEALER = T("抬住流血的人", "Heal the bleeding players") } },
-        { key = "raven", spell = 1308915, zh = "渡鸦印记", en = "Mark of the Raven", kind = "list", times = {},
-          bar = true, text = true, sound = true, sev = 2, voice = "breaklos", src = WIN, n = 22,
-          act = { ALL = T("躲到雕像看不见的地方", "Break line of sight to the effigy") } },
-        { key = "avatar", spell = 1292836, zh = "复仇化身", en = "Avatar of Vengeance", kind = "list", times = {},
-          bar = true, text = true, sound = true, sev = 3, say = { TANK = "killmob", HEALER = "aesoon", DAMAGER = "killmob" }, src = WIN, n = 17,
-          act = { TANK = T("接住化身，贴近承接法球", "Take the Avatar and stay close to take the spheres"), HEALER = T("重点抬化身坦克", "Focus the tank on the Avatar"), DAMAGER = T("停手首领，只打化身", "Stop on the boss, attack only the Avatar") } },
-    },
-})
+    }
+    local DEF_MIN_DUR, EPS, REPLACE, STOP_GRACE, bossLevel = lib.DEF_MIN_DUR, lib.EPS, lib.REPLACE, lib.STOP_GRACE, lib.bossLevel
+    local duration, emit, isCastEvent, later, note = lib.duration, lib.emit, lib.isCastEvent, lib.later, lib.note
+    local qAdvance, qAppend, qClear, tokenOK, tokenStart = lib.qAdvance, lib.qAppend, lib.qClear, lib.tokenOK, lib.tokenStart
+    local within = lib.within
 
-local lib, MODS = ns.RecogLib, ns.RecogMods
-local DEF_MIN_DUR, EPS, REPLACE, STOP_GRACE, bossLevel = lib.DEF_MIN_DUR, lib.EPS, lib.REPLACE, lib.STOP_GRACE, lib.bossLevel
-local duration, emit, isCastEvent, later, note = lib.duration, lib.emit, lib.isCastEvent, lib.later, lib.note
-local qAdvance, qAppend, qClear, tokenOK, tokenStart = lib.qAdvance, lib.qAppend, lib.qClear, lib.tokenOK, lib.tokenStart
-local within = lib.within
+    -- 3490 Sonya Darkhallow. Enveloping Shadows, Shadow Barrage and the Mark of the Raven of the effigies are all casts of 3.0 s. The anchor (the start of Encroaching
+    -- Shadows, st.A) is taken provisionally from the first such cast that can be one, and confirmed or corrected by what follows it: three more starts at the offsets of
+    -- the Barrages, or the first Forceful Kick (two casts of 0.5 s of one unit). A unit that was seen casting a Kick is the boss; one that casts while the name plate
+    -- of the boss does not, or at the offset of the first Mark of the Raven after a confirmed anchor, is an effigy.
 
--- 3490 Sonya Darkhallow. Enveloping Shadows, Shadow Barrage and the Mark of the Raven of the effigies are all casts of 3.0 s. The anchor (the start of Encroaching
--- Shadows, st.A) is taken provisionally from the first such cast that can be one, and confirmed or corrected by what follows it: three more starts at the offsets of
--- the Barrages, or the first Forceful Kick (two casts of 0.5 s of one unit). A unit that was seen casting a Kick is the boss; one that casts while the name plate
--- of the boss does not, or at the offset of the first Mark of the Raven after a confirmed anchor, is an effigy.
+    local R3490 = { name = "3490", trial = "recast" }
+    local mod3490 = {}
 
-local R3490 = { name = "3490", trial = "recast" }
-local mod3490 = {}
-
-function mod3490.init(r)
-    r.s = { tok = {}, tag = {}, half = {}, seq = {}, open = {}, A = nil, conf = false, aUnit = nil, n = 0, gen = 0, lastPair = nil }
-end
-
-local function avatar3490(r, verdict)
-    local rc, st = r.rc, r.s
-    local w = st.conf and rc.avatarAfter or rc.avatarEarly
-    if st.A + w[2] <= ns.Now() then return end
-    qClear(r, R3490, "avatar", verdict, st.A)
-    qAppend(r, R3490, "avatar", verdict, "a" .. st.gen .. (st.conf and "c" or "t"), st.A, { w }, REPLACE)
-end
-
--- Everything is counted from the anchor again. pad: the anchor was worked out from a Kick and may be that much off.
-local function plan3490(r, verdict, pad)
-    local rc, st = r.rc, r.s
-    st.gen = st.gen + 1
-    local ph = "s" .. st.gen
-    for _, key in ipairs({ "barrage", "kick", "knives", "raven" }) do
-        local offs = {}
-        for i, o in ipairs(rc.after[key]) do offs[i] = { o[1] - (pad or 0), o[2] + (pad or 0), o[3], o[4] } end
-        qAppend(r, R3490, key, verdict, ph, st.A, offs, REPLACE)
+    function mod3490.init(r)
+        r.s = { tok = {}, tag = {}, half = {}, seq = {}, open = {}, A = nil, conf = false, aUnit = nil, n = 0, gen = 0, lastPair = nil }
     end
-    local count = st.n + (st.conf and 0 or 1)
-    if count < rc.phases then
-        qAppend(r, R3490, "shroud", verdict, ph, st.A, { rc.shroudNext }, REPLACE)
+
+    local function avatar3490(r, verdict)
+        local rc, st = r.rc, r.s
+        local w = st.conf and rc.avatarAfter or rc.avatarEarly
+        if st.A + w[2] <= ns.Now() then return end
         qClear(r, R3490, "avatar", verdict, st.A)
-    else
-        qClear(r, R3490, "shroud", verdict, st.A)
-        avatar3490(r, verdict)
-        local gen = st.gen
-        later(r, math.max(0, st.A + rc.avatarCheck - ns.Now()), function(rr)
-            if rr.s.gen == gen and rr.s.conf then avatar3490(rr, "confirmed") end
-        end)
+        qAppend(r, R3490, "avatar", verdict, "a" .. st.gen .. (st.conf and "c" or "t"), st.A, { w }, REPLACE)
     end
-end
 
-local function confirm3490(r, s, verdict, pad)
-    local st = r.s
-    local same = st.A ~= nil and math.abs(st.A - s) < 0.05
-    if same and st.conf then return end
-    if not st.conf or not same then st.n = st.n + 1 end
-    st.A, st.conf = s, true
-    if same then
-        note(r, R3490, "shroud", verdict, s)
-        if st.n >= r.rc.phases then avatar3490(r, verdict) end
-    else plan3490(r, verdict, pad) end
-end
-
--- Whether two casts were seen on the same token.
-local function shared(a, b)
-    for u in pairs(a.units) do if b.units[u] then return true end end
-    return false
-end
-
--- One cast of 3.0 s with every token it was seen on (x.units).
-local function decide3490(r, x)
-    local rc, st = r.rc, r.s
-    local s, d, tag, unit = x.s, st.A and x.s - st.A or nil, nil, nil
-    for u in pairs(x.units) do
-        if st.tag[u] == "boss" or tag == nil then tag = st.tag[u] or tag end
-        if unit == nil or u:find("^nameplate") then unit = u end
-    end
-    local function mark(t) tag = t; for u in pairs(x.units) do st.tag[u] = t end end
-    if tag ~= nil then mark(tag)
-    else      -- the name plate of the boss is on the screen and was not seen casting now: most likely an effigy, or the start was missed on the plate
-        for u, t in pairs(st.tag) do if t == "boss" and not x.units[u] and u:find("^nameplate") then x.weak = true end end
-        if st.conf and within(d, rc.raven1) then mark("effigy") end
-    end
-    if tag == "effigy" or x.weak then note(r, R3490, "raven", "effigy", s) end
-    if tag == "effigy" then return end
-    local seq = {}
-    for _, y in ipairs(st.seq) do if s - y.s <= rc.seq[3][2] + 1 then seq[#seq + 1] = y end end
-    seq[#seq + 1] = x
-    st.seq = seq
-    -- three casts at the offsets of the Barrages after a fourth: that one was Enveloping Shadows. A doubtful one needs a token that saw all four.
-    local function isBoss(y) for u in pairs(y.units) do if st.tag[u] == "boss" then return true end end return false end
-    local best
-    for _, y in ipairs(seq) do
-        if within(s - y.s, rc.seq[3]) then
-            local function complete(u)      -- u = a token that saw all four, nil = any
-                local one, two
-                for _, z in ipairs(seq) do
-                    if u == nil or z.units[u] then
-                        one = one or within(z.s - y.s, rc.seq[1])
-                        two = two or within(z.s - y.s, rc.seq[2])
-                    end
-                end
-                return one and two
-            end
-            local found = not y.weak and complete()
-            if y.weak then for u in pairs(y.units) do found = found or x.units[u] and complete(u) end end
-            if found and (not best or (isBoss(y) and not isBoss(best))) then best = y end
+    -- Everything is counted from the anchor again. pad: the anchor was worked out from a Kick and may be that much off.
+    local function plan3490(r, verdict, pad)
+        local rc, st = r.rc, r.s
+        st.gen = st.gen + 1
+        local ph = "s" .. st.gen
+        for _, key in ipairs({ "barrage", "kick", "knives", "raven" }) do
+            local offs = {}
+            for i, o in ipairs(rc.after[key]) do offs[i] = { o[1] - (pad or 0), o[2] + (pad or 0), o[3], o[4] } end
+            qAppend(r, R3490, key, verdict, ph, st.A, offs, REPLACE)
         end
-    end
-    if best and not (st.conf and best.s - st.A < rc.sure) then
-        if best.weak then for u in pairs(best.units) do if x.units[u] then st.tag[u] = "boss" end end end
-        confirm3490(r, best.s, "sequence")
-        return
-    end
-    -- a doubtful cast and another one on the same token at the offset of the first Barrage: an effigy never casts that fast, so the phase began with the doubtful one
-    for _, y in ipairs(seq) do
-        if y.weak and shared(y, x) and within(s - y.s, rc.seq[1]) and y.s >= rc.first - EPS
-            and (st.A == nil or y.s - st.A >= (st.conf and rc.sure or rc.tentative) - EPS) then
-            if st.A and not st.conf and st.tag[st.aUnit or ""] == "boss" then st.n = st.n + 1 end
-            for u in pairs(y.units) do if x.units[u] then st.tag[u] = "boss"; unit = u end end
-            st.A, st.conf, st.aUnit = y.s, false, unit
-            plan3490(r, "late")
-            return
-        end
-    end
-    if x.weak then return end
-    local fresh
-    if not d then fresh = s >= rc.first - EPS
-    elseif st.conf then fresh = d >= rc.sure - EPS
-    else fresh = d >= rc.tentative - EPS or (tag == "boss" and st.aUnit ~= unit and st.tag[st.aUnit or ""] ~= "boss") end
-    if not fresh then return end
-    if st.A and not st.conf and st.tag[st.aUnit or ""] == "boss" then st.n = st.n + 1 end      -- the one before was cast by the boss: it counts although nothing confirmed it
-    st.A, st.conf, st.aUnit = s, false, unit
-    emit(r, R3490, "shroud", "long", nil, "live", s)
-    plan3490(r, "tentative")
-end
-
--- The same cast arrives once for the name plate and once for target or focus: the tokens are collected first, then the cast is judged once.
-local function long3490(r, unit, c)
-    local st = r.s
-    for _, x in ipairs(st.open) do
-        if math.abs(x.s - c.s) <= 0.05 and not (unit:find("^nameplate") and x.plate and x.plate ~= unit) then
-            x.units[unit] = true
-            if unit:find("^nameplate") then x.plate = unit end
-            return
-        end
-    end
-    local x = { s = c.s, units = { [unit] = true }, plate = unit:find("^nameplate") and unit or nil }
-    st.open[#st.open + 1] = x
-    later(r, 0.1, function(rr)
-        for i, y in ipairs(rr.s.open) do if y == x then table.remove(rr.s.open, i); break end end
-        if next(x.units) ~= nil then decide3490(rr, x) end
-    end)
-end
-
-local function half3490(r, unit, s)
-    local rc, st = r.rc, r.s
-    local p = st.half[unit]
-    st.half[unit] = s
-    if not p or not within(s - p, rc.pair) then return end
-    st.half[unit] = nil
-    if st.tag[unit] ~= "boss" then st.tag[unit] = "boss" end
-    if st.lastPair ~= nil and p - st.lastPair < 5.0 then return end      -- the same pair on another token
-    st.lastPair = p
-    local d = st.A and p - st.A or nil
-    if d and not st.conf and within(d, rc.kickShift) then confirm3490(r, p - rc.kickMid, "kick", rc.shiftPad)
-    elseif d and not st.conf and within(d, rc.kickOk) then confirm3490(r, st.A, "kick") end
-    if d and not st.conf then note(r, R3490, "kick", "unplaced", p); return end      -- the anchor is not sure: a Kick of the phase before moves nothing
-    qAdvance(r, R3490, "kick", "pair", p, d and rc.kickGap or rc.kickGap0, { rounds = 1 })
-end
-
-function mod3490.cast(r, short, unit, guid, hostile, level)
-    local rc, st = r.rc, r.s
-    if not isCastEvent(short) or not tokenOK(unit) or not bossLevel(r, short, hostile, level) then return end
-    local now = GetTime()
-    if short == "START" then
-        local c = tokenStart(r, unit, guid, 3.0 + DEF_MIN_DUR)
-        if c then
-            later(r, rc.longAfter, function(rr)
-                if rr.s.tok[unit] == c then long3490(rr, unit, c) end
+        local count = st.n + (st.conf and 0 or 1)
+        if count < rc.phases then
+            qAppend(r, R3490, "shroud", verdict, ph, st.A, { rc.shroudNext }, REPLACE)
+            qClear(r, R3490, "avatar", verdict, st.A)
+        else
+            qClear(r, R3490, "shroud", verdict, st.A)
+            avatar3490(r, verdict)
+            local gen = st.gen
+            later(r, math.max(0, st.A + rc.avatarCheck - ns.Now()), function(rr)
+                if rr.s.gen == gen and rr.s.conf then avatar3490(rr, "confirmed") end
             end)
         end
-        return
     end
-    local c = st.tok[unit]
-    if not c then return end
-    if short == "SUCCEEDED" then
-        if guid ~= nil and c.guid ~= nil and guid ~= c.guid then return end
-        local s = duration(c, now, rc.halfDur)
-        if now - c.t < rc.halfDur[1] then return end
-        st.tok[unit] = nil
-        if s then half3490(r, unit, s) end
-    elseif now - c.t >= STOP_GRACE then
-        st.tok[unit] = nil
-    end
-end
 
-function mod3490.tokenGone(r, unit)
-    local st = r.s
-    st.tok[unit], st.tag[unit], st.half[unit] = nil, nil, nil
-    for _, l in ipairs({ st.seq, st.open }) do for _, y in ipairs(l) do y.units[unit] = nil end end      -- the token shows another unit from now on
-    if st.aUnit == unit then st.aUnit = nil end
-end
-MODS[3490] = mod3490
+    local function confirm3490(r, s, verdict, pad)
+        local st = r.s
+        local same = st.A ~= nil and math.abs(st.A - s) < 0.05
+        if same and st.conf then return end
+        if not st.conf or not same then st.n = st.n + 1 end
+        st.A, st.conf = s, true
+        if same then
+            note(r, R3490, "shroud", verdict, s)
+            if st.n >= r.rc.phases then avatar3490(r, verdict) end
+        else plan3490(r, verdict, pad) end
+    end
+
+    -- Whether two casts were seen on the same token.
+    local function shared(a, b)
+        for u in pairs(a.units) do if b.units[u] then return true end end
+        return false
+    end
+
+    -- One cast of 3.0 s with every token it was seen on (x.units).
+    local function decide3490(r, x)
+        local rc, st = r.rc, r.s
+        local s, d, tag, unit = x.s, st.A and x.s - st.A or nil, nil, nil
+        for u in pairs(x.units) do
+            if st.tag[u] == "boss" or tag == nil then tag = st.tag[u] or tag end
+            if unit == nil or u:find("^nameplate") then unit = u end
+        end
+        local function mark(t) tag = t; for u in pairs(x.units) do st.tag[u] = t end end
+        if tag ~= nil then mark(tag)
+        else      -- the name plate of the boss is on the screen and was not seen casting now: most likely an effigy, or the start was missed on the plate
+            for u, t in pairs(st.tag) do if t == "boss" and not x.units[u] and u:find("^nameplate") then x.weak = true end end
+            if st.conf and within(d, rc.raven1) then mark("effigy") end
+        end
+        if tag == "effigy" or x.weak then note(r, R3490, "raven", "effigy", s) end
+        if tag == "effigy" then return end
+        local seq = {}
+        for _, y in ipairs(st.seq) do if s - y.s <= rc.seq[3][2] + 1 then seq[#seq + 1] = y end end
+        seq[#seq + 1] = x
+        st.seq = seq
+        -- three casts at the offsets of the Barrages after a fourth: that one was Enveloping Shadows. A doubtful one needs a token that saw all four.
+        local function isBoss(y) for u in pairs(y.units) do if st.tag[u] == "boss" then return true end end return false end
+        local best
+        for _, y in ipairs(seq) do
+            if within(s - y.s, rc.seq[3]) then
+                local function complete(u)      -- u = a token that saw all four, nil = any
+                    local one, two
+                    for _, z in ipairs(seq) do
+                        if u == nil or z.units[u] then
+                            one = one or within(z.s - y.s, rc.seq[1])
+                            two = two or within(z.s - y.s, rc.seq[2])
+                        end
+                    end
+                    return one and two
+                end
+                local found = not y.weak and complete()
+                if y.weak then for u in pairs(y.units) do found = found or x.units[u] and complete(u) end end
+                if found and (not best or (isBoss(y) and not isBoss(best))) then best = y end
+            end
+        end
+        if best and not (st.conf and best.s - st.A < rc.sure) then
+            if best.weak then for u in pairs(best.units) do if x.units[u] then st.tag[u] = "boss" end end end
+            confirm3490(r, best.s, "sequence")
+            return
+        end
+        -- a doubtful cast and another one on the same token at the offset of the first Barrage: an effigy never casts that fast, so the phase began with the doubtful one
+        for _, y in ipairs(seq) do
+            if y.weak and shared(y, x) and within(s - y.s, rc.seq[1]) and y.s >= rc.first - EPS
+                and (st.A == nil or y.s - st.A >= (st.conf and rc.sure or rc.tentative) - EPS) then
+                if st.A and not st.conf and st.tag[st.aUnit or ""] == "boss" then st.n = st.n + 1 end
+                for u in pairs(y.units) do if x.units[u] then st.tag[u] = "boss"; unit = u end end
+                st.A, st.conf, st.aUnit = y.s, false, unit
+                plan3490(r, "late")
+                return
+            end
+        end
+        if x.weak then return end
+        local fresh
+        if not d then fresh = s >= rc.first - EPS
+        elseif st.conf then fresh = d >= rc.sure - EPS
+        else fresh = d >= rc.tentative - EPS or (tag == "boss" and st.aUnit ~= unit and st.tag[st.aUnit or ""] ~= "boss") end
+        if not fresh then return end
+        if st.A and not st.conf and st.tag[st.aUnit or ""] == "boss" then st.n = st.n + 1 end      -- the one before was cast by the boss: it counts although nothing confirmed it
+        st.A, st.conf, st.aUnit = s, false, unit
+        emit(r, R3490, "shroud", "long", nil, "live", s)
+        plan3490(r, "tentative")
+    end
+
+    -- The same cast arrives once for the name plate and once for target or focus: the tokens are collected first, then the cast is judged once.
+    local function long3490(r, unit, c)
+        local st = r.s
+        for _, x in ipairs(st.open) do
+            if math.abs(x.s - c.s) <= 0.05 and not (unit:find("^nameplate") and x.plate and x.plate ~= unit) then
+                x.units[unit] = true
+                if unit:find("^nameplate") then x.plate = unit end
+                return
+            end
+        end
+        local x = { s = c.s, units = { [unit] = true }, plate = unit:find("^nameplate") and unit or nil }
+        st.open[#st.open + 1] = x
+        later(r, 0.1, function(rr)
+            for i, y in ipairs(rr.s.open) do if y == x then table.remove(rr.s.open, i); break end end
+            if next(x.units) ~= nil then decide3490(rr, x) end
+        end)
+    end
+
+    local function half3490(r, unit, s)
+        local rc, st = r.rc, r.s
+        local p = st.half[unit]
+        st.half[unit] = s
+        if not p or not within(s - p, rc.pair) then return end
+        st.half[unit] = nil
+        if st.tag[unit] ~= "boss" then st.tag[unit] = "boss" end
+        if st.lastPair ~= nil and p - st.lastPair < 5.0 then return end      -- the same pair on another token
+        st.lastPair = p
+        local d = st.A and p - st.A or nil
+        if d and not st.conf and within(d, rc.kickShift) then confirm3490(r, p - rc.kickMid, "kick", rc.shiftPad)
+        elseif d and not st.conf and within(d, rc.kickOk) then confirm3490(r, st.A, "kick") end
+        if d and not st.conf then note(r, R3490, "kick", "unplaced", p); return end      -- the anchor is not sure: a Kick of the phase before moves nothing
+        qAdvance(r, R3490, "kick", "pair", p, d and rc.kickGap or rc.kickGap0, { rounds = 1 })
+    end
+
+    function mod3490.cast(r, short, unit, guid, hostile, level)
+        local rc, st = r.rc, r.s
+        if not isCastEvent(short) or not tokenOK(unit) or not bossLevel(r, short, hostile, level) then return end
+        local now = GetTime()
+        if short == "START" then
+            local c = tokenStart(r, unit, guid, 3.0 + DEF_MIN_DUR)
+            if c then
+                later(r, rc.longAfter, function(rr)
+                    if rr.s.tok[unit] == c then long3490(rr, unit, c) end
+                end)
+            end
+            return
+        end
+        local c = st.tok[unit]
+        if not c then return end
+        if short == "SUCCEEDED" then
+            if guid ~= nil and c.guid ~= nil and guid ~= c.guid then return end
+            local s = duration(c, now, rc.halfDur)
+            if now - c.t < rc.halfDur[1] then return end
+            st.tok[unit] = nil
+            if s then half3490(r, unit, s) end
+        elseif now - c.t >= STOP_GRACE then
+            st.tok[unit] = nil
+        end
+    end
+
+    function mod3490.tokenGone(r, unit)
+        local st = r.s
+        st.tok[unit], st.tag[unit], st.half[unit] = nil, nil, nil
+        for _, l in ipairs({ st.seq, st.open }) do for _, y in ipairs(l) do y.units[unit] = nil end end      -- the token shows another unit from now on
+        if st.aUnit == unit then st.aUnit = nil end
+    end
+    return boss, mod3490
+end)

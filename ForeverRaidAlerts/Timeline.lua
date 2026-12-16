@@ -155,7 +155,7 @@ local function report(boss, m, mark, channel)
     if mark and mark.id and ns.RecogMark then pcall(ns.RecogMark, boss, m.key, mark.id, channel) end
 end
 
-local function alert(boss, m, round, basis, e, l, mark)
+local function present(boss, m, round, basis, e, l, mark)
     local quiet = mark and mark.quiet
     report(boss, m, mark, "text"); report(boss, m, mark, "sound")
     if not ns.db.enabled or not ns.RoleOK(m) then return end
@@ -174,6 +174,11 @@ local function alert(boss, m, round, basis, e, l, mark)
             return expectedText(m, key, noSentence, raw)
         end)
     end
+end
+
+-- Presentation failure affects only this occurrence, not the schedule or its followers.
+local function alert(boss, m, ...)
+    ns.Try("alert", m.key, present, boss, m, ...)
 end
 
 -- The bar of one planned range, from an item of the pending list of its mechanism (see bar). One place for the first display
@@ -207,6 +212,13 @@ function ns.EffectiveLead(m)
     return math.min(user, own)
 end
 
+-- A partially scheduled key must not leave a bar or any pending callbacks behind.
+local function attempt(m, fn, ...)
+    if ns.Try("schedule", m.key, fn, ...) then return end
+    st[m.key] = nil
+    ns.Try("bar-stop", m.key, ns.BarStop, m.key, "fault")
+end
+
 local function bar(boss, m, round, from, e, l, basis, mark)
     local s = st[m.key]
     local gen = s.gen
@@ -225,7 +237,7 @@ local function bar(boss, m, round, from, e, l, basis, mark)
         startBar(m, it)
     end
     local now = ns.Now()
-    if at <= now then show() else ns.After(at - now, show) end
+    if at <= now then ns.Try("bar", m.key, show) else ns.After(at - now, show, m.key) end
 end
 
 -- The master switch came back on in the middle of a fight: every planned bar that is due, still running and not on screen is
@@ -247,8 +259,8 @@ function ns.TimelineResume()
         startBar(m, best)
     end
     for _, m in ipairs(boss.mechs or {}) do
-        resumeOf(m)
-        for _, f in ipairs(m.follow or {}) do resumeOf(f) end
+        ns.Try("resume", m.key, resumeOf, m)
+        for _, f in ipairs(m.follow or {}) do ns.Try("resume", f.key, resumeOf, f) end
     end
 end
 
@@ -258,20 +270,25 @@ local function later(m, at, fn)
     local now = ns.Now()
     ns.After(at - now, function()
         if st[m.key] == s and s.gen == gen then fn() end
-    end)
+    end, m.key)
 end
 
 local scheduleRound
 
+local function follow(boss, f, round, from, e, l, basis)
+    local fs = st[f.key]
+    if not fs then return end
+    fs.gen = fs.gen + 1
+    if ns.BarStop(f.key, "reschedule") then ns.Out(f.key, round, "bar", "cancel", basis, "reschedule") end
+    local fe, fl = e + f.off[1], l + f.off[2]
+    bar(boss, f, round, from, fe, fl, basis)
+    later(f, fe, function() alert(boss, f, round, basis, fe, fl) end)
+    later(f, fl, function() if ns.BarStop(f.key, "elapsed") then ns.Out(f.key, round, "bar", "end", basis) end end)
+end
+
 local function followers(boss, m, round, from, e, l, basis)
     for _, f in ipairs(m.follow or {}) do
-        local fs = st[f.key]
-        fs.gen = fs.gen + 1
-        if ns.BarStop(f.key, "reschedule") then ns.Out(f.key, round, "bar", "cancel", basis, "reschedule") end
-        local fe, fl = e + f.off[1], l + f.off[2]
-        bar(boss, f, round, from, fe, fl, basis)
-        later(f, fe, function() alert(boss, f, round, basis, fe, fl) end)
-        later(f, fl, function() if ns.BarStop(f.key, "elapsed") then ns.Out(f.key, round, "bar", "end", basis) end end)
+        attempt(f, follow, boss, f, round, from, e, l, basis)
     end
 end
 
@@ -292,9 +309,10 @@ scheduleRound = function(boss, m, n, from)
         followers(boss, m, n, e, e, l, basis)
     end)
     later(m, l, function()
-        if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, n, "bar", "end", basis) end
+        local ok, stopped = ns.Try("bar-end", m.key, ns.BarStop, m.key, "elapsed")
+        if ok and stopped then ns.Try("bar-record", m.key, ns.Out, m.key, n, "bar", "end", basis) end
         s.lastL = l
-        scheduleRound(boss, m, n + 1, l)
+        attempt(m, scheduleRound, boss, m, n + 1, l)
     end)
 end
 
@@ -405,6 +423,8 @@ local function scheduleList(boss, m)
     end
 end
 
+function ns.TimelineEnd() st = nil end
+
 function ns.TimelineStart(boss)
     st = {}
     for _, m in ipairs(boss.mechs or {}) do
@@ -412,8 +432,8 @@ function ns.TimelineStart(boss)
         for _, f in ipairs(m.follow or {}) do st[f.key] = { gen = 0 } end
     end
     for _, m in ipairs(boss.mechs or {}) do
-        if m.kind == "cycle" then scheduleRound(boss, m, 1, 0)
-        elseif m.kind == "list" then scheduleList(boss, m) end
+        if m.kind == "cycle" then attempt(m, scheduleRound, boss, m, 1, 0)
+        elseif m.kind == "list" then attempt(m, scheduleList, boss, m) end
     end
 end
 
@@ -526,7 +546,7 @@ function ns.TimelineSignal(m, dry)
         end
     end
     followers(boss, m, round, t, t, t, "signal")
-    scheduleRound(boss, m, round + 1, t)
+    attempt(m, scheduleRound, boss, m, round + 1, t)
     return verdict, round
 end
 

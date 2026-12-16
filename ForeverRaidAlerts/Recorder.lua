@@ -57,9 +57,15 @@ function ns.RecorderStart()
         v = ns.version, map = e.map, enc = e.id or "?", diff = e.difficulty, size = e.size,
         wall = e.wall, role = ns.Role(), roleManual = (ns.db.role == "TANK" or ns.db.role == "HEALER" or ns.db.role == "DAMAGER"),
         known = e.boss and true or false, enabled = ns.db.enabled,
-        secrets = secretState(), aura = ns.AuraStates(), rows = {},
+        secrets = {}, aura = {}, rows = {},
         cfg = {}, trial = {}, counts = {},
     }
+    local list = ns.db.sessions
+    table.insert(list, cur)
+    while #list > MAX_SESSIONS do table.remove(list, 1) end
+    local ok, aura = ns.Try("aura-header", nil, ns.AuraStates)
+    if ok then cur.aura = aura end
+    cur.secrets = secretState()
     -- Switch states at the pull, so the offline check knows which channels were supposed to fire.
     if e.boss then
         for key, m in pairs(e.boss.byKey) do
@@ -69,9 +75,6 @@ function ns.RecorderStart()
     for _, k in ipairs({ "resync", "dgid", "dgcast", "dgaura", "raidcast", "pattern", "recast", "reraid" }) do cur.trial[k] = ns.TrialOn(k) end
     for k, v in pairs(settingsHeader(e)) do cur[k] = v end
     lastRole = cur.role
-    local list = ns.db.sessions
-    table.insert(list, cur)
-    while #list > MAX_SESSIONS do table.remove(list, 1) end
     -- 1.5.1: research capture (Capture.lua). A failure here must never stop the recorder.
     if ns.CaptureStart then
         local okC = pcall(ns.CaptureStart, cur)
@@ -82,15 +85,18 @@ function ns.RecorderStart()
     end
 end
 
-function ns.RecorderEnd(reason, success)
-    if not cur then return end
-    if ns.CaptureEnd then pcall(ns.CaptureEnd) end      -- 1.5.1: the open frame is written before the recording closes
-    lastRole = nil
-    cur.dur = math.floor(ns.Now() * 1000 + 0.5) / 1000
-    cur.reason = reason
-    cur.result = success == nil and "-" or tostring(success)
-    cur = nil
+-- Detach first, even if finalizing the header fails. The saved rows stay in sessions.
+function ns.ReleaseRecording(reason, success)
+    local s = cur
+    cur, lastRole = nil, nil
+    ns.Try("capture-end", nil, ns.CaptureEnd)
+    if s then
+        s.reason = reason
+        s.result = success == nil and "-" or tostring(success)
+        s.dur = math.floor(ns.Now() * 1000 + 0.5) / 1000
+    end
 end
+ns.RecorderEnd = ns.ReleaseRecording
 
 function ns.RecorderNote(note)
     ns.db.notes = ns.db.notes or {}
@@ -106,7 +112,7 @@ function ns.Count(key)
 end
 
 -- kind: raw event name, or "out" / "shadow" / "rule" / "probe".
-function ns.Rec(kind, ...)
+local function write(kind, ...)
     if not cur then return end
     local rows = cur.rows
     if #rows >= MAX_ROWS then
@@ -117,6 +123,10 @@ function ns.Rec(kind, ...)
     local parts = { string.format("%.3f", ns.Now()), kind }
     for i = 1, n do parts[i + 2] = enc((select(i, ...))) end
     rows[#rows + 1] = table.concat(parts, "|")
+end
+
+function ns.Rec(kind, ...)
+    if cur and not pcall(write, kind, ...) then ns.Fault("record", kind) end
 end
 
 function ns.Recording() return cur ~= nil end
