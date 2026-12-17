@@ -1,4 +1,4 @@
-local _, ns = ...
+local ADDON, ns = ...
 
 local MAX_ROWS = 6000
 local MAX_SESSIONS = 40
@@ -153,7 +153,107 @@ function ns.Out(key, round, channel, action, basis, extra)
     ns.Rec("out", key, round, channel, action, basis, extra)
 end
 
-function ns.SessionText(s)
+-- Fixed-size samples only. No monitoring in per-frame updates, casts or combat timers.
+local stats, ticket, lastRefresh = {}, 0, nil
+local MIN_FIGHT, REFRESH_GAP = 5, 30
+ns.perfStats = stats
+local function number(fn, ...)
+    local ok, x = pcall(fn, ...)
+    if ok then
+        x = ns.pub(x)
+        if type(x) == "number" and x >= 0 and x < math.huge then return x end
+    end
+end
+
+local function field(t, key)
+    t = ns.pub(t)
+    if type(t) == "table" and (not canaccesstable or canaccesstable(t)) then return ns.pub(t[key]) end
+end
+
+local function metric(key)
+    local id = field(field(Enum, "AddOnProfilerMetric"), key)
+    local get = field(C_AddOnProfiler, "GetAddOnMetric")
+    if id and get then return number(get, ADDON, id) end
+end
+
+local function memory()
+    local kb = number(GetAddOnMemoryUsage, ADDON)
+    if kb and kb > 0 then return kb end
+end
+
+function ns.PerfElapsed(key, start)
+    ns.db.perfStats = stats
+    local finish = start and ns.PerfClock()
+    if finish and finish > start then stats[key] = (finish-start)*1000 end
+end
+
+local function safeToSample()
+    return not ns.enc and ns.pub(InCombatLockdown()) == false and ns.pub(UnitAffectingCombat("player")) == false
+        and ns.pub(IsEncounterInProgress()) == false
+end
+
+function ns.PerfRefresh()
+    if not ns.db.perfEnabled or not safeToSample() then return ns.L.perfBlocked end
+    local now = number(GetTime)
+    if not now or not UpdateAddOnMemoryUsage or not GetAddOnMemoryUsage then return ns.L.perfMissing end
+    if lastRefresh and now-lastRefresh < REFRESH_GAP then return ns.L.perfWait end
+    lastRefresh = now
+    if not pcall(UpdateAddOnMemoryUsage) then return ns.L.perfMissing end
+    local kb = memory()
+    if not kb then return ns.L.perfMissing end
+    stats.manualKB, stats.manualAt = kb, time()
+end
+
+local function world()
+    ticket = ticket + 1
+    if not ns.db.perfEnabled or ns.enc or not (ns.pub(C_AddOnProfiler) or ns.pub(GetAddOnMemoryUsage)) then return end
+    local id, token, map = ticket, ns.token, ns.CurrentMap()
+    if not map then return end
+    C_Timer.After(5, function()
+        if id ~= ticket or token ~= ns.token or not ns.db.perfEnabled then return end
+        pcall(function()
+            if not safeToSample() or ns.CurrentMap() ~= map then return end
+            local _, kind = GetInstanceInfo()
+            kind = ns.pub(kind)
+            if type(kind) ~= "string" then return end
+            stats[kind == "none" and "outside" or "instance"] = {
+                map = map, at = time(), recentMs = metric("RecentAverageTime"), cachedKB = memory() }
+            if ns.PerfDisplay then ns.PerfDisplay() end
+        end)
+    end)
+end
+ns.On("PLAYER_ENTERING_WORLD", world)
+ns.On("ZONE_CHANGED_NEW_AREA", world)
+
+function ns.PerfToggle(on)
+    ns.db.perfEnabled = on
+    ticket = ticket + 1
+    if not on and ns.enc then ns.enc.perf = nil end
+    if on then ns.db.perfStats = stats; pcall(world) end
+end
+
+local function snapshot()
+    return { avg = metric("EncounterAverageTime"), peak = metric("PeakTime"),
+             over5 = metric("CountTimeOver5Ms"), over10 = metric("CountTimeOver10Ms"), cachedKB = memory() }
+end
+
+function ns.PerfStart(e)
+    if cur then e.perf = { session=cur, start=snapshot(), cancelErrors=0 } end
+end
+
+function ns.PerfEnd(e)
+    local p = e.perf
+    if not ns.db.perfEnabled or cur ~= p.session then return end
+    local a,b = p.start,snapshot()
+    local function delta(k)
+        if a[k] and b[k] and b[k] >= a[k] and a.peak and b.peak and b.peak > 0 and b.peak >= a.peak then return b[k]-a[k] end
+    end
+    -- A client reading may still describe the prior fight. Never infer a per-fight peak or memory change.
+    local avg = ns.Now() >= MIN_FIGHT and a.avg and b.avg and b.avg > 0 and a.avg ~= b.avg and b.avg or nil
+    cur.perf = { start=a, finish=b, avgReading=avg, over5=delta("over5"), over10=delta("over10"), cancelErrors=p.cancelErrors }
+end
+
+function ns.SessionText(s, includePerf)
     if not s then return "" end
     local head = {
         "FRA " .. tostring(s.v), "map=" .. tostring(s.map), "enc=" .. tostring(s.enc), "diff=" .. tostring(s.diff),
@@ -162,6 +262,12 @@ function ns.SessionText(s)
         "reason=" .. tostring(s.reason), "role=" .. tostring(s.role), "rolemanual=" .. tostring(s.roleManual or false), "known=" .. tostring(s.known),
         "enabled=" .. tostring(s.enabled), "rows=" .. #s.rows, "truncated=" .. tostring(s.truncated or "no"),
     }
+    -- The log viewer opts in. Keep the original export and all event offsets stable.
+    if includePerf and type(s.perf) == "table" and type(s.perf.start) == "table" and type(s.perf.finish) == "table" then
+        local p = s.perf
+        head[#head+1] = ("perf clientAvgReadingMs=%s loginPeakAtEndMs=%s over5=%s over10=%s cachedKBStart=%s cachedKBEnd=%s cancelErrors=%s"):format(
+            enc(p.avgReading), enc(p.finish.peak), enc(p.over5), enc(p.over10), enc(p.start.cachedKB), enc(p.finish.cachedKB), enc(p.cancelErrors))
+    end
     local lines = { table.concat(head, " ") }
     local sec = {}
     for k, v in pairs(s.secrets or {}) do sec[#sec + 1] = k .. "=" .. tostring(v) end

@@ -67,6 +67,7 @@ end
 setters.auraVoice = function(v) ns.db.auraVoice = v; ns.AuraRefresh("auravoice") end
 setters.timerVoice = function(v) ns.RecCfg("timerVoice", v); ns.db.timerVoice = v end
 setters.castSound = function(v) ns.db.castSound = v end
+setters.perfEnabled = ns.PerfToggle
 setters.targetProbe = function(v) ns.db.targetProbe = v end     -- 1.5.0: read when an encounter starts and at every probe tick
 -- 1.5.1: research capture. Turning it off during an encounter writes the frame in memory and stops the capture of that encounter for good.
 setters.xcap = function(v)

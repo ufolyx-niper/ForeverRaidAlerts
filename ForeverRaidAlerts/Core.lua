@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.7.0"
+ns.version = "1.7.1"
 ns.bosses = {}
 ns.zones = {}
 
@@ -14,6 +14,13 @@ function ns.readable(v)
     if issecret(v) then return false end
     return v ~= nil
 end
+
+-- The saved switch is unavailable until ADDON_LOADED. Keep just one start reading.
+function ns.PerfClock()
+    local ok, t = pcall(GetTimePreciseSec)
+    if ok and not issecret(t) and type(t) == "number" and t >= 0 and t < math.huge then return t end
+end
+local loadStart = ns.PerfClock()
 
 -- Only internal labels go to diagnostics, never exception text or event payloads.
 local startup, pending, closing = {}, {}, nil
@@ -101,6 +108,7 @@ ns.defaults = {
     auraBar = { self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
     trial = { raidcast = true, pattern = true, recast = true, reraid = true, resync = true },     -- 1.6.2: the recognition switches (recast, reraid, resync) are on by default; a save without the keys is filled with true, a saved false (turned off by the player) stays. pattern: the Soul Tether shape recogniser; the three dungeon items (dgid, dgcast, dgaura) are off unless the player turns them on
+    perfEnabled = true,
     targetProbe = true,      -- 1.5.0: record whether the debuffs of an attackable target are readable (recording only)
     xcap = true,             -- 1.5.1: research capture in raid encounters (Capture.lua); a save without the key counts as on
     auraVoice = true,        -- debuff sounds use the voice pack clip when the pack has it
@@ -215,6 +223,7 @@ function ns.ResetAll()
     for k in pairs(ns.db) do ns.db[k] = nil end
     fill(ns.db, ns.defaults)
     ns.db.sessions = sessions
+    pcall(ns.PerfToggle, true)
     if ns.Recording() then ns.RecCfg("voice", ns.db.voice, ns.VoiceCurrent() or 0) end
     -- the defaults switch alerts on: bars that came due while they were off are shown again (after the cfg rows above)
     if not wasOn and ns.db.enabled and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end
@@ -357,7 +366,11 @@ end
 
 local function cancel(handle) handle:Cancel() end
 local function cancelTimers(e)
-    for handle in pairs(e.timers) do ns.Try("cancel", nil, cancel, handle) end
+    for handle in pairs(e.timers) do
+        if not ns.Try("cancel", nil, cancel, handle) and e.perf then
+            e.perf.cancelErrors = e.perf.cancelErrors + 1
+        end
+    end
     e.timers = nil
 end
 
@@ -388,6 +401,7 @@ local function stop(reason, success)
     ns.Try("timers-end", nil, cancelTimers, e)
     ns.Try("cast-end", nil, ns.CastEnd, "encounter")
     ns.Try("recognition-end", nil, ns.RecogEnd)
+    if e.perf and reason == "encounter_end" then pcall(ns.PerfEnd, e) end
     if not ns.Try("record-end", nil, ns.RecorderEnd, reason, success) then
         ns.Try("record-release", nil, ns.ReleaseRecording, reason, success)
     end
@@ -398,6 +412,7 @@ local function stop(reason, success)
     ns.Try("text-end", e.id, ns.TextClear)
     ns.Try("brief-end", e.id, ns.BriefOnEnd, e.boss, reason, success)
     closing = nil
+    if ns.PerfDisplay then pcall(ns.PerfDisplay) end
 end
 ns.StopEncounter = stop
 
@@ -411,6 +426,7 @@ ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     if boss and boss.map ~= ns.enc.map then boss = nil end   -- route only inside the registered instance
     ns.enc.boss = boss
     ns.Try("record-start", nil, ns.RecorderStart)
+    if ns.db.perfEnabled then pcall(ns.PerfStart, ns.enc) end
     ns.Try("pattern-start", nil, ns.ResetPattern)
     ns.Try("recognition-start", nil, ns.RecogStart, boss)
     ns.Try("signals-start", nil, ns.SignalsReset)
@@ -418,6 +434,7 @@ ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     if boss then ns.Try("schedule-start", nil, ns.TimelineStart, boss) end
     ns.Try("brief-start", nil, ns.BriefOnStart, boss)
     ns.Try("probe", nil, ns.TargetProbeStart)
+    if ns.PerfDisplay then pcall(ns.PerfDisplay) end
 end)
 
 ns.On("ENCOUNTER_END", function(_, id, name, difficulty, size, success)
@@ -463,4 +480,6 @@ ns.On("ADDON_LOADED", function(_, name)
     if (UnitAffectingCombat and UnitAffectingCombat("player")) and IsEncounterInProgress and IsEncounterInProgress() then
         ns.RecorderNote("interrupted")
     end
+    if ns.db.perfEnabled then pcall(ns.PerfElapsed, "loadMs", loadStart) else ns.db.perfStats = nil end
+    loadStart = nil
 end)

@@ -95,7 +95,7 @@ local function showLog()
         logWin.eb = eb
     end
     local s = ns.LastSession()
-    logWin.eb:SetText(s and ns.SessionText(s) or ns.L.noLog)
+    logWin.eb:SetText(s and ns.SessionText(s, true) or ns.L.noLog)
     logWin:Show()
     logWin.eb:SetFocus()
     logWin.eb:HighlightText()
@@ -874,6 +874,22 @@ local function buildSound(W, pg)
     table.insert(refreshers, pg.layout)
 end
 
+local function perfText()
+    local l, stats, s = ns.L, ns.perfStats, ns.LastSession()
+    if not ns.db.perfEnabled then return l.perfOff end
+    local function ms(x) return x and x > 0 and ("%.3f"):format(x) or "-" end
+    local function kb(x) return x and ("%.0f"):format(x) or "-" end
+    local a,b = stats.outside or {}, stats.instance or {}
+    local fight = ns.enc and l.perfPending or l.perfNone
+    if not ns.enc and s and s.perf then
+        local p = s.perf
+        fight = l.perfFight:format(s.enc, p.over5 or "-", p.over10 or "-", ms(p.avgReading),
+            ms(p.finish.peak), p.cancelErrors, kb(p.start.cachedKB), kb(p.finish.cachedKB))
+    end
+    return table.concat({l.perfBoot:format(ms(stats.loadMs),ms(stats.optionsMs)),
+        l.perfWorld:format(ms(a.recentMs),kb(a.cachedKB),ms(b.recentMs),kb(b.cachedKB)), fight}, "\n")
+end
+
 local function buildData(W, pg)
     local cd = pg.section(ns.L.secRecord)
     local row = cd.row(52)
@@ -885,6 +901,32 @@ local function buildData(W, pg)
     W.xcap = addToggle(cd, ns.L.xcap, function() return ns.db.xcap ~= false end,
         function(v) ns.Set("xcap", v) end)
     W.xcapNote = addNote(cd, ns.L.xcapNote, 12)
+
+    cd = pg.section(ns.L.perfTitle)
+    W.perf = addToggle(cd, ns.L.perfToggle, function() return ns.db.perfEnabled end,
+        function(v) ns.Set("perfEnabled", v) end)
+    local summary = S.Text(cd.row(148), "", CW-24, "GameFontHighlightSmall")
+    summary:SetPoint("LEFT", 12, 0)
+    W.perfSummary = summary
+    local line, status = labelRow(cd, "", 158, 46)
+    W.perfStatus = status
+    local function render(message)
+        summary:SetText(perfText())
+        local a = ns.perfStats
+        local stamp = a.manualAt and date("%H:%M:%S", a.manualAt) or "-"
+        status:SetText(message or (ns.db.perfEnabled and a.manualKB and ns.L.perfManual:format(stamp,math.floor(a.manualKB+0.5)) or ""))
+    end
+    ns.PerfDisplay = function()
+        if win:IsShown() and pg.frame:IsShown() then pcall(render) end
+    end
+    W.refreshMemory = button(line, ns.L.perfRefresh, 158, function()
+        local ok, msg = pcall(ns.PerfRefresh)
+        if not ok then msg = ns.L.perfMissing end
+        pcall(render, msg)
+    end)
+    W.refreshMemory:SetPoint("RIGHT", -12, 0)
+    addNote(cd, ns.L.perfHint)
+    table.insert(refreshers, ns.PerfDisplay)
 
     cd = pg.section(ns.L.secTrial)
     W.trial = {}
@@ -982,6 +1024,7 @@ local function build()
         for k, p in pairs(pages) do
             if k == key then
                 p.frame:Show()
+                if k == "data" then ns.PerfDisplay() end
                 if p.scroll then p.scroll:SetVerticalScroll(0); p.scroll.UpdateBar() end      -- the encounters page is a plain Frame
             else
                 p.frame:Hide()
@@ -1007,7 +1050,11 @@ end
 
 function ns.OpenOptions()
     if ns.unlocked then ns.SetUnlocked(false) end      -- 1.3.8: same as Done in the toolbar, then the window opens
-    if not win then build() end
+    if not win then
+        local start = ns.db.perfEnabled and ns.PerfClock()
+        build()
+        if start then pcall(ns.PerfElapsed, "optionsMs", start) end
+    end
     ns.AuraRefresh("open")
     ns.OptionsRefresh()
     ns.optWidgets.showPage(ns.db.ui.page)
@@ -1018,6 +1065,7 @@ function ns.OpenOptions()
         ns.optWidgets.revealBoss(id)      -- 1.4.0: whichever page is showing, so that the button is in view when the page is opened later
     end
     win:Show()
+    ns.PerfDisplay()
 end
 
 -- 1.4.0: the role line follows the group. Refreshing only reads ns.Role(); it records nothing.

@@ -1,15 +1,27 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.7.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
+版本 1.7.1，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
 
 ## 本版内容
 
-- **技能提醒。** 某项技能的计时数据出错时，插件会停止该项排期，继续处理其他技能。首领识别启动失败时，仍按可用的固定时间表提醒。
-- **战斗结束。** 插件统一取消本场剩余的战斗计时任务。即使记录器收尾出错，也会继续清理本场状态，避免影响下一次开战。
-- **安装与设置。** 仍只需安装一个插件。已有设置、手动关闭的提醒和战斗记录继续保留。输入 /fra 可查看已登记的首领并试听语音。
-- **验证范围。** 本版经过故障模拟和历史战斗记录回放，尚未在游戏内实测。
+- **性能记录。** 输入 /fra，进入「记录与试用功能」中的「插件性能」。默认开启，可随时关闭。摘要列出加载和首次创建设置窗口的耗时、副本内外的脱战采样，以及最近一场记录中的耗时和计时器取消错误。
+- **采样方式。** 战斗期间不逐帧采样。插件只在开战和结束时读取自身的性能统计。自动读取的内存是缓存值，不能用来计算本场增长。手动刷新会扫描所有插件，仅限脱战时使用，每 30 秒一次。
+- **验证范围。** 本版经过模拟测试和历史战斗记录回放，尚未在游戏内实测。客户端战斗均值的场次归属仍待核实。副本加载方式和技能提醒不变。
+
+### 性能数据的含义
+
+- 加载用时是从插件开始运行到初始化结束经过的时间，可能包含客户端的其他工作，不能当作插件独占的处理器时间。首次打开设置只计算窗口创建时间。进入世界或切换区域后约 5 秒，若仍在原地图且已脱战，记录最近 60 次客户端更新的平均耗时。副本内外各保留本次登录或重载后的最近一份。
+- 「超过 5 毫秒」和「超过 10 毫秒」是开战至收尾间，本插件处理超过相应时长的客户端更新次数。两组有重叠，不相加。登录期峰值从登录或重载开始算，不能当作单场峰值。遇到取消计时器报错时记录次数，不能据此判定有任务残留。
+- 客户端战斗均值只供参考。战斗短于 5 秒、起止读数相同、结束值为零或缺少必要数据时不显示均值。短横线表示没有可靠读数。可用读数不代表游戏总体帧率。
+- 「刷新内存」只显示本插件的结果和刷新时间。自动采样不触发全插件扫描，也不强制回收内存。手动刷新可能短暂增加负担。
+- 「查看最近一场记录」可复制性能摘要。场次数据随原有记录保留，最多 40 场。中途关闭、途中才开启、离开副本或结束编号无法确认时，不生成该场的完整性能摘要。关闭后重载仍关闭，全部恢复默认会重新开启。已有战斗记录保留，研究采集与原有识别诊断仍按原设置工作。
 
 ## 以往版本
+
+- **技能提醒（1.7.0）。** 某项技能的计时数据出错时，插件会停止该项排期，继续处理其他技能。首领识别启动失败时，仍按可用的固定时间表提醒。
+- **战斗结束（1.7.0）。** 插件统一取消本场剩余的战斗计时任务。即使记录器收尾出错，也会继续清理本场状态，避免影响下一次开战。
+- **安装与设置（1.7.0）。** 仍只需安装一个插件。已有设置、手动关闭的提醒和战斗记录继续保留。输入 /fra 可查看已登记的首领并试听语音。
+- **验证范围（1.7.0）。** 1.7.0 经过故障模拟和历史战斗记录回放，尚未在游戏内实测。
 
 - **计时条重排（1.6.7）。** 仅显示计时条的轮次在重排后保留原有设置。同一轮的预计范围缩小时，已经播过的提醒不会重复，后续轮次仍保留。首领施法得到识别后，按新时间表决定是否显示大字和播放声音。
 - **安装与设置（1.6.7）。** 每名首领的数据和识别规则已按副本分开，仍只需安装一个插件。已有设置、手动关闭的提醒和战斗记录继续保留，无需重置。
@@ -285,7 +297,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.0-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.1-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -333,14 +345,24 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.7.0 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+Version 1.7.1 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
 
-- **Ability timers.** If a schedule fails, the addon continues processing other abilities. If encounter recognition fails to start, available fixed timers still run.
-- **End of combat.** The addon cancels pending encounter timers and clears combat state even if the recorder fails to close the fight.
-- **Installation and settings.** Install one addon as before. Saved settings, disabled alerts and recorded fights are preserved. Use /fra to browse registered encounters and preview sounds.
-- **Testing.** Version 1.7.0 has been tested with simulated failures and recorded fights. It has not been tested in game.
+- **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
+- **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
+- **Testing.** Version 1.7.1 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading and ability alerts are unchanged.
+
+Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
+
+A dash means no usable reading. The out-of-combat averages cover the last 60 client updates at sampling time. The addon keeps the latest such sample inside and outside instances. Manual memory refresh may briefly add load.
+
+Show last recording includes the performance summary when available. The last 40 fight records are kept. Changing the switch during a fight cannot start or resume a partial sample. Reset everything restores the default without deleting saved fights.
 
 ### Earlier versions
+
+- **Ability timers (1.7.0).** If a schedule fails, the addon continues processing other abilities. If encounter recognition fails to start, available fixed timers still run.
+- **End of combat (1.7.0).** The addon cancels pending encounter timers and clears combat state even if the recorder fails to close the fight.
+- **Installation and settings (1.7.0).** Install one addon as before. Saved settings, disabled alerts and recorded fights are preserved. Use /fra to browse registered encounters and preview sounds.
+- **Testing (1.7.0).** Version 1.7.0 has been tested with simulated failures and recorded fights. It has not been tested in game.
 
 - **Timer updates (1.6.7).** Bar-only rounds stay quiet when rescheduled. A narrower estimate for the same round keeps later rounds and does not repeat alerts already delivered. When the addon recognises a cast, the new schedule determines which text and sound alerts apply.
 - **Installation and settings (1.6.7).** Encounter files are now grouped by instance. Install one addon as before. Existing settings, disabled alerts and recorded fights are preserved.
