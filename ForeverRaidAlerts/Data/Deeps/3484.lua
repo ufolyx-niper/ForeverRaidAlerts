@@ -40,7 +40,7 @@ ns.DefineBoss(3484, function(lib)
         },
         mechs = {
             { key = "geode", spell = 1305867, zh = "晶簇脉冲", en = "Geode Pulse", kind = "list",
-              times = { { 5.6, 6.1 }, { 17.7, 18.3 }, { 69.9, 70.8 }, { 82.1, 82.9 }, { 130.1, 131.4 }, { 142.8, 143.8 }, { 190.9, 192.1 }, { 203.5, 204.3 }, { 252.1, 252.7 }, { 264.2, 264.9 } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",
+              times = { { 5.0, 6.1 }, { 17.1, 18.3 }, { 69.9, 70.8 }, { 82.1, 82.9 }, { 130.1, 131.4 }, { 142.8, 143.8 }, { 190.9, 192.1 }, { 203.5, 204.3 }, { 252.1, 252.7 }, { 264.2, 264.9 } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",
               role = { HEALER = true },
               src = WIN, n = 24,
               act = { HEALER = T("两次之间抬满全团", "Top the raid off between the two hits") } },

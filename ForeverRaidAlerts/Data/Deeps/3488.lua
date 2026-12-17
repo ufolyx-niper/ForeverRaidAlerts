@@ -4,7 +4,8 @@ ns.DefineBoss(3488, function()
     local WIN = "深穴窗口-1.6.6.json"
     local MAP = 3052
 
-    -- 3488 Umbrinoth, the hidden last boss. 17 public pulls of two guilds, all wipes, all with one tank: windows and advice are estimates.
+    -- 3488 Umbrinoth, the hidden last boss. Late simultaneous rifts have no separate cast start. Keep the forecast distinct from a completed 3 s portal.
+    -- Rounds 7-11 of Marks now have five complete samples. Round 13 remains bar only.
     -- Hellhounds and felguards of the second and third rift were seen in one pull each: no alert of their own. Phase Explosion of the imps starts 34 to 62 s after
     -- the rift: it is in the sentence of the imps.
     return {
@@ -12,12 +13,13 @@ ns.DefineBoss(3488, function()
         recog = {
             quietGuess = true,
             drives = { "slash", "rain", "imps" },
-            long = { { key = "riftnow", after = 2.0, dedupe = 20 } },      -- engineering: the two other casts last 0.5 and 1.5 s
             casts = {
                 { key = "rain", dur = { 0.4, 0.8 }, gap = { 30.6, 35.3 } },          -- measured: cast time 0.5 s, start to the next start
                 { key = "slash", dur = { 1.3, 1.8 }, gap = { 16.8, 34.1 } },        -- measured: 1.5 s
-                { key = "rift", dur = { 2.7, 3.4 }, between = { { 60, 180 } },          -- measured: 3.0 s; only the first rift brings imps
+                { key = "rift", dur = { 2.7, 3.4 }, between = { { 60, 165 } }, live = "riftnow", once = true,
                   append = { { key = "imps", offs = { { 9.7, 10.2 }, { 14.7, 15.2 } } }, { key = "rift", offs = {}, adopt = true } } },
+                { key = "rift", id = "later", dur = { 2.7, 3.4 }, between = { { 165.1, 393.9 } }, live = "riftnow" },
+                { key = "cave", dur = { 3.7, 4.3 }, between = { { 394, 600 } }, live = "cavenow" },
             },
         },
         brief = {
@@ -29,21 +31,21 @@ ns.DefineBoss(3488, function()
             HEALER = {
                 T("末日印记 10 秒内必须驱散，驱散时会炸到 5 码内的人，等点名者离开人群再驱散。", "Mark of Doom must be dispelled within 10 seconds. The dispel hits everyone within 5 yards, so wait until the player has left the group."),
                 T("混乱之雨持续 6 秒，占承伤约一半，提前开团队减伤。", "Rain of Chaos lasts 6 seconds and is about half of the damage taken. Use raid cooldowns before it."),
-                T("传送门开启约 10 秒后出现小鬼，注意被追的队友。", "Imps appear about 10 seconds after a rift opens. Watch the players they chase."),
+                T("第一道门后约 10 秒出小鬼，后期多门齐开时还会再出两波。", "Imps arrive about 10 seconds after the first rift. Watch for two more waves when multiple rifts open together."),
             },
             DAMAGER = {
                 T("狱火挥砍前分组站到首领正面分摊，有易伤的人换下（分组方式按技能说明推断）。", "Groups stand in front of the boss to split Infernal Slash. Players with the vulnerability rotate out (the rotation is inferred from the spell text)."),
                 T("末日印记和混沌标记点到自己时离开人群；混沌标记会一路留火并召来地狱火，沿边缘走。", "Leave the group when Mark of Doom or Mark of Chaos is on you. Mark of Chaos leaves fire behind and calls an infernal, so walk along the edge."),
-                T("约 90 到 130 秒出现传送门，转火传送门和小鬼，打断小鬼的相位爆炸。", "A rift opens at about 90 to 130 seconds. Switch to the rift and the imps and interrupt their Phase Explosion."),
+                T("首门约 83 到 133 秒开启。多门齐开后约 7 秒、12 秒出小鬼，打断相位爆炸。", "First rift around 83 to 133 seconds. Watch for imps 7 and 12 seconds after multiple rifts open. Interrupt Phase Explosion."),
             },
         },
         mechs = {
             { key = "slash", spell = 1295903, zh = "狱火挥砍", en = "Infernal Slash", kind = "list", guess = true,
-              times = { { 10.0, 11.3 }, { 27.8, 38.5 }, { 44.8, 59.9, true }, { 68.9, 79.1 }, { 87.2, 105.8, true }, { 105.4, 132.5, true }, { 127.5, 151.8, true }, { 148.1, 171.3, true }, { 168.7, 195.6, true }, { 187.0, 213.7, true }, { 206.4, 230.6, true }, { 232.8, 232.9, true }, { 253.4, 253.5, true }, { 272.8, 272.9, true }, { 294.8, 294.9, true }, { 316.6, 316.7, true }, { 333.6, 333.7, true }, { 359.1, 359.2, true }, { 378.5, 378.6, true }, { 400.3, 400.4, true }, { 423.3, 423.4, true }, { 441.5, 441.6, true } }, bar = true, text = true, sound = true, sev = 2, voice = "gathershare",
+              times = { { 10.0, 11.3 }, { 27.8, 38.5 }, { 44.8, 59.9, true }, { 68.9, 79.1 }, { 87.2, 105.8, true }, { 105.4, 132.5, true }, { 127.5, 151.8, true }, { 148.1, 171.3, true }, { 168.7, 195.6, true }, { 187.0, 213.7, true }, { 206.4, 230.6, true }, { 232.8, 232.9, true }, { 253.4, 253.5, true }, { 272.8, 272.9, true }, { 294.8, 294.9, true }, { 316.6, 316.7, true }, { 333.6, 333.7, true }, { 359.1, 359.2, true }, { 378.5, 378.6, true }, { 400.3, 400.4, true }, { 423.3, 423.4, true }, { 441.5, 441.6, true }, { 450.0, 465.0, true }, { 468.0, 485.0, true }, { 486.0, 506.0, true }, { 508.0, 524.0, true }, { 526.0, 550.0, true } }, bar = true, text = true, sound = true, sev = 3, voice = "gathershare",
               src = WIN, n = 17,
               act = { ALL = T("准备正面分摊，有易伤的人换下", "Prepare to split in front, rotate out if vulnerable"), TANK = T("固定朝向，挥砍时开减伤", "Hold the boss steady and mitigate the slash") } },
             { key = "marks", spell = 1296016, zh = "军团印记", en = "Marks of the Legion", kind = "list", guess = true,
-              times = { { 15.4, 16.2 }, { 55.5, 58.3 }, { 100.2, 105.9 }, { 141.8, 146.0 }, { 183.2, 186.0 }, { 226.8, 231.6 }, { 271.6, 271.7, true }, { 311.7, 311.8, true }, { 357.8, 357.9, true }, { 399.0, 399.1, true }, { 439.1, 439.2, true } }, bar = true, text = true, sound = true, sev = 2, voice = "scattersoon",
+              times = { { 15.2, 16.2 }, { 55.5, 58.3 }, { 99.4, 105.9 }, { 139.5, 146.0 }, { 179.5, 186.0 }, { 225.9, 231.6 }, { 266.0, 271.8 }, { 306.1, 311.9 }, { 348.4, 358.0 }, { 388.6, 399.2 }, { 428.7, 439.3 }, { 468.7, 482.6 }, { 508.7, 525.0, true }, { 548.0, 568.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "scattersoon",
               src = WIN, n = 17,
               act = { ALL = T("点名者离开人群", "Marked players leave the group"), HEALER = T("离群后再驱散，10秒内完成", "Dispel after they leave the group, within 10 seconds") },
               follow = {
@@ -52,16 +54,28 @@ ns.DefineBoss(3488, function()
                     act = { ALL = T("离开地狱火10码", "Stay 10 yards from the infernal") } },
               } },
             { key = "rain", spell = 1295719, zh = "混乱之雨", en = "Rain of Chaos", kind = "list", guess = true,
-              times = { { 30.1, 31.5 }, { 60.9, 63.1 }, { 93.0, 97.2 }, { 124.4, 130.0 }, { 155.9, 161.6 }, { 188.0, 193.2 }, { 219.5, 224.3 }, { 255.8, 255.9, true }, { 287.4, 287.5, true }, { 319.0, 319.1, true }, { 350.6, 350.7, true }, { 384.5, 384.6, true }, { 416.0, 416.1, true }, { 447.6, 447.7, true } }, bar = true, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "watchstep" },
+              times = { { 30.0, 32.3 }, { 60.9, 63.1 }, { 92.2, 97.2 }, { 123.7, 130.0 }, { 155.9, 161.6 }, { 188.0, 193.2 }, { 219.5, 224.3 }, { 255.8, 255.9, true }, { 287.4, 287.5, true }, { 319.0, 319.1, true }, { 350.6, 350.7, true }, { 384.5, 384.6, true }, { 416.0, 416.1, true }, { 447.6, 447.7, true }, { 470.0, 480.0, true }, { 501.0, 513.0, true }, { 532.0, 546.0, true } }, bar = true, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "watchstep" },
               src = WIN, n = 17,
               act = { ALL = T("离开火雨，开个人减伤", "Leave the fire, use a personal defensive"), HEALER = T("开团队减伤，连续群疗6秒", "Raid cooldowns, heal the group for 6 seconds") } },
             { key = "rift", spell = 1295984, zh = "虚空撕裂", en = "Nether Tear", kind = "list", guess = true,
-              times = { { 90.8, 132.9, true }, { 220.6, 220.7, true }, { 380.9, 381.0, true } }, bar = true, text = true, sound = false, sev = 1,
+              times = { { 83.3, 133.0, true }, { 180.5, 227.5, true }, { 282.6, 390.5, true } }, bar = true, text = true, sound = false, sev = 1,
               src = WIN, n = 12,
               act = { ALL = T("传送门即将开启", "A rift is about to open") } },
             { key = "riftnow", spell = 1295984, zh = "虚空撕裂", en = "Nether Tear", kind = "live", guess = true,
               text = true, sound = true, sev = 3, voice = "newportal", src = WIN, n = 12,
               act = { TANK = T("准备接小怪", "Get ready for the adds"), HEALER = T("留意小怪仇恨", "Watch who the adds attack"), DAMAGER = T("转火传送门", "Switch to the rift") } },
+            { key = "legion", spell = 1295981, zh = "军团之力", en = "Might of the Legion", kind = "list", guess = true,
+              times = { { 394.5, 450.5 } }, bar = true, text = true, sound = true, sev = 2, voice = "mobsoon", src = "2026-12-17", n = 4,
+              act = { ALL = T("若多门齐开，约7秒和12秒后出小鬼", "If several rifts open, expect imps 7 and 12 seconds later") } },
+            { key = "cave", spell = 1295983, zh = "塌方", en = "Cave In", kind = "list", guess = true,
+              times = { { 420.0, 489.5 } }, bar = true, text = true, sound = false, sev = 1, src = "2026-12-17", n = 4,
+              act = { ALL = T("留意塌方读条和地面", "Watch for the Cave In cast and ground effects") } },
+            { key = "cavenow", spell = 1295983, ownName = true, zh = "塌方落下", en = "Cave In landed", kind = "live", guess = true,
+              text = true, sound = true, sev = 2, voice = "watchstep", src = "2026-12-17", n = 4,
+              act = { ALL = T("塌方已落下，注意脚下", "Cave In landed, watch your step") } },
+            { key = "berserk", spell = 1289125, zh = "狂暴", en = "Berserk", kind = "list", lead = 30, guess = true,
+              times = { { 510.5, 514.5, true } }, bar = true, text = false, sound = false, sev = 1, src = "2026-12-17", n = 2,
+              act = { ALL = T("在此之前击杀首领", "Defeat the boss before then") } },
             { key = "imps", spell = 1296562, zh = "召唤小鬼", en = "Imp Summon", kind = "list", times = {}, guess = true,
               bar = true, text = true, sound = true, sev = 2, say = { TANK = "killmob", DAMAGER = "killmob" }, src = WIN, n = 12,
               act = { TANK = T("收拢小鬼", "Gather the imps"), HEALER = T("照看被追的队友", "Look after the players they chase"), DAMAGER = T("击杀小鬼，打断相位爆炸", "Kill the imps, interrupt Phase Explosion") } },

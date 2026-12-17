@@ -40,7 +40,7 @@ ns.DefineBoss(3485, function(lib)
               src = WIN, n = 18,
               act = { ALL = T("点名者跑到15码外，其余让开", "Marked players move 15 yards away, others make room"), HEALER = T("爆炸后抬点名者附近的人", "Heal the players near the explosion") } },
             { key = "attraction", spell = 1292375, zh = "原始吸引", en = "Primal Attraction", kind = "list",
-              times = { { 25.0, 26.0 }, { 65.3, 67.2 }, { 105.4, 107.9 }, { 145.5, 149.1 }, { 185.7, 190.2 }, { 225.8, 230.2 }, { 265.9, 271.4 }, { 306.1, 312.5 }, { 346.2, 353.7 }, { 386.5, 394.9 }, { 426.8, 435.9 }, { 466.8, 468.8 }, { 508.8, 508.9, true }, { 549.1, 549.2, true }, { 589.2, 589.3, true } }, bar = true, text = true, sound = true, sev = 3, say = { TANK = "findmc", DAMAGER = "findmc" },
+              times = { { 25.0, 26.0 }, { 65.3, 67.2 }, { 105.3, 108.5 }, { 145.5, 149.1 }, { 185.7, 190.2 }, { 225.8, 230.2 }, { 265.9, 271.4 }, { 306.1, 312.5 }, { 346.2, 353.7 }, { 386.5, 394.9 }, { 426.8, 435.9 }, { 466.8, 468.8 }, { 508.8, 508.9, true }, { 549.1, 549.2, true }, { 589.2, 589.3, true } }, bar = true, text = true, sound = true, sev = 3, say = { TANK = "findmc", DAMAGER = "findmc" },
               src = WIN, n = 18,
               act = { TANK = T("带首领远离被魅惑的队友", "Move the boss away from charmed teammates"), HEALER = T("盯住被魅惑的队友", "Watch the charmed teammates"),
                       DAMAGER = T("攻击被魅惑的队友直到解除", "Attack charmed teammates until the charm ends") } },

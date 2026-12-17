@@ -40,7 +40,7 @@ ns.DefineBoss(3486, function(lib)
         },
         mechs = {
             { key = "totem", spell = 1298801, zh = "召唤图腾", en = "Summon Totem", textSlot = "totem", caution = 0, prepare = T("等图腾出现再打", "Wait for the totems to appear"), kind = "list",
-              times = { { 12.9, 15.3 }, { 55.9, 69.0, true }, { 102.8, 181.5, true }, { 148.3, 223.7, true }, { 225.3, 268.7, true } }, bar = true, text = true, sound = true, sev = 2, voice = "attacktotem",
+              times = { { 12.9, 15.3 }, { 55.9, 69.0, true }, { 100.7, 181.5, true }, { 147.1, 223.7, true }, { 191.8, 268.7, true }, { 246.0, 305.3, true }, { 306.0, 359.0, true }, { 359.0, 415.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "attacktotem",
               role = { DAMAGER = true },
               src = WIN, n = 26,
               act = { DAMAGER = T("图腾即将出现，出现后转火", "Totems are about to appear. Switch to them once they appear") } },

@@ -13,14 +13,14 @@ ns.DefineBoss(3487, function(lib)
             drives = { "orb", "advance", "tempest", "cascade" },
             orbDur = { 3.2, 3.9 }, orbDedupe = 8.0,          -- measured: cast time 3.48 to 3.52 s
             -- engineering, from the measured gaps: { orb before ("pull": the start of the fight, "x": not known), from, to, this orb }
-            gaps = { { "pull", 0, 30, "1" }, { "pull", 38, 45, "2" }, { "1", 19.5, 30, "2" }, { "1", 48, 66, "1" }, { "2", 30, 45, "1" }, { "2", 53.5, 66, "2" }, { "x", 19.5, 30, "2" }, { "x", 30, 45, "1" } },
+            gaps = { { "pull", 0, 30, "1" }, { "pull", 38, 45, "2" }, { "1", 19.5, 30, "2" }, { "1", 48, 66, "1" }, { "2", 30, 47, "1" }, { "2", 53.5, 66, "2" }, { "x", 19.5, 30, "2" }, { "x", 30, 45, "1" } },
             after = {          -- measured: the starts after the first and the second orb of a pair
-                ["1"] = { orb = { { 20.5, 23.2 }, { 49.8, 64.4, false, 0 }, { 70.5, 74.0, false, 0 } }, advance = { { 21.8, 35.1, false, 0 } },
-                          tempest = { { 5.7, 9.8 }, { 27.8, 29.2, false, 0 }, { 57.1, 72.9, false, 0 } }, cascade = { { 6.7, 9.6 }, { 27.7, 30.2 }, { 36.2, 49.6, false, 0 }, { 56.9, 71.4, false, 0 } } },
-                ["2"] = { orb = { { 33.8, 41.4 }, { 54.7, 63.3 } }, advance = { { 6.0, 12.2 }, { 58.2, 74.1, false, 0 } },
-                          tempest = { { 6.0, 6.2, false, 0 }, { 41.0, 49.8 }, { 64.1, 64.5, false, 0 } }, cascade = { { 7.0, 7.2 }, { 20.0, 26.6 }, { 41.3, 48.5 }, { 62.8, 74.1 } } },
+                ["1"] = { orb = { { 20.1, 23.3 }, { 49.8, 68.3, false, 0 }, { 70.5, 74.0, false, 0 } }, advance = { { 21.8, 35.1, false, 0 } },
+                          tempest = { { 5.7, 9.8 }, { 27.8, 29.2, false, 0 }, { 57.1, 72.9, false, 0 } }, cascade = { { 6.1, 9.6 }, { 27.7, 30.2 }, { 36.2, 49.6, false, 0 }, { 56.9, 71.4, false, 0 } } },
+                ["2"] = { orb = { { 34.1, 46.1 }, { 54.7, 67.2 } }, advance = { { 5.1, 12.3 }, { 58.2, 74.1, false, 0 } },
+                          tempest = { { 6.0, 6.2, false, 0 }, { 41.0, 49.8 }, { 64.1, 64.5, false, 0 } }, cascade = { { 6.3, 7.6 }, { 20.0, 30.3 }, { 41.3, 49.1 }, { 62.8, 74.1 } } },
             },
-            nextUnknown = { { 20.5, 23.2 }, { 33.8, 41.4 } },      -- the orb that was cast is not known: either of these is next
+            nextUnknown = { { 20.1, 23.3 }, { 34.1, 46.1 } },      -- the orb that was cast is not known: either of these is next
         },
         brief = {
             TANK = {

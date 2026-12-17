@@ -14,7 +14,7 @@ ns.DefineBoss(3489, function(lib)
             pierceGap = { 12.1, 18.2 },        -- measured: the start of a cast to the next start
             pierceDedupe = 8.0,                -- engineering: starts less than this apart on two tokens are one cast
             fixateDur = { 0.7, 1.4 },          -- measured 0.94 to 1.03: the cast of Fixate before its channel
-            fixateGap = { 20.5, 22.3 }, fixateDedupe = 4.0,                -- measured: start to the next start (209 of 240 gaps; a shorter or longer one follows a Fixate that ended early or a Coiled Gallows)
+            fixateGap = { 19.8, 22.3 }, fixateDedupe = 4.0,                -- measured: start to the next start (209 of 240 gaps; a shorter or longer one follows a Fixate that ended early or a Coiled Gallows)
             gallowsDur = { 3.7, 4.4 }, gallowsDedupe = 6.0,                -- measured 3.99 to 4.02: Coiled Gallows
             minDur = 0.5,
         },
@@ -37,12 +37,12 @@ ns.DefineBoss(3489, function(lib)
         },
         mechs = {
             { key = "blight", spell = 1292328, zh = "毁灭凋零", en = "Ruinous Blight", kind = "list",
-              times = { { 20.2, 21.1 }, { 45.8, 47.2 }, { 71.3, 73.4 }, { 96.8, 99.8 }, { 122.3, 126.6 }, { 147.9, 152.2 }, { 173.7, 177.8 }, { 198.9, 204.6 }, { 224.8, 230.2 }, { 251.1, 255.7 }, { 282.4, 282.5, true } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",
+              times = { { 20.2, 21.1 }, { 45.8, 47.2 }, { 71.3, 73.4 }, { 96.4, 99.8 }, { 121.8, 126.6 }, { 147.2, 152.2 }, { 172.6, 177.8 }, { 198.9, 204.6 }, { 224.8, 230.2 }, { 250.5, 255.7 }, { 276.0, 282.5, true }, { 301.0, 308.0, true }, { 326.0, 334.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",
               role = { HEALER = true },
               src = WIN, n = 24,
               act = { HEALER = T("一人盯坦，能解毒者解毒", "One healer stays on the tank. Those who can cleanse do so") } },
             { key = "pierce", spell = 1292327, zh = "恐怖穿刺", en = "Dreadful Pierce", kind = "list",
-              times = { { 10.1, 11.2 }, { 22.7, 29.3 }, { 37.3, 45.1 }, { 50.6, 61.7 }, { 65.4, 76.7 }, { 82.2, 92.0 }, { 95.6, 108.1, true }, { 110.2, 124.3, true }, { 124.1, 142.2, true }, { 138.3, 158.0, true }, { 151.7, 172.6, true }, { 167.9, 189.7, true }, { 181.8, 203.1, true }, { 196.3, 220.1, true }, { 213.4, 237.2, true }, { 226.8, 250.6, true }, { 243.8, 261.1, true }, { 262.0, 265.5, true }, { 280.0, 280.1, true } }, bar = true, text = true, sound = true, sev = 2, voice = "defensive",
+              times = { { 10.1, 11.2 }, { 22.7, 29.3 }, { 37.3, 45.1 }, { 50.6, 61.7 }, { 65.4, 76.7 }, { 80.0, 92.6 }, { 93.3, 108.3, true }, { 107.9, 124.3, true }, { 121.2, 142.2, true }, { 133.5, 158.0, true }, { 151.7, 172.6, true }, { 167.9, 189.7, true }, { 181.8, 203.1, true }, { 196.3, 220.1, true }, { 213.4, 237.2, true }, { 226.8, 250.6, true }, { 243.8, 261.1, true }, { 262.0, 265.5, true }, { 280.0, 280.1, true }, { 290.0, 306.0, true }, { 306.0, 324.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "defensive",
               role = { TANK = true, HEALER = true },
               src = WIN, n = 24,
               act = { TANK = T("开减伤或药水", "Use a defensive or a potion"), HEALER = T("读条前给坦克套盾", "Shield the tank before the cast ends") } },
@@ -83,6 +83,10 @@ ns.DefineBoss(3489, function(lib)
             local s = c and duration(c, now, rc.fixateDur) or f and now - f.t <= 0.3 and f.s or nil
             st.tok[unit], st.fix[unit] = nil, nil
             if s and (st.lastFix == nil or math.abs(s - st.lastFix) >= rc.fixateDedupe - EPS) then
+                -- An early retarget starts its channel before the ordinary next window. Keep the regular clock for all other casts.
+                if st.lastFix and s - st.lastFix < rc.fixateGap[1] - EPS then
+                    emit(r, R3489, "fixate", "channel", nil, "live", s)
+                end
                 st.lastFix = s
                 qAdvance(r, R3489, "fixate", "channel", s, rc.fixateGap)
             end

@@ -21,10 +21,10 @@ ns.DefineBoss(3490, function(lib)
             raven1 = { 35.5, 38.8 },           -- the first Mark of the Raven after it (measured 36.5 to 37.8): the caster is an effigy
             kickOk = { 39.5, 42.5 }, kickShift = { 31.5, 35.5 }, kickMid = 40.7, shiftPad = 0.7,       -- the first Kick after it (measured 40.0 to 41.4); in the second range the first Barrage was taken for it
             after = {          -- measured: starts after the start of Enveloping Shadows
-                barrage = { { 6.3, 7.7 }, { 12.9, 15.0 }, { 19.0, 21.0 } },
-                kick = { { 40.0, 41.4 }, { 60.6, 62.9 }, { 81.3, 83.8 }, { 102.0, 104.8 }, { 122.7, 123.8 }, { 143.8, 143.9, true, 0 } },
-                knives = { { 45.5, 46.8 }, { 75.7, 77.8 }, { 106.3, 108.2 }, { 137.0, 137.2, true, 0 } },
-                raven = { { 36.5, 37.8 }, { 61.8, 65.9 }, { 87.2, 91.1 }, { 112.6, 116.2 }, { 139.2, 141.8, true, 0 } },
+                barrage = { { 6.3, 7.7 }, { 12.9, 15.0 }, { 19.0, 22.0 } },
+                kick = { { 39.9, 41.6 }, { 60.5, 63.2 }, { 81.2, 92.4 }, { 102.0, 112.0 }, { 122.6, 132.6 }, { 143.8, 154.3, true, 0 }, { 164.0, 176.0 }, { 184.0, 198.0 }, { 204.0, 221.0 }, { 224.0, 243.0 } },
+                knives = { { 45.4, 47.2 }, { 75.7, 78.3 }, { 106.3, 114.5 }, { 137.0, 144.8, true, 0 }, { 167.2, 176.0 }, { 197.0, 208.0 }, { 227.0, 240.0 } },
+                raven = { { 36.4, 38.0 }, { 61.7, 66.0 }, { 87.2, 98.5 }, { 112.5, 120.8 }, { 139.0, 146.6, true, 0 }, { 163.0, 172.3 }, { 188.0, 198.0 }, { 213.0, 224.0 } },
             },
             shroudNext = { 61.6, 127.6 }, phases = 3,
             kickGap0 = { 15.6, 16.7 }, kickGap = { 20.4, 22.7 },      -- measured: Kick to the next Kick before the first and after any Enveloping Shadows
@@ -60,7 +60,7 @@ ns.DefineBoss(3490, function(lib)
               src = WIN, n = 22,
               act = { TANK = T("背靠墙，暗影打击后换坦", "Back to a wall, swap after Shadow Strike"), HEALER = T("盯住坦克，暗影打击破甲", "Watch the tank, Shadow Strike removes armour") } },
             { key = "knives", spell = 1292396, zh = "刀扇", en = "Fan of Knives", kind = "list",
-              times = { { 20.7, 21.4 }, { 41.3, 42.0 }, { 62.1, 62.2, true }, { 87.6, 122.7, true }, { 121.8, 175.4, true }, { 165.2, 218.1, true }, { 202.0, 251.2, true }, { 232.4, 314.8, true }, { 282.7, 321.9, true }, { 313.1, 329.7, true } }, bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon" },
+              times = { { 20.5, 21.6 }, { 45.9, 46.9 }, { 70.9, 73.1, true }, { 87.6, 122.7, true }, { 121.8, 175.4, true }, { 165.2, 218.1, true }, { 202.0, 251.2, true }, { 232.4, 314.8, true }, { 282.7, 321.9, true }, { 313.1, 329.7, true }, { 337.0, 363.0, true }, { 364.0, 396.0, true }, { 397.0, 430.0, true } }, bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon" },
               src = WIN, n = 22,
               act = { ALL = T("首领闪现后离开落点", "Leave the spot the boss blinks to"), HEALER = T("抬住流血的人", "Heal the bleeding players") } },
             { key = "raven", spell = 1308915, zh = "渡鸦印记", en = "Mark of the Raven", kind = "list", times = {},
@@ -104,6 +104,8 @@ ns.DefineBoss(3490, function(lib)
         for _, key in ipairs({ "barrage", "kick", "knives", "raven" }) do
             local offs = {}
             for i, o in ipairs(rc.after[key]) do offs[i] = { o[1] - (pad or 0), o[2] + (pad or 0), o[3], o[4] } end
+            -- On a new phase discard the old tail. A correction of this same phase must keep already played rounds.
+            if verdict == "tentative" or verdict == "late" then qClear(r, R3490, key, verdict, st.A) end
             qAppend(r, R3490, key, verdict, ph, st.A, offs, REPLACE)
         end
         local count = st.n + (st.conf and 0 or 1)

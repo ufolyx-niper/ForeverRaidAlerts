@@ -19,9 +19,9 @@ ns.DefineBoss(3491, function(lib)
             rimeAfter = { { 11.0, 13.5 }, { 20.5, 24.4 }, { 29.7, 34.1 }, { 39.8, 46.3 } },
             stalagmiteAfter = { { 11.8, 13.5 }, { 20.6, 24.4 }, { 29.0, 35.4 }, { 37.6, 46.3 }, { 47.3, 50.0 } },
             squallGap = { 50.0, 51.2 },        -- measured: Frigid Squall start to the next start
-            smashOff = { 6.9, 10.1 },       -- measured: Furious Smash cast start after the squall start (two of the fourth round came at 6.9 and 8.2 s)
-            snowlderOff = { 18.1, 20.7 }, -- the first of snowlderAfter; kept for tools/recog_fit.py
-            snowlderAfter = { { 18.1, 20.7 }, { 38.8, 45.4 } },
+            smashOff = { 6.5, 10.3 },       -- measured: Furious Smash cast start after the squall start (two of the fourth round came at 6.9 and 8.2 s)
+            snowlderOff = { 17.7, 22.3 }, -- the first of snowlderAfter; kept for tools/recog_fit.py
+            snowlderAfter = { { 17.7, 22.3 }, { 38.7, 46.0 } },
             visWindow = 15.0,                  -- engineering: the boss must have been seen casting this recently to trust a first squall start
             dedupe = 20, kMax = 3, slack = 1.0, maxWidth = 6.0,
         },
@@ -49,7 +49,7 @@ ns.DefineBoss(3491, function(lib)
               src = WIN, n = 24,
               act = { TANK = T("两坦克层数保持接近", "Keep both tanks' Bitter Cold stacks close"), HEALER = T("命中后重点治疗坦克", "Focus the tank after the hit") } },
             { key = "snowlder", spell = 1302770, zh = "雪球投掷", en = "Snowlder Toss", kind = "list",
-              times = { { 15.0, 16.6 }, { 36.3, 59.3, true }, { 57.2, 82.4, true }, { 80.3, 110.3, true }, { 108.3, 132.2, true }, { 134.6, 161.4, true }, { 163.5, 180.6, true }, { 184.9, 186.7, true }, { 213.3, 213.4, true } }, bar = true, text = false, sound = false, sev = 1,
+              times = { { 15.0, 16.6 }, { 36.3, 59.3, true }, { 57.2, 82.4, true }, { 80.3, 110.3, true }, { 108.3, 132.2, true }, { 134.6, 161.4, true }, { 163.5, 180.6, true }, { 184.9, 186.7, true }, { 213.3, 213.4, true }, { 231.0, 242.0, true } }, bar = true, text = false, sound = false, sev = 1,
               src = WIN, n = 24,
               act = { ALL = T("点名者走开，其余离开阴影", "The targeted player moves away and everyone else leaves the shadow") } },
             -- the name of the target is drawn by the game on the boss cast display ("ability -> target")
@@ -57,7 +57,7 @@ ns.DefineBoss(3491, function(lib)
               text = true, sound = true, sev = 2, voice = "watchstep", src = WIN, n = 24,
               act = { ALL = T("点名者走开，其余离开阴影", "The targeted player moves away and everyone else leaves the shadow") } },
             { key = "stalagmite", spell = 1302987, zh = "石笋隆起", en = "Stalagmite Upheaval", kind = "list",
-              times = { { 10.5, 12.6 }, { 19.2, 22.9 }, { 28.8, 43.3, true }, { 37.8, 53.0, true }, { 52.1, 62.7 }, { 60.6, 74.9, true }, { 70.3, 94.3, true }, { 80.0, 103.3, true }, { 94.0, 114.4, true }, { 109.0, 124.2, true }, { 118.7, 133.6, true }, { 128.4, 152.8, true }, { 136.9, 162.1, true }, { 151.4, 171.8, true }, { 161.2, 181.2, true }, { 170.8, 182.9, true }, { 183.0, 190.3, true }, { 208.4, 208.5, true } }, bar = true, text = false, sound = false, sev = 1,
+              times = { { 10.4, 13.1 }, { 19.2, 22.9 }, { 28.8, 43.3, true }, { 37.6, 53.0, true }, { 52.1, 62.7 }, { 60.6, 74.9, true }, { 70.3, 94.3, true }, { 80.0, 103.3, true }, { 94.0, 114.4, true }, { 109.0, 124.2, true }, { 118.7, 133.6, true }, { 128.4, 152.8, true }, { 136.9, 162.1, true }, { 151.4, 171.8, true }, { 161.2, 181.2, true }, { 170.8, 182.9, true }, { 183.0, 190.3, true }, { 208.4, 208.5, true }, { 214.0, 226.0, true }, { 226.0, 242.0, true } }, bar = true, text = false, sound = false, sev = 1,
               src = WIN, n = 24,
               act = { ALL = T("保持5码以上间距", "Stay at least 5 yards apart, 8 yards for ranged") } },
             { key = "squall", spell = 1302882, zh = "寒冷风暴", en = "Frigid Squall", kind = "list",
