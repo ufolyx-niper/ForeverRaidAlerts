@@ -17,7 +17,7 @@ ns.DefineBoss(3343, function()
             },
             HEALER = {
                 T("Serrated Barb 点名后立刻抬血并顶住流血。", "After Serrated Barb marks a player, raise their health at once and cover the bleed."),
-                T("Multi-Shot 之后补满被击中的人；酷寒一直在，不单独提醒。", "After Multi-Shot, top up everyone who was hit. Biting Cold is always on and has no separate prompt."),
+                T("多重射击后，优先补满被击中的队友。", "After Multi-Shot, top up everyone who was hit."),
                 T("被 Freezing Trap 冻住的人，在下一次 Multi-Shot 前抬满。", "Raise anyone frozen by a Freezing Trap to full health before the next Multi-Shot."),
             },
             DAMAGER = {

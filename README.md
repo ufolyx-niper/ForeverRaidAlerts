@@ -1,8 +1,17 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.7.5，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
+版本 1.7.6，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
 
 ## 本版内容
+
+- 荒野之王变形时，先看清形态。雷霆蜥蜴会放闪电链，远离坦克并互相分散。蜘蛛出茧就打，渡鸦要防恐惧。插件没有识别出具体形态，提示会列出相应动作。
+- 梦境陨落改为全团提前准备，召唤众灵的准备提示也已提前。计时条保留预计范围，收到提示后请以实际施法为准。
+- 缚梦者尼苏斯的荆棘无法被击晕，请立即打掉荆棘救人。修正同一次梦境重复喊话，以及漏掉一次读条后下一轮凋零吐息可能只有计时条的问题。
+- 悲伤之井的狂暴预计改为约 5 分钟。更新追踪者静风的治疗要点。
+
+输入 /fra，在「首领」中调整对应技能的计时条、大字和声音。形态技能使用通用准备语音，具体应对看大字。梦境陨落沿用原开关，已手动关闭的项目不会重新打开。首领表情、姓名板和读条信号可能缺失，计时条不代表已经确认施法。深穴和海加尔山的部分旧时间表还需要[12 月 16 日热修](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-16-2026/2403040)后的实战记录核对。
+
+### 荆棘议会
 
 - 荆棘议会新增「猛虎之怒」。猎人看到贝林·灰叶获得猛虎之怒后，用宁神射击驱散。VV 语音包会说“驱散 BOSS”。坦克和治疗只看计时条，其他输出没有这项提醒。
 - 提醒按战斗时间预计，默认提前 10 秒出条，最后 3 秒突出显示。语音不代表已检测到增益。打断梅芙的宁静和驱散贝林的猛虎之怒是两件事。
@@ -169,7 +178,7 @@
 | 3346 | 鬼影缠身的卡斯里斯 Kathris the Haunted | 有 yes | Shrouding Bolt [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Shriek [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: kickcast / interruptsoon]、Haunt [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Tortured Mind [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Haunt [仅在认出时提示 Shown only when recognised] [语音 voice: aesoon]、Next Soul Tether [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] |
 | 3347 | 荆棘议会 Council of Thorns | 有 yes | Tranquility [前 15 次后循环 / repeats after 15] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [前 7 次后循环 / repeats after 7] [语音 voice: aesoon]、Force of Nature [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Tiger's Fury [循环 repeating] [仅猎人语音和大字，坦克与治疗只看条 / hunter call and message, bars only for tanks and healers]、Cheetah Form [循环 repeating] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Ferocious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [循环 repeating]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [循环 repeating]、Barkskin [前 16 次后循环 / repeats after 16]、Stun [循环 repeating] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
 | 3348 | 缚梦者尼苏斯 Nythus the Dreambound | 有 yes | Emerald Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Breath of Decay [预计 19 次 19 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon]、Crushing Brambles [预计 7 次 7 times] [语音 voice: TANK killmob / mobsoon，HEALER aesoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent]、Unstable Dream [预计 1 次 1 times] [语音 voice: phasechange]、Unstable Dream [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Dreamless Waking [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
-| 3349 | 荒野之王 The Wild King | 有 yes | Shape Shift [预计 6 次 6 times] [语音 voice: phasechange]、Form ability [随 follows: Shape Shift] [语音 voice: watchstep]、Dreamfall [预计 1 次 1 times] [提前预告为提示音 / early warning tone · HEALER]、Convoke the Spirits [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
+| 3349 | 荒野之王 The Wild King | 有 yes | Shape Shift [预计 6 次 6 times] [语音 voice: phasechange]、Form ability [随 follows: Shape Shift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
 
 ### 深穴首领 The Barrow Deeps encounters
 
@@ -334,7 +343,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.5-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.6-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -382,7 +391,14 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.7.5 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+Version 1.7.6 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+
+- Check the Wild King's form. Spread away from the tank and each other for Chain Lightning in thunder lizard form, break spider cocoons and prepare for fear in raven form. The addon lists the actions without assuming which form is active.
+- Dreamfall now gives the whole raid an earlier preparation cue. The Convoke the Spirits forecast also starts earlier. Timers are estimates.
+- Kill Nythus's brambles to free allies. The brambles cannot be stunned. Fixed a repeated dream call and a missing Breath of Decay warning after a missed cast signal.
+- The Well of Sorrow enrage is now estimated at about five minutes. Updated the healer tips for Tracker Stillwind.
+
+Use /fra and select Bosses to adjust bars, messages and sounds. Form abilities use a general preparation call. Read the message and check the boss before moving. Some older Hyjal Summit and Barrow Deeps estimates still need observations after the [December 16 hotfixes](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-16-2026/2403040).
 
 - Hunters now get a separate Tiger's Fury alert in Council of Thorns. Check Baelin Ashleaf for the buff before using Tranquilizing Shot. Tanks and healers see a timer only. Other damage dealers get no alert.
 - The estimated timer appears 10 seconds in advance by default and highlights the last 3 seconds. The voice cue does not confirm the buff. Interrupting Mave's Tranquility is a separate task.
@@ -411,7 +427,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.7.5 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.7.6 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

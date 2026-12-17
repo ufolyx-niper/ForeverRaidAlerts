@@ -136,13 +136,18 @@ end
 local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
     -- Only explicitly paired forecast/live rows share a stamp. A rejected or skipped request cannot mute its partner.
     local pair = m.merge and st[m.merge]
-    if pair and pair.played and ns.Now() - pair.played <= 5 then
+    if pair and pair.played and (ns.Now() - pair.played <= 5 or
+        (not e and pair.forecastUntil and ns.Now() <= pair.forecastUntil)) then
         ns.Out(m.key, round, "sound", "skipped", basis, "paired")
         ns.Rec("snd", m.key, round, basis, "-", "skipped", "paired", "none/none")
         return
     end
     local res, why, key, noSentence, raw = emitSound(boss, m, round, basis, e, l)
-    if pair and (res == "voice" or res == "play" or res == "voice_fallback") then pair.played = ns.Now() end
+    if pair and (res == "voice" or res == "play" or res == "voice_fallback") then
+        pair.played = ns.Now()
+        -- One forecast can cover a confirmation arriving after its window but within the cast.
+        pair.forecastUntil = l and m.confirmDelay and l + m.confirmDelay or nil
+    end
     if shown or raw == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
     ns.Text(prepare(m, e, l) and ns.L.expectedAct:format(name(m), LT(m.prepare)) or text(key, noSentence, raw), m.sev or 2, textKey(m))

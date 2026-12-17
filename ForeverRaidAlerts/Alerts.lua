@@ -183,7 +183,7 @@ end
 ns.VOICE_WIDE = 3.0
 ns.VoiceRule = {
     runaway = { class = 2 }, wwsoon = { class = 2 }, bigmobsoon = { class = 1 },
-    dispelboss = { class = 3, mechOnly = true },
+    specialsoon = { class = 1 }, dispelboss = { class = 3, mechOnly = true },
     kickcast = { class = 3, wide = "interruptsoon" },
     defensive = { class = 3, wide = false },
     attacktotem = { class = 3, wide = false },

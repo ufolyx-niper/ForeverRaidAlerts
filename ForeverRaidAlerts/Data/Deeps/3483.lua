@@ -31,7 +31,7 @@ ns.DefineBoss(3483, function(lib)
             DAMAGER = {
                 T("势不可挡的目标尽量多叠层、多输出，离其他人 8 码以上，层数危险时踩绿色水池清层。", "Marked players build up stacks and deal damage but stay 8 yards from others, then use a green pool to clear the stacks when they get dangerous."),
                 T("顺劈击杀腐化之泪，但不要让它们死在同一个位置，水池不能重叠。", "Cleave the Corrupted Tears down but do not let them die in one spot. Pools cannot overlap."),
-                T("4:00 有硬狂暴，必须在此之前击杀。", "There is a hard enrage at 4:00. Kill the boss before then."),
+                T("预计约 5 分钟后狂暴，尽快击败首领。", "Beat the expected enrage at about 5 minutes."),
             },
         },
         mechs = {
@@ -55,10 +55,10 @@ ns.DefineBoss(3483, function(lib)
               role = { TANK = true, HEALER = true },
               src = WIN, n = 24,
               act = { TANK = T("血量低时用治疗药水", "Use a health potion when health is low"), HEALER = T("保持坦克血量", "Keep the tank's health high") } },
-            -- one public fight lasted that long; the time is also the wording of the encounter guides
+            -- 16 December hotfix adds 60 seconds to the one recorded enrage
             { key = "enrage", spell = 1335469, zh = "狂暴", en = "Berserk", kind = "list", lead = 30, guess = true,
-              times = { { 240.8, 240.9, true } }, bar = true, text = false, sound = false, sev = 2,
-              src = WIN, n = 1,
+              times = { { 300.8, 300.9, true } }, bar = true, text = false, sound = false, sev = 2,
+              src = "2026-12-16 +60", n = 1,
               act = { ALL = T("在此之前击杀首领", "Kill the boss before this") } },
         },
     }
