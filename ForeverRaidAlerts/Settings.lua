@@ -103,6 +103,7 @@ end
 function ns.SetTrial(key, v)
     ns.RecCfg("trial:" .. key, v and true or false)
     ns.db.trial[key] = v and true or false
+    if key == "targetAid" then ns.AuraBarRefresh("targetAid") end
     if key == "dgaura" then ns.AuraRefresh("trial") end
     if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end
     if (key == "recast" or key == "reraid") and not v and ns.RecogTrialOff then ns.RecogTrialOff(key) end     -- 1.6.0: what it took over is voided
@@ -116,6 +117,7 @@ end
 function ns.SetMechSwitch(b, m, chan, v)
     if not b then return end
     ns.SetMech(b, m, chan, v)
+    if ns.enc and ns.enc.targets then ns.Try("target-switch", nil, ns.TargetClear) end
     if chan == "bar" and not v then
         if ns.BarStop(m.key, "switched_off") then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
         if ns.BarsStopPrefix("cast:" .. m.key .. ":", "switched_off") > 0 then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end

@@ -9,6 +9,7 @@ ns.DefineBoss(3490, function(lib)
     -- later: one alert for each pair.
     local boss = {
         id = 3490, map = MAP, zh = "索尼娅·暗影之谷", en = "Sonya Darkhallow",
+        targets = { avatar = { "avatar", 1292836 } },
         recog = {
             quietGuess = true,
             drives = { "shroud", "barrage", "kick", "knives", "raven", "avatar" },

@@ -68,7 +68,7 @@ end
 -- range, or nil with noSentence = true when the key has no sentence for a wide range. A live confirmation (e == nil) uses the
 -- original key. Returns key, noSentence, raw (the role's key before any replacement) and silent (say table without a key for the role).
 local function prepare(m, e, l)
-    return m.caution and e and l and l - e >= m.caution - 1e-6
+    return m.caution and e and l and l - e >= m.caution - 1e-6 and (not m.prepareRole or ns.ActionRole(m) == m.prepareRole)
 end
 local function selectKey(m, e, l)
     local raw, hasSay = roleKey(m)

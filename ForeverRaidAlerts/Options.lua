@@ -176,7 +176,7 @@ end
 
 local PAGES = { "home", "boss", "look", "sound", "data" }
 local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
-local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank" }     -- "emph" follows "bars" while it has its own group
+local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank", "advice" }     -- "emph" follows "bars" while it has its own group
 
 -- Text of the audition result from the three return values of ns.Voice. ns.Voice only knows whether the client accepted a play
 -- request, not whether anything was heard; trace is "<voice attempt>/<built-in attempt>" and "missing" covers both a pack that
@@ -805,6 +805,8 @@ local function buildLook(W, pg)
     barToggle("cotank", ns.L.auraBarCotank, "cotank", "auraBarCotank")
     barToggle("bossOnly", ns.L.auraBarBossOnly, nil, "auraBarBossOnly")
     W.auraBarNote = addNote(cd, ns.L.auraBarNote, 12)
+    barToggle("enemy", ns.L.targetIcons, nil, "targetIcons")
+    addNote(cd, ns.L.targetHint, 12)
 
     cd = pg.section(ns.L.secStyle)
     W.font = addDropdown(cd, ns.L.font, { w = 200,
@@ -975,7 +977,7 @@ local function buildData(W, pg)
 
     cd = pg.section(ns.L.secTrial)
     W.trial = {}
-    for _, key in ipairs({ "raidcast", "pattern", "resync", "recast", "reraid", "dgid", "dgcast", "dgaura" }) do
+    for _, key in ipairs({ "targetAid", "raidcast", "pattern", "resync", "recast", "reraid", "dgid", "dgcast", "dgaura" }) do
         W.trial[key] = addToggle(cd, ns.L["trial_" .. key], function() return ns.db.trial[key] == true end, function(v) ns.SetTrial(key, v) end)
     end
     -- a setting of the cast display trial

@@ -9,6 +9,7 @@ ns.DefineBoss(3339, function(lib)
     -- recorded yells; Avalanche Wave and Boulder Toss are planned by the yell recognition (RecogYell) and are empty lists until it fires.
     local boss = {
         id = 3339, map = MAP, zh = "迷时军团", en = "Time-Lost Battalion",
+        targets = { shield = { "aegisnow", 1291148, 1291149 }, paired = "aegis" },
         -- 1.6.4: Boulder Toss and Avalanche Wave are told apart by when the monster yell arrives (only the arrival time is used, never the text).
         -- A yell 0.24 to 0.42 s before the cast start: Boulder Toss. A yell 0.06 to 0.27 s after the start: Avalanche Wave; with no yell, a cast
         -- that is still running 3.3 s after its start is taken for Avalanche Wave. The offsets are cast start to the next cast start (public fights).

@@ -1,8 +1,17 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.7.7，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
+版本 1.7.8，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
 
 ## 本版内容
+
+- 新增输出目标辅助，默认开启试用。适用于荆棘议会、迷时军团、暮歌、加拉里斯、尼苏斯和索尼娅。
+- 游戏支持时显示目标和焦点的增益。只有状态可确认时才建议换目标、破盾或开爆发。空白不代表没有减伤，插件不会替您切换目标。
+- 贝林预计昏迷时改用准备音，先看树皮再开爆发。追踪者静风的狂风读条仍需回到中间，删除了无敌停手的错误说明。
+- 输入 /fra，在“记录与试用功能”开关试用，在“外观与位置”调整位置和图标。原有设置保留。新版已做模拟测试，尚未在游戏内实测。
+
+可手动把另一个首领设为焦点。目标和焦点各显示最多六个增益，可能包含与输出无关的图标。读不到状态时保留预计提醒。图标由游戏绘制，首次启用或换职责后可能要等到脱战才能显示。解锁位置可预览、拖动、缩放和复位。只采集时不显示也不播放。关闭试用仍可记录判断结果，关闭可读性记录即可停止这部分采集。
+
+### 1.7.7
 
 - 深穴九个首领的计时和提醒已用新增的 134 场公开记录核对。新版尚未在游戏内实测。
 - 翁布里诺斯会区分传送门和塌方。补齐后段军团印记，增加多门、小鬼和约 8 分半狂暴的预计提示。多门齐开后约 7 秒和 12 秒各有一波小鬼，看见目标再转火。
@@ -136,7 +145,7 @@
 - 机制试听。首领页每个技能行有"试听"按钮，按当前职责请求该技能的语音。当前职责没有语音的技能不播放声音，结果文字会注明。语音包缺少该音频时请求内置提示音。预计范围较宽的提醒在实战中可能改播"准备"类语音或内置提示音，试听不模拟这一点。声音开关已关闭的技能也能试听，结果文字会注明。只采集数据时不出声。首领战中点"试听"，回退为内置音时，记录里多一行 `probe|sound`。
 - 计时条两种样式：实心条（默认）和细线条，在"外观与位置"页的"计时条样式"切换。"计时条材质"默认改为"纯色"。从旧版本升级时，材质仍是旧默认值"经典"的存档会改成"纯色"一次，可在外观页改回。
 - 默认位置调整：计时条右移，本人减益栏、另一名坦克减益栏和要点卡在左侧排成一列。只对新安装和重置过位置的玩家生效；1.3.6 及以后版本存档里已保存的位置不变。
-- 目标减益探测。首领战中每 5 秒记录一次敌对目标身上的减益字段能否读取，只写入记录（行首为 `probe|taura`），不显示，不提醒。默认开，可在"记录与试用功能"页的"记录敌对目标的减益是否可读（只写入记录，不显示）"关闭。用途是为以后是否做团队减益监控收集数据。
+- 目标减益探测。首领战中每 5 秒记录一次敌对目标身上的减益字段能否读取，只写入记录（行首为 `probe|taura`），不显示，不提醒。默认开，可在"记录与试用功能"页的"记录目标减益和试用功能中目标、焦点增益的可读性"关闭。用途是为以后是否做团队减益监控收集数据。
 - 以上五项均未在游戏内实测，只经过本地模拟测试和历史日志核对。待实测项见"已知限制"。设置窗口出现问题时，`/fra test`、`/fra unlock`、`/fra log`、`/fra collect` 仍可使用。
 - 首领页分左右两栏，各自滚动。左栏是首领按钮，右栏是所选首领的机制开关。点选首领只把右栏滚回顶部，左栏保持原位。打开设置窗口时，当前首领（战斗中正在打的首领是列出的首领时选中它，否则沿用上次选的首领；正在打的是共享或隐藏首领时同样沿用上次选的）如果不完全在左栏可视范围内，左栏滚动到刚好能看到它。
 - 总览页"我的职责"下新增一行"当前生效"，写出实际使用的职责和来源（手动选择或团队职责）。选"自动"但没有识别到团队职责时，这一行写明：提醒不按职责筛选；另一名坦克的减益提示音和图标只在职责为坦克时登记，需要时请手动选择坦克。这一行随队伍和职责变化更新，只读取职责，不写记录。
@@ -186,7 +195,7 @@
 | 3344 | 腐朽古树 Ancient of Decay | 有 yes | Putrefaction [循环 repeating] [语音 voice: watchstep]、Spore Explosion [随 follows: Putrefaction] [语音 voice: runout]、Putrid Strike [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Mycosis [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)]、Rotting Breath [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon] |
 | 3345 | 深渊者加拉里斯 Gharalis the Abyssal | 有 yes | Rotting Spit [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep]、Boiling Scream [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK defensive / 内置音 built-in sound，HEALER aesoon；其余职责无声 the other roles are silent]、Reeking Miasma [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)]、Vicious Bite [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Kathris appears [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Gharalis revives [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon，DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent]、Piercing Wail [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL stunsoon] |
 | 3346 | 鬼影缠身的卡斯里斯 Kathris the Haunted | 有 yes | Shrouding Bolt [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Shriek [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: kickcast / interruptsoon]、Haunt [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Tortured Mind [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Haunt [仅在认出时提示 Shown only when recognised] [语音 voice: aesoon]、Next Soul Tether [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] |
-| 3347 | 荆棘议会 Council of Thorns | 有 yes | Tranquility [前 15 次后循环 / repeats after 15] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [前 7 次后循环 / repeats after 7] [语音 voice: aesoon]、Force of Nature [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Tiger's Fury [循环 repeating] [仅猎人语音和大字，坦克与治疗只看条 / hunter call and message, bars only for tanks and healers]、Cheetah Form [循环 repeating] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Ferocious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [循环 repeating]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [循环 repeating]、Barkskin [前 16 次后循环 / repeats after 16]、Stun [循环 repeating] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
+| 3347 | 荆棘议会 Council of Thorns | 有 yes | Tranquility [前 15 次后循环 / repeats after 15] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [前 7 次后循环 / repeats after 7] [语音 voice: aesoon]、Force of Nature [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Tiger's Fury [循环 repeating] [仅猎人语音和大字，坦克与治疗只看条 / hunter call and message, bars only for tanks and healers]、Cheetah Form [循环 repeating] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Ferocious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [循环 repeating]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [循环 repeating]、Barkskin [前 16 次后循环 / repeats after 16]、Stun [循环 repeating] [提前预告为提示音 / early warning tone · DAMAGER] |
 | 3348 | 缚梦者尼苏斯 Nythus the Dreambound | 有 yes | Emerald Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Breath of Decay [预计 19 次 19 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon]、Crushing Brambles [预计 7 次 7 times] [语音 voice: TANK killmob / mobsoon，HEALER aesoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent]、Unstable Dream [预计 1 次 1 times] [语音 voice: phasechange]、Unstable Dream [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Dreamless Waking [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
 | 3349 | 荒野之王 The Wild King | 有 yes | Shape Shift [预计 6 次 6 times] [语音 voice: phasechange]、Form ability [随 follows: Shape Shift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
 
@@ -353,7 +362,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.7-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.8-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -401,7 +410,16 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.7.7 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+Version 1.7.8 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+
+- v1.7.8 adds an optional damage dealer target and focus buff display and advice trial for Council of Thorns, Time-Lost Battalion, Sylvestris Dusksong, Gharalis the Abyssal, Nythus the Dreambound and Sonya Darkhallow. It never changes your target, alerts require readable game data, and an empty row does not prove there is no shield.
+- Baelin's forecast now plays a preparation tone and reminds you to check Barkskin.
+- Tracker Stillwind advice now tells you to get to the middle, and an incorrect immunity claim was removed.
+- Turn the trial on or off in /fra > Records and trials, and adjust placement and icons in Appearance. Your existing preferences are kept. This release was tested in simulations only, and in-game testing is still pending.
+
+Turn on the damage dealer advice trial in Records and trials, and use Appearance to adjust placement and icons. It covers the same six fights as the release notes, keeps forecasts when readings are restricted, and lets you set your focus manually. Advice appears only for confirmed targets and never switches your target automatically, and buff rows may include unrelated icons.
+
+### 1.7.7
 
 - Checked all nine Barrow Deeps encounters against 134 additional public fights. In-game testing is pending.
 - Umbrinoth now distinguishes rifts from Cave In. Extended Marks of the Legion timers and added estimates for simultaneous rifts, imps and berserk at about 8½ minutes. Watch for imps about 7 and 12 seconds after multiple rifts open. Switch when they appear.
@@ -447,7 +465,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.7.7 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.7.8 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

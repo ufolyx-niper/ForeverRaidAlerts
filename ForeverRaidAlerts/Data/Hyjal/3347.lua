@@ -9,6 +9,7 @@ ns.DefineBoss(3347, function()
     -- 3347 Council of Thorns. Pure pull clock, each druid has its own cycle or list of windows. Tiger's Fury is a separate dispellable buff, not a second cat form.
     return {
         id = 3347, map = MAP, zh = "荆棘议会", en = "Council of Thorns",
+        targets = { identity = { 1289136, 1289137, 1289238 }, guard = { "bark", 1289128 }, burst = { "stun", 1289143, voice = "dpshard" } },
         brief = {
             TANK = {
                 T("四个德鲁伊的坦克分配和站位按团队约定，首领之间分开站；森达瑞尔的坦克带他远离团队。", "Tank assignments and positions for the four druids follow your raid's plan, and the bosses stand apart. The tank on Sendariel takes him away from the raid."),
@@ -72,10 +73,10 @@ ns.DefineBoss(3347, function()
               act = { TANK = T("流血，开减伤", "Bleeding, use a defensive"), HEALER = T("持续抬坦", "Keep the tank up") } },
             { key = "bark", spell = 1289128, zh = "树皮术", en = "Barkskin", kind = "list", repeatEvery = 20.6, times = { { 10.5, 11.2 }, { 31.1, 34.2 }, { 51.7, 54.9 }, { 72.3, 76.4 }, { 92.9, 97.1 }, { 113.5, 117.7 }, { 136.5, 139.6 }, { 157.1, 160.2 }, { 177.8, 180.8 }, { 198.4, 203.9 }, { 219.0, 224.6 }, { 239.6, 245.2 }, { 260.3, 262.0 }, { 280.9, 282.7 }, { 301.9, 306.2 }, { 322.6, 326.9 } },
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { DAMAGER = true }, src = COV, n = 14,
-              act = { DAMAGER = T("首领减伤，爆发留后", "The boss takes less damage, hold bursts") } },
-            { key = "stun", spell = 1289143, zh = "昏迷", en = "Stun", kind = "cycle", first = { 65.1, 66.5 }, gap = { 70.4, 70.4 },
+              act = { DAMAGER = T("只换掉有树皮的目标，树人也会中", "Only leave a target with Barkskin. Treants may get it.") } },
+            { key = "stun", spell = 1289143, caution = 0, prepareRole = "DAMAGER", prepare = T("贝林将昏迷，先看树皮再开爆发", "Baelin stunned. Check Barkskin before burst."), zh = "昏迷", en = "Stun", kind = "cycle", first = { 65.1, 66.5 }, gap = { 70.4, 70.4 },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "dpshard" }, src = FIELD, n = 8,
-              act = { TANK = T("贝林昏迷，稳住位置", "Baelin is stunned, hold your position"), HEALER = T("趁机补满全团", "Top up the raid now"), DAMAGER = T("贝林昏迷，全力输出", "Baelin is stunned, full damage") } },
+              act = { TANK = T("贝林昏迷，稳住位置", "Baelin is stunned, hold your position"), HEALER = T("趁机补满全团", "Top up the raid now"), DAMAGER = T("贝林将昏迷，先看树皮再开爆发", "Baelin stunned. Check Barkskin before burst.") } },
         },
     }
 end)

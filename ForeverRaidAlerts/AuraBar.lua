@@ -386,6 +386,7 @@ refresh = function(why)
         end
         for _, name in ipairs(ORDER) do guard("row", stepRow, rows[name]) end
         for _, name in ipairs(ORDER) do guard("show", reconcile, rows[name]) end
+        if ns.TargetLayout then guard("targets", ns.TargetLayout) end
         if ns.OptionsRefresh then guard("options", ns.OptionsRefresh) end
     end)
     if not ok then noteError("refresh") end
@@ -430,3 +431,71 @@ pcall(function()
     f:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
     f:SetScript("OnEvent", function() pcall(C_Timer.After, 0, function() refresh("restriction") end) end)
 end)
+
+-- Enemy buffs are drawn by the client. A separate parent lets combat change
+-- visibility without touching or querying the protected container or its slots.
+local targets = {}
+local function bind(row, unit)
+    local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, "Blizzard_AuraContainer")
+    if not ok or ns.pub(loaded) ~= true then C_AddOns.LoadAddOn("Blizzard_AuraContainer") end
+    local c = CreateFrame("AuraContainer", nil, row.host, "CustomAuraContainerTemplate")
+    row.container = c
+    c:SetEnabled(false)
+    c:SetSize(SIZE, SIZE); c:SetPoint("TOPLEFT", row.host, "TOPLEFT", 78, 0)
+    c:SetFlowLayoutAxis(enums.axis); c:SetFlowLayoutAnchorPoint("TOPLEFT")
+    c:SetFlowLayoutGrowthDirection(enums.right, enums.down); c:SetFlowLayoutMaximumLineSize(226)
+    local method, direction = sortValues()
+    c:AddAuraGroup("FRA2_" .. unit, "HELPFUL", {
+        maxFrameCount = 6, sortMethod = method, sortDirection = direction,
+        layout = { elementWidth = SIZE, elementHeight = SIZE, elementSpacing = SPACING, lineSpacing = SPACING },
+        initializeFrame = function(button)
+            pcall(function()
+                local e = {}
+                stepSize(button, e); stepIcon(button, e); stepCooldown(button, e)
+                e.cooldown:SetHideCountdownNumbers(false)
+                button:SetMouseMotionEnabled(false)
+            end)
+        end,
+    })
+    c:SetUnit(unit); c:Show()
+    row.bound = true
+end
+
+function ns.TargetIcons(unit, visible)
+    local row = targets[unit]
+    if not row then return false end
+    local active = visible and row.enabled and not ns.unlocked
+    if row.visible ~= active then row.host:SetAlpha(active and 1 or 0); row.visible = active end
+    return active == true
+end
+
+local function prepareIcons(unit, offset)
+    local row = targets[unit]
+    local want = ns.db.enabled and ns.TrialOn("targetAid") and opt("enemy") ~= false
+        and MAPS[ns.CurrentMap()] and ns.Role() == "DAMAGER"
+    if not row and want then
+        local f = CreateFrame("Frame", nil, ns.Anchor("advice"))
+        row = { host = f }; targets[unit] = row
+        f:SetAlpha(0); f:SetSize(310, SIZE); f:SetPoint("TOPLEFT", 6, offset)
+        local text = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+        text:SetPoint("LEFT"); text:SetText(ns.L.advice[unit])
+    end
+    if row and want and not row.bound and (row.attempts or 0) < 2 then
+        row.attempts = (row.attempts or 0) + 1
+        if not pcall(bind, row, unit) and row.container then
+            pcall(cm, row, "SetEnabled", false); pcall(cm, row, "Hide")
+        end
+    end
+    if row and row.bound and row.enabled ~= (want == true) then
+        row.enabled = false
+        row.container:SetEnabled(want == true)
+        row.enabled = want == true
+    end
+end
+
+function ns.TargetLayout()
+    ns.TargetClear()
+    if not UnitIsDeadOrGhost or not apiPresent() or selfRestricted() then return end
+    pcall(prepareIcons, "target", -2)
+    pcall(prepareIcons, "focus", -40)
+end

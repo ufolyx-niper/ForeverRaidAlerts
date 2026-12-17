@@ -23,7 +23,7 @@ ns.DefineBoss(3343, function()
             DAMAGER = {
                 T("Multi-Shot 锥形里的人横向走出，远程站得靠近首领。", "Players inside the Multi-Shot cone step out sideways. Ranged players stand close to the boss."),
                 T("Freezing Arrow 点名后，把落点丢到场边，不要丢在中间。", "After Freezing Arrow marks you, drop the landing spot at the edge and not in the middle."),
-                T("Howling Wind 读条时回到中间，首领无敌，停手。", "During the Howling Wind cast return to the middle. The boss is immune, so stop attacking."),
+                T("狂风读条时回到中间，别被吹下平台。", "Howling Wind: return to the middle and stay on the platform."),
             },
         },
         mechs = {

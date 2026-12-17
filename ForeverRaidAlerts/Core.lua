@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.7.7"
+ns.version = "1.7.8"
 ns.bosses = {}
 ns.zones = {}
 
@@ -88,6 +88,7 @@ ns.defaults = {
         text = { x = 0, y = 260, scale = 1.0 },
         brief = { x = -470, y = 60, scale = 1.0 },
         cast = { x = 0, y = 138, scale = 1.0 },     -- where the cast bar sat in 1.2.0: 122 below the centre of the text block
+        advice = { x = -164, y = 60, scale = 0.9 },
         aura = { x = -470, y = 240, scale = 1.0 },      -- debuff icons on you (-300, -60 up to 1.4.0)
         cotank = { x = -470, y = 150, scale = 1.0 },   -- debuff icons on the other tank (-130 up to 1.3.3, -300 -160 up to 1.4.0)
     },
@@ -105,9 +106,9 @@ ns.defaults = {
     role = "auto",           -- "auto" (group role), "TANK", "HEALER" or "DAMAGER"
     briefWipe = true,        -- show the briefing card after a clear wipe
     dbmNotice = true,        -- one chat notice per login when the DBM-Raids-Forever module is loaded
-    auraBar = { self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
+    auraBar = { enemy = true, self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
-    trial = { raidcast = true, pattern = true, recast = true, reraid = true, resync = true },     -- 1.6.2: the recognition switches (recast, reraid, resync) are on by default; a save without the keys is filled with true, a saved false (turned off by the player) stays. pattern: the Soul Tether shape recogniser; the three dungeon items (dgid, dgcast, dgaura) are off unless the player turns them on
+    trial = { targetAid = true, raidcast = true, pattern = true, recast = true, reraid = true, resync = true },     -- 1.6.2: the recognition switches (recast, reraid, resync) are on by default; a save without the keys is filled with true, a saved false (turned off by the player) stays. pattern: the Soul Tether shape recogniser; the three dungeon items (dgid, dgcast, dgaura) are off unless the player turns them on
     perfEnabled = true,
     targetProbe = true,      -- 1.5.0: record whether the debuffs of an attackable target are readable (recording only)
     xcap = true,             -- 1.5.1: research capture in raid encounters (Capture.lua); a save without the key counts as on
@@ -414,6 +415,7 @@ local function stop(reason, success)
     e.closing = true
     ns.token = ns.token + 1
     ns.Try("timers-end", nil, cancelTimers, e)
+    if e.targets then ns.Try("targets-end", nil, ns.TargetClear) end
     ns.Try("cast-end", nil, ns.CastEnd, "encounter")
     ns.Try("recognition-end", nil, ns.RecogEnd)
     if e.perf and reason == "encounter_end" then pcall(ns.PerfEnd, e) end
@@ -449,6 +451,7 @@ ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     if boss then ns.Try("schedule-start", nil, ns.TimelineStart, boss) end
     ns.Try("brief-start", nil, ns.BriefOnStart, boss)
     ns.Try("probe", nil, ns.TargetProbeStart)
+    if boss and boss.targets then ns.Try("targets", nil, ns.TargetStart, boss) end
     if ns.PerfDisplay then pcall(ns.PerfDisplay) end
 end)
 

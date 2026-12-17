@@ -1,0 +1,184 @@
+local _, ns = ...
+local isSecret = issecretvalue or function() return false end
+
+-- Target trial. Only public unit data enters the decision. Native icon
+-- containers are independent and are never used as a source of information.
+local message, previous
+local function say(text)
+    if previous == text then return end
+    if not message and text then
+        message = ns.Anchor("advice"):CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+        message:SetPoint("BOTTOM", 0, 2); message:SetWidth(320)
+    end
+    if message then message:SetText(text or "") end
+    previous = text
+end
+
+function ns.TargetClear()
+    if ns.enc and ns.enc.targets then ns.enc.targets.last, ns.enc.targets.retry = nil, nil end
+    pcall(say, nil)
+    pcall(ns.TargetIcons, "target", false); pcall(ns.TargetIcons, "focus", false)
+end
+ns.On("PLAYER_TARGET_CHANGED", ns.TargetClear)
+ns.On("PLAYER_FOCUS_CHANGED", ns.TargetClear)
+
+local function value(fn, ...)
+    if type(fn) ~= "function" then return nil end
+    local ok, v = pcall(fn, ...)
+    if ok then return ns.pub(v) end
+end
+
+local function publicID(entry)
+    if type(entry) ~= "table" or value(canaccesstable, entry) ~= true then return nil end
+    local id = ns.pub(entry.spellId)
+    if type(id) == "number" and id > 0 then return id end
+end
+
+-- A missing result from a by-name lookup NEVER proves absence. For a
+-- negative result require a nonempty, completely readable list and explicit
+-- permission for each blocking spell. Stop trying a denied index API.
+local function indexed(...)
+    local ok, entry = ...
+    return ok and select("#", ...) > 1, entry
+end
+
+local function observe(st, unit)
+    local api, rules, seen = C_UnitAuras, st.rules, {}
+    if not api then return nil, "noapi" end
+    local clear = value(C_Secrets and C_Secrets.ShouldAurasBeSecret) == false
+        and value(C_ChatInfo and C_ChatInfo.InChatMessagingLockdown) == false
+    local complete = false
+    if clear and not st.denied and api.GetAuraDataByIndex then
+        for i = 1, 17 do
+            local ok, entry = indexed(pcall(api.GetAuraDataByIndex, unit, i, "HELPFUL"))
+            if not ok then st.denied = true; break end
+            if isSecret(entry) then break end
+            if entry == nil then complete = i > 1; break end
+            local id = publicID(entry)
+            if not id then break end
+            seen[id] = true
+        end
+    end
+    for _, action in ipairs(st.order) do
+        local row = rules[action]
+        if row then
+            for i = 2, #row do
+                local id = row[i]
+                local hidden = value(C_Secrets and C_Secrets.ShouldSpellAuraBeSecret, id)
+                if action == "guard" and hidden ~= false then complete = false end
+                if not seen[id] and not complete and hidden ~= true then
+                    local name = st.names[id]
+                    if name and not st.nameDenied and api.GetAuraDataBySpellName then
+                        local ok, data = pcall(api.GetAuraDataBySpellName, unit, name, "HELPFUL")
+                        if not ok then st.nameDenied = true
+                        elseif not isSecret(data) and publicID(data) == id then seen[id] = true end
+                    end
+                end
+                if seen[id] then
+                    if action == "burst" and rules.guard and not complete then return "cond", "partial" end
+                    return action, "found"
+                end
+            end
+        end
+    end
+    if complete and rules.identity then
+        for _, id in ipairs(rules.identity) do
+            if seen[id] then return nil, "clear", true end
+        end
+    end
+    return nil, complete and "clear" or (st.denied and "denied" or "unknown")
+end
+
+local function inspect(st, unit, display)
+    local hostile = value(UnitExists, unit) == true and value(UnitCanAttack, "player", unit) == true
+        and value(UnitIsDeadOrGhost, unit) == false
+    local icons = ns.TargetIcons(unit, display and hostile and ns.db.auraBar.enemy)
+    if not hostile or value(UnitIsPlayer, unit) ~= false then return nil, "other", false, icons end
+    -- A treant can also have Barkskin. No advice from level alone, and
+    -- no suggestion to change to an unidentified focus.
+    local level = value(UnitLevel, unit)
+    if level and level ~= -1 then return nil, "other", false, icons end
+    local action, state, known = observe(st, unit)
+    if level ~= -1 then return nil, "identity-" .. state, false, icons end
+    if not known and state == "clear" and st.rules.guard then
+        for i = 1, 5 do
+            if value(UnitIsUnit, unit, "boss" .. i) == true then known = true; break end
+        end
+    end
+    return action, state, known or action ~= nil, icons
+end
+
+local function tick(st)
+    local active = ns.db.enabled and ns.TrialOn("targetAid") and ns.Role() == "DAMAGER"
+    local record = ns.db.targetProbe ~= false and ns.Recording()
+    if not active and not record then ns.TargetClear(); return end
+    local a, t, known, ti = inspect(st, "target", active)
+    local b, f, other, fi = inspect(st, "focus", active)
+    local choice = a
+    if known and other and value(UnitIsUnit, "target", "focus") == false
+        and value(UnitAffectingCombat, "focus") == true then
+        if a == "guard" then
+            if b == "guard" then choice = "both"
+            elseif f == "clear" or b == "burst" then choice = "switch" end
+        elseif t == "clear" and b == "burst" and st.rules.guard then choice = "focusBurst" end
+    end
+    local key = table.concat({ t, a or "-", known and 1 or 0, f, b or "-", other and 1 or 0, choice or "-" }, ":")
+    if record and key ~= st.logged and st.left > 0 then
+        st.logged, st.left = key, st.left - 1
+        ns.Rec("probe", "targets", t, a or "-", f, b or "-", choice or "-", ti and 1 or 0, fi and 1 or 0)
+    end
+    if not active then ns.TargetClear(); return end
+    local stable = st.last == key
+    st.last = key
+    local rules, boss = st.rules, st.boss
+    local row = rules[(a == "cond" or choice == "focusBurst") and "burst" or a]
+    local m = row and boss.byKey[row[1]]
+    local function allowed(channel)
+        return ns.MechOn(boss, m, channel) and (not rules.paired or ns.MechOn(boss, boss.byKey[rules.paired], channel))
+    end
+    if choice ~= st.spoken then st.spoken = nil end
+    local now = ns.Now()
+    if not stable then st.retry = nil end
+    if not stable or not m then
+        local unknown = stable and t ~= "clear" and t ~= "other" and not m
+        if unknown and not st.notice then st.notice = now + 3 end
+        say(unknown and now < st.notice and ns.L.advice.unknown or nil)
+        return
+    end
+    local text = ns.L.advice[choice]
+    say(allowed("text") and text or nil)
+    local voice = choice == "burst" and row.voice
+    if not voice and choice ~= "switch" and choice ~= "focusBurst" then return end
+    if choice ~= st.spoken and now >= (st.nextSound[choice] or 0) and allowed("sound") then
+        local result, why = ns.Voice(voice or nil, 1, false, -1, "info")
+        -- One more attempt only if the same burst opportunity remains confirmed.
+        if voice and why == "gap" and not st.retry then
+            st.retry, st.nextSound[choice] = true, now + 1.5
+        else
+            st.spoken, st.nextSound[choice] = choice, now + 30
+        end
+        if record and st.left > 0 then st.left = st.left - 1; ns.Rec("probe", "targetsound", choice, result, why or "-") end
+    end
+end
+
+function ns.TargetStart(boss)
+    local st = { rules = boss.targets, boss = boss, names = {}, nextSound = {}, left = 60,
+        order = { "guard", "avatar", "shield", "burst" } }
+    ns.enc.targets = st
+    for _, k in ipairs(st.order) do
+        local row = st.rules[k]
+        if row then
+            for i = 2, #row do st.names[row[i]] = value(C_Spell and C_Spell.GetSpellName, row[i]) end
+        end
+    end
+    local function update()
+        if not pcall(tick, st) then
+            ns.TargetClear()
+            if ns.db.targetProbe ~= false then pcall(ns.Rec, "probe", "targets", "failed") end
+            return
+        end
+        ns.After(0.5, update)
+    end
+    ns.After(0.25, update)
+end
+

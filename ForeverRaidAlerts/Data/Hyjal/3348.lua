@@ -8,6 +8,7 @@ ns.DefineBoss(3348, function()
     -- 3348 Nythus the Dreambound. Windows come from the coverage file; the dream and the waking are live prompts from the long cast recognition.
     return {
         id = 3348, map = MAP, zh = "缚梦者尼苏斯", en = "Nythus the Dreambound",
+        targets = { burst = { "waking", 1270648 } },
         -- 1.6.4: a boss level cast still running 3.3 s after its start is Unstable Dream: the prompt now, and the Dreamless Waking comes 34.9 to
         -- 35.1 s after the cast start. A boss level thorn or huntress with a long cast would be taken for the dream too.
         recog = {

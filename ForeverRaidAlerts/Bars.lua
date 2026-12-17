@@ -123,7 +123,9 @@ local function paintAnchors()
         if live then
             f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8x8" })
             f:SetBackdropColor(0, 0.6, 1, 0.35)
-            f.label:SetText(ns.L["anchor_" .. name])
+            local label = ns.L["anchor_" .. name]
+            if name == "advice" then label = label .. "\n" .. ns.L.advice.target .. "   /   " .. ns.L.advice.focus end
+            f.label:SetText(label)
             f.label:Show()
         else
             f:SetBackdrop(nil)
@@ -142,6 +144,7 @@ function ns.ApplyLayout()
         makeAnchor("text", 600, 60)
         makeAnchor("brief", 300, 40)       -- fixed width, never follows barWidth
         makeAnchor("cast", 280, BAR_H)
+        makeAnchor("advice", 322, 100)
         makeAnchor("aura", 302, 36)        -- debuff icon bars: fixed size, 8 icons of 36 with gaps of 2
         makeAnchor("cotank", 302, 74)      -- two rows
         ns.TextInit(anchors.text, anchors.cast)
@@ -151,7 +154,7 @@ function ns.ApplyLayout()
         f:SetScale(a.scale)
         f:ClearAllPoints()
         f:SetPoint("CENTER", UIParent, "CENTER", a.x / a.scale, a.y / a.scale)
-        if name ~= "text" and name ~= "brief" and name ~= "aura" and name ~= "cotank" then f:SetWidth(ns.db.barWidth) end
+        if name ~= "text" and name ~= "brief" and name ~= "aura" and name ~= "cotank" and name ~= "advice" then f:SetWidth(ns.db.barWidth) end
     end
     if castBar then castBar:SetWidth(ns.db.barWidth) end
     if castSample then castSample:SetWidth(ns.db.barWidth) end
