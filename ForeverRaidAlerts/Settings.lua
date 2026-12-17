@@ -147,6 +147,37 @@ function ns.Audition(key)
     return (ns.L.voiceText[key] or key) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace)
 end
 
+-- Previews never change the switches. The game handles personal sounds separately from timers.
+local function sampleName(key, tone)
+    if key and ns.HasClip(ns.VoiceCurrent(), key) then return ns.L.voiceText[key] or ns.L.mode_voice end
+    return ns.L.tones[tone] or ns.L.st_nosound
+end
+
+function ns.MechSample(m)
+    local sel = ns.SelectVoice(m)
+    if sel.silent then return ns.L.audRes_silent end
+    local voice = ns.db.timerVoice ~= false
+    local label = ns.L.sample:format(sampleName(voice and sel.key, ns.Tone(sel.key, m.sev or 2)))
+    if m.liveVoice then
+        label = label .. ns.L.recognisedSample:format(sampleName(voice and m.liveVoice, ns.Tone(m.liveVoice, m.sev or 2)))
+    end
+    return label
+end
+
+function ns.PersonalSample(a, play)
+    if play and not ns.db.enabled then return ns.L.collectBlocked end
+    local key = ns.db.auraVoice ~= false and ns.AuraMode(a) ~= "builtin" and a.voice or nil
+    if play then
+        local result = ns.Voice(key, 2, true, nil, a.sound, true)
+        if result == "failed" then return ns.L.sampleFail end
+        if result ~= "voice" then key = nil end
+    end
+    local label = ns.L.personal:format(sampleName(key, a.sound))
+    if not play then return label end
+    local off = ns.db.aura[ns.AuraKey(a)] == false or (a.trial and not ns.TrialOn("dgaura"))
+    return (off and ns.L.sampleOff or ns.L.sampleOnly) .. ns.L.auditionSep .. label
+end
+
 -- 1.5.0: audition of one mechanism row (b the encounter, m the mechanism). Same preview path as ns.Audition (the gap state of real
 -- alerts is neither read nor written) with the voice key and severity of the row. A row whose sound switch is off is auditioned
 -- as well and the text says so; nothing is changed in any setting. Returns the text for the result line.
@@ -158,7 +189,12 @@ function ns.AuditionMech(b, m)
     local sel = ns.SelectVoice(m)      -- 1.6.4: the key of the player's role (say table)
     if sel.silent then return ns.SpellName(m) .. ns.L.auditionSep .. ns.L.audRes_silent end      -- silent in an encounter, silent here
     local res, why, trace = ns.Voice(sel.key, m.sev or 2, true)
-    local text = ns.SpellName(m) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace)
+    local result = ns.AuditionResult(res, why, trace)
+    if res ~= "failed" then
+        local name = res == "voice" and ns.L.voiceText[sel.key] or ns.L.tones[ns.Tone(sel.key, m.sev or 2)]
+        result = ns.L.sample:format(name) .. ns.L.auditionSep .. result
+    end
+    local text = ns.SpellName(m) .. ns.L.auditionSep .. result
     if b and not ns.MechOn(b, m, "sound") then text = ns.L.audRes_off .. ns.L.auditionSep .. text end
     return text
 end

@@ -10,7 +10,7 @@ ns.AuraKey = key
 -- unit is nil (the player) or "cotank" (another tank of the group). Self entries are registered before co-tank ones.
 -- voice is the key of a voice pack clip (Data/VoiceKeys.lua), only for self entries.
 function ns.Aura(map, spell, trig, sound, src, trial, unit, voice)
-    table.insert(ns.auraList, { map = map, spell = spell, trig = trig, sound = sound, src = src, trial = trial, unit = unit, voice = voice })
+    table.insert(ns.auraList, { map = map, spell = spell, trig = trig, sound = voice == "watchfeet" and "aura" or sound, src = src, trial = trial, unit = unit, voice = voice })
     ns.zones[map] = true
 end
 
@@ -123,7 +123,7 @@ end
 local function voicePack(a)
     if not a.voice or ns.db.auraVoice == false then return nil end
     local pack = ns.VoiceCurrent()
-    if pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][a.voice] then return pack end
+    if ns.HasClip(pack, a.voice) then return pack end
     return nil
 end
 

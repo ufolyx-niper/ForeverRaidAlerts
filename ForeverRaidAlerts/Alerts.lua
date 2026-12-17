@@ -1,9 +1,8 @@
 local _, ns = ...
 
--- File data ids that DBM-Core itself hands to PlaySoundFile (see 方案 2.5). 567394 and 876098 are not used:
--- DBM-Core mutes both during encounters (HideBossEmoteFrame2), so they would be silent when both addons run.
-ns.sounds = { info = 567458, warn = 567478, danger = 567478, aura = 567458, taunt = 569200 }
-local bySev = { "info", "warn", "danger" }
+-- Game files only. Keep the aura keys and avoid ready checks and the two boss sounds muted by DBM.
+ns.sounds = { info = 567458, warn = 566076, raid = 566558, aura = 567416, danger = 569200, urgent = 568975, taunt = 568975 }
+local bySev = { "info", "warn", "urgent" }
 local colors = { { 1, 0.82, 0.2 }, { 1, 0.5, 0.1 }, { 1, 0.15, 0.15 } }
 
 local frame, lines, castLine
@@ -132,8 +131,8 @@ function ns.TextAll()
     return r
 end
 
-function ns.Sound(sev)
-    local id = ns.sounds[bySev[sev] or "warn"]
+function ns.Sound(sev, tone)
+    local id = ns.sounds[tone or bySev[sev] or "warn"]
     local ok, played = pcall(PlaySoundFile, id, ns.db.channel)
     local accepted = ok and ns.pub(played) and true or false
     ns.Rec("probe", "sound", id, accepted)
@@ -225,24 +224,36 @@ local VOICE_GAP = 2.0
 local lastVoice
 function ns.VoiceReset() lastVoice = nil end
 function ns.VoicePriority(key, sev) return classOf(key) * 10 + (sev or 2) end
-function ns.Voice(key, sev, preview, prio)
+function ns.Tone(key, sev, wide)
+    if wide then return "warn" end
+    if key == "aesoon" then return "raid" end
+    if classOf(key) == 2 then return "aura" end
+    if classOf(key) == 3 then return "urgent" end
+    return bySev[sev] or "warn"
+end
+
+function ns.HasClip(pack, key)
+    return pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][key]
+end
+
+function ns.Voice(key, sev, preview, prio, tone, personal)
     prio = prio or ns.VoicePriority(key, sev)
     local now = GetTime()
     if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap", "none/none" end
     local res, why
     local vt, bt = "none", "none"
     local function builtin()
-        local accepted = ns.Sound(sev)
+        local accepted = ns.Sound(sev, tone or ns.Tone(key, sev))
         bt = accepted and "ok" or "failed"
         return accepted
     end
     if key == nil then
         res, why = builtin() and "play" or "failed", "nokey"
-    elseif ns.db.timerVoice == false then
+    elseif (not personal and ns.db.timerVoice == false) or (personal and ns.db.auraVoice == false) then
         res, why = builtin() and "play" or "failed", "muted"
     else
         local pack = ns.VoiceCurrent()
-        if pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][key] then
+        if ns.HasClip(pack, key) then
             local ok, played = pcall(PlaySoundFile, "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. key .. ".ogg", ns.db.channel)
             if ok and ns.pub(played) then
                 res, vt = "voice", "ok"

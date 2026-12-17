@@ -53,6 +53,7 @@ end
 -- nil key keeps the old behaviour (the built-in sound, reason "nokey").
 local function roleKey(m)
     local say = m.say
+    if m.kick and m.on == "START" then return "kickcast", false end
     if say == nil then return m.voice, false end
     local role = ns.Role()
     local k
@@ -94,7 +95,8 @@ local function emitSound(boss, m, round, basis, e, l)
         ns.Rec("snd", m.key, round, basis, "-", "silent", "silent", "none/none")
         return "silent", "silent", nil, false, nil
     end
-    local res, why, trace = ns.Voice(key, m.sev or 2, false)
+    local wide = e and l - e > ns.VOICE_WIDE + 1e-6
+    local res, why, trace = ns.Voice(key, m.sev or 2, false, nil, ns.Tone(key, m.sev or 2, wide))
     if raw == nil then why = "nokey"
     elseif ns.db.timerVoice == false or ns.db.voice == "none" then why = "muted"
     elseif noSentence then why = "wide" end
@@ -654,7 +656,11 @@ function ns.FireSpell(boss, m, unit, dur, barOnly)
         ns.Out(m.key, 0, "text", "show", "id")
     end
     if ns.MechOn(boss, m, "sound") then
-        ns.Out(m.key, 0, "sound", ns.Sound(m.sev or 2) and "play" or "failed", "id")
+        -- ID-based casts have their own deduplication. Do not consume the raid timer voice gap.
+        local key, result = roleKey(m)
+        if key then result = ns.Voice(key, m.sev or 2, true)
+        else result = ns.Sound(m.sev or 2) and "play" or "failed" end
+        ns.Out(m.key, 0, "sound", result, "id")
     end
     return barId
 end

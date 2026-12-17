@@ -263,10 +263,11 @@ local function addToggle(cd, text, get, set, o)
     o = o or {}
     local indent = o.indent or 12
     local reserve = o.status and ((o.statusW or 170) + 12) or 0
-    local lw = CW - indent - 12 - SWITCH_W - 12 - reserve
-    local h = math.max(36, 14 * lines(text, lw) + 20)
+    local width = CW - (o.playWidth or 0)
+    local lw = width - indent - 12 - SWITCH_W - 12 - reserve
+    local h = math.max(36, 14 * (lines(text, lw) + (o.playWidth and 2 or 0)) + 20)
     o.labelW = lw
-    local b = S.Toggle(cd.frame, text, get, set, CW, h, o)
+    local b = S.Toggle(cd.frame, text, get, set, width, h, o)
     table.insert(refreshers, b.Update)
     cd.add(b, h, o.vis)
     return b
@@ -459,9 +460,16 @@ local function buildBoss(W, pg)
     local BTN_W, BTN_H, STEP = 176, 22, 24
     local RX = PX + LEFT_W + 14
     local RIGHT_W = PAGE_W - RX - PX
-    local RES_H = 52
+    local RES_H = 74
     local RIGHT_H = PAGE_H - 60 - (12 + RES_H + 8)
-    local ROW_H = 38
+    local ROW_H = 56
+    local personal = {}
+    for _, a in ipairs(ns.auraList) do
+        if not a.unit then
+            local id = a.map .. ":" .. a.spell
+            if personal[id] == nil then personal[id] = a else personal[id] = false end
+        end
+    end
     local CX = { 168, 214, 260, 306 }                -- left edge of the switches of a row (44 wide each); the fourth, "voice when recognised", only on rows with a liveVoice
     local sel
 
@@ -612,38 +620,53 @@ local function buildBoss(W, pg)
     W.rowTops = {}               -- distance of the top of each row from the top of the right content
     W.rowHeight = ROW_H
     for i = 1, most do
-        local ry = -(58 + (i - 1) * ROW_H) - 2
-        W.rowTops[i] = -ry
-        local row = {}
-        row.label = S.Text(rc, "", 156)
-        row.label:SetPoint("TOPLEFT", rc, "TOPLEFT", 10, ry - 6)
+        local holder = CreateFrame("Frame", nil, rc)
+        local row = { holder = holder }
+        row.label = S.Text(holder, "", 156)
+        row.label:SetPoint("TOPLEFT", holder, "TOPLEFT", 10, -6)
         S.OneLine(row.label)
-        row.cover = S.Text(rc, "", 156, "GameFontDisableSmall")
-        row.cover:SetPoint("TOPLEFT", rc, "TOPLEFT", 10, ry - 21)
+        row.cover = S.Text(holder, "", 156, "GameFontDisableSmall")
+        row.cover:SetPoint("TOPLEFT", holder, "TOPLEFT", 10, -21)
         S.OneLine(row.cover)
-        row.sep = rc:CreateTexture(nil, "ARTWORK")
+        row.sep = holder:CreateTexture(nil, "ARTWORK")
         S.Colour(row.sep, { 1, 1, 1 }, 0.05)
-        row.sep:SetPoint("TOPLEFT", rc, "TOPLEFT", 10, ry - ROW_H)
         row.sep:SetSize(RIGHT_W - 30, 1)
         for k, chan in ipairs({ "bar", "text", "sound" }) do
-            local t = S.Toggle(rc, nil, function() return row.b ~= nil and ns.MechOn(row.b, row.m, chan) end,
-                function(v) ns.SetMechSwitch(row.b, row.m, chan, v) end, 44, ROW_H, { noLabel = true })
-            t:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[k], ry)
+            local t = S.Toggle(holder, nil, function() return row.b ~= nil and ns.MechOn(row.b, row.m, chan) end,
+                function(v) ns.SetMechSwitch(row.b, row.m, chan, v) end, 44, 38, { noLabel = true })
+            t:SetPoint("TOPLEFT", holder, "TOPLEFT", CX[k], 0)
             table.insert(refreshers, t.Update)
             t:Hide()
             row[chan] = t
         end
-        row.live = S.Toggle(rc, nil, function() return row.b ~= nil and ns.LiveVoiceOn(row.b, row.m) end,
-            function(v) ns.SetMechSwitch(row.b, row.m, "live", v) end, 44, ROW_H, { noLabel = true })
-        row.live:SetPoint("TOPLEFT", rc, "TOPLEFT", CX[4], ry)
+        row.live = S.Toggle(holder, nil, function() return row.b ~= nil and ns.LiveVoiceOn(row.b, row.m) end,
+            function(v) ns.SetMechSwitch(row.b, row.m, "live", v) end, 44, 38, { noLabel = true })
+        row.live:SetPoint("TOPLEFT", holder, "TOPLEFT", CX[4], 0)
         table.insert(refreshers, row.live.Update)
         row.live:Hide()
-        row.audition = button(rc, ns.L.audition, 64, function()
+        row.audition = button(holder, ns.L.audition, 64, function()
             if row.b and row.m then W.mechResult:SetText(ns.AuditionMech(row.b, row.m)) end
         end)
-        row.audition:SetPoint("TOPLEFT", rc, "TOPLEFT", 352, ry - 7)
+        row.audition:SetPoint("TOPLEFT", holder, "TOPLEFT", 352, -7)
         row.audition:Hide()
         row.label:Hide(); row.cover:Hide(); row.sep:Hide()
+        row.sample = S.Text(holder, "", 392, "GameFontDisableSmall")
+        row.sample:SetPoint("TOPLEFT", holder, "TOPLEFT", 10, -38)
+        local own = S.Toggle(holder, nil, function() return row.a and ns.db.aura[ns.AuraKey(row.a)] ~= false end,
+            function(v) if row.a then ns.SetAura(ns.AuraKey(row.a), v) end end, 44, 30, { noLabel = true })
+        own:SetPoint("TOPLEFT", holder, "TOPLEFT", CX[3], -54)
+        row.own = own
+        row.personal = S.Text(holder, "", 247, "GameFontHighlightSmall")
+        row.personal:SetPoint("TOPLEFT", holder, "TOPLEFT", 10, -62)
+        row.listen = button(holder, ns.L.audition, 64, function()
+            if row.a then W.mechResult:SetText(ns.SpellName(row.m) .. ns.L.auditionSep .. ns.PersonalSample(row.a, true)) end
+        end)
+        row.listen:SetPoint("TOPLEFT", holder, "TOPLEFT", 352, -57)
+        table.insert(refreshers, function()
+            if not win:IsShown() then return end
+            if row.m then row.sample:SetText(ns.MechSample(row.m)) end
+            if row.a then own.Update(); row.personal:SetText(ns.PersonalSample(row.a)) end
+        end)
         W.mechRows[i] = row
     end
 
@@ -657,11 +680,22 @@ local function buildBoss(W, pg)
         if b.brief then W.showBrief:Show() else W.showBrief:Hide() end
         W.mechResult:SetText(ns.L.auditionNone)
         local list = ns.MechList(b)
-        local anyLive = false
+        local anyLive, height, total = false, 0, 0
         for i, row in ipairs(W.mechRows) do
             local m = list[i]
             row.b, row.m = m and b or nil, m
+            row.a = m and not m.ownName and m.spell and personal[b.map .. ":" .. m.spell] or nil
+            W.rowTops[i] = 60 + height
+            local h = ROW_H + (row.a and 30 or 0)
+            row.holder:ClearAllPoints()
+            row.holder:SetPoint("TOPLEFT", rc, "TOPLEFT", 0, -W.rowTops[i])
+            row.holder:SetSize(RIGHT_W, h)
+            row.sep:ClearAllPoints()
+            row.sep:SetPoint("TOPLEFT", row.holder, "TOPLEFT", 10, 1 - h)
+            if row.a then row.own:Show(); row.personal:Show(); row.listen:Show()
+            else row.own:Hide(); row.personal:Hide(); row.listen:Hide() end
             if m then
+                row.holder:Show()
                 row.label:SetText(ns.SpellName(m)); row.label:Show()
                 row.cover:SetText(ns.CoverText(m)); row.cover:Show()
                 row.sep:Show()
@@ -672,17 +706,20 @@ local function buildBoss(W, pg)
                 if m.liveVoice then row.live:Show(); anyLive = true else row.live:Hide() end
                 row.audition:Show()
             else
+                row.holder:Hide()
                 row.label:Hide(); row.cover:Hide(); row.sep:Hide()
                 for _, chan in ipairs({ "bar", "text", "sound" }) do row[chan]:Hide() end
                 row.live:Hide()
                 row.audition:Hide()
             end
+            height = height + h
+            if m then total = height end
         end
         if anyLive then W.colLive:Show() else W.colLive:Hide() end
         for _, h in ipairs(W.colHeads) do if #list > 0 then h:Show() else h:Hide() end end
         if #list > 0 then W.noMechs:Hide(); rowsCard:Show() else W.noMechs:Show(); rowsCard:Hide() end
-        rowsCard:SetHeight(#list * ROW_H + 6)
-        W.rightHeight = math.max(110, 62 + #list * ROW_H + 12)
+        rowsCard:SetHeight(total + 6)
+        W.rightHeight = math.max(110, 74 + total)
         rc:SetHeight(W.rightHeight)
         right:SetVerticalScroll(0)      -- the mechanism rows start at the top of the right column; the left column keeps its place
         right.UpdateBar()
@@ -856,15 +893,23 @@ local function buildSound(W, pg)
         local m = { spell = a.spell }
         local text = ns.SpellName(m) .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
         local cb = addToggle(card, text, function() return ns.db.aura[k] ~= false end, function(v) ns.SetAura(k, v) end,
-            { status = true, statusW = 190 })
+            { status = true, statusW = 190, playWidth = not a.unit and 76 or nil })
+        local listen
+        if not a.unit then
+            listen = button(cb, ns.L.audition, 64, function()
+                cb.label:SetText(text .. "\n" .. ns.PersonalSample(a, true))
+            end)
+            listen:SetPoint("LEFT", cb, "RIGHT", 0, 0)
+        end
         table.insert(refreshers, function()
+            if listen and win:IsShown() then cb.label:SetText(text .. "\n" .. ns.PersonalSample(a)) end
             local status = ns.AuraStatus(a)
             local t = ns.L["st_" .. status] or status
             local mode = status == "registered" and ns.AuraMode and ns.AuraMode(a)
             if mode then t = t .. ns.L.modeSep .. ns.L["mode_" .. mode] end
             cb.status:SetText(t)
         end)
-        W.auraChecks[k] = { check = cb, status = cb.status }
+        W.auraChecks[k] = { check = cb, status = cb.status, listen = listen }
     end
     -- Two groups, each under its own heading: debuffs on the player, then swap sounds for another tank.
     cd = pg.section(ns.L.secAura)
@@ -1056,6 +1101,7 @@ function ns.OpenOptions()
         if start then pcall(ns.PerfElapsed, "optionsMs", start) end
     end
     ns.AuraRefresh("open")
+    win:Show()
     ns.OptionsRefresh()
     ns.optWidgets.showPage(ns.db.ui.page)
     ns.optWidgets.clearSearch()      -- 1.5.0: a new search each time; the whole list is there for the button to be brought into view
@@ -1064,7 +1110,6 @@ function ns.OpenOptions()
         ns.optWidgets.selectBoss(id)
         ns.optWidgets.revealBoss(id)      -- 1.4.0: whichever page is showing, so that the button is in view when the page is opened later
     end
-    win:Show()
     ns.PerfDisplay()
 end
 
