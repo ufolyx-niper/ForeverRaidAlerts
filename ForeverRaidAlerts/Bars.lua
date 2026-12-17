@@ -418,7 +418,7 @@ layout = function()
     local now = GetTime()
     for _, b in pairs(active) do
         local rem = b.e - now
-        if not b.cast and rem <= ns.db.emphasize then
+        if not b.cast and rem <= ns.db.emphasize and (not b.emphasize or rem <= b.emphasize) then
             emphList[#emphList + 1] = b
         else
             barList[#barList + 1] = b
@@ -492,6 +492,7 @@ function ns.BarStart(info)
     end
     local now = GetTime()
     b.id, b.e, b.l, b.cast, b.open, b.preview = info.id, info.e, info.l, info.cast, info.open, info.preview
+    b.emphasize = info.emphasize
     b.sev = info.sev or 2      -- set on every start, so a frame taken from the pool or updated in place never keeps an old value
     b.total = math.max(info.e - now, 0.1)
     local label = info.label or "?"

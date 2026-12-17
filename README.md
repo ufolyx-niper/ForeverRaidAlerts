@@ -1,8 +1,18 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.7.4，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
+版本 1.7.5，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
 
 ## 本版内容
+
+- 荆棘议会新增「猛虎之怒」。猎人看到贝林·灰叶获得猛虎之怒后，用宁神射击驱散。VV 语音包会说“驱散 BOSS”。坦克和治疗只看计时条，其他输出没有这项提醒。
+- 提醒按战斗时间预计，默认提前 10 秒出条，最后 3 秒突出显示。语音不代表已检测到增益。打断梅芙的宁静和驱散贝林的猛虎之怒是两件事。
+- 按 12 月 16 日热修后的战斗记录更新飓风和树人的时间。修正猎豹形态重复提示，凶猛撕咬按每组连续三次提醒。
+
+输入 /fra，打开「首领」中的「荆棘议会」，找到「猛虎之怒」。计时条、大字、声音可以分别关闭。猎人可在技能行试听，通用声音列表不提供此专用录音。职业无法读取时不发宁神指令，手动选择输出也不能把其他职业变成猎人。若设置了更短的提前时间或强调时间，沿用较短的值。没有对应语音包时猎人听到紧急提示音。
+
+正常开战后第一次约在第 22 秒，之后约每 70.4 秒一次。先确认首领身上有猛虎之怒，避免对已经驱散的目标浪费宁神射击。首领表情信号并非每次都能收到，插件不以此判断是否已经驱散。飓风约每 48.5 秒出现一次，树人约每 35 秒一波。见[暴雪 12 月 16 日热修说明](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-16-2026/2403040)。
+
+### 预告和动作提醒
 
 - 迷时军团的第二轮邪能薪火和恶魔变形不再按最早可能时间喊分散。先保留计时条和准备提示，识别到读条完成后再提醒行动。棱彩神盾出现时仍会提醒破盾。
 - 希尔维斯翠丝的闪电光环根据双首领同时出现和两次喊话的时间试判。蓄力射击的预警和减伤提示共用一行，保留减伤语音。
@@ -157,7 +167,7 @@
 | 3344 | 腐朽古树 Ancient of Decay | 有 yes | Putrefaction [循环 repeating] [语音 voice: watchstep]、Spore Explosion [随 follows: Putrefaction] [语音 voice: runout]、Putrid Strike [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Mycosis [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)]、Rotting Breath [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon] |
 | 3345 | 深渊者加拉里斯 Gharalis the Abyssal | 有 yes | Rotting Spit [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep]、Boiling Scream [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK defensive / 内置音 built-in sound，HEALER aesoon；其余职责无声 the other roles are silent]、Reeking Miasma [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)]、Vicious Bite [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Kathris appears [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Gharalis revives [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon，DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent]、Piercing Wail [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL stunsoon] |
 | 3346 | 鬼影缠身的卡斯里斯 Kathris the Haunted | 有 yes | Shrouding Bolt [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Shriek [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: kickcast / interruptsoon]、Haunt [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Tortured Mind [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Haunt [仅在认出时提示 Shown only when recognised] [语音 voice: aesoon]、Next Soul Tether [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] |
-| 3347 | 荆棘议会 Council of Thorns | 有 yes | Tranquility [预计 15 次 15 times] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [预计 7 次 7 times] [语音 voice: aesoon]、Force of Nature [预计 11 次 11 times] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Cheetah Form [预计 10 次 10 times] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Vicious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [预计 5 次 5 times]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [预计 5 次 5 times]、Barkskin [预计 16 次 16 times]、Stun [预计 5 次 5 times] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
+| 3347 | 荆棘议会 Council of Thorns | 有 yes | Tranquility [前 15 次后循环 / repeats after 15] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [前 7 次后循环 / repeats after 7] [语音 voice: aesoon]、Force of Nature [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Tiger's Fury [循环 repeating] [仅猎人语音和大字，坦克与治疗只看条 / hunter call and message, bars only for tanks and healers]、Cheetah Form [循环 repeating] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Ferocious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [循环 repeating]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [循环 repeating]、Barkskin [前 16 次后循环 / repeats after 16]、Stun [循环 repeating] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
 | 3348 | 缚梦者尼苏斯 Nythus the Dreambound | 有 yes | Emerald Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Breath of Decay [预计 19 次 19 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon]、Crushing Brambles [预计 7 次 7 times] [语音 voice: TANK killmob / mobsoon，HEALER aesoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent]、Unstable Dream [预计 1 次 1 times] [语音 voice: phasechange]、Unstable Dream [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Dreamless Waking [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
 | 3349 | 荒野之王 The Wild King | 有 yes | Shape Shift [预计 6 次 6 times] [语音 voice: phasechange]、Form ability [随 follows: Shape Shift] [语音 voice: watchstep]、Dreamfall [预计 1 次 1 times] [提前预告为提示音 / early warning tone · HEALER]、Convoke the Spirits [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
 
@@ -324,7 +334,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.4-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.5-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -372,7 +382,13 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.7.4 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+Version 1.7.5 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+
+- Hunters now get a separate Tiger's Fury alert in Council of Thorns. Check Baelin Ashleaf for the buff before using Tranquilizing Shot. Tanks and healers see a timer only. Other damage dealers get no alert.
+- The estimated timer appears 10 seconds in advance by default and highlights the last 3 seconds. The voice cue does not confirm the buff. Interrupting Mave's Tranquility is a separate task.
+- Hurricane and Treant timings follow combat logs recorded after the December 16 hotfix. Fixed duplicate cat form warnings. Ferocious Bite now warns once per group of three bites.
+
+In /fra, select Bosses, Council of Thorns and Tiger's Fury. Toggle the bar, message or sound separately. Hunters can preview the cue on this row. Shorter global lead and emphasis settings still apply. The timer first alerts about 22 seconds into the fight, then every 70.4 seconds. Check the buff before shooting. The addon cannot confirm whether someone else already removed it. See [Blizzard's December 16 hotfixes](https://us.forums.blizzard.com/en/wow/t/wow-forever-hotfixes-december-16-2026/2403040).
 
 - Time-Lost Battalion retains the forecast bars for Fel Kindling and Metamorphosis. The addon now waits for a matching cast to finish before calling for action on the later Kindling and on Metamorphosis. The shield call remains separate.
 - The Lightning Aura trial checks for both bosses together and the timing of two yells. Charged Shot updates one message and keeps its defensive call.
@@ -395,7 +411,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.7.4 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.7.5 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.7.4"
+ns.version = "1.7.5"
 ns.bosses = {}
 ns.zones = {}
 
@@ -325,7 +325,22 @@ function ns.DefineBoss(id, build, alias)
     return ok and registered
 end
 
-function ns.RoleOK(mech)
+-- A role override never grants a class-specific action. Unknown class fails closed.
+function ns.ActionRole(mech)
+    local role = ns.Role()
+    if not mech.actionClass then return role end
+    local ok, _, class = pcall(UnitClass, "player")
+    if ok and ns.pub(class) == mech.actionClass and (role == mech.actionRole or role == "NONE") then
+        return mech.actionRole
+    end
+end
+
+function ns.RoleOK(mech, bar)
+    if mech.actionClass then
+        local role = ns.Role()
+        ns.RecRole(role)
+        return (bar and mech.barRoles and mech.barRoles[role] == true) or ns.ActionRole(mech) ~= nil
+    end
     if not mech.role then return true end
     local role = ns.Role()
     ns.RecRole(role)          -- 1.3.7: the recorder notes a change of the effective role; it reads nothing and changes nothing

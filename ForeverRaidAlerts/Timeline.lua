@@ -16,7 +16,7 @@ end
 local function actSentence(m)
     local act = m.act
     if not act then return nil end
-    local sentence = LT(act[ns.Role()])
+    local sentence = LT(act[ns.ActionRole(m)])
     if sentence == nil then sentence = LT(act.ALL) end
     return sentence
 end
@@ -53,9 +53,11 @@ end
 -- nil key keeps the old behaviour (the built-in sound, reason "nokey").
 local function roleKey(m)
     local say = m.say
+    local role = m.actionClass and ns.ActionRole(m)
+    if m.actionClass and not role then return nil, true end
     if m.kick and m.on == "START" then return "kickcast", false end
     if say == nil then return m.voice, false end
-    local role = ns.Role()
+    role = role or ns.Role()
     local k
     if role ~= "NONE" then k = say[role] end
     if k == nil then k = say.ALL end
@@ -209,7 +211,7 @@ end
 -- The bar of one planned range, from an item of the pending list of its mechanism (see bar). One place for the first display
 -- and for the resume after the master switch came back on, so both write the same row.
 local function startBar(m, it)
-    ns.BarStart({ id = m.key, label = expectedLabel(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2 })
+    ns.BarStart({ id = m.key, label = expectedLabel(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
     ns.Out(m.key, it.round, "bar", "start", it.basis, string.format("%.1f-%.1f", it.e, it.l))
 end
 
@@ -258,7 +260,7 @@ local function bar(boss, m, round, from, e, l, basis, mark)
         report(boss, m, mark, "bar")
         if mark and mark.quiet and mark.quiet.bar then return end
         -- switches are read when the bar is due, so turning something off mid-fight holds
-        if not ns.db.enabled or not ns.RoleOK(m) or not ns.MechOn(boss, m, "bar") then return end
+        if not ns.db.enabled or not ns.RoleOK(m, true) or not ns.MechOn(boss, m, "bar") then return end
         startBar(m, it)
     end
     local now = ns.Now()
@@ -280,7 +282,7 @@ function ns.TimelineResume()
             if it.gen == s.gen and it.fired and now < it.l and (not best or it.e < best.e) then best = it end
         end
         if not best then return end
-        if not ns.db.enabled or not ns.RoleOK(m) or not ns.MechOn(boss, m, "bar") then return end
+        if not ns.db.enabled or not ns.RoleOK(m, true) or not ns.MechOn(boss, m, "bar") then return end
         startBar(m, best)
     end
     for _, m in ipairs(boss.mechs or {}) do
@@ -435,8 +437,7 @@ local function scheduleList(boss, m)
     for i, t in ipairs(full) do src[i] = { e = t[1], l = t[2] or t[1] } end
     local BAR_ONLY = { quiet = { text = true, sound = true } }       -- 1.6.5: a third entry `true` in a window: this round shows its bar only (a guess)
     local cut = ns.CutOverlaps(src)
-    for _, w in ipairs(cut) do
-        local e, l, i = w[1], w[2], w.src
+    local function enqueue(e, l, i)
         bar(boss, m, i, from, e, l, "clock")
         -- 1.6.4: a list item starts its follow-ups at the earliest moment of its range, like a cycle round
         later(m, e, function()
@@ -445,7 +446,13 @@ local function scheduleList(boss, m)
         end)
         later(m, l, function() if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, i, "bar", "end", "clock") end end)
         from = l
+        -- Only the last observed window continues, one estimate at a time, under the same encounter and generation.
+        local gap = m.repeatEvery
+        if i >= #full and type(gap) == "number" and gap > l - e and gap >= 1 then
+            later(m, l, function() enqueue(e + gap, l + gap, i + 1) end)
+        end
     end
+    for _, w in ipairs(cut) do enqueue(w[1], w[2], w.src) end
 end
 
 function ns.TimelineEnd() st = nil end

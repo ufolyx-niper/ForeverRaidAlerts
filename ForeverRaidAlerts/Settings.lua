@@ -143,6 +143,7 @@ function ns.Audition(key)
         print(ns.L.title .. ": " .. ns.L.collectBlocked)
         return ns.L.collectBlocked
     end
+    if ns.VoiceRule[key] and ns.VoiceRule[key].mechOnly then return ns.L.audRes_silent end
     local res, why, trace = ns.Voice(key, 2, true)
     return (ns.L.voiceText[key] or key) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace)
 end
@@ -165,7 +166,7 @@ end
 
 function ns.MechSample(m)
     local sel = sampleVoice(m)
-    if sel.silent then return ns.L.audRes_silent end
+    if sel.silent then return ns.LT(m.audience) or ns.L.audRes_silent end
     local voice = ns.db.timerVoice ~= false
     local label = ns.L.sample:format(sampleName(voice and sel.key, sel.tone or ns.Tone(sel.key, m.sev or 2)))
     if m.caution and not sel.tone then label = label .. ns.L.earlyTone end
@@ -198,7 +199,7 @@ function ns.AuditionMech(b, m)
         return ns.L.collectBlocked
     end
     local sel = sampleVoice(m)
-    if sel.silent then return ns.SpellName(m) .. ns.L.auditionSep .. ns.L.audRes_silent end      -- silent in an encounter, silent here
+    if sel.silent then return ns.SpellName(m) .. ns.L.auditionSep .. (ns.LT(m.audience) or ns.L.audRes_silent) end      -- silent in an encounter, silent here
     local res, why, trace = ns.Voice(sel.key, m.sev or 2, true, nil, sel.tone)
     local result = ns.AuditionResult(res, why, trace)
     if res ~= "failed" then
@@ -220,7 +221,7 @@ end
 -- Voice keys of the audition selector.
 function ns.AuditionKeys()
     local list = {}
-    for k in pairs(ns.VoiceRule) do list[#list + 1] = k end
+    for k, rule in pairs(ns.VoiceRule) do if not rule.mechOnly then list[#list + 1] = k end end
     table.sort(list)
     return list
 end
@@ -259,6 +260,7 @@ function ns.CoverText(m)
     local parent = parentOf[m]
     if parent then return ns.L.coverFollow:format(ns.SpellName(parent)) end
     if m.kind == "list" then
+        if m.repeatEvery then return ns.L.coverCycle end
         if m.loop and ns.LoopCheck(m) then
             local full = ns.ListTimes(m)
             local last = full[#full]
