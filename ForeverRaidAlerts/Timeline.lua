@@ -65,9 +65,13 @@ end
 -- The voice key a prediction with range [e, l] uses (plan 3.1): the original key of the player's role, the replacement for a wide
 -- range, or nil with noSentence = true when the key has no sentence for a wide range. A live confirmation (e == nil) uses the
 -- original key. Returns key, noSentence, raw (the role's key before any replacement) and silent (say table without a key for the role).
+local function prepare(m, e, l)
+    return m.caution and e and l and l - e >= m.caution - 1e-6
+end
 local function selectKey(m, e, l)
     local raw, hasSay = roleKey(m)
     local key = raw
+    if key and prepare(m, e, l) then return nil, true, raw, false end
     if key and e and (l - e) > ns.VOICE_WIDE + 1e-6 then
         local rule = ns.VoiceRule[key]
         if rule and rule.wide == false then return nil, true, raw, false end
@@ -96,8 +100,10 @@ local function emitSound(boss, m, round, basis, e, l)
         return "silent", "silent", nil, false, nil
     end
     local wide = e and l - e > ns.VOICE_WIDE + 1e-6
-    local res, why, trace = ns.Voice(key, m.sev or 2, false, nil, ns.Tone(key, m.sev or 2, wide))
-    if raw == nil then why = "nokey"
+    local early = prepare(m, e, l)
+    local res, why, trace = ns.Voice(key, m.sev or 2, false, early and 0 or nil, early and "info" or ns.Tone(key, m.sev or 2, wide))
+    if early then why = res == "play" and "prepare" or why
+    elseif raw == nil then why = "nokey"
     elseif ns.db.timerVoice == false or ns.db.voice == "none" then why = "muted"
     elseif noSentence then why = "wide" end
     ns.Out(m.key, round, "sound", res, basis, rng)
@@ -117,6 +123,12 @@ local function needsText(res, why)
     return true       -- skipped (gap), failed, voice_fallback (clip)
 end
 
+-- A shared line can still have distinct voice cues (e.g. a warning followed by a defensive order).
+local function textKey(m)
+    local key = m.textSlot or m.merge
+    return key and st[key] and key or m.key
+end
+
 -- Sound plus the large-text fallback. shown: the large text was already shown for this alert.
 -- text(key, noSentence, raw) gives the text of the fallback.
 local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
@@ -131,7 +143,7 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
     if pair and (res == "voice" or res == "play" or res == "voice_fallback") then pair.played = ns.Now() end
     if shown or raw == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
-    ns.Text(text(key, noSentence, raw), m.sev or 2, m.merge or m.key)
+    ns.Text(prepare(m, e, l) and ns.L.expectedAct:format(name(m), LT(m.prepare)) or text(key, noSentence, raw), m.sev or 2, textKey(m))
     ns.Out(m.key, round, "text", "fallback", basis, e and string.format("%.1f-%.1f", e, l) or nil)
 end
 
@@ -171,13 +183,14 @@ local function present(boss, m, round, basis, e, l, mark)
     if not ns.db.enabled or not ns.RoleOK(m) then return end
     local rng = e and string.format("%.1f-%.1f", e, l) or nil
     local shown = false
-    local pair = m.merge and st[m.merge]
+    local pair = (m.merge or m.textSlot or m.onSignal) and st[textKey(m)]
     if pair and pair.confirmed and ns.Now() - pair.confirmed <= 5 then shown = true end
     if quiet and quiet.text then shown = true end          -- the large text of this round was shown before: no text now, and none as a fallback of the voice
     if not shown and ns.MechOn(boss, m, "text") then
         local txt = name(m)
-        if rng then txt = expectedText(m, selectKey(m, e, l)) end   -- a range means this is a prediction
-        ns.Text(txt, m.sev or 2, m.merge or m.key)
+        if prepare(m, e, l) then txt = ns.L.expectedAct:format(name(m), LT(m.prepare))
+        elseif rng then txt = expectedText(m, selectKey(m, e, l)) end
+        ns.Text(txt, m.sev or 2, textKey(m))
         ns.Out(m.key, round, "text", "show", basis, rng)
         shown = true
     end
@@ -589,7 +602,7 @@ local function plan(boss, key, windows)
     local from = now
     for _, w in ipairs(items) do
         local e, l = w[1], w[2]
-        s.n = (s.n or 0) + 1
+        s.n = math.max(s.n or 0, m.onSignal and #ns.ListTimes(m) or 0) + 1
         local round = s.n
         local mark = w.id and { id = w.id, quiet = w.quiet } or nil
         local nofollow = w.nofollow
@@ -623,14 +636,19 @@ function ns.TimelineLive(boss, key)
     if not ns.db.enabled or not ns.RoleOK(m) then return false end
     s.live = (s.live or 0) + 1
     local round = s.live
+    if m.onSignal then
+        -- A list may have both fixed windows and plans, followed by actual cast alerts.
+        s.n = math.max(s.n or 0, #ns.ListTimes(m)) + 1
+        round = s.n
+    end
     local function text(k, noSentence, raw)
         return LT(m.liveText) or eventText(m, k, noSentence, raw)
     end
     local shown = false
     if ns.MechOn(boss, m, "text") then
         if m.liveVoice then ns.Text(text(m.liveVoice, false, m.liveVoice), m.sev or 2, m.key)
-        else ns.Text(text(selectKey(m)), m.sev or 2, m.merge or m.key) end
-        if m.merge then st[m.merge].confirmed = ns.Now() end
+        else ns.Text(text(selectKey(m)), m.sev or 2, textKey(m)) end
+        if m.merge or m.textSlot or m.onSignal then st[textKey(m)].confirmed = ns.Now() end
         ns.Out(m.key, round, "text", "show", "recog")
         shown = true
     end

@@ -13,7 +13,7 @@ ns.DefineBoss(3339, function(lib)
         -- A yell 0.24 to 0.42 s before the cast start: Boulder Toss. A yell 0.06 to 0.27 s after the start: Avalanche Wave; with no yell, a cast
         -- that is still running 3.3 s after its start is taken for Avalanche Wave. The offsets are cast start to the next cast start (public fights).
         recog = {
-            drives = { "avalanche", "boulder", "curse", "meta", "metaend", "aegis" },
+            drives = { "kindling", "avalanche", "boulder", "curse", "meta", "metaend", "aegis" },
             yellBefore = { 0.24, 0.42 }, yellAfter = { 0.06, 0.27 }, fallback = 3.3,
             -- 1.6.5: a boss level cast that succeeds after 1.5 s is Fel Kindling, after 3.0 s Metamorphosis (public fights: 1.49 to 1.53 and 2.98 to 3.02 s).
             -- Fel Kindling corrects the first Metamorphosis that is still to come (offset from the cast start, WCL 2026-12-15); Metamorphosis plans the end
@@ -47,20 +47,20 @@ ns.DefineBoss(3339, function(lib)
             { key = "bear", spell = 1294092, ownName = true, zh = "小怪波次", en = "Add wave", kind = "cycle", first = { 19.9, 20.5 }, gap = { 60.0, 60.0 },
               bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon" }, src = "WoWCombatLog-121226_211157.txt", n = "local log",
               act = { TANK = T("接住小怪", "Pick up the adds"), HEALER = T("留意副坦，准备解毒", "Watch the off-tank, ready to cure"), DAMAGER = T("转火小怪，打断弓箭手", "Kill the adds, kick the archers") } },
-            { key = "kindling", spell = 1290729, zh = "邪能薪火", en = "Fel Kindling", kind = "list", times = { { 10.9, 17.4 }, { 155.4, 241.3 } },
+            { key = "kindling", spell = 1290729, zh = "邪能薪火", en = "Fel Kindling", onSignal = true, caution = 8, prepare = T("留意点名，准备分散", "Watch for marks and prepare to spread"), kind = "list", times = { { 10.9, 17.4 }, { 155.4, 241.3 } },
               bar = true, text = true, sound = true, sev = 2, say = { HEALER = "dispelnow", ALL = "scatter" }, src = TAIL, n = 14,
-              act = { HEALER = T("立即驱散魔法", "Dispel magic now"), ALL = T("分散站位", "Spread out") } },
-            { key = "meta", spell = 1291019, zh = "恶魔变形", en = "Metamorphosis", kind = "list", times = { { 30.0, 52.6 }, { 178.5, 263.2 } },
+              act = { HEALER = T("出现魔法效果后驱散", "Dispel once the magic effect appears"), ALL = T("分散站位", "Spread out") } },
+            { key = "meta", spell = 1291019, zh = "恶魔变形", en = "Metamorphosis", onSignal = true, caution = 0, prepare = T("留好减伤，准备分散", "Save defensives and prepare to spread"), kind = "list", times = { { 30.0, 52.6 }, { 178.5, 263.2 } },
               bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon", ALL = "scatter" }, src = TAIL, n = 14,
               act = { TANK = T("分散，开减伤", "Spread out, use a defensive"), HEALER = T("分散，开群疗", "Spread out, use group heals"), ALL = T("分散站位", "Spread out") } },
             -- 1.6.5: the end of the form is its own key (it was a follow-up of Metamorphosis, which put its start at the lower edge of a window that is
             -- 22 s wide, long before the form began). Fixed table: the end of the form from the pull, public fights; the recognition of the cast of
             -- Metamorphosis corrects the round that is still to come.
-            { key = "metaend", spell = 1291019, ownName = true, zh = "变形结束", en = "Metamorphosis ends", kind = "list", times = { { 46.5, 61.5 }, { 182.9, 276.1 } },
+            { key = "metaend", spell = 1291019, ownName = true, zh = "变形结束", en = "Metamorphosis ends", caution = 12, prepare = T("留意变形结束后的仇恨", "Watch threat when the form ends"), kind = "list", times = { { 46.5, 61.5 }, { 182.9, 276.1 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true }, voice = "swapsoon", src = TAIL, n = 14,
-              act = { TANK = T("仇恨重置，重新接怪", "Threat reset, pick him up again") } },
+              act = { TANK = T("仇恨重置后重新接怪", "Pick the boss up after the threat reset") } },
             -- public 36.2 to 50.6 s, local log 48.2 to 55.5 s
-            { key = "basaltus", zh = "巴萨图斯上场", en = "Basaltus enters", kind = "list", times = { { 36.2, 55.5 } },
+            { key = "basaltus", zh = "巴萨图斯上场", en = "Basaltus enters", caution = 0, prepare = T("留意新首领入场", "Watch for the next boss"), kind = "list", times = { { 36.2, 55.5 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon", DAMAGER = "phasechange" }, src = COV, n = 14, guess = true,
               act = { TANK = T("准备接住新首领", "Get ready to take the new boss"), HEALER = T("准备解除诅咒", "Get ready to remove curses"), DAMAGER = T("按约定转火", "Switch targets as agreed") } },
             -- 1.6.5: a mechanism of its own (it was a follow-up of Basaltus enters, which gave one curse a fight of the 7 to 8 there are). The first one is counted
@@ -69,14 +69,14 @@ ns.DefineBoss(3339, function(lib)
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = COV, n = 14,
               act = { HEALER = T("优先解巨石路径上的人", "Cleanse players in the boulder path first") } },
             -- public 87.9 to 128.7 s, local log 121.8 to 151.3 s
-            { key = "astraea", zh = "阿斯特蕾亚上场", en = "Astraea enters", kind = "list", times = { { 87.9, 151.3 } },
+            { key = "astraea", zh = "阿斯特蕾亚上场", en = "Astraea enters", caution = 0, prepare = T("留意新首领入场", "Watch for the next boss"), kind = "list", times = { { 87.9, 151.3 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
               act = { TANK = T("准备接住新首领", "Get ready to take the new boss"), HEALER = T("留减伤，准备群疗", "Save defensives, ready group heals"), DAMAGER = T("准备打破护盾", "Get ready to break the shield") } },
-            { key = "aegis", spell = 1291148, zh = "棱彩神盾", en = "Prismatic Aegis", kind = "list", times = { { 114.5, 160.3 }, { 157.1, 248.8 }, { 335.8, 362.6 } },
+            { key = "aegis", spell = 1291148, zh = "棱彩神盾", en = "Prismatic Aegis", textSlot = "aegis", caution = 0, prepare = T("等护盾出现再转火", "Wait for the shield before switching"), kind = "list", times = { { 114.5, 160.3 }, { 157.1, 248.8 }, { 335.8, 362.6 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "attackshield", HEALER = "aesoon", TANK = "attackshield" }, src = TAIL, n = 14, guess = true,
               act = { TANK = T("稳住首领，躲开地面", "Hold the boss, avoid the ground"), HEALER = T("开群疗，躲开地面", "Use group heals, avoid the ground"), DAMAGER = T("全力打破护盾", "Break the shield with everything") } },
             -- public 143.2 to 227.3 s, local log 201.1 to 246.0 s
-            { key = "return", zh = "瓦洛里安回场", en = "Vaelorian returns", kind = "list", times = { { 143.2, 246.0 } },
+            { key = "return", zh = "瓦洛里安回场", en = "Vaelorian returns", caution = 0, prepare = T("留意首领回场", "Watch for the boss returning"), kind = "list", times = { { 143.2, 246.0 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
               act = { TANK = T("准备接回首领", "Get ready to take the boss back"), HEALER = T("留意新坦克", "Watch the new tank"), DAMAGER = T("等坦克接稳再打", "Wait for the tank to settle") } },
             { key = "bouldernow", spell = 1291084, zh = "投掷巨石", en = "Boulder Toss", kind = "live",
@@ -92,7 +92,7 @@ ns.DefineBoss(3339, function(lib)
             { key = "boulder", spell = 1291084, ownName = true, zh = "下一次巨石", en = "Next boulder", kind = "list", times = {},
               bar = true, text = false, sound = false, sev = 2, lead = 25, role = { TANK = true }, src = COV, n = 14 },
             -- 1.6.5: the channel of the boss (first valid arrival, 25 s dedupe); the voice is the one of aegis
-            { key = "aegisnow", spell = 1291148, ownName = true, zh = "棱彩神盾", en = "Prismatic Aegis", kind = "live",
+            { key = "aegisnow", spell = 1291148, ownName = true, zh = "棱彩神盾", en = "Prismatic Aegis", textSlot = "aegis", kind = "live",
               text = true, sound = true, sev = 3, say = { DAMAGER = "attackshield", HEALER = "aesoon", TANK = "attackshield" }, src = TAIL, n = "local log",
               act = { TANK = T("稳住首领，躲开地面", "Hold the boss, avoid the ground"), HEALER = T("开群疗，躲开地面", "Use group heals, avoid the ground"), DAMAGER = T("全力打破护盾", "Break the shield with everything") } },
         },
@@ -188,6 +188,15 @@ ns.DefineBoss(3339, function(lib)
                     local c = candEnd(st, short, guid, unit, now, true)
                     if c then
                         c.kind = kind
+                        -- Only the later Kindling needs a second signal. Early Kindling already has a narrow opening estimate.
+                        if (kind == "kindling" and c.s >= 150 and c.s <= 250)
+                            or (kind == "meta" and (lib.within(c.s, { 29, 54 }) or lib.within(c.s, { 175, 268 }))) then
+                            if not st[kind] or c.s - st[kind] > 5 then
+                                st[kind] = c.s
+                                if kind == "kindling" then qConsume(r, R3339, kind, "cast_end", c.s) end
+                                emit(r, R3339, kind, "cast", nil, "live", c.s)
+                            end
+                        end
                         if kind == "kindling" then
                             -- the first Metamorphosis that is still to come comes metaAfterKindling after this cast
                             local g = rc.metaAfterKindling

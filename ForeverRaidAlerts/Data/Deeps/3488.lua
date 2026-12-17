@@ -41,7 +41,7 @@ ns.DefineBoss(3488, function()
             { key = "slash", spell = 1295903, zh = "狱火挥砍", en = "Infernal Slash", kind = "list", guess = true,
               times = { { 10.0, 11.3 }, { 27.8, 38.5 }, { 44.8, 59.9, true }, { 68.9, 79.1 }, { 87.2, 105.8, true }, { 105.4, 132.5, true }, { 127.5, 151.8, true }, { 148.1, 171.3, true }, { 168.7, 195.6, true }, { 187.0, 213.7, true }, { 206.4, 230.6, true }, { 232.8, 232.9, true }, { 253.4, 253.5, true }, { 272.8, 272.9, true }, { 294.8, 294.9, true }, { 316.6, 316.7, true }, { 333.6, 333.7, true }, { 359.1, 359.2, true }, { 378.5, 378.6, true }, { 400.3, 400.4, true }, { 423.3, 423.4, true }, { 441.5, 441.6, true } }, bar = true, text = true, sound = true, sev = 2, voice = "gathershare",
               src = WIN, n = 17,
-              act = { ALL = T("到首领正面分摊，有易伤者换下", "Split it in front of the boss, rotate out with the vulnerability"), TANK = T("固定朝向，开减伤", "Keep the boss facing one way, use a defensive") } },
+              act = { ALL = T("准备正面分摊，有易伤的人换下", "Prepare to split in front, rotate out if vulnerable"), TANK = T("固定朝向，挥砍时开减伤", "Hold the boss steady and mitigate the slash") } },
             { key = "marks", spell = 1296016, zh = "军团印记", en = "Marks of the Legion", kind = "list", guess = true,
               times = { { 15.4, 16.2 }, { 55.5, 58.3 }, { 100.2, 105.9 }, { 141.8, 146.0 }, { 183.2, 186.0 }, { 226.8, 231.6 }, { 271.6, 271.7, true }, { 311.7, 311.8, true }, { 357.8, 357.9, true }, { 399.0, 399.1, true }, { 439.1, 439.2, true } }, bar = true, text = true, sound = true, sev = 2, voice = "scattersoon",
               src = WIN, n = 17,

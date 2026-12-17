@@ -942,6 +942,20 @@ local function castMin(rc)
     return m or 0
 end
 
+-- Two timed arrivals, without reading the speaker or the protected chat text.
+function GEN.yell(r)
+    local rule, st = r.rc.yellPair, r.s
+    if not rule or not st.twinAt or st.yellDone then return end
+    local t = ns.Now()
+    if not st.yellAt and within(t - st.twinAt, rule.afterTwin) then st.yellAt = t
+    elseif st.yellAt and within(t, rule.second) and within(t - st.yellAt, rule.gap) then
+        st.yellDone = true
+        -- A single-use hint completes its own forecast, even when it lands before the estimated range.
+        emit(r, r.rule, rule.key, "yell_end", nil, "void", t)
+        emit(r, r.rule, rule.key, "yell_pair", nil, "live", t)
+    end
+end
+
 function GEN.cast(r, short, unit, guid, hostile, level)
     local st, rc = r.s, r.rc
     if not isCastEvent(short) then return end
@@ -1015,7 +1029,7 @@ function GEN.twinCheck(r)
     local n = 0
     for _ in pairs(st.plates) do n = n + 1 end
     if n < 2 then return end
-    st.twinDone = true       -- locked at once: the second plate exists for as little as 0.6 s, nothing is checked later
+    st.twinDone, st.twinAt = true, t       -- locked at once: the second plate exists for as little as 0.6 s, nothing is checked later
     for _, k in ipairs(T.clear or {}) do
         qClear(r, r.rule, k, "twin", t)
         qGet(r, k).mute = true

@@ -60,7 +60,7 @@ ns.DefineBoss(3346, function(lib)
             -- round 4 added by hand (before the first tether); widened to 36.0 to 44.8 s because two local casts (36.1 and 44.6 s) lay outside 36.3 to 41.3
             { key = "shriek", spell = 1269546, zh = "尖啸", en = "Shriek", kind = "list", times = { { 6.6, 8.2 }, { 14.3, 19.1 }, { 27.1, 34.8 }, { 36.0, 44.8 } },
               bar = true, text = true, sound = true, sev = 2, voice = "kickcast", src = FIT, n = 20,
-              act = { HEALER = T("准备群疗", "Get ready for group heals"), ALL = T("打断尖啸", "Interrupt Shriek") } },
+              act = { HEALER = T("准备群疗", "Get ready for group heals"), ALL = T("看到尖啸读条就打断", "Interrupt Shriek when the cast starts") } },
             -- keep
             { key = "haunt", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "list", times = { { 20.3, 26.4 } },
               bar = true, text = false, sound = false, sev = 2, src = FIT, n = 20 },

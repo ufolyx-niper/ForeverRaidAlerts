@@ -39,7 +39,7 @@ ns.DefineBoss(3486, function(lib)
             },
         },
         mechs = {
-            { key = "totem", spell = 1298801, zh = "召唤图腾", en = "Summon Totem", kind = "list",
+            { key = "totem", spell = 1298801, zh = "召唤图腾", en = "Summon Totem", textSlot = "totem", caution = 0, prepare = T("等图腾出现再打", "Wait for the totems to appear"), kind = "list",
               times = { { 12.9, 15.3 }, { 55.9, 69.0, true }, { 102.8, 181.5, true }, { 148.3, 223.7, true }, { 225.3, 268.7, true } }, bar = true, text = true, sound = true, sev = 2, voice = "attacktotem",
               role = { DAMAGER = true },
               src = WIN, n = 26,
@@ -52,7 +52,7 @@ ns.DefineBoss(3486, function(lib)
             { key = "firetotem", spell = 1298794, zh = "召唤火图腾", en = "Summon Fire Totem", kind = "live",
               text = true, sound = true, sev = 2, voice = "attacktotem", role = { DAMAGER = true },
               liveText = T("火图腾在场", "Fire Totem is up") },
-            { key = "totemnow", spell = 1298801, ownName = true, zh = "图腾出现", en = "Totems appeared", kind = "live",
+            { key = "totemnow", spell = 1298801, ownName = true, zh = "图腾出现", en = "Totems appeared", textSlot = "totem", kind = "live",
               text = true, sound = true, sev = 2, voice = "attacktotem", role = { DAMAGER = true },
               act = { DAMAGER = T("转火图腾，先打火图腾", "Switch to the totems, Fire Totem first") } },
             { key = "resurgence", spell = 1302496, zh = "图腾复苏", en = "Totemic Resurgence", kind = "live",

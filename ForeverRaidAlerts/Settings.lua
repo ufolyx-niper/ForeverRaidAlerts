@@ -153,11 +153,22 @@ local function sampleName(key, tone)
     return ns.L.tones[tone] or ns.L.st_nosound
 end
 
-function ns.MechSample(m)
+-- A tone-only forecast has no spoken sample. Mixed rows preview the action and identify the earlier tone.
+local function sampleVoice(m)
+    -- Match the encounter's role filter without writing a role event during a preview.
+    local role = m.role and ns.Role()
+    if role and role ~= "NONE" and not m.role[role] then return { silent = true } end
     local sel = ns.SelectVoice(m)
+    if m.caution == 0 and not m.onSignal then sel.key, sel.tone = nil, "info" end
+    return sel
+end
+
+function ns.MechSample(m)
+    local sel = sampleVoice(m)
     if sel.silent then return ns.L.audRes_silent end
     local voice = ns.db.timerVoice ~= false
-    local label = ns.L.sample:format(sampleName(voice and sel.key, ns.Tone(sel.key, m.sev or 2)))
+    local label = ns.L.sample:format(sampleName(voice and sel.key, sel.tone or ns.Tone(sel.key, m.sev or 2)))
+    if m.caution and not sel.tone then label = label .. ns.L.earlyTone end
     if m.liveVoice then
         label = label .. ns.L.recognisedSample:format(sampleName(voice and m.liveVoice, ns.Tone(m.liveVoice, m.sev or 2)))
     end
@@ -186,12 +197,12 @@ function ns.AuditionMech(b, m)
         print(ns.L.title .. ": " .. ns.L.collectBlocked)
         return ns.L.collectBlocked
     end
-    local sel = ns.SelectVoice(m)      -- 1.6.4: the key of the player's role (say table)
+    local sel = sampleVoice(m)
     if sel.silent then return ns.SpellName(m) .. ns.L.auditionSep .. ns.L.audRes_silent end      -- silent in an encounter, silent here
-    local res, why, trace = ns.Voice(sel.key, m.sev or 2, true)
+    local res, why, trace = ns.Voice(sel.key, m.sev or 2, true, nil, sel.tone)
     local result = ns.AuditionResult(res, why, trace)
     if res ~= "failed" then
-        local name = res == "voice" and ns.L.voiceText[sel.key] or ns.L.tones[ns.Tone(sel.key, m.sev or 2)]
+        local name = res == "voice" and ns.L.voiceText[sel.key] or ns.L.tones[sel.tone or ns.Tone(sel.key, m.sev or 2)]
         result = ns.L.sample:format(name) .. ns.L.auditionSep .. result
     end
     local text = ns.SpellName(m) .. ns.L.auditionSep .. result

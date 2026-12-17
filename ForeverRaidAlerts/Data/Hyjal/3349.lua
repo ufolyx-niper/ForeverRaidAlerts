@@ -39,11 +39,11 @@ ns.DefineBoss(3349, function()
                     act = { TANK = T("防恐惧，躲开落点", "Fear ward, avoid the landing"), HEALER = T("准备解毒、驱散恐惧", "Ready to cure poison and fear"), DAMAGER = T("见茧集火，见砸分散", "Burst cocoons, spread for slams") } },
               } },
             -- public first events 47.0 to 94.1 s
-            { key = "dreamfall", spell = 1269045, zh = "梦境陨落", en = "Dreamfall", kind = "list", times = { { 47.0, 94.1 } },
+            { key = "dreamfall", spell = 1269045, zh = "梦境陨落", en = "Dreamfall", caution = 0, prepare = T("留好团队减伤", "Save raid defensives"), kind = "list", times = { { 47.0, 94.1 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14, guess = true,
               act = { HEALER = T("大团伤，留好减伤", "Big raid damage, save defensives") } },
             -- public first events 112.5 to 142.6 s
-            { key = "convoke", spell = 1269047, zh = "召唤众灵", en = "Convoke the Spirits", kind = "list", times = { { 112.5, 142.6 } },
+            { key = "convoke", spell = 1269047, zh = "召唤众灵", en = "Convoke the Spirits", caution = 0, prepare = T("等灵魂出现再转火", "Wait for spirits before switching"), kind = "list", times = { { 112.5, 142.6 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "ghostsoon", src = COV, n = 14, guess = true,
               act = { TANK = T("留出风筝路线", "Leave a kiting route"), HEALER = T("抬满被追的人", "Top up the chased player"), DAMAGER = T("立即转火灵魂", "Switch to the spirits now") } },
             { key = "wildformnow", spell = 1269150, zh = "野性形态", en = "Wild Form", kind = "live",

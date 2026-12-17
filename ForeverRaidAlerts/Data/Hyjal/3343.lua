@@ -49,7 +49,7 @@ ns.DefineBoss(3343, function()
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "swapsoon" }, src = COV, n = 14,
               act = { TANK = T("准备换坦", "Get ready to swap"), HEALER = T("抬满坦克", "Top up the tank") } },
             -- guess
-            { key = "enrage", spell = 1288972, zh = "狂怒", en = "Enrage", kind = "list", times = { { 170.0, 230.0 } },
+            { key = "enrage", spell = 1288972, zh = "狂怒", en = "Enrage", caution = 0, prepare = T("留好减伤，等首领狂怒", "Save defensives for Enrage"), kind = "list", times = { { 170.0, 230.0 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming", HEALER = "aesoon" }, src = COV, n = 14, guess = true,
               act = { TANK = T("轮流减伤", "Take turns on defensives"), HEALER = T("留好团队减伤", "Save raid defensives") } },
         },
