@@ -66,7 +66,8 @@ local zh = {
     audRes_off = "这行已关闭，仅供试听",
     editHint = "拖动蓝色方块调整位置。开战时自动锁定。", editDone = "完成", editCancel = "取消", editReset = "恢复默认位置",
     voiceText = {
-        runtoedge = "点到你了，去外圈", watchfeet = "躲开脚下的危险", debuffyou = "你中了减益效果", stunyou = "你被击晕了",
+        runaway = "快躲开", wwsoon = "准备躲旋风", bigmobsoon = "准备应对大怪",
+        beamyou = "你中了辉光射线", runtoedge = "点到你了，去外圈", watchfeet = "躲开脚下的危险", debuffyou = "你中了减益效果", stunyou = "你被击晕了",
         fearyou = "你被恐惧了", dotyou = "你在持续掉血", helpdispel = "帮忙驱散", slowyou = "你被减速了", fixateyou = "目标是你",
         kickcast = "打断", interruptsoon = "准备打断", defensive = "开减伤", attacktotem = "打图腾",
         swapsoon = "准备换坦", scatter = "分散", scattersoon = "准备分散", aesoon = "全团伤害",
@@ -194,7 +195,8 @@ local en = {
     audRes_off = "This row is off. Preview only.",
     editHint = "Drag the blue blocks to move them. Positions lock when a fight starts.", editDone = "Done", editCancel = "Cancel", editReset = "Reset positions",
     voiceText = {
-        runtoedge = "Go to the edge", watchfeet = "Move out of danger", debuffyou = "Debuff on you", stunyou = "Stunned",
+        runaway = "Move away", wwsoon = "Cyclone soon", bigmobsoon = "Large add soon",
+        beamyou = "Beam on you", runtoedge = "Go to the edge", watchfeet = "Move out of danger", debuffyou = "Debuff on you", stunyou = "Stunned",
         fearyou = "Feared", dotyou = "Taking damage over time", helpdispel = "Help dispel", slowyou = "Slowed", fixateyou = "Targeting you",
         kickcast = "Interrupt", interruptsoon = "Prepare to interrupt", defensive = "Use a defensive", attacktotem = "Attack the totem",
         swapsoon = "Prepare to swap tanks", scatter = "Spread out", scattersoon = "Prepare to spread out", aesoon = "Raid damage",

@@ -82,6 +82,9 @@ local function probeOnce(st)
         end
     end
     st.rows = st.rows + 1
+    -- No useful samples when even the first query keeps raising. Retry in the next encounter.
+    st.denied = (not callOk and first == "-") and ((st.denied or 0) + 1) or 0
+    if st.denied >= 3 then st.stop = true end
     local parts = {}
     for f = 1, #FIELDS do parts[f] = "r" .. cols[f].r .. "s" .. cols[f].s .. "n" .. cols[f].n .. "x" .. cols[f].x end
     ns.Rec("probe", "taura", st.rows, callOk and "ok" or "err", first, entries, parts[1], parts[2], parts[3], parts[4])

@@ -120,10 +120,18 @@ end
 -- Sound plus the large-text fallback. shown: the large text was already shown for this alert.
 -- text(key, noSentence, raw) gives the text of the fallback.
 local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
+    -- Only explicitly paired forecast/live rows share a stamp. A rejected or skipped request cannot mute its partner.
+    local pair = m.merge and st[m.merge]
+    if pair and pair.played and ns.Now() - pair.played <= 5 then
+        ns.Out(m.key, round, "sound", "skipped", basis, "paired")
+        ns.Rec("snd", m.key, round, basis, "-", "skipped", "paired", "none/none")
+        return
+    end
     local res, why, key, noSentence, raw = emitSound(boss, m, round, basis, e, l)
+    if pair and (res == "voice" or res == "play" or res == "voice_fallback") then pair.played = ns.Now() end
     if shown or raw == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
-    ns.Text(text(key, noSentence, raw), m.sev or 2, m.key)
+    ns.Text(text(key, noSentence, raw), m.sev or 2, m.merge or m.key)
     ns.Out(m.key, round, "text", "fallback", basis, e and string.format("%.1f-%.1f", e, l) or nil)
 end
 
@@ -163,11 +171,13 @@ local function present(boss, m, round, basis, e, l, mark)
     if not ns.db.enabled or not ns.RoleOK(m) then return end
     local rng = e and string.format("%.1f-%.1f", e, l) or nil
     local shown = false
+    local pair = m.merge and st[m.merge]
+    if pair and pair.confirmed and ns.Now() - pair.confirmed <= 5 then shown = true end
     if quiet and quiet.text then shown = true end          -- the large text of this round was shown before: no text now, and none as a fallback of the voice
     if not shown and ns.MechOn(boss, m, "text") then
         local txt = name(m)
         if rng then txt = expectedText(m, selectKey(m, e, l)) end   -- a range means this is a prediction
-        ns.Text(txt, m.sev or 2, m.key)
+        ns.Text(txt, m.sev or 2, m.merge or m.key)
         ns.Out(m.key, round, "text", "show", basis, rng)
         shown = true
     end
@@ -619,7 +629,8 @@ function ns.TimelineLive(boss, key)
     local shown = false
     if ns.MechOn(boss, m, "text") then
         if m.liveVoice then ns.Text(text(m.liveVoice, false, m.liveVoice), m.sev or 2, m.key)
-        else ns.Text(text(selectKey(m)), m.sev or 2, m.key) end
+        else ns.Text(text(selectKey(m)), m.sev or 2, m.merge or m.key) end
+        if m.merge then st[m.merge].confirmed = ns.Now() end
         ns.Out(m.key, round, "text", "show", "recog")
         shown = true
     end

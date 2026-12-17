@@ -1,8 +1,17 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.7.2，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
+版本 1.7.3，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
 
 ## 本版内容
+
+- 长者敏德雷尔的月神之怒保留预计条。识别到女猎手持续读条或第一轮引导时才提醒远离，不再按开战后的固定秒数喊跑。没有收到信号时可能只有计时条。
+- 进入第二阶段时，根据喊话和读条试着识别第一轮旋风。预计和实际读条共用一行提示，五秒内同一次躲避只响一次。首轮晶化只给预计条。
+- 利爪德鲁伊按波次提醒，坦克准备接怪，输出准备集火。辉光射线和月火术中到自己时分别提醒光束和减伤。VV 语音包对应“光束点你”和“注意减伤”。
+- 敌对目标的减益读取连续三次在第一项就失败时，暂停本场探测。下一场自动重试，不影响本人中招提醒。
+
+输入 /fra，选择「首领」中的长者敏德雷尔。旋风的预计和识别提示分别保留原开关。两者相邻时优先更新文字，预计没有出声时仍可由实际读条补报。「记录与试用功能」中的读条识别沿用原有试用开关。倒地后仍可听到团队提示。
+
+### 声音设置
 
 - 技能提醒不再使用就位确认音。没有对应语音时，普通提醒、技能预告、全团伤害、走位、本人中招和紧急情况各有一种提示音。换坦用紧急音，躲开脚下危险用走位音。
 - 输入 /fra，打开「首领」。同一技能有两行声音时，上面是技能提醒，下面是本人中招。两行可分别开关和试听。「声音」页也能试听每条本人中招提醒。已关闭的提醒可以手动试听，原开关保持不变。
@@ -54,7 +63,7 @@
 - **按职责播放语音。** 同一技能可为坦克、治疗和输出分别设置语音。例如班达拉尔施放狂野挥砍时，坦克听重击预警，输出和治疗只看计时条和大字。
 - **计时条显示时间。** 海加尔山本次新增和调整的部分计时条最多提前 25 秒出现。设置的提前量不足 25 秒时按设置显示，设为 0 时仍提前 25 秒出现。
 - **读条识别。** 新增投掷巨石、雪崩之浪、蓄力射击、不稳定之梦和野性形态的识别。迷时军团的投掷巨石和雪崩之浪按首领喊话与读条开始的先后及间隔区分。
-- **阶段转换。** 长者敏德雷尔第二阶段识别龙卷风和棱彩折磨，按首次龙卷风的时间安排后续提醒。加拉里斯倒地后提示卡斯里斯出现，预计首领复活时间，第二次倒地后预计穿透哀嚎。
+- **阶段转换。** 长者敏德雷尔第二阶段识别旋风和棱彩苦痛，按首次旋风的时间安排后续提醒。加拉里斯倒地后提示卡斯里斯出现，预计首领复活时间，第二次倒地后预计穿透哀嚎。
 - **小怪波次。** 迷时军团的“熊形态”改名为“小怪波次”，从开战后约 20 秒起，每 60 秒提醒一次。坦克接怪，输出转火并打断弓箭手，治疗留意副坦并准备解毒。
 - **换坦提示。** 根据公开战斗记录调整触发条件。另一名坦克的相位撕裂、腐烂吐息叠层增加时提示嘲讽，获得黯影之火、腐朽吐息时提示嘲讽。笼罩之箭新增准备换坦的试用语音。
 - **本人减益声音。** 新增 24 条，包括山脉诅咒、割裂、腐烂吐息和尖啸。另调整 13 条语音，包括奥术绽放改为跑开，减速毒药改为中毒，毁灭诅咒改为中了诅咒。
@@ -134,7 +143,7 @@
 | 3339 | 迷时军团 Time-Lost Battalion | 有 yes | Add wave [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Fel Kindling [预计 2 次 2 times] [语音 voice: HEALER dispelnow / 内置音 built-in sound，ALL scatter / scattersoon]、Metamorphosis [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL scatter / scattersoon]、Metamorphosis ends [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: swapsoon]、Basaltus enters [预计 1 次 1 times] [语音 voice: TANK swapsoon，DAMAGER phasechange；其余职责无声 the other roles are silent]、Mountain's Curse [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Astraea enters [预计 1 次 1 times] [语音 voice: TANK swapsoon；其余职责无声 the other roles are silent]、Prismatic Aegis [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK attackshield / phasechange，HEALER aesoon，DAMAGER attackshield / phasechange；其余职责无声 the other roles are silent]、Vaelorian returns [预计 1 次 1 times] [语音 voice: TANK swapsoon；其余职责无声 the other roles are silent]、Boulder Toss [仅在认出时提示 Shown only when recognised] [语音 voice: frontal]、Avalanche Wave [仅在认出时提示 Shown only when recognised] [语音 voice: pushbackincoming]、Next avalanche [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)]、Next boulder [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)]、Prismatic Aegis [仅在认出时提示 Shown only when recognised] [语音 voice: TANK attackshield / phasechange，HEALER aesoon，DAMAGER attackshield / phasechange；其余职责无声 the other roles are silent] |
 | 3340 | 希尔维斯翠丝·暮歌 Sylvestris Dusksong | 有 yes | Charged Shot [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Charged Shot [仅在认出时提示 Shown only when recognised] [语音 voice: TANK defensive / 内置音 built-in sound；其余职责无声 the other roles are silent]、Ricochet [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Two bosses [预计 1 次 1 times] [语音 voice: phasechange]、Ruination [预计 12 次 12 times] [开启试用识别后重排 re-planned when recognised (trial)]、Storm Leap [预计 17 次 17 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Lightning Aura [预计 1 次 1 times] [语音 voice: scatter / scattersoon] |
 | 3341 | 阿娜拉·寒风 Anara Chillwind | 有 yes | Astral Bulwark [循环 repeating] [语音 voice: aesoon]、Lunar Cascade [循环 repeating] [语音 voice: pushbackincoming]、Lunar Mark [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)]、Lunar Fire [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon；其余职责无声 the other roles are silent]、Starfall [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: keepmove]、Umbral Mark [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)]、Umbral Fire [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon；其余职责无声 the other roles are silent]、Singularity [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: runout] |
-| 3342 | 长者敏德雷尔 Elder Minderel | 有 yes | Glaive [预计 1 次 1 times] [语音 voice: scatter / scattersoon]、Lucent Beam [预计 4 次 4 times]、Debilitate [预计 8 次 8 times] [语音 voice: aesoon]、Lunar Rage [预计 2 次 2 times] [语音 voice: runout]、Druid of the Claw enrages [预计 7 次 7 times] [语音 voice: TANK slamincoming，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent]、Cyclone [仅在认出时提示 Shown only when recognised] [语音 voice: frontal]、Cyclone [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: frontal]、Prismatic Affliction [仅在认出时提示 Shown only when recognised] [语音 voice: HEALER dispelnow / 内置音 built-in sound；其余职责无声 the other roles are silent]、Faerie Fire [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Moonfire [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: aesoon]、Crystal [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
+| 3342 | 长者敏德雷尔 Elder Minderel | 有 yes | Glaive [预计 1 次 1 times] [语音 voice: scatter / scattersoon]、Lucent Beam [预计 4 次 4 times]、Debilitate [预计 8 次 8 times] [语音 voice: aesoon]、Lunar Rage [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: runaway]、Druid of the Claw wave [循环 repeating] [语音 voice: TANK bigmobsoon，DAMAGER bigmobsoon；其余职责无声 the other roles are silent]、Cyclone [仅在认出时提示 Shown only when recognised] [语音 voice: runaway]、Cyclone [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: wwsoon]、Prismatic Affliction [仅在认出时提示 Shown only when recognised] [语音 voice: HEALER dispelnow / 内置音 built-in sound；其余职责无声 the other roles are silent]、Faerie Fire [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Moonfire [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: aesoon]、Crystal [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
 | 3343 | 追踪者静风 Tracker Stillwind | 有 yes | Serrated Barb [预计 9 次 9 times]、Multi-Shot [开场 6 次，之后按周期续排至约 310 秒 opening 6 times, then repeats on the cycle to about 310 s] [语音 voice: frontal]、Howling Wind [开场 4 次，之后按周期续排至约 364 秒 opening 4 times, then repeats on the cycle to about 364 s] [语音 voice: movecenter]、Frost Armament [预计 3 次 3 times] [语音 voice: phasechange]、Fire Armament [预计 2 次 2 times] [语音 voice: phasechange]、Freezing Arrow [预计 8 次 8 times] [语音 voice: watchstep]、Pierce Armor [预计 5 次 5 times] [语音 voice: TANK swapsoon；其余职责无声 the other roles are silent]、Enrage [预计 1 次 1 times] [语音 voice: TANK slamincoming，HEALER aesoon；其余职责无声 the other roles are silent] |
 | 3344 | 腐朽古树 Ancient of Decay | 有 yes | Putrefaction [循环 repeating] [语音 voice: watchstep]、Spore Explosion [随 follows: Putrefaction] [语音 voice: runout]、Putrid Strike [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Mycosis [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)]、Rotting Breath [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon] |
 | 3345 | 深渊者加拉里斯 Gharalis the Abyssal | 有 yes | Rotting Spit [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep]、Boiling Scream [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK defensive / 内置音 built-in sound，HEALER aesoon；其余职责无声 the other roles are silent]、Reeking Miasma [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)]、Vicious Bite [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Kathris appears [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Gharalis revives [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon，DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent]、Piercing Wail [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL stunsoon] |
@@ -306,7 +315,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.2-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.3-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -354,7 +363,12 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.7.2 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+Version 1.7.3 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+
+- Elder Minderel retains estimated Lunar Rage bars. Move warnings now use cast or channel signals instead of fixed times. A missed signal may leave only the bar.
+- The addon uses the phase transition yell and a cast to anticipate the first Cyclone. A forecast and its confirmation share one message and avoid repeating a dodge cue within five seconds. The first Crystal has an estimated bar only.
+- Druid of the Claw alerts follow waves. Personal alerts distinguish Lucent Beam from Moonfire, with a defensive reminder for Moonfire.
+- The target debuff probe pauses after three consecutive errors reading the first entry. It retries next fight. Personal debuff sounds are independent.
 
 - Six distinct tones replace the ready check sound for general notices, upcoming abilities, raid damage, movement, personal debuffs and urgent warnings. Tank swaps use the urgent tone.
 - Open /fra and select Bosses. Where an ability has a matching personal alert, each row has its own switch and preview. Personal alerts can also be previewed under Sounds. Playing a sample leaves saved settings unchanged.
@@ -365,7 +379,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.7.2 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.7.3 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

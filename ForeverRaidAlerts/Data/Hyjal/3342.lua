@@ -12,7 +12,7 @@ ns.DefineBoss(3342, function(lib)
         -- Cyclone). Everything of phase 2 is planned from its start. A later 2 s cast less than cycloneMin after the last
         -- Cyclone is Prismatic Affliction (prismnow), any other a Cyclone (cyclonenow, announced at its start).
         recog = {
-            drives = { "cyclone", "ffire", "moonfire", "crystal" },
+            drives = { "rage", "cyclone", "ffire", "moonfire", "crystal" },
             castDur = { 1.85, 2.15 }, minDur = 0.5, cycloneMin = 21.9,
             -- offsets from the start of the anchor (the first Cyclone) in the 14 public fights (tools/cover_check.py data, WCL 2026-12-15)
             ffire = { { 3.2, 4.1 }, { 40.4, 41.4 }, { 71.5, 73.8 }, { 101.8, 104.2 }, { 132.1, 134.5 }, { 162.4, 165.2 }, { 194.0, 196.0 }, { 224.1, 226.1 } },
@@ -28,19 +28,19 @@ ns.DefineBoss(3342, function(lib)
         },
         brief = {
             TANK = {
-                T("两个坦克各拉一个 Huntress 并分开，第三个收其余小怪集中顺劈。", "Two tanks each pick up one Huntress and keep them apart. The third gathers the other adds for cleave."),
+                T("两名坦克分别拉住一个女猎手，保持距离。第三名坦克把其余小怪拉到一起。", "Two tanks each pick up one Huntress and keep them apart. The third gathers the other adds for cleave."),
                 T("不要把小怪拉进边缘的水里，会重置。", "Do not pull adds into the water at the edge. It resets them."),
                 T("精灵之火降低当前坦克护甲，落到身上时开减伤。", "Faerie Fire reduces the armor of the current tank. Use a defensive when it lands on you."),
             },
             HEALER = {
-                T("阶段 1 把友方野神 Ala'ro 奶满，才能进入阶段 2。", "In phase 1 heal the friendly Ala'ro to full health. Only then does phase 2 start."),
-                T("Moonfire 全团持续受伤，Cyclone 之前把团血抬高。", "Moonfire damages the whole raid over time. Raise raid health before Cyclone."),
-                T("棱彩折磨分诅咒、毒、疾病三种，开怪前分配解除的人。辉光射线靠抬血。", "Prismatic Affliction is a curse, a poison or a disease. Assign who removes each before the pull. Heal through Lucent Beam."),
+                T("第一阶段要把阿拉罗的生命值加满，才能进入第二阶段。", "In phase 1 heal the friendly Ala'ro to full health. Only then does phase 2 start."),
+                T("月火术会让全团持续掉血，旋风前先补满血。", "Moonfire damages the whole raid over time. Raise raid health before Cyclone."),
+                T("棱彩苦痛会带来诅咒、中毒和疾病，提前分好谁来驱散。中了辉光射线的人需要治疗。", "Prismatic Affliction is a curse, a poison or a disease. Assign who removes each before the pull. Heal through Lucent Beam."),
             },
             DAMAGER = {
-                T("阶段 1 不要打 Minderel，去杀小怪。第一阶段飞刃持续不断，保持分散。", "In phase 1 do not attack Minderel. Kill the adds. The glaives keep coming in phase 1, so stay spread out."),
-                T("Druid of the Claw 一出现就集火并控制，不让它靠近治疗；小怪也会放精灵之火和增益。", "Focus and control Druid of the Claw as soon as it appears. Keep it away from healers. The adds also cast Faerie Fire and a strength buff."),
-                T("Cyclone 沿首领面朝方向飞出，看朝向，横向离开直线。", "Cyclone flies in the direction the boss faces. Watch the facing and step sideways out of the line."),
+                T("第一阶段分散站位躲飞刃，先打小怪，不打首领。", "In phase 1 do not attack Minderel. Kill the adds. The glaives keep coming in phase 1, so stay spread out."),
+                T("利爪德鲁伊出现后，立即控制并集火，别让它靠近治疗。小怪也会施放精灵之火和增益。", "Focus and control Druid of the Claw as soon as it appears. Keep it away from healers. The adds also cast Faerie Fire and a strength buff."),
+                T("旋风会从首领正面飞出再返回。往侧面躲，等它回来再归位。", "Cyclone flies in the direction the boss faces. Watch the facing and step sideways out of the line."),
             },
         },
         mechs = {
@@ -53,20 +53,22 @@ ns.DefineBoss(3342, function(lib)
             { key = "debil", spell = 1307882, zh = "衰弱", en = "Debilitate", kind = "list", times = { { 34.7, 36.0 }, { 64.8, 66.0 }, { 94.7, 96.7 }, { 124.8, 126.0 }, { 154.9, 155.7 }, { 184.9, 185.9 }, { 214.8, 215.8 }, { 244.8, 245.8 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
               act = { HEALER = T("奶满友方目标", "Heal the friendly target to full") } },
-            { key = "rage", spell = 1306794, zh = "月之怒", en = "Lunar Rage", kind = "list", times = { { 23.5, 41.6 }, { 41.7, 85.2 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "runout", src = COV, n = 14, guess = true,
+            { key = "rage", spell = 1306794, zh = "月神之怒", en = "Lunar Rage", kind = "list", times = { { 22, 45, true }, { 55, 135, true } },
+              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "runaway", src = "2026-12-16", n = 4, guess = true,
+              liveText = T("预计 · 月神之怒，远离女猎手", "Expected Lunar Rage. Move away from the huntress"),
               act = { ALL = T("远离女猎手", "Stay away from the huntress") } },
-            { key = "claw", spell = 1331089, ownName = true, zh = "利爪德鲁伊狂暴", en = "Druid of the Claw enrages", kind = "list", times = { { 70.0, 78.6 }, { 129.9, 136.3 }, { 190.4, 197.5 }, { 249.9, 256.2 }, { 309.9, 316.0 }, { 370.6, 379.3 }, { 429.9, 435.9 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "slamincoming", DAMAGER = "killmob" }, src = TAIL, n = 14, guess = true,
-              act = { TANK = T("开减伤", "Use a defensive"), HEALER = T("抬满坦克", "Top up the tank"), DAMAGER = T("集火利爪德鲁伊", "Focus the Druid of the Claw") } },
-            { key = "cyclonenow", spell = 1289916, zh = "龙卷风", en = "Cyclone", kind = "live",
-              text = true, sound = true, sev = 2, voice = "frontal", src = COV, n = 14,
+            -- One warning per wave, not a timer for each individual add's enrage.
+            { key = "claw", spell = 1331089, ownName = true, zh = "利爪德鲁伊出现", en = "Druid of the Claw wave", kind = "cycle", first = { 65, 89 }, gap = { 60, 60 },
+              bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "bigmobsoon", DAMAGER = "bigmobsoon" }, src = "2026-12-16", n = 4, guess = true,
+              act = { TANK = T("准备接怪", "Pick up the add"), HEALER = T("留意坦克血量", "Watch the tank"), DAMAGER = T("准备集火利爪德鲁伊", "Prepare to focus the Druid of the Claw") } },
+            { key = "cyclonenow", merge = "cyclone", spell = 1289916, zh = "旋风", en = "Cyclone", kind = "live",
+              text = true, sound = true, sev = 2, voice = "runaway", src = COV, n = 14,
               act = { TANK = T("首领背对团队，横向躲开", "Face away, step sideways"), ALL = T("横向躲开往返旋风", "Step sideways out of the cyclone") } },
             -- anchor + seven windows (the 2nd to the 8th Cyclone minus the first; the 8th is a hand window: median 161.2 +- 3 s)
-            { key = "cyclone", spell = 1289916, zh = "龙卷风", en = "Cyclone", kind = "list", times = {},
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "frontal", src = COV, n = 14,
+            { key = "cyclone", merge = "cyclone", spell = 1289916, zh = "旋风", en = "Cyclone", kind = "list", times = {},
+              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "wwsoon", liveText = T("预计 · 旋风，横向躲开", "Expected Cyclone. Sidestep"), src = COV, n = 14,
               act = { TANK = T("首领背对团队，横向躲开", "Face away, step sideways"), ALL = T("横向躲开往返旋风", "Step sideways out of the cyclone") } },
-            { key = "prismnow", spell = 1286043, zh = "棱彩折磨", en = "Prismatic Affliction", kind = "live",
+            { key = "prismnow", spell = 1286043, zh = "棱彩苦痛", en = "Prismatic Affliction", kind = "live",
               text = true, sound = true, sev = 2, say = { HEALER = "dispelnow" }, src = COV, n = 14,
               act = { HEALER = T("解诅咒、解毒、驱疾病", "Remove the curse, poison and disease"), ALL = T("中减益等待驱散", "Afflicted, wait for a dispel") } },
             -- anchor + {3.2, 4.1}, {40.4, 41.4}, {71.5, 73.7}
@@ -78,9 +80,9 @@ ns.DefineBoss(3342, function(lib)
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
               act = { HEALER = T("全团持续掉血", "Steady raid damage") } },
             -- anchor + {30.4, 31.4}, {75.4, 76.4}, {120.4, 121.4}, {165.4, 166.4}
-            { key = "crystal", spell = 1293889, zh = "结晶", en = "Crystal", kind = "list", times = {},
+            { key = "crystal", spell = 1293889, zh = "晶化", en = "Crystal", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "dpshard" }, src = COV, n = 14,
-              act = { HEALER = T("补满全团", "Top up the raid"), DAMAGER = T("火焰技能打易伤", "Use fire spells on the vulnerable boss") } },
+              act = { HEALER = T("补满全团", "Top up the raid"), DAMAGER = T("用火焰技能集中攻击首领", "Use fire spells on the vulnerable boss") } },
         },
     }
     local EPS, bossLevel, candEnd, candStart, emit = lib.EPS, lib.bossLevel, lib.candEnd, lib.candStart, lib.emit
@@ -95,7 +97,32 @@ ns.DefineBoss(3342, function(lib)
     local R3342 = { name = "3342", trial = "recast" }
     local mod3342 = {}
 
-    function mod3342.init(r) r.s = { c = nil, anchor = nil, lastCyc = nil } end
+    function mod3342.init(r) r.s = { tok = {}, rages = 0 } end
+    function mod3342.tokenGone(r, unit) r.s.tok[unit] = nil end
+
+    local function barOnly(a, b, id)
+        return { a, b, id = id, quiet = { text = true, sound = true } }
+    end
+
+    -- Only the arrival is observable. This is a hint, never a phase change on its own.
+    function mod3342.yell(r)
+        local st, t = r.s, ns.Now()
+        if st.anchor or st.hint or t < 90 then return end
+        st.hint = t
+        emit(r, R3342, "crystal", "hint", { barOnly(t + 3.2, t + 4, "opening") }, "plan", t)
+        emit(r, R3342, "cyclone", "hint", { barOnly(t + 12, t + 16, "opening") }, "plan", t)
+    end
+
+    local function rage(r, t, start)
+        local st = r.s
+        -- Compare cast starts, not the time of the sound. Distinct huntresses can be only 10.1 s apart.
+        if st.hint or st.anchor or st.rages >= 2 or (st.lastRage and start - st.lastRage < 8) then return end
+        st.lastRage, st.rages = start, st.rages + 1
+        emit(r, R3342, "rage", "avoid", nil, "live", t)
+        -- Retain the second bar even if the first warning arrived on the channel.
+        local nextBars = st.rages == 1 and start <= 46 and { barOnly(math.max(41.5, start + 8), 135, "second") } or {}
+        emit(r, R3342, "rage", "consume", nextBars, "plan", t)
+    end
 
     -- Is a 2 s cast that started at s a Cyclone? (after the anchor only)
     local function isCyclone(st, rc, s)
@@ -104,7 +131,7 @@ ns.DefineBoss(3342, function(lib)
 
     local function setAnchor3342(r, c)
         local st, rc = r.s, r.rc
-        st.anchor = c.s
+        st.anchor, st.tok = c.s, {}
         st.lastCyc = c.s
         local fw, cw, xw = {}, {}, {}
         for i, w in ipairs(rc.ffire) do fw[i] = { c.s + w[1], c.s + w[2] } end
@@ -122,7 +149,48 @@ ns.DefineBoss(3342, function(lib)
         emit(r, R3342, "crystal", "anchor", xw, "plan", c.s)
     end
 
+    -- Two huntresses can overlap. Pair starts and ends on the same token, never across enemies.
+    local function opening(r, short, unit, guid, hostile, level)
+        local st, t = r.s, ns.Now()
+        local c = st.tok[unit]
+        if short == "STOP" or short == "INTERRUPTED" then
+            if c and (not guid or not c.guid or c.guid == guid) then st.tok[unit] = nil end
+            return
+        end
+        if not bossLevel(r, short, hostile, level) then return end
+        if short == "CHANNEL_START" then
+            if (st.rages == 0 and t >= 27 and t <= 51) or (c and math.abs(t - c.s - 5) <= 0.3) then rage(r, t, t - 5) end
+            st.tok[unit] = nil
+        elseif short == "START" then
+            c = lib.tokenStart(r, unit, guid, 5.4)
+            if not c then return end
+            if st.hint then
+                if not st.first and t - st.hint >= 12 and t - st.hint <= 16 then
+                    st.first = true
+                    emit(r, R3342, "cyclone", "first", nil, "live", t)
+                end
+            elseif t >= 22 and t <= 135 then
+                -- Before 45 s the only other boss cast in the pulls was a one-second beam.
+                -- One plate disappeared after 1.47 s. Later, also wait out the two-second phase anchor.
+                lib.later(r, t <= 45 and 1.35 or 2.4, function(rr)
+                    if rr.s.tok[unit] == c and ns.Now() - t < 5.3 then rage(rr, ns.Now(), t) end
+                end)
+            end
+        elseif short == "SUCCEEDED" and c and (not guid or not c.guid or c.guid == guid) then
+            local elapsed = GetTime() - c.t
+            if elapsed < r.rc.castDur[1] - EPS then
+                if math.abs(elapsed - 1) <= 0.12 then st.tok[unit] = nil end -- beam
+                return
+            end
+            st.tok[unit] = nil
+            -- Never use a repeated start as the anchor. Five seconds minus a repeat at three also looks like two.
+            -- The earliest first Cyclone in the 14 recorded fights is 109.5 s. A partial Rage must not start phase two early.
+            if c.s >= 90 and lib.within(elapsed, r.rc.castDur) then setAnchor3342(r, c) end
+        end
+    end
+
     function mod3342.cast(r, short, unit, guid, hostile, level)
+        if not r.s.anchor then return opening(r, short, unit, guid, hostile, level) end
         local st, rc = r.s, r.rc
         if not isCastEvent(short) then return end
         if not bossLevel(r, short, hostile, level) then return end
@@ -141,9 +209,7 @@ ns.DefineBoss(3342, function(lib)
             if c and short == "SUCCEEDED" then
                 local d = now - c.t
                 if d >= rc.castDur[1] - EPS and d <= rc.castDur[2] + EPS then
-                    if not st.anchor then
-                        setAnchor3342(r, c)
-                    elseif isCyclone(st, rc, c.s) then
+                    if isCyclone(st, rc, c.s) then
                         st.lastCyc = c.s
                         if not c.cyc then emit(r, R3342, "cyclonenow", "success", nil, "live", c.s) end
                         -- re-plan the next Cyclone from this cast; the windows planned from the anchor that lie later stay, and every
