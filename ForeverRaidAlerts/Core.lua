@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.7.10"
+ns.version = "1.8.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -78,6 +78,9 @@ frame:SetScript("OnEvent", function(_, event, ...)
 end)
 
 ns.defaults = {
+    bossFrames = { on=true, party=true, raid=true, world=false, target=true, focus=true, bossRows=true,
+        tankRows=true, click=true, mine=true, flip=false, reverse=false, width=260, height=44,
+        icon=22, gap=6, font=15, x=335, y=170 },
     enabled = true,
     emphasize = 5,
     channel = "Master",
@@ -220,10 +223,10 @@ end
 function ns.ResetAll()
     local wasOn = ns.db.enabled
     ns.RecCfg("reset")        -- before anything is cleared: every explicit setting is unset after this row
-    local sessions = ns.db.sessions
+    local sessions, probes = ns.db.sessions, ns.db.frameProbes
     for k in pairs(ns.db) do ns.db[k] = nil end
     fill(ns.db, ns.defaults)
-    ns.db.sessions = sessions
+    ns.db.sessions, ns.db.frameProbes = sessions, probes
     pcall(ns.PerfToggle, true)
     if ns.Recording() then ns.RecCfg("voice", ns.db.voice, ns.VoiceCurrent() or 0) end
     -- the defaults switch alerts on: bars that came due while they were off are shown again (after the cfg rows above)
@@ -238,6 +241,7 @@ function ns.ResetAll()
     ns.ApplyStyle()
     if ns.AuraRefresh then ns.AuraRefresh("reset") end
     if ns.AuraBarRefresh then ns.AuraBarRefresh("reset") end
+    if ns.FrameRefresh then ns.FrameRefresh(true) end
     if ns.BriefRefresh then ns.BriefRefresh() end
     if ns.OptionsRefresh then ns.OptionsRefresh() end
 end

@@ -1,8 +1,18 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.7.10，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.7.10 尚待实战验证。
+版本 1.8.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.0 尚待实战验证。
 
 ## 本版内容
+
+- 新增首领框架（试用）。在 /fra 的“首领框架”预览和拖动位置，五人本和团本默认开启，野外可单独开启。
+- 整条血条都可用于鼠标悬停宏，左键选中。敌方增益与您和宠物施加的减益分开显示，换目标或焦点时刷新。
+- 游戏能提供的单位因副本而异，不同来源可能指向同一个敌人。战斗中更改设置会等到脱战生效。目标记录开关同时控制少量匿名框架诊断。新版尚待实战验证。
+
+点“预览并拖动”，把示例血条拖到合适位置，再点“保存位置”。可以调整宽度、高度、名字和图标大小、行距和方向。关闭左键选人仍可试用原来的鼠标悬停宏。框架不会自动选人或施法。队友目标跟随标出的队伍位置，战斗中换人后请核对实际对象。只显示游戏支持的可攻击单位，位置固定，空行不占点击区域。
+
+默认上方是敌方增益，下方是自己和宠物的减益，每列最多四个。显示增益的开关与“外观与位置”共用，单独重置框架不会改动该开关。若游戏限制刷新，图标可能留空、延迟或短暂保留上个目标的效果。不能用空白判断目标没有减伤。“记录与试用功能”中的目标记录开关可关闭框架诊断，无首领记录时最多保留最近 24 条匿名变化。
+
+### 1.7.10
 
 - 修复索尼娅血条重新出现后，把暗影弹幕当成又一次笼罩之影的问题。调整渡鸦印记和开场刀扇提醒。复仇化身只提前提醒准备，等化身出现再转火。
 - 歌木后半场若没看到第二颗奥术宝珠读条，会提醒准备躲无情推进。
@@ -376,7 +386,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.10-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.0-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -424,7 +434,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.7.10 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.7.10 has not yet been tested in game.
+Version 1.8.0 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.0 has not yet been tested in game.
+
+- Version 1.8.0 adds trial boss frames in /fra > Boss frames. They are on in dungeons and raids and optional in the open world.
+- The full health bar works with mouseover macros, and left-clicking targets the unit. Enemy buffs are shown separately from your debuffs and your pet's debuffs, and both refresh when targets change.
+- Unit availability varies, and different sources may show the same enemy. Settings apply after combat. Limited anonymous frame diagnostics follow the target recording setting. In-game validation is still pending.
+
+Choose Preview and drag to move the frames, then select Save position. Adjust bar width, bar height, name size and icon size under Health bars and icons. Boss frames never choose a target for you. After roster changes, a group member may move to a different slot, so check which tank each row follows. An empty icon row does not prove an effect is absent, since the game may hide some auras.
+
+### 1.7.10
 
 - Sonya Darkhallow's Shadow Barrage no longer resets the forecast for the same phase when a nameplate returns, Mark of the Raven and early Fan of Knives warnings have been revised, and the forecast now tells players to prepare for the Avatar of Vengeance and attack it only once it appears.
 - Del'lynar Songwood's Inexorable Advance warnings are adjusted for when a paired Arcane Orb is missing.
@@ -493,7 +511,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.7.10 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.0 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

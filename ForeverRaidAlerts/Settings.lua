@@ -29,6 +29,7 @@ function ns.SetCollectOnly(on)
     if not on and not was and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end     -- 1.3.8
     ns.AuraRefresh("enabled")
     ns.AuraBarRefresh("enabled")
+    ns.FrameRefresh(true)
     print(ns.L.title .. ": " .. (on and ns.L.collectOn or ns.L.collectOff))
     if on then print(ns.L.title .. ": " .. ns.L.collectFile) end
 end
@@ -44,6 +45,7 @@ setters.enabled = function(v)
     if v and not was and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end     -- 1.3.8
     ns.AuraRefresh("toggle")
     ns.AuraBarRefresh("toggle")
+    ns.FrameRefresh(true)
 end
 setters.role = function(v)
     ns.RecCfg("roleSet", v); ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
@@ -90,8 +92,21 @@ function ns.SetAnchorScale(name, v)
     ns.db.anchors[name].scale = v; ns.ApplyLayout()
 end
 
+local resizing
+function ns.SetFrameOption(k,v)
+    if k=="reset" then ns.db.bossFrames=ns.copy(ns.defaults.bossFrames)
+    else ns.db.bossFrames[k]=v end
+    if type(v)=="number" then
+        if not resizing then
+            resizing=true
+            C_Timer.After(0.12,function() resizing=nil; ns.FrameRefresh(true) end)
+        end
+    else ns.FrameRefresh(true) end
+end
+
 function ns.SetAuraBar(key, v)
     ns.db.auraBar[key] = v
+    if key == "enemy" then ns.FrameRefresh(true) end
     ns.AuraBarRefresh("toggle")
 end
 
@@ -136,7 +151,7 @@ function ns.ResetLook()
         ns.db[k] = d[k]
     end
     ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
-    ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.OptionsRefresh()
+    ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.FrameRefresh(true); ns.OptionsRefresh()
 end
 
 -- Plays the voice key as a preview and returns the text for the result line.

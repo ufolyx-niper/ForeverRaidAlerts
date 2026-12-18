@@ -1,0 +1,340 @@
+local _, ns = ...
+local S, L = ns.Skin, ns.L.frames
+local root, preview, pending, signature
+local rows, last, budget = {}, {}, 24
+local function locked() return ns.pub(InCombatLockdown()) ~= false end
+local function read(fn, ...)
+    local ok,v = pcall(fn,...)
+    if ok then return ns.pub(v) end
+end
+
+-- No names, raw game values, spell IDs or inferred hits in diagnostics.
+local function note(key,value)
+    if not ns.db.enabled or not ns.db.bossFrames.on or ns.db.targetProbe == false or last[key]==value then return end
+    last[key]=value
+    local s=ns.RecSession()
+    if s then
+        if budget<=0 or #s.rows>=5600 then return end
+        budget=budget-1
+        ns.Rec("probe","frames",key,value)
+    else
+        local list=ns.db.frameProbes
+        if type(list)~="table" then list={}; ns.db.frameProbes=list end
+        if #list>=24 then table.remove(list,1) end
+        list[#list+1]=table.concat({time(),key,value},"|")
+    end
+end
+local function colour(f,layer,r,g,b,a)
+    local t=f:CreateTexture(nil,layer)
+    t:SetColorTexture(r,g,b,a); t:SetAllPoints()
+    return t
+end
+local function make(parent,live)
+    local b=CreateFrame("Button",nil,parent,live and "SecureUnitButtonTemplate" or nil)
+    b:Hide()
+    local r={button=b}
+    colour(b,"BACKGROUND",0.025,0.03,0.04,0.98)
+    local bar=CreateFrame("StatusBar",nil,b)
+    r.bar=bar
+    bar:SetPoint("TOPLEFT",2,-2); bar:SetPoint("BOTTOMRIGHT",-2,2)
+    bar:SetStatusBarTexture("Interface\\Buttons\\WHITE8X8")
+    bar:SetMinMaxValues(0,1); bar:SetValue(0); bar:EnableMouse(false)
+    colour(bar,"BACKGROUND",0.086,0.10,0.12,1)
+    r.edge=colour(bar,"OVERLAY",0.2,0.78,0.72,1)
+    r.edge:ClearAllPoints(); r.edge:SetPoint("TOPLEFT"); r.edge:SetPoint("BOTTOMLEFT"); r.edge:SetWidth(3)
+    r.name=S.Text(bar,""); S.OneLine(r.name)
+    r.name:SetPoint("TOPLEFT",12,-3)
+    r.source=S.Text(bar,""); S.OneLine(r.source)
+    r.source:SetPoint("BOTTOMLEFT",12,3); r.source:SetTextColor(0.84,0.91,0.94)
+    r.pct=S.Text(bar,"",66,nil,"RIGHT"); r.pct:SetPoint("RIGHT",-9,0)
+    b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+    b:GetHighlightTexture():SetVertexColor(0.75,1,1,0.14)
+    for j=1,2 do
+        local host=CreateFrame("Frame",nil,b)
+        host:EnableMouse(false); host:SetSize(150,36)
+        r[j]={host=host}
+    end
+    return r
+end
+
+local function stride(p)
+    local extras=(p.mine or ns.db.auraBar.enemy) and p.icon+6 or 0
+    if p.mine and ns.db.auraBar.enemy and p.width<8.4*p.icon+6 then extras=extras*2 end
+    return (p.height+p.gap+extras)*(p.reverse and 1 or -1)
+end
+local function style(r,parent,i,title,focus)
+    local p=ns.db.bossFrames
+    r.button:SetSize(p.width,p.height); r.button:ClearAllPoints()
+    r.button:SetPoint("CENTER",parent,"CENTER",0,(i-1)*stride(p))
+    r.name:SetWidth(p.width-96); r.source:SetWidth(p.width-96)
+    r.name:SetFont(ns.FontPath(),math.min(p.font,p.height-22),"OUTLINE")
+    r.source:SetFont(ns.FontPath(),11,"OUTLINE"); r.source:SetText(title)
+    r.pct:SetFont(ns.FontPath(),math.min(p.font,16),"OUTLINE")
+    if focus then
+        r.bar:SetStatusBarColor(0.23,0.30,0.49); r.edge:SetColorTexture(0.56,0.72,1,1)
+    else
+        r.bar:SetStatusBarColor(0.065,0.36,0.35); r.edge:SetColorTexture(0.20,0.83,0.74,1)
+    end
+    for j=1,2 do
+        local host=r[j].host
+        host:ClearAllPoints(); host:SetScale(p.icon/36)
+        local top=(j==1)~=p.flip
+        host:SetPoint(top and "BOTTOMRIGHT" or "TOPLEFT",r.button,top and "TOPRIGHT" or "BOTTOMLEFT",0,top and 4 or -4)
+    end
+end
+
+local function health(r)
+    r.bar:SetValue(UnitHealthPercent(r.unit,false))
+end
+local function percent(r)
+    r.pct:SetFormattedText("%.0f%%",UnitHealthPercent(r.unit,false,CurveConstants.ScaleTo100))
+end
+local function title(r)
+    r.name:SetText((UnitName(r.unit)))
+end
+local function paint(r)
+    if not pcall(title,r) then r.name:SetText("") end
+    local ok=pcall(health,r)
+    if not ok then r.bar:SetValue(0) end
+    if not ok or not pcall(percent,r) then r.pct:SetText("") end
+    note(r.unit,ok and "bar" or "nohp")
+    if read(r.button.IsMouseOver,r.button) then
+        local same=read(UnitIsUnit,"mouseover",r.unit)
+        note("hover-"..r.unit,same==true and "match" or same==false and "different" or "?")
+    end
+end
+local function refresh(r)
+    if not r.unit then return end
+    local visible=read(r.button.IsVisible,r.button)
+    for j=1,2 do
+        local slot=r[j]
+        slot.visible=visible
+        if slot.enabled and visible then
+            local ok=ns.RequestIcons(slot)
+            note("icons"..j.."-"..r.unit,ok and "requested" or "off")
+            if not ok then pending=true end
+        else ns.HideEnemyIcons(slot) end
+    end
+    if visible then r.name:SetText(""); paint(r) end
+end
+function ns.FrameDenied()
+    for _,r in ipairs(rows) do
+        for j=1,2 do ns.HideEnemyIcons(r[j]) end
+    end
+    pending=true; note("icons","denied")
+end
+function ns.FrameHasBuffs(unit)
+    local r=rows[unit=="target" and 1 or 2]
+    return r and r.unit==unit and r[1].enabled and r[1].visible and not r[1].failed
+end
+
+local function release()
+    signature=nil
+    if not root then return end
+    root:Hide()
+    for _,r in ipairs(rows) do
+        local b=r.button
+        if r.unit then UnregisterStateDriver(b,"visibility") end
+        b:Hide(); b:SetAttribute("unit",nil); b:SetAttribute("type1",nil)
+        r.unit=nil
+        for j=1,2 do
+            local slot=r[j]
+            ns.HideEnemyIcons(slot)
+            slot.enabled,slot.failed=nil,nil
+            if slot.bound then pcall(function() slot.container:SetEnabled(false) end) end
+        end
+    end
+end
+local function tick(f,dt)
+    f.elapsed=(f.elapsed or 0)+dt
+    if f.elapsed<0.25 then return end
+    f.elapsed=0
+    for _,r in ipairs(rows) do
+        if r.unit and read(r.button.IsVisible,r.button) then pcall(paint,r) end
+    end
+end
+local function bind(r,u)
+    local p=ns.db.bossFrames
+    r.unit=u
+    local b=r.button
+    b:SetAttribute("unit",u)
+    b:SetAttribute("type1",p.click and "target" or nil)
+    b:RegisterForClicks("LeftButtonUp")
+    b:SetMouseClickEnabled(p.click); b:SetMouseMotionEnabled(true)
+    for j,filter in ipairs({"HELPFUL","HARMFUL|PLAYER"}) do
+        if (j==1 and ns.db.auraBar.enemy) or (j==2 and p.mine) then
+            r[j].enabled=read(ns.FrameIcons,r[j],u,filter)==true
+            note("bind"..j.."-"..u,r[j].enabled and "bound" or "off")
+        end
+    end
+    RegisterStateDriver(b,"visibility","[@"..u..",harm,nodead] show; hide")
+end
+
+-- Slots stay put throughout combat, including while another slot is empty.
+local function configure(force)
+    local p=ns.db.bossFrames
+    local _,kind=GetInstanceInfo()
+    kind=ns.pub(kind)
+    local raid=kind=="raid"
+    local world=kind=="none"
+    if not ns.db.enabled or not p.on or not (raid and p.raid or kind=="party" and p.party or world and p.world) then
+        if signature then release() end
+        return
+    end
+    local units,labels={},{}
+    if p.target then units[1],labels[1]="target",L.target end
+    if p.focus then units[2],labels[2]="focus",L.focus end
+    if not world and p.bossRows then
+        for i=1,2 do units[i+4],labels[i+4]="boss"..i,L.boss.." "..i end
+    end
+    if p.tankRows and not world then
+        local team=read(IsInRaid)
+        local nextIndex=3
+        for i=1,team and (read(GetNumGroupMembers) or 0) or 4 do
+            local u=(team and "raid" or "party")..i
+            if read(UnitGroupRolesAssigned,u)=="TANK" and read(UnitIsUnit,u,"player")==false then
+                units[nextIndex]=u.."target"
+                labels[nextIndex]=(team and L.team or L.group)..i..L.of
+                nextIndex=nextIndex+1
+                if nextIndex>4 then break end
+            end
+        end
+    end
+    local sig=kind.."/"..(units[3] or "-").."/"..(units[4] or "-")
+    if signature==sig and not force then return end
+    release()
+    if not root then
+        root=CreateFrame("Frame",nil,UIParent)
+        root:Hide(); root:SetFrameStrata("MEDIUM"); root:SetSize(1,1)
+        root:SetScript("OnUpdate",tick)
+    end
+    local n=0
+    for i=1,6 do if units[i] then n=n+1 end end
+    if n==0 then return end
+    -- Keep the entire stack inside the screen, not just the first row.
+    local ux,uy=UIParent:GetCenter()
+    local half=math.abs(stride(p))*(n-1)/2
+    local limit=math.max(0,uy-half-p.height/2-p.icon-5)
+    local dx=math.max(0,ux-p.width/2)
+    local offset=p.reverse and half or -half
+    root:ClearAllPoints()
+    root:SetPoint("CENTER",UIParent,"CENTER",math.max(-dx,math.min(dx,p.x)),math.max(-limit,math.min(limit,p.y+offset))-offset)
+    local ix=0
+    for i=1,6 do
+        local r=rows[i]
+        if not r then
+            r=make(root,true); rows[i]=r
+            local function change() ns.Try("frames",i,refresh,r) end
+            r.button:HookScript("OnShow",change); r.button:HookScript("OnHide",change)
+            r.button:HookScript("PostClick",function()
+                if r.unit and ns.db.bossFrames.click then note("left-"..r.unit,"attempt") end
+            end)
+        end
+        if units[i] then
+            ix=ix+1
+            style(r,root,ix,labels[i],i==2)
+            bind(r,units[i])
+        end
+    end
+    signature=sig
+    root:Show()
+end
+
+local function cancel()
+    if preview and preview:IsShown() then
+        preview:StopMovingOrSizing(); preview:Hide()
+    end
+end
+ns.CancelFramePreview=cancel
+function ns.FrameRefresh(force)
+    if not ns.db or not RegisterStateDriver then return end
+    if force==true then cancel() end
+    if locked() then
+        if force==true and not pending then print(L.pending) end
+        pending=true
+        return
+    end
+    pending=false
+    if not pcall(configure,force) then
+        if root then root:Hide(); pcall(release) end
+        signature=nil
+        note("layout","failed")
+        print(L.failed)
+    end
+end
+local function swap(_,unit)
+    unit=ns.pub(unit)
+    for _,r in ipairs(rows) do
+        if r.unit and (not unit or r.unit==unit) then refresh(r) end
+    end
+end
+ns.On("PLAYER_TARGET_CHANGED",function() swap(nil,"target") end)
+ns.On("PLAYER_FOCUS_CHANGED",function() swap(nil,"focus") end)
+ns.On("UNIT_TARGET",function(_,u)
+    u=ns.pub(u)
+    if not signature then return end
+    if type(u)=="string" then
+        for i=3,4 do if rows[i].unit==u.."target" then refresh(rows[i]) end end
+    else refresh(rows[3]); refresh(rows[4]) end
+end)
+ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function() swap(nil,"boss1"); swap(nil,"boss2") end)
+ns.On("PLAYER_ENTERING_WORLD",function() cancel(); ns.FrameRefresh("zone") end)
+ns.On("PLAYER_REGEN_DISABLED",cancel)
+ns.On("ENCOUNTER_START",function() cancel(); last,budget={},24; swap() end)
+ns.On("ENCOUNTER_END",function() last={} end)
+ns.On("PLAYER_REGEN_ENABLED",function() if pending then ns.FrameRefresh(true) end end)
+for _,ev in ipairs({"GROUP_ROSTER_UPDATE","PLAYER_ROLES_ASSIGNED"}) do
+    ns.On(ev,function() ns.FrameRefresh(false) end)
+end
+
+-- An independent, unprotected preview. Dragging never moves a real unit button.
+function ns.FramePreview()
+    if not ns.db.enabled then print(L.disabled); return false end
+    if locked() then print(L.hint2); return false end
+    if ns.unlocked then ns.SetUnlocked(false) end
+    if not preview then
+        preview=CreateFrame("Frame",nil,UIParent)
+        preview:SetFrameStrata("DIALOG"); preview:SetMovable(true); preview:SetClampedToScreen(true)
+        preview:EnableMouse(true); preview:RegisterForDrag("LeftButton")
+        preview:SetScript("OnDragStart",function(f) if not locked() then f:StartMoving() end end)
+        preview:SetScript("OnDragStop",function(f) f:StopMovingOrSizing() end)
+        preview.samples={}
+        for i=1,2 do
+            local r=make(preview,false)
+            preview.samples[i]=r
+            r.button:EnableMouse(false); r.button:Show()
+            r.name:SetText(L["sample"..i]); r.pct:SetText(i==1 and "82%" or "54%")
+            r.bar:SetValue(i==1 and 0.82 or 0.54)
+            for j,tex in ipairs({135940,132204}) do
+                local t=r[j].host:CreateTexture(nil,"ARTWORK")
+                t:SetTexture(tex); t:SetSize(36,36)
+                r[j].icon=t
+            end
+        end
+        preview.save=S.Button(preview,L.done,154,function()
+            if locked() then cancel();return end
+            local x,y=preview:GetCenter()
+            local ux,uy=UIParent:GetCenter()
+            local p=ns.db.bossFrames
+            p.x,p.y=x-ux,y-uy-stride(p)/2
+            cancel(); ns.FrameRefresh(true); ns.OpenOptions()
+        end)
+    end
+    local p=ns.db.bossFrames
+    preview:SetSize(p.width,p.height+math.abs(stride(p)))
+    preview:ClearAllPoints(); preview:SetPoint("CENTER",UIParent,"CENTER",p.x,p.y+stride(p)/2)
+    for i,r in ipairs(preview.samples) do
+        style(r,preview,i,i==1 and L.target or L.focus,i==2)
+        r.button:ClearAllPoints()
+        r.button:SetPoint("CENTER",preview,"CENTER",0,(i-1.5)*stride(p))
+        for j,slot in ipairs(r) do
+            slot.icon:ClearAllPoints()
+            slot.icon:SetPoint((j==1)~=p.flip and "RIGHT" or "LEFT")
+            slot.host:SetAlpha(((j==1 and ns.db.auraBar.enemy) or (j==2 and p.mine)) and 1 or 0)
+        end
+    end
+    preview:SetClampRectInsets(0,0,p.icon+8,-p.icon-40)
+    preview.save:ClearAllPoints(); preview.save:SetPoint("TOP",preview,"BOTTOM",0,-p.icon-10)
+    preview:Show()
+    return true
+end

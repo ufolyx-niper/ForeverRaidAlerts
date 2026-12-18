@@ -435,18 +435,19 @@ end)
 -- Enemy buffs are drawn by the client. A separate parent lets combat change
 -- visibility without touching or querying the protected container or its slots.
 local targets = {}
-local function bind(row, unit)
+local function bind(row, unit, filter)
     local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, "Blizzard_AuraContainer")
     if not ok or ns.pub(loaded) ~= true then C_AddOns.LoadAddOn("Blizzard_AuraContainer") end
     local c = CreateFrame("AuraContainer", nil, row.host, "CustomAuraContainerTemplate")
     row.container = c
     c:SetEnabled(false)
-    c:SetSize(SIZE, SIZE); c:SetPoint("TOPLEFT", row.host, "TOPLEFT", 78, 0)
+    c:SetSize(SIZE, SIZE); c:SetPoint("TOPLEFT", row.host, "TOPLEFT", filter and 0 or 78, 0)
     c:SetFlowLayoutAxis(enums.axis); c:SetFlowLayoutAnchorPoint("TOPLEFT")
     c:SetFlowLayoutGrowthDirection(enums.right, enums.down); c:SetFlowLayoutMaximumLineSize(226)
     local method, direction = sortValues()
-    c:AddAuraGroup("FRA2_" .. unit, "HELPFUL", {
-        maxFrameCount = 6, sortMethod = method, sortDirection = direction,
+    if filter then c:EnableMouse(false) end
+    c:AddAuraGroup(filter and "FRA2_frame" or ("FRA2_" .. unit), filter or "HELPFUL", {
+        maxFrameCount = filter and 4 or 6, sortMethod = method, sortDirection = direction,
         layout = { elementWidth = SIZE, elementHeight = SIZE, elementSpacing = SPACING, lineSpacing = SPACING },
         initializeFrame = function(button)
             pcall(function()
@@ -454,6 +455,7 @@ local function bind(row, unit)
                 stepSize(button, e); stepIcon(button, e); stepCooldown(button, e)
                 e.cooldown:SetHideCountdownNumbers(false)
                 button:SetMouseMotionEnabled(false)
+                if filter then button:SetMouseClickEnabled(false); e.cooldown:EnableMouse(false) end
             end)
         end,
     })
@@ -461,12 +463,68 @@ local function bind(row, unit)
     row.bound = true
 end
 
+-- Only configure native containers out of combat. A live unit swap keeps
+-- the same token. Ask the client for a rebuild, never inspect its contents.
+function ns.FrameIcons(slot,unit,filter)
+    if not apiPresent() or selfRestricted() then return false end
+    if not slot.bound then
+        if slot.container then return false end
+        bind(slot,unit,filter)
+    else slot.container:SetUnit(unit) end
+    slot.container:SetEnabled(true)
+    return true
+end
+
+local blocked
+local function hide(slot)
+    slot.serial = (slot.serial or 0) + 1
+    slot.waiting = true
+    slot.host:SetAlpha(0)
+end
+ns.HideEnemyIcons = hide
+
+function ns.RequestIcons(slot)
+    hide(slot)
+    if blocked or not slot.enabled or slot.failed then return false end
+    local ok = pcall(function() slot.container:UpdateAllAuras() end)
+    if not ok or blocked then slot.failed=true; return false end
+    local serial = slot.serial
+    C_Timer.After(0.08, function()
+        if serial ~= slot.serial or blocked or not slot.enabled then return end
+        slot.waiting = false
+        if slot.visible then slot.host:SetAlpha(1) end
+    end)
+    return true
+end
+
+local function denied(_, addon)
+    if ns.pub(addon) ~= "ForeverRaidAlerts" or blocked then return end
+    blocked = true
+    for _,slot in pairs(targets) do hide(slot) end
+    if ns.FrameDenied then ns.FrameDenied() end
+end
+ns.On("ADDON_ACTION_BLOCKED",denied)
+ns.On("ADDON_ACTION_FORBIDDEN",denied)
+ns.On("PLAYER_REGEN_ENABLED",function()
+    blocked=nil
+    for _,slot in pairs(targets) do
+        if slot.waiting and slot.enabled then slot.failed=nil; ns.RequestIcons(slot) end
+    end
+end)
+for _,u in ipairs({"target","focus"}) do
+    ns.On(u=="target" and "PLAYER_TARGET_CHANGED" or "PLAYER_FOCUS_CHANGED",function()
+        local slot=targets[u]
+        if slot and slot.enabled then ns.RequestIcons(slot) end
+    end)
+end
+
 function ns.TargetIcons(unit, visible)
     local row = targets[unit]
     if not row then return false end
     local active = visible and row.enabled and not ns.unlocked
-    if row.visible ~= active then row.host:SetAlpha(active and 1 or 0); row.visible = active end
-    return active == true
+    if active and ns.FrameHasBuffs and ns.FrameHasBuffs(unit) then active=false end
+    if row.visible ~= active then row.host:SetAlpha(active and not row.waiting and 1 or 0); row.visible = active end
+    return active == true and not row.waiting
 end
 
 local function prepareIcons(unit, offset)
@@ -490,6 +548,7 @@ local function prepareIcons(unit, offset)
         row.enabled = false
         row.container:SetEnabled(want == true)
         row.enabled = want == true
+        if row.enabled and not blocked then row.waiting,row.failed=nil,nil end
     end
 end
 

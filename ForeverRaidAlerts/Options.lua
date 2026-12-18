@@ -174,7 +174,7 @@ function ns.EditBarRefresh()
     end
 end
 
-local PAGES = { "home", "boss", "look", "sound", "data" }
+local PAGES = { "home", "boss", "frames", "look", "sound", "data" }
 local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
 local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank", "advice" }     -- "emph" follows "bars" while it has its own group
 
@@ -753,6 +753,42 @@ local function buildBoss(W, pg)
     W.selectedBoss = function() return sel end
 end
 
+local function buildFrames(W, pg)
+    local L = ns.L.frames
+    local cd = pg.section(L.title)
+    local function toggle(k)
+        W.frames[k] = addToggle(cd, L[k], function() return ns.db.bossFrames[k] end,
+            function(v) ns.SetFrameOption(k,v) end)
+    end
+    W.frames = {}
+    toggle("on")
+    local controls = cd.row(42)
+    W.frames.preview = button(controls, L.drag, 208, function()
+        if ns.FramePreview() then win:Hide() end
+    end)
+    W.frames.preview:SetPoint("LEFT",12,0)
+    W.frames.reset = button(controls, L.reset, 206, function()
+        ns.SetFrameOption("reset"); ns.OptionsRefresh()
+    end)
+    W.frames.reset:SetPoint("RIGHT",-12,0)
+    for _, k in ipairs({"raid","party","world"}) do toggle(k) end
+    cd = pg.section(L.sources)
+    addNote(cd,L.hint,12)
+    for _, k in ipairs({"target","focus","bossRows","tankRows","click"}) do toggle(k) end
+    cd = pg.section(L.style)
+    addNote(cd,L.hint2,12)
+    W.frames.buffs = addToggle(cd,L.buffs,function() return ns.db.auraBar.enemy end,function(v) ns.SetAuraBar("enemy",v) end)
+    for _, k in ipairs({"mine","flip","reverse"}) do toggle(k) end
+    local function slider(k, lo, hi, step)
+        W.frames[k] = addSlider(cd, L[k], {lo=lo,hi=hi,step=step,w=200,fmt="%d",scroll=pg.scroll,
+            get=function() return ns.db.bossFrames[k] end,
+            set=function(v) ns.SetFrameOption(k,v) end})
+    end
+    slider("width",220,360,10); slider("height",36,64,2); slider("font",12,18,1)
+    slider("icon",16,30,1); slider("gap",2,20,2)
+    table.insert(refreshers,pg.layout)
+end
+
 local function buildLook(W, pg)
     local cd = pg.section(ns.L.secBlocks)
     local brow = cd.row(52)
@@ -943,7 +979,7 @@ local function buildData(W, pg)
     W.openLog = button(row, ns.L.openLog, 220, function() ns.ShowLog() end)
     W.openLog:SetPoint("LEFT", row, "LEFT", 12, 0)
     W.collectFileData = addNote(cd, ns.L.collectFile, 12)
-    W.targetProbe = addToggle(cd, ns.L.targetProbe, function() return ns.db.targetProbe ~= false end,
+    W.targetProbe = addToggle(cd, ns.L.frames.collect, function() return ns.db.targetProbe ~= false end,
         function(v) ns.Set("targetProbe", v) end)
     W.xcap = addToggle(cd, ns.L.xcap, function() return ns.db.xcap ~= false end,
         function(v) ns.Set("xcap", v) end)
@@ -1060,6 +1096,7 @@ local function build()
     end
     make("home", false, buildHome)
     make("boss", true, buildBoss)
+    make("frames", false, buildFrames)
     make("look", false, buildLook)
     make("sound", false, buildSound)
     make("data", false, buildData)
@@ -1082,7 +1119,7 @@ local function build()
     W.showPage = showPage
 
     for i, key in ipairs(PAGES) do
-        local b = S.NavButton(win, ns.L[PAGE_KEY[key]], NAV_W - 16, 32, function() showPage(key) end)
+        local b = S.NavButton(win, key == "frames" and ns.L.frames.page or ns.L[PAGE_KEY[key]], NAV_W - 16, 32, function() showPage(key) end)
         b:SetPoint("TOPLEFT", win, "TOPLEFT", 8, -TOP_H - 12 - (i - 1) * 36)
         ns.optPages[key] = b
     end
@@ -1096,6 +1133,7 @@ function ns.OptionsShown()
 end
 
 function ns.OpenOptions()
+    ns.CancelFramePreview()
     if ns.unlocked then ns.SetUnlocked(false) end      -- 1.3.8: same as Done in the toolbar, then the window opens
     if not win then
         local start = ns.db.perfEnabled and ns.PerfClock()

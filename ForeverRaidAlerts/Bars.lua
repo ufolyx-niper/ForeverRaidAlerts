@@ -565,6 +565,7 @@ function ns.SetUnlocked(on)
         end
     end
     -- 1.3.8: the settings window and the unlocked state never show together; the toolbar keeps the positions as they were
+    if on and ns.CancelFramePreview then ns.CancelFramePreview() end
     if on and not ns.unlocked and ns.EditBarEnter then ns.EditBarEnter() end
     ns.unlocked = on
     paintAnchors()
