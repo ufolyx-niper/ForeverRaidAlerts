@@ -16,20 +16,20 @@ ns.DefineBoss(3490, function(lib)
             longAfter = 1.0,                   -- engineering: a cast still running after this is a 3.0 s cast (the others last 0.5 s)
             halfDur = { 0.35, 0.85 },          -- measured: 0.5 s (Kick, Strike, Fan of Knives)
             pair = { 0.6, 1.7 },               -- Kick to Strike: 0.8 to 1.6 s
-            first = 35.0,                      -- engineering: no Enveloping Shadows before this (earliest 40.9)
-            tentative = 25.0, sure = 58.0,     -- engineering: a new one this long after an unconfirmed / a confirmed one (shortest real gap 61.6)
-            seq = { { 6.0, 8.0 }, { 12.6, 15.3 }, { 18.7, 21.3 } },        -- the three Barrages after it (measured 6.3 to 7.7, 12.9 to 15.0, 19.0 to 21.0)
+            first = 35.0,                      -- engineering: no Enveloping Shadows before this (earliest 37.2)
+            tentative = 25.0, sure = 56.5,     -- engineering: a new one this long after an unconfirmed / a confirmed one (shortest real gap 57.0)
+            seq = { { 6.0, 8.0 }, { 12.6, 15.3 }, { 18.7, 22.2 } },        -- the three Barrages after it (measured 6.3 to 7.8, 12.9 to 15.0, 19.0 to 21.9)
             raven1 = { 35.5, 38.8 },           -- the first Mark of the Raven after it (measured 36.5 to 37.8): the caster is an effigy
             kickOk = { 39.5, 42.5 }, kickShift = { 31.5, 35.5 }, kickMid = 40.7, shiftPad = 0.7,       -- the first Kick after it (measured 40.0 to 41.4); in the second range the first Barrage was taken for it
             after = {          -- measured: starts after the start of Enveloping Shadows
-                barrage = { { 6.3, 7.7 }, { 12.9, 15.0 }, { 19.0, 22.0 } },
+                barrage = { { 6.3, 7.8 }, { 12.9, 15.0 }, { 19.0, 22.0 } },
                 kick = { { 39.9, 41.6 }, { 60.5, 63.2 }, { 81.2, 92.4 }, { 102.0, 112.0 }, { 122.6, 132.6 }, { 143.8, 154.3, true, 0 }, { 164.0, 176.0 }, { 184.0, 198.0 }, { 204.0, 221.0 }, { 224.0, 243.0 } },
                 knives = { { 45.4, 47.2 }, { 75.7, 78.3 }, { 106.3, 114.5 }, { 137.0, 144.8, true, 0 }, { 167.2, 176.0 }, { 197.0, 208.0 }, { 227.0, 240.0 } },
                 raven = { { 36.4, 38.0 }, { 61.7, 66.0 }, { 87.2, 98.5 }, { 112.5, 120.8 }, { 139.0, 146.6, true, 0 }, { 163.0, 172.3 }, { 188.0, 198.0 }, { 213.0, 224.0 } },
             },
-            shroudNext = { 61.6, 127.6 }, phases = 3,
+            shroudNext = { 56.9, 127.6 }, phases = 3,
             kickGap0 = { 15.6, 16.7 }, kickGap = { 20.4, 22.7 },      -- measured: Kick to the next Kick before the first and after any Enveloping Shadows
-            avatarAfter = { 30.1, 31.3 }, avatarEarly = { 22.4, 31.3 }, avatarCheck = 22.2,        -- measured after the third one; the early window holds while the anchor is not confirmed
+            avatarAfter = { 30.1, 31.3 }, avatarEarly = { 22.4, 31.3 },        -- measured after the third one; the early window holds while the anchor is not confirmed
         },
         brief = {
             TANK = {
@@ -50,7 +50,7 @@ ns.DefineBoss(3490, function(lib)
         },
         mechs = {
             { key = "shroud", spell = 1292989, zh = "笼罩之影", en = "Enveloping Shadows", kind = "list",
-              times = { { 40.9, 76.3, true }, { 105.1, 165.6, true }, { 170.4, 286.5, true } }, bar = true, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "phasechange" },
+              times = { { 37.1, 76.3, true }, { 97.7, 165.6, true }, { 154.7, 286.5, true } }, bar = true, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "phasechange" },
               src = WIN, n = 22,
               act = { TANK = T("首领隐身，准备重新接住", "The boss hides, get ready to pick it up again"), HEALER = T("开团队冷却", "Use raid cooldowns"), DAMAGER = T("分散，躲三次弹幕", "Spread out, avoid three Barrages") } },
             { key = "barrage", spell = 1305053, zh = "暗影弹幕", en = "Shadow Barrage", kind = "list", times = {},
@@ -63,13 +63,13 @@ ns.DefineBoss(3490, function(lib)
             { key = "knives", spell = 1292396, zh = "刀扇", en = "Fan of Knives", kind = "list",
               times = { { 20.5, 21.6 }, { 45.9, 46.9 }, { 70.9, 73.1, true }, { 87.6, 122.7, true }, { 121.8, 175.4, true }, { 165.2, 218.1, true }, { 202.0, 251.2, true }, { 232.4, 314.8, true }, { 282.7, 321.9, true }, { 313.1, 329.7, true }, { 337.0, 363.0, true }, { 364.0, 396.0, true }, { 397.0, 430.0, true } }, bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon" },
               src = WIN, n = 22,
-              act = { ALL = T("首领闪现后离开落点", "Leave the spot the boss blinks to"), HEALER = T("抬住流血的人", "Heal the bleeding players") } },
+              act = { ALL = T("若首领闪现，离开落点", "Move away if the boss blinks"), HEALER = T("若首领闪现，留意流血的人", "Watch for a bleed if the boss blinks") } },
             { key = "raven", spell = 1308915, zh = "渡鸦印记", en = "Mark of the Raven", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, voice = "breaklos", src = WIN, n = 22,
               act = { ALL = T("躲到雕像看不见的地方", "Break line of sight to the effigy") } },
             { key = "avatar", spell = 1292836, zh = "复仇化身", en = "Avatar of Vengeance", kind = "list", times = {},
-              bar = true, text = true, sound = true, sev = 3, say = { TANK = "killmob", HEALER = "aesoon", DAMAGER = "killmob" }, src = WIN, n = 17,
-              act = { TANK = T("接住化身，贴近承接法球", "Take the Avatar and stay close to take the spheres"), HEALER = T("重点抬化身坦克", "Focus the tank on the Avatar"), DAMAGER = T("停手首领，只打化身", "Stop on the boss, attack only the Avatar") } },
+              bar = true, text = true, sound = true, sev = 3, say = { TANK = "mobsoon", HEALER = "aesoon", DAMAGER = "mobsoon" }, src = WIN, n = 17,
+              act = { TANK = T("准备接化身，出现后贴近它", "Prepare to pick up the avatar when it appears"), HEALER = T("准备抬接化身的坦克", "Prepare to heal the avatar tank"), DAMAGER = T("准备转火，化身出现后再打", "Prepare to switch. Attack avatar only once it appears") } },
         },
     }
     local DEF_MIN_DUR, EPS, REPLACE, STOP_GRACE, bossLevel = lib.DEF_MIN_DUR, lib.EPS, lib.REPLACE, lib.STOP_GRACE, lib.bossLevel
@@ -91,9 +91,8 @@ ns.DefineBoss(3490, function(lib)
 
     local function avatar3490(r, verdict)
         local rc, st = r.rc, r.s
-        local w = st.conf and rc.avatarAfter or rc.avatarEarly
+        local w = (st.conf or st.firstBarrage) and rc.avatarAfter or rc.avatarEarly
         if st.A + w[2] <= ns.Now() then return end
-        qClear(r, R3490, "avatar", verdict, st.A)
         qAppend(r, R3490, "avatar", verdict, "a" .. st.gen .. (st.conf and "c" or "t"), st.A, { w }, REPLACE)
     end
 
@@ -104,7 +103,11 @@ ns.DefineBoss(3490, function(lib)
         local ph = "s" .. st.gen
         for _, key in ipairs({ "barrage", "kick", "knives", "raven" }) do
             local offs = {}
-            for i, o in ipairs(rc.after[key]) do offs[i] = { o[1] - (pad or 0), o[2] + (pad or 0), o[3], o[4] } end
+            for i, o in ipairs(rc.after[key]) do
+                -- Do not let the extra uncertainty alone mute a measured warning.
+                local extra = math.min(pad or 0, math.max(0, (12 - (o[2] - o[1])) / 2))
+                offs[i] = { o[1] - extra, o[2] + extra, o[3], o[4] }
+            end
             -- On a new phase discard the old tail. A correction of this same phase must keep already played rounds.
             if verdict == "tentative" or verdict == "late" then qClear(r, R3490, key, verdict, st.A) end
             qAppend(r, R3490, key, verdict, ph, st.A, offs, REPLACE)
@@ -113,13 +116,9 @@ ns.DefineBoss(3490, function(lib)
         if count < rc.phases then
             qAppend(r, R3490, "shroud", verdict, ph, st.A, { rc.shroudNext }, REPLACE)
             qClear(r, R3490, "avatar", verdict, st.A)
-        else
+        elseif count == rc.phases then
             qClear(r, R3490, "shroud", verdict, st.A)
             avatar3490(r, verdict)
-            local gen = st.gen
-            later(r, math.max(0, st.A + rc.avatarCheck - ns.Now()), function(rr)
-                if rr.s.gen == gen and rr.s.conf then avatar3490(rr, "confirmed") end
-            end)
         end
     end
 
@@ -131,7 +130,7 @@ ns.DefineBoss(3490, function(lib)
         st.A, st.conf = s, true
         if same then
             note(r, R3490, "shroud", verdict, s)
-            if st.n >= r.rc.phases then avatar3490(r, verdict) end
+            if st.n == r.rc.phases then avatar3490(r, verdict) end
         else plan3490(r, verdict, pad) end
     end
 
@@ -201,10 +200,14 @@ ns.DefineBoss(3490, function(lib)
         local fresh
         if not d then fresh = s >= rc.first - EPS
         elseif st.conf then fresh = d >= rc.sure - EPS
-        else fresh = d >= rc.tentative - EPS or (tag == "boss" and st.aUnit ~= unit and st.tag[st.aUnit or ""] ~= "boss") end
+        else
+            -- A returning plate is a new token, not a new phase during the same volley.
+            for _, window in ipairs(rc.seq) do if within(d, window) then return end end
+            fresh = d >= rc.tentative - EPS or (tag == "boss" and st.aUnit ~= unit and st.tag[st.aUnit or ""] ~= "boss")
+        end
         if not fresh then return end
         if st.A and not st.conf and st.tag[st.aUnit or ""] == "boss" then st.n = st.n + 1 end      -- the one before was cast by the boss: it counts although nothing confirmed it
-        st.A, st.conf, st.aUnit = s, false, unit
+        st.A, st.conf, st.aUnit, st.firstBarrage = s, false, unit, nil
         emit(r, R3490, "shroud", "long", nil, "live", s)
         plan3490(r, "tentative")
     end
@@ -229,6 +232,13 @@ ns.DefineBoss(3490, function(lib)
 
     local function half3490(r, unit, s)
         local rc, st = r.rc, r.s
+        -- With a readable opener the second Fan competes with the first phase.
+        -- Keep its bar, then wait for a half-second cast, before the third Kick.
+        if st.fan and not st.A and within(s, st.fan) then
+            st.fan = nil
+            emit(r, R3490, "knives", "short", nil, "live", s)
+            return
+        end
         local p = st.half[unit]
         st.half[unit] = s
         if not p or not within(s - p, rc.pair) then return end
@@ -236,6 +246,12 @@ ns.DefineBoss(3490, function(lib)
         if st.tag[unit] ~= "boss" then st.tag[unit] = "boss" end
         if st.lastPair ~= nil and p - st.lastPair < 5.0 then return end      -- the same pair on another token
         st.lastPair = p
+        if not st.A and p >= 30 and p < rc.first and not st.fan then
+            local nextFan = lib.qGet(r, "knives").items[2]
+            nextFan.lowRate = true
+            st.fan = { nextFan.e - 0.2, r.boss.byKey.kick.times[3][1] - 0.05 }
+            lib.qSubmit(r, R3490, "knives", "blink", p)
+        end
         local d = st.A and p - st.A or nil
         if d and not st.conf and within(d, rc.kickShift) then confirm3490(r, p - rc.kickMid, "kick", rc.shiftPad)
         elseif d and not st.conf and within(d, rc.kickOk) then confirm3490(r, st.A, "kick") end
@@ -250,6 +266,11 @@ ns.DefineBoss(3490, function(lib)
         if short == "START" then
             local c = tokenStart(r, unit, guid, 3.0 + DEF_MIN_DUR)
             if c then
+                -- Even a fleeting plate helps time the forecast. It cannot confirm a phase.
+                if st.A and not st.conf and st.n + 1 == rc.phases and not st.firstBarrage and within(c.s - st.A, rc.seq[1]) then
+                    st.firstBarrage = true
+                    avatar3490(r, "barrage")
+                end
                 later(r, rc.longAfter, function(rr)
                     if rr.s.tok[unit] == c then long3490(rr, unit, c) end
                 end)

@@ -1,8 +1,15 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.7.9，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间取自公开战斗记录，均未在游戏内实测。
+版本 1.7.10，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.7.10 尚待实战验证。
 
 ## 本版内容
+
+- 修复索尼娅血条重新出现后，把暗影弹幕当成又一次笼罩之影的问题。调整渡鸦印记和开场刀扇提醒。复仇化身只提前提醒准备，等化身出现再转火。
+- 歌木后半场若没看到第二颗奥术宝珠读条，会提醒准备躲无情推进。
+- 目标辅助会在游戏允许时按技能编号核实增益。读不到状态时，不会认定目标没有减伤，也不会自动切换目标。
+- 保留原有设置。已用模拟和战斗记录核对，1.7.10 尚待实战验证。
+
+### 1.7.9
 
 - 修复同一技能前后两轮交接时，上一轮结束会把新计时条一起关掉的问题。
 - 悲伤之井的眼泪预告与分散提醒错开。无情洪水进入预计范围后显示“随时”和距预计最晚时间的剩余秒数。请看实际读条再开减伤。
@@ -214,10 +221,10 @@
 | 3484 | 阿梅斯拉克斯 Amethrax | 有 yes | Geode Pulse [预计 10 次 10 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: aesoon]、Amethyst Attunement [预计 5 次 5 times] [开启试用识别后重排 re-planned when recognised (trial)]、Crystal Breaker [预计 14 次 14 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK defensive / 内置音 built-in sound；其余职责无声 the other roles are silent]、Amethyst Expulsion [预计 5 次 5 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: keepmove]、Unstable Amethyst [预计 10 次 10 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep] |
 | 3485 | 萨亚德的折磨 Torment of the Sayaad | 有 yes | Out With a Bang [预计 20 次 20 times] [语音 voice: scattersoon]、Primal Attraction [预计 15 次 15 times] [语音 voice: TANK findmc，DAMAGER findmc；其余职责无声 the other roles are silent]、Passion Nova 1 [预计 29 次 29 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon；其余职责无声 the other roles are silent]、Passion Nova 2 [预计 29 次 29 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon；其余职责无声 the other roles are silent]、Ravish 1 [预计 46 次 46 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Ravish 2 [预计 44 次 44 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent] |
 | 3486 | 长者纠爪 Elder Tangleclaw | 有 yes | Summon Totem [预计 8 次 8 times] [提前预告为提示音 / early warning tone · DAMAGER]、Chain Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)]、Summon Fire Totem [仅在认出时提示 Shown only when recognised] [语音 voice: attacktotem / 内置音 built-in sound]、Totems appeared [仅在认出时提示 Shown only when recognised] [语音 voice: attacktotem / 内置音 built-in sound]、Totemic Resurgence [仅在认出时提示 Shown only when recognised] [语音 voice: TANK defensive / 内置音 built-in sound，HEALER aesoon，DAMAGER attacktotem / 内置音 built-in sound；其余职责无声 the other roles are silent]、Summon Water Totem [仅在认出时提示 Shown only when recognised]、Summon Wind Totem [仅在认出时提示 Shown only when recognised] [语音 voice: TANK defensive / 内置音 built-in sound；其余职责无声 the other roles are silent] |
-| 3487 | 德利纳尔·歌木 Del'lynar Songwood | 有 yes | Arcane Orb [预计 12 次 12 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon，ALL watchorb]、Inexorable Advance [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: chargemove]、Runic Tempest [预计 7 次 7 times] [开启试用识别后重排 re-planned when recognised (trial)]、Arcane Cascade [预计 16 次 16 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep] |
+| 3487 | 德利纳尔·歌木 Del'lynar Songwood | 有 yes | Arcane Orb [预计 12 次 12 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon，ALL watchorb]、Inexorable Advance [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone] [语音 voice: chargemove]、Runic Tempest [预计 7 次 7 times] [开启试用识别后重排 re-planned when recognised (trial)]、Arcane Cascade [预计 16 次 16 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep] |
 | 3488 | 翁布里诺斯 Umbrinoth | 有 yes | Infernal Slash [预计 27 次 27 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: gathershare / soakincoming]、Marks of the Legion [预计 14 次 14 times] [语音 voice: scattersoon]、Infernal Call [随 follows: Marks of the Legion]、Rain of Chaos [预计 17 次 17 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL watchstep]、Nether Tear [预计 3 次 3 times]、Nether Tear [仅在认出时提示 Shown only when recognised] [语音 voice: newportal]、Might of the Legion [预计 1 次 1 times] [语音 voice: mobsoon]、Cave In [预计 1 次 1 times]、Cave In landed [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Berserk [预计 1 次 1 times]、Imp Summon [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK killmob / mobsoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent] |
 | 3489 | 恐网者卡利斯 Khalith the Dreadspinner | 有 yes | Ruinous Blight [预计 13 次 13 times] [语音 voice: aesoon]、Dreadful Pierce [预计 21 次 21 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: defensive / 内置音 built-in sound]、Fixate [预计 16 次 16 times] [开启试用识别后重排 re-planned when recognised (trial)]、Coiled Gallows [仅在认出时提示 Shown only when recognised] [语音 voice: DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent] |
-| 3490 | 索尼娅·暗影之谷 Sonya Darkhallow | 有 yes | Enveloping Shadows [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL phasechange]、Shadow Barrage [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep]、Forceful Kick [预计 15 次 15 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Fan of Knives [预计 13 次 13 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon；其余职责无声 the other roles are silent]、Mark of the Raven [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breaklos]、Avatar of Vengeance [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK killmob / mobsoon，HEALER aesoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent] |
+| 3490 | 索尼娅·暗影之谷 Sonya Darkhallow | 有 yes | Enveloping Shadows [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL phasechange]、Shadow Barrage [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep]、Forceful Kick [预计 15 次 15 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Fan of Knives [预计 13 次 13 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon；其余职责无声 the other roles are silent]、Mark of the Raven [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breaklos]、Avatar of Vengeance [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK mobsoon，HEALER aesoon，DAMAGER mobsoon；其余职责无声 the other roles are silent] |
 | 3491 | 寒嚎 Chillhowl | 有 yes | Rime Slam [预计 18 次 18 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: slamincoming]、Snowlder Toss [预计 10 次 10 times] [开启试用识别后重排 re-planned when recognised (trial)]、Snowlder Toss [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Stalagmite Upheaval [预计 20 次 20 times] [开启试用识别后重排 re-planned when recognised (trial)]、Frigid Squall [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)]、Furious Smash [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] |
 
 深穴（地图 3052）九个首领都有要点卡和预计计时条。1.7.7 在原有 195 场公开记录和 7 场本机日志的基础上，又核对了 134 场公开记录。部分轮次只出计时条，读条识别可调整后续时间。翁布里诺斯的多门、塌方和狂暴均为预计，请以实际施法为准。深穴的读条识别尚未在游戏内实测。恐网者卡利斯的搭档 Broodweaver Arrax 沿用英文名。
@@ -369,7 +376,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.9-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.7.10-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -417,7 +424,14 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.7.9 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. The times of the nine Barrow Deeps encounters come from public combat logs, and none has been tested in game with this addon.
+Version 1.7.10 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.7.10 has not yet been tested in game.
+
+- Sonya Darkhallow's Shadow Barrage no longer resets the forecast for the same phase when a nameplate returns, Mark of the Raven and early Fan of Knives warnings have been revised, and the forecast now tells players to prepare for the Avatar of Vengeance and attack it only once it appears.
+- Del'lynar Songwood's Inexorable Advance warnings are adjusted for when a paired Arcane Orb is missing.
+- The target advice trial now checks exact buff IDs where permitted. An empty row does not prove a target has no shield, and targeting is never automatic.
+- Your existing settings are kept. Changes were verified in simulations and against recorded fights, and in-game testing is still pending.
+
+### 1.7.9
 
 - Fixed successive timer bars disappearing at the same instant on several bosses.
 - Well of Sorrow's Merciless Flood is now a preparation cue, so watch the actual cast for defensives. Summon Tears and spread now have separate warnings.
@@ -479,7 +493,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.7.9 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.7.10 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

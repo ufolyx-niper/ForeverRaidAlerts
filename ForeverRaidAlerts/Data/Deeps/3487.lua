@@ -13,7 +13,7 @@ ns.DefineBoss(3487, function(lib)
             drives = { "orb", "advance", "tempest", "cascade" },
             orbDur = { 3.2, 3.9 }, orbDedupe = 8.0,          -- measured: cast time 3.48 to 3.52 s
             -- engineering, from the measured gaps: { orb before ("pull": the start of the fight, "x": not known), from, to, this orb }
-            gaps = { { "pull", 0, 30, "1" }, { "pull", 38, 45, "2" }, { "1", 19.5, 30, "2" }, { "1", 48, 66, "1" }, { "2", 30, 47, "1" }, { "2", 53.5, 66, "2" }, { "x", 19.5, 30, "2" }, { "x", 30, 45, "1" } },
+            gaps = { { "pull", 0, 30, "1" }, { "pull", 38, 45, "2" }, { "1", 19.5, 30, "2" }, { "1", 48, 66, "1" }, { "2", 30, 47, "1" }, { "2", 53.5, 66, "2" }, { "x", 19.5, 30, "2" }, { "x", 30, 47, "1" } },
             after = {          -- measured: the starts after the first and the second orb of a pair
                 ["1"] = { orb = { { 20.1, 23.3 }, { 49.8, 68.3, false, 0 }, { 70.5, 74.0, false, 0 } }, advance = { { 21.8, 35.1, false, 0 } },
                           tempest = { { 5.7, 9.8 }, { 27.8, 29.2, false, 0 }, { 57.1, 72.9, false, 0 } }, cascade = { { 6.1, 9.6 }, { 27.7, 30.2 }, { 36.2, 49.6, false, 0 }, { 56.9, 71.4, false, 0 } } },
@@ -46,6 +46,7 @@ ns.DefineBoss(3487, function(lib)
               act = { TANK = T("接最后一层，准备换坦", "Take the last charge, prepare to swap"), HEALER = T("落地前抬满全团", "Top the raid off before it lands"), DAMAGER = T("轮流拦截，有易伤者避开", "Take turns absorbing it, not with the vulnerability") } },
             { key = "advance", spell = 1296945, zh = "无情推进", en = "Inexorable Advance", kind = "list",
               times = { { 42.6, 54.9, true }, { 94.9, 117.6, true }, { 150.9, 170.1, true }, { 208.1, 232.8, true }, { 260.4, 288.5, true }, { 315.1, 340.4, true } }, bar = true, text = true, sound = true, sev = 3, voice = "chargemove",
+              caution = 9, prepare = T("若没出第二颗宝珠，准备躲冲锋", "If no second orb, prepare to clear charge lanes"),
               src = WIN, n = 18,
               act = { ALL = T("让开冲锋路线", "Clear the charge lanes") } },
             { key = "tempest", spell = 1296873, zh = "符文风暴", en = "Runic Tempest", kind = "list",
@@ -73,7 +74,21 @@ ns.DefineBoss(3487, function(lib)
         local rc, st = r.rc, r.s
         if not isCastEvent(short) or not bossLevel(r, short, hostile, level) then return end
         local c, what, d = castStep(r, short, unit, guid)
-        if what ~= "done" or not within(d, rc.orbDur) then return end
+        -- Near +23s a five-second portal cast looks the same at START.
+        -- In that overlap wait for the measured orb duration.
+        if what == "start" and st.pending and within(c.s - st.pending, { 19.5, 22.5 }) then
+            local anchor = st.pending
+            lib.later(r, 0.3, function(rr)
+                if rr.s.pending ~= anchor or rr.s.c ~= c then return end
+                rr.s.pending = nil
+                lib.emit(rr, R3487, "orb", "paired", nil, "live", c.s)
+            end)
+        end
+        if what ~= "done" then return end
+        if not within(d, rc.orbDur) then
+            if d > rc.orbDur[2] then st.pending = nil end
+            return
+        end
         local s = c.s
         if st.last ~= nil and s - st.last < rc.orbDedupe - EPS then return end
         local dt, kind = s - (st.last or 0), nil
@@ -82,13 +97,30 @@ ns.DefineBoss(3487, function(lib)
         end
         st.last, st.kind, st.n = s, kind or "x", st.n + 1
         local ph = "o" .. st.n
+        if st.pending and kind == "2" then lib.emit(r, R3487, "orb", "paired", nil, "live", s) end
+        st.pending = nil
         if not kind then
             local offs = {}
             for i, o in ipairs(rc.nextUnknown) do offs[i] = { o[1], o[2], false, 0 } end
             qAppend(r, R3487, "orb", "unknown", ph, s, offs, REPLACE)
             return
         end
-        for _, key in ipairs({ "orb", "advance", "tempest", "cascade" }) do qAppend(r, R3487, key, "orb" .. kind, ph, s, rc.after[kind][key], REPLACE) end
+        -- Late pairs sometimes lose their second orb. Keep its bar. A real
+        -- cast takes precedence over the conditional charge warning.
+        if kind == "1" and s >= 120 then
+            st.pending = s
+            lib.later(r, math.max(0, s + 23.12 - ns.Now()), function(rr)
+                if rr.s.pending ~= s or rr.s.c then return end
+                qAppend(rr, R3487, "advance", "unpaired", ph, s, { { 23.25, 35.1 } }, REPLACE)
+            end)
+        end
+        for _, key in ipairs({ "orb", "advance", "tempest", "cascade" }) do
+            local offs = rc.after[kind][key]
+            if st.pending and key == "orb" then
+                offs = { { offs[1][1], offs[1][2], false, 0 }, offs[2], offs[3] }
+            end
+            qAppend(r, R3487, key, "orb" .. kind, ph, s, offs, REPLACE)
+        end
     end
     mod3487.tokenGone = candGone
     return boss, mod3487

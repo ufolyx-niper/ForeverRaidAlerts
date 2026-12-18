@@ -34,6 +34,20 @@ local function publicID(entry)
     if type(id) == "number" and id > 0 then return id end
 end
 
+-- A direct lookup only establishes presence. An empty or protected result
+-- must never certify the absence of a shield.
+local function byID(st, api, unit, id)
+    if not api.GetUnitAuraBySpellID then return "missing" end
+    if st.idDenied then return "denied" end
+    local ok, data = pcall(api.GetUnitAuraBySpellID, unit, id)
+    if not ok then st.idDenied = true; return "denied" end
+    if isSecret(data) then return "secret" end
+    if data == nil then return "empty" end
+    if publicID(data) ~= id then return "unverified" end
+    if isSecret(data.isHelpful) or data.isHelpful == false then return "unverified" end
+    return "id"
+end
+
 -- A missing result from a by-name lookup NEVER proves absence. For a
 -- negative result require a nonempty, completely readable list and explicit
 -- permission for each blocking spell. Stop trying a denied index API.
@@ -45,7 +59,8 @@ end
 local function observe(st, unit)
     local api, rules, seen = C_UnitAuras, st.rules, {}
     if not api then return nil, "noapi" end
-    local clear = value(C_Secrets and C_Secrets.ShouldAurasBeSecret) == false
+    local restricted = value(C_Secrets and C_Secrets.ShouldAurasBeSecret)
+    local clear = restricted == false
         and value(C_ChatInfo and C_ChatInfo.InChatMessagingLockdown) == false
     local complete = false
     if clear and not st.denied and api.GetAuraDataByIndex then
@@ -66,12 +81,15 @@ local function observe(st, unit)
                 local id = row[i]
                 local hidden = value(C_Secrets and C_Secrets.ShouldSpellAuraBeSecret, id)
                 if action == "guard" and hidden ~= false then complete = false end
-                if not seen[id] and not complete and hidden ~= true then
+                if seen[id] then st[unit] = "index"
+                elseif not complete then
+                    st[unit] = (hidden == true or restricted == true) and "restricted" or byID(st, api, unit, id)
+                    if st[unit] == "id" then seen[id] = true end
                     local name = st.names[id]
-                    if name and not st.nameDenied and api.GetAuraDataBySpellName then
+                    if not seen[id] and hidden ~= true and name and not st.nameDenied and api.GetAuraDataBySpellName then
                         local ok, data = pcall(api.GetAuraDataBySpellName, unit, name, "HELPFUL")
                         if not ok then st.nameDenied = true
-                        elseif not isSecret(data) and publicID(data) == id then seen[id] = true end
+                        elseif not isSecret(data) and publicID(data) == id then seen[id], st[unit] = true, "name" end
                     end
                 end
                 if seen[id] then
@@ -90,6 +108,7 @@ local function observe(st, unit)
 end
 
 local function inspect(st, unit, display)
+    st[unit] = "-"
     local hostile = value(UnitExists, unit) == true and value(UnitCanAttack, "player", unit) == true
         and value(UnitIsDeadOrGhost, unit) == false
     local icons = ns.TargetIcons(unit, display and hostile and ns.db.auraBar.enemy)
@@ -123,11 +142,6 @@ local function tick(st)
         elseif t == "clear" and b == "burst" and st.rules.guard then choice = "focusBurst" end
     end
     local key = table.concat({ t, a or "-", known and 1 or 0, f, b or "-", other and 1 or 0, choice or "-" }, ":")
-    if record and key ~= st.logged and st.left > 0 then
-        st.logged, st.left = key, st.left - 1
-        ns.Rec("probe", "targets", t, a or "-", f, b or "-", choice or "-", ti and 1 or 0, fi and 1 or 0)
-    end
-    if not active then ns.TargetClear(); return end
     local stable = st.last == key
     st.last = key
     local rules, boss = st.rules, st.boss
@@ -136,6 +150,16 @@ local function tick(st)
     local function allowed(channel)
         return ns.MechOn(boss, m, channel) and (not rules.paired or ns.MechOn(boss, boss.byKey[rules.paired], channel))
     end
+    local displayed = active and stable and m and allowed("text") and choice or nil
+    if record and st.left > 0 then
+        local detail = table.concat({ key, st.target, st.focus, displayed or "-" }, ":")
+        if detail ~= st.logged then
+            st.logged, st.left = detail, st.left - 1
+            ns.Rec("probe", "targets", t, a or "-", f, b or "-", choice or "-", ti and 1 or 0, fi and 1 or 0,
+                st.target, st.focus, displayed or "-")
+        end
+    end
+    if not active then ns.TargetClear(); return end
     if choice ~= st.spoken then st.spoken = nil end
     local now = ns.Now()
     if not stable then st.retry = nil end
@@ -145,8 +169,7 @@ local function tick(st)
         say(unknown and now < st.notice and ns.L.advice.unknown or nil)
         return
     end
-    local text = ns.L.advice[choice]
-    say(allowed("text") and text or nil)
+    say(displayed and ns.L.advice[displayed] or nil)
     local voice = choice == "burst" and row.voice
     if not voice and choice ~= "switch" and choice ~= "focusBurst" then return end
     if choice ~= st.spoken and now >= (st.nextSound[choice] or 0) and allowed("sound") then
