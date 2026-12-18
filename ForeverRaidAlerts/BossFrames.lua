@@ -14,7 +14,9 @@ local function note(key,value)
     last[key]=value
     local s=ns.RecSession()
     if s then
-        if budget<=0 or #s.rows>=5600 then return end
+        if value=="bar" or value=="requested" or value=="bound" then return end
+        local critical=value=="denied" or value=="failed"
+        if budget<=(critical and 0 or 6) or #s.rows>=5600 then return end
         budget=budget-1
         ns.Rec("probe","frames",key,value)
     else
@@ -42,6 +44,9 @@ local function make(parent,live)
     colour(bar,"BACKGROUND",0.086,0.10,0.12,1)
     r.edge=colour(bar,"OVERLAY",0.2,0.78,0.72,1)
     r.edge:ClearAllPoints(); r.edge:SetPoint("TOPLEFT"); r.edge:SetPoint("BOTTOMLEFT"); r.edge:SetWidth(3)
+    r.mark=bar:CreateTexture(nil,"OVERLAY")
+    r.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
+    r.mark:SetSize(18,18); r.mark:SetPoint("RIGHT",-69,0); r.mark:Hide()
     r.name=S.Text(bar,""); S.OneLine(r.name)
     r.name:SetPoint("TOPLEFT",12,-3)
     r.source=S.Text(bar,""); S.OneLine(r.source)
@@ -66,7 +71,7 @@ local function style(r,parent,i,title,focus)
     local p=ns.db.bossFrames
     r.button:SetSize(p.width,p.height); r.button:ClearAllPoints()
     r.button:SetPoint("CENTER",parent,"CENTER",0,(i-1)*stride(p))
-    r.name:SetWidth(p.width-96); r.source:SetWidth(p.width-96)
+    r.name:SetWidth(p.width-108); r.source:SetWidth(p.width-96)
     r.name:SetFont(ns.FontPath(),math.min(p.font,p.height-22),"OUTLINE")
     r.source:SetFont(ns.FontPath(),11,"OUTLINE"); r.source:SetText(title)
     r.pct:SetFont(ns.FontPath(),math.min(p.font,16),"OUTLINE")
@@ -97,6 +102,11 @@ local function paint(r)
     local ok=pcall(health,r)
     if not ok then r.bar:SetValue(0) end
     if not ok or not pcall(percent,r) then r.pct:SetText("") end
+    local mark=read(GetRaidTargetIndex,r.unit)
+    if type(mark)=="number" and mark>=1 and mark<=8 and pcall(SetRaidTargetIconTexture,r.mark,mark) then
+        r.mark:Show()
+    else r.mark:Hide() end
+    if r.slot then return end
     note(r.unit,ok and "bar" or "nohp")
     if read(r.button.IsMouseOver,r.button) then
         local same=read(UnitIsUnit,"mouseover",r.unit)
@@ -128,8 +138,155 @@ function ns.FrameHasBuffs(unit)
     return r and r.unit==unit and r[1].enabled and r[1].visible and not r[1].failed
 end
 
+-- A read-only layer. Never reassign a secure click to a discovered unit.
+local watch, viewing, board, page = {}, nil, nil, 0
+local locale=GetLocale()
+ns.RosterLocale=locale=="zhCN" or locale=="enUS" or locale=="enGB"
+local function clearView(r)
+    r.unit=nil; r.slot=nil; r.plate=nil
+    r[2].visible=false; ns.HideEnemyIcons(r[2])
+    r.mark:Hide(); r.name:SetText(""); r.pct:SetText(""); r.bar:SetValue(0)
+    r.source:SetText(L.observe.."  /  "..L.missing)
+end
+local function stopView()
+    if board then board:SetAlpha(0) end
+    if viewing then for _,r in ipairs(watch) do clearView(r) end end
+    viewing=nil
+end
+function ns.WatchActive() return viewing~=nil end
+function ns.WatchDenied()
+    for _,r in ipairs(watch) do ns.HideEnemyIcons(r[2]) end
+    pending=true; note("watch","denied")
+end
+local function invalidate(u)
+    if not viewing then return end
+    for _,r in ipairs(watch) do if not u or r.unit==u then clearView(r) end end
+end
+
+-- The old generation must disappear before another actor takes this token.
+local function identify(u,roster,plate)
+    if not read(UnitExists,u) or read(UnitIsPlayer,u)~=false or read(UnitCanAttack,"player",u)~=true
+        or read(UnitIsDeadOrGhost,u)~=false then return end
+    local name=read(UnitName,u)
+    if type(name)=="string" and name~="" then
+        for i,m in ipairs(roster) do if name==m[locale=="zhCN" and "zh" or "en"] then return i end end
+    else
+        note("identity","unavailable")
+        -- Distinct plates can supply a display even with protected names.
+        -- Do not assign them a member identity or infer one from health.
+        if plate and read(UnitIsBossMob,u)==true then return 0 end
+    end
+end
+local function observe()
+    local e=ns.enc
+    local roster=e and e.boss and e.boss.roster
+    if not roster or not board or not board.ready or e.map~=board.map or not ns.db.enabled or not ns.db.bossFrames.on
+        or not ns.db.bossFrames.roster then return stopView() end
+    for i=5,8 do
+        if rows[i].unit and read(rows[i].button.IsVisible,rows[i].button)~=false then return stopView() end
+    end
+    if viewing~=e then
+        stopView(); viewing=e; page=0
+        local available=0
+        for _,r in ipairs(watch) do if r[2].enabled then available=available+1 end end
+        note("watch-icons",available)
+    end
+    local chosen,plates={},{}
+    local function add(u,id,plate)
+        if id==0 then plates[#plates+1]=u
+        elseif id and (not chosen[id] or plate) then chosen[id]=u end
+    end
+    local checked={}
+    for _,r in ipairs(watch) do
+        if r.unit then
+            local id=identify(r.unit,roster,r.plate)
+            if id==r.slot then
+                checked[r.unit]=true; add(r.unit,id,r.plate)
+            else clearView(r) end
+        end
+    end
+    local function consider(u,plate)
+        if not checked[u] then add(u,identify(u,roster,plate),plate) end
+    end
+    -- At most ten new plates and ten raid slots per tick, only on a roster encounter.
+    consider("target"); consider("focus"); consider("pettarget"); consider("targettarget")
+    local count=math.min(40,read(GetNumGroupMembers) or 0)
+    for n=page*10+1,page*10+10 do
+        consider("nameplate"..n,true)
+        if n<=count then consider("raid"..n.."target") end
+    end
+    page=(page+1)%4
+    -- A protected plate might be an alias of a known group target. Keep
+    -- non-plate sources only when they can be distinguished from every plate.
+    if #plates>0 then
+        for i,u in pairs(chosen) do
+            if not u:match("^nameplate") then
+                for _,plate in ipairs(plates) do
+                    if read(UnitIsUnit,plate,u)~=false then chosen[i]=nil; break end
+                end
+            end
+        end
+    end
+    local nextPlate,live=1,0
+    for i,r in ipairs(watch) do
+        local u,id=chosen[i],i
+        if not u and plates[nextPlate] then u,id=plates[nextPlate],0; nextPlate=nextPlate+1 end
+        if r.unit~=u or r.slot~=id and u then
+            clearView(r)
+            if u then
+                r.unit,r.slot,r.plate=u,id,u:match("^nameplate")~=nil
+                r.source:SetText(L.observe)
+                if r[2].enabled then
+                    r[2].visible=true
+                    if not ns.RequestIcons(r[2],u) then pending=true end
+                end
+            end
+        end
+        if u then
+            live=live+1; paint(r)
+        else
+            r.name:SetText(#plates==0 and roster[i][locale=="zhCN" and "zh" or "en"] or "—")
+        end
+    end
+    note("watch-count",live)
+    board:SetAlpha(1)
+end
+local function prepareWatch(anchor,offset)
+    local p=ns.db.bossFrames
+    if not board then
+        board=CreateFrame("Frame",nil,UIParent)
+        -- Never toggle an ancestor of native aura controls in combat.
+        board:SetAlpha(0); board:SetSize(1,1); board:EnableMouse(false)
+        board:Show()
+    end
+    board:SetScale(anchor.scale)
+    board:ClearAllPoints(); board:SetPoint("CENTER",UIParent,"CENTER",anchor.x,anchor.y)
+    for i=1,4 do
+        local r=watch[i] or make(board,false)
+        watch[i]=r
+        r.button:EnableMouse(false); r.button:Show()
+        style(r,board,offset+i,L.observe,false)
+        clearView(r)
+        local slot=r[2]
+        slot.watch=true
+        slot.enabled=p.mine and read(ns.FrameIcons,slot,"target","HARMFUL|PLAYER")==true
+    end
+    board.map=ns.CurrentMap()
+    board.ready=true
+end
+local function releaseWatch()
+    stopView()
+    if board then board.ready=false end
+    for _,r in ipairs(watch) do
+        local s=r[2]
+        if s.bound then pcall(function() s.container:SetEnabled(false) end) end
+        s.enabled=false
+    end
+end
+
 local function release()
     signature=nil
+    releaseWatch()
     if not root then return end
     root:Hide()
     for _,r in ipairs(rows) do
@@ -150,6 +307,9 @@ local function tick(f,dt)
     f.elapsed=(f.elapsed or 0)+dt
     if f.elapsed<0.25 then return end
     f.elapsed=0
+    if board and board.ready and (viewing or (ns.enc and ns.enc.boss and ns.enc.boss.roster)) then
+        if not pcall(observe) then stopView(); board.ready=false; pending=true; note("watch","failed") end
+    end
     for _,r in ipairs(rows) do
         if r.unit and read(r.button.IsVisible,r.button) then pcall(paint,r) end
     end
@@ -193,7 +353,7 @@ local function configure(force)
     if p.target then units[1],labels[1]="target",L.target end
     if p.focus then units[2],labels[2]="focus",L.focus end
     if not world and p.bossRows then
-        for i=1,2 do units[i+4],labels[i+4]="boss"..i,L.boss.." "..i end
+        for i=1,4 do units[i+4],labels[i+4]="boss"..i,L.boss.." "..i end
     end
     if p.tankRows and not world then
         local team=read(IsInRaid)
@@ -208,7 +368,14 @@ local function configure(force)
             end
         end
     end
-    local sig=kind.."/"..(units[3] or "-").."/"..(units[4] or "-")
+    local roster=false
+    if raid and p.roster and ns.RosterLocale then
+        local map=ns.CurrentMap()
+        for _,def in pairs(ns.bosses) do
+            if def.roster and def.map==map then roster=true; break end
+        end
+    end
+    local sig=tostring(roster)..kind.."/"..(units[3] or "-").."/"..(units[4] or "-")
     if signature==sig and not force then return end
     release()
     if not root then
@@ -217,22 +384,32 @@ local function configure(force)
         root:SetScript("OnUpdate",tick)
     end
     local n=0
-    for i=1,6 do if units[i] then n=n+1 end end
+    for i=1,4 do if units[i] then n=n+1 end end
+    local offsetRows=n
+    if roster or units[5] then n=n+4 end
     if n==0 then return end
     -- Keep the entire stack inside the screen, not just the first row.
     local ux,uy=UIParent:GetCenter()
     local half=math.abs(stride(p))*(n-1)/2
-    local limit=math.max(0,uy-half-p.height/2-p.icon-5)
-    local dx=math.max(0,ux-p.width/2)
+    local scale=math.min(1,uy/(half+p.height/2+p.icon+5))
+    if scale<=0 then scale=1 end
+    root:SetScale(scale)
+    local limit=math.max(0,uy/scale-half-p.height/2-p.icon-5)
+    local dx=math.max(0,ux/scale-p.width/2)
     local offset=p.reverse and half or -half
     root:ClearAllPoints()
-    root:SetPoint("CENTER",UIParent,"CENTER",math.max(-dx,math.min(dx,p.x)),math.max(-limit,math.min(limit,p.y+offset))-offset)
+    local x=math.max(-dx,math.min(dx,p.x/scale))
+    local y=math.max(-limit,math.min(limit,p.y/scale+offset))-offset
+    root:SetPoint("CENTER",UIParent,"CENTER",x,y)
     local ix=0
-    for i=1,6 do
+    for i=1,8 do
         local r=rows[i]
         if not r then
             r=make(root,true); rows[i]=r
-            local function change() ns.Try("frames",i,refresh,r) end
+            local function change()
+                if i>=5 and viewing then stopView() end
+                ns.Try("frames",i,refresh,r)
+            end
             r.button:HookScript("OnShow",change); r.button:HookScript("OnHide",change)
             r.button:HookScript("PostClick",function(b,button)
                 button=ns.pub(button)
@@ -248,6 +425,9 @@ local function configure(force)
             style(r,root,ix,labels[i],i==2)
             bind(r,units[i])
         end
+    end
+    if roster and not pcall(prepareWatch,{scale=scale,x=x,y=y},offsetRows) then
+        releaseWatch(); note("watch","failed")
     end
     signature=sig
     root:Show()
@@ -277,27 +457,41 @@ function ns.FrameRefresh(force)
 end
 local function swap(_,unit)
     unit=ns.pub(unit)
+    invalidate(unit)
     for _,r in ipairs(rows) do
         if r.unit and (not unit or r.unit==unit) then refresh(r) end
     end
 end
-ns.On("PLAYER_TARGET_CHANGED",function() swap(nil,"target") end)
+ns.On("PLAYER_TARGET_CHANGED",function() invalidate("targettarget"); swap(nil,"target") end)
+ns.On("UNIT_PET",function(_,owner) if ns.pub(owner)=="player" then invalidate("pettarget") end end)
 ns.On("PLAYER_FOCUS_CHANGED",function() swap(nil,"focus") end)
 ns.On("UNIT_TARGET",function(_,u)
     u=ns.pub(u)
     if not signature then return end
     if type(u)=="string" then
+        invalidate(u.."target")
         for i=3,4 do if rows[i].unit==u.."target" then refresh(rows[i]) end end
-    else refresh(rows[3]); refresh(rows[4]) end
+    else invalidate(); refresh(rows[3]); refresh(rows[4]) end
 end)
-ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function() swap(nil,"boss1"); swap(nil,"boss2") end)
-ns.On("PLAYER_ENTERING_WORLD",function() cancel(); ns.FrameRefresh("zone") end)
+ns.On("NAME_PLATE_UNIT_REMOVED",function(_,u) invalidate(ns.pub(u)) end)
+ns.On("NAME_PLATE_UNIT_ADDED",function(_,u) invalidate(ns.pub(u)) end)
+ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function() for i=1,4 do swap(nil,"boss"..i) end end)
+ns.On("PLAYER_ENTERING_WORLD",function() stopView(); cancel(); ns.FrameRefresh("zone") end)
 ns.On("PLAYER_REGEN_DISABLED",cancel)
-ns.On("ENCOUNTER_START",function() cancel(); last,budget={},24; swap() end)
-ns.On("ENCOUNTER_END",function() last={} end)
+ns.On("ENCOUNTER_START",function()
+    cancel(); stopView(); last,budget={},24; swap()
+    if signature then
+        local n=0
+        for _,r in ipairs(rows) do
+            if r.unit and r[2].enabled then n=n+1 end
+        end
+        note("frame-debuff-slots",n)
+    end
+end)
+ns.On("ENCOUNTER_END",function() if not ns.enc then stopView(); last={} end end)
 ns.On("PLAYER_REGEN_ENABLED",function() if pending then ns.FrameRefresh(true) end end)
 for _,ev in ipairs({"GROUP_ROSTER_UPDATE","PLAYER_ROLES_ASSIGNED"}) do
-    ns.On(ev,function() ns.FrameRefresh(false) end)
+    ns.On(ev,function() if viewing then invalidate() end; ns.FrameRefresh(false) end)
 end
 
 -- An independent, unprotected preview. Dragging never moves a real unit button.

@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.8.1"
+ns.version = "1.8.2"
 ns.bosses = {}
 ns.zones = {}
 
@@ -79,7 +79,7 @@ end)
 
 ns.defaults = {
     bossFrames = { on=true, party=true, raid=true, world=false, target=true, focus=true, bossRows=true,
-        tankRows=true, click=true, rightFocus=true, mine=true, flip=false, reverse=false, width=260, height=44,
+        tankRows=false, roster=true, click=true, rightFocus=true, mine=true, flip=false, reverse=false, width=260, height=44,
         icon=22, gap=6, font=15, x=335, y=170 },
     enabled = true,
     emphasize = 5,

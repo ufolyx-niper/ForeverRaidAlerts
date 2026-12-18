@@ -776,6 +776,7 @@ local function buildFrames(W, pg)
     addNote(cd,L.hint,12)
     for _, k in ipairs({"target","focus","bossRows","tankRows","click","rightFocus"}) do toggle(k) end
     addNote(cd,L.focusHint,12)
+    if ns.RosterLocale then toggle("roster"); addNote(cd,L.watchHint,12) end
     cd = pg.section(L.style)
     addNote(cd,L.hint2,12)
     W.frames.buffs = addToggle(cd,L.buffs,function() return ns.db.auraBar.enemy end,function(v) ns.SetAuraBar("enemy",v) end)

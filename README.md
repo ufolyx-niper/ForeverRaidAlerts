@@ -1,8 +1,16 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.1，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.1 尚待实战验证。
+版本 1.8.2，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.2 尚待实战验证。
 
 ## 本版内容
+
+- 荆棘议会新增四位首领的独立追踪（试用）。游戏没有提供可用的首领血条时，尝试通过头顶血条和队伍目标显示各自的血量和个人减益。标有“仅观察”的行不能点击选人或悬停施法。
+- 当前目标和焦点保留原有操作。新配置默认关闭坦克目标行，升级保留原有设置。游戏允许时显示团队标记，并优先排列即将结束的个人减益。
+- 改进图标初始化失败后的恢复，给异常记录预留位置。实际可见的首领和减益取决于游戏提供的信息，仍需副本实测。
+
+在 /fra 的“首领框架”中开关议会追踪。简体中文和英文客户端支持这份名单。请开启敌方姓名板。观察行不能代替真实的鼠标施法目标，请把鼠标放在当前目标、焦点、可操作的首领血条或游戏头顶血条上。无需开启坦克目标行。玩家切换目标后，若有其他可靠来源，仍可看到原首领的个人减益。无法确认时会清掉旧值。“暂无数据”或图标空白不表示一定要补技能。
+
+### 1.8.1
 
 - 右键点击本插件任一实际血条，即可将该单位设为焦点，当前目标不变。只有在焦点血条上按 Shift + 右键才会清除焦点。
 - “右键设为焦点”默认开启，在 /fra 的“首领框架”中可单独关闭，和左键选人互不影响。
@@ -394,7 +402,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.1-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.2-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -442,7 +450,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.1 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.1 has not yet been tested in game.
+Version 1.8.2 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.2 has not yet been tested in game.
+
+- Adds localized watch rows for all four Council of Thorns members when there are no native boss frames. These rows are display only and need a readable live source, while target and focus bars still support clicks and mouseover.
+- New profiles now start with tank target rows turned off.
+- Improves aura recovery and the diagnostic budget, shows raid markers when readable and lists your earlier expiring personal debuffs first when supported. These changes are pending in-game testing.
+
+Open /fra > Boss Frames to set up these rows. Watching all four bosses for your own debuffs depends on the data the game actually provides, so use your target and focus frames for control. An effect shown as unavailable does not mean the debuff is missing. Existing profiles keep their current tank target settings.
+
+### 1.8.1
 
 - Right-click a live Boss Frames health bar to set focus without changing targets, and Shift+right-click only the Focus bar to clear it
 - Right-click is on by default and toggles separately from left-click in /fra > Boss Frames
@@ -527,7 +543,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.1 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.2 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

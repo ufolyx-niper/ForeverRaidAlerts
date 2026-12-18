@@ -438,14 +438,21 @@ local targets = {}
 local function bind(row, unit, filter)
     local ok, loaded = pcall(C_AddOns.IsAddOnLoaded, "Blizzard_AuraContainer")
     if not ok or ns.pub(loaded) ~= true then C_AddOns.LoadAddOn("Blizzard_AuraContainer") end
-    local c = CreateFrame("AuraContainer", nil, row.host, "CustomAuraContainerTemplate")
+    local holder = row.layer or row.host
+    local c = CreateFrame("AuraContainer", nil, holder, "CustomAuraContainerTemplate")
     row.container = c
     c:SetEnabled(false)
-    c:SetSize(SIZE, SIZE); c:SetPoint("TOPLEFT", row.host, "TOPLEFT", filter and 0 or 78, 0)
+    c:SetSize(SIZE, SIZE); c:SetPoint("TOPLEFT", holder, "TOPLEFT", filter and 0 or 78, 0)
     c:SetFlowLayoutAxis(enums.axis); c:SetFlowLayoutAnchorPoint("TOPLEFT")
     c:SetFlowLayoutGrowthDirection(enums.right, enums.down); c:SetFlowLayoutMaximumLineSize(226)
     local method, direction = sortValues()
-    if filter then c:EnableMouse(false) end
+    if filter then
+        c:EnableMouse(false)
+        if filter=="HARMFUL|PLAYER" and AuraContainerSortMethod then
+            method = AuraContainerSortMethod.ExpirationOnly or method
+            direction = AuraContainerSortDirection and AuraContainerSortDirection.Normal or direction
+        end
+    end
     c:AddAuraGroup(filter and "FRA2_frame" or ("FRA2_" .. unit), filter or "HELPFUL", {
         maxFrameCount = filter and 4 or 6, sortMethod = method, sortDirection = direction,
         layout = { elementWidth = SIZE, elementHeight = SIZE, elementSpacing = SPACING, lineSpacing = SPACING },
@@ -463,50 +470,111 @@ local function bind(row, unit, filter)
     row.bound = true
 end
 
--- Only configure native containers out of combat. A live unit swap keeps
--- the same token. Ask the client for a rebuild, never inspect its contents.
-function ns.FrameIcons(slot,unit,filter)
-    if not apiPresent() or selfRestricted() then return false end
+-- Each construction attempt gets its own layer. A partially registered
+-- group must never reappear over its replacement.
+local blocked, calling, watchStopped, forbidden, recentWatch
+local function hide(slot)
+    slot.serial = (slot.serial or 0)+1
+    slot.waiting = true
+    (slot.layer or slot.host):SetAlpha(0)
+end
+ns.HideEnemyIcons=hide
+
+local function setup(slot,unit,filter)
+    if slot.watch and not forbidden then watchStopped=nil end
     if not slot.bound then
-        if slot.container then return false end
+        local layer=CreateFrame("Frame",nil,slot.host)
+        slot.host:SetAlpha(1); slot.layer=layer
+        layer:SetAllPoints(slot.host); layer:EnableMouse(false); layer:SetAlpha(0)
         bind(slot,unit,filter)
     else slot.container:SetUnit(unit) end
     slot.container:SetEnabled(true)
+end
+
+function ns.FrameIcons(slot,unit,filter)
+    if not apiPresent() or selfRestricted() or (slot.tries or 0)>=3 or (slot.watch and forbidden) then return false end
+    slot.failed=nil
+    calling=slot
+    local ok=pcall(setup,slot,unit,filter)
+    calling=nil
+    if ok and not slot.failed then return true end
+    if slot.layer then slot.layer:Hide() end
+    if slot.container then pcall(function() slot.container:SetEnabled(false) end) end
+    slot.tries=(slot.tries or 0)+1
+    slot.container,slot.layer,slot.bound=nil,nil,nil
+    if slot.tries<3 then
+        C_Timer.After(1,function()
+            if not slot.bound then ns.Try("frames","repair",ns.FrameRefresh,"repair") end
+        end)
+    end
+    return false
+end
+
+local function rebuild(slot,u)
+    local c=slot.container
+    if u then
+        recentWatch=GetTime()
+        c:SetUnit(u)
+        if watchStopped or ns.pub(c:GetUnit())~=u then return false end
+    end
+    c:UpdateAllAuras()
     return true
 end
-
-local blocked
-local function hide(slot)
-    slot.serial = (slot.serial or 0) + 1
-    slot.waiting = true
-    slot.host:SetAlpha(0)
+local function stopWatch()
+    watchStopped=true
+    if ns.WatchDenied then ns.WatchDenied() end
 end
-ns.HideEnemyIcons = hide
-
-function ns.RequestIcons(slot)
+function ns.RequestIcons(slot,u)
     hide(slot)
-    if blocked or not slot.enabled or slot.failed then return false end
-    local ok = pcall(function() slot.container:UpdateAllAuras() end)
-    if not ok or blocked then slot.failed=true; return false end
-    local serial = slot.serial
-    C_Timer.After(0.08, function()
-        if serial ~= slot.serial or blocked or not slot.enabled then return end
-        slot.waiting = false
-        if slot.visible then slot.host:SetAlpha(1) end
+    if blocked or not slot.enabled or slot.failed or (slot.watch and watchStopped) then return false end
+    calling=slot
+    local ok,done=pcall(rebuild,slot,u)
+    calling=nil
+    if not ok or not done or blocked or slot.failed then
+        slot.failed=true
+        if slot.watch then stopWatch() end
+        return false
+    end
+    local serial=slot.serial
+    C_Timer.After(0.08,function()
+        if serial~=slot.serial or blocked or not slot.enabled or slot.failed or (slot.watch and watchStopped) then return end
+        slot.waiting=false
+        if slot.visible then (slot.layer or slot.host):SetAlpha(1) end
     end)
     return true
 end
 
-local function denied(_, addon)
-    if ns.pub(addon) ~= "ForeverRaidAlerts" or blocked then return end
-    blocked = true
+local function denied(event,addon,func)
+    if ns.pub(addon)~="ForeverRaidAlerts" then return end
+    func=ns.pub(func)
+    if calling then
+        calling.failed=true
+        if not calling.watch then return end
+    elseif type(func)=="string" and not (func:find("Aura") or func:find("SetUnit")) then return end
+    if (calling and calling.watch) or (type(func)=="string" and func:find("SetUnit"))
+        or (recentWatch and GetTime()-recentWatch<=0.25 and not calling) then
+        if event=="ADDON_ACTION_FORBIDDEN" then forbidden=true end
+        stopWatch()
+        return
+    end
+    if blocked then return end
+    blocked=true
+    if ns.WatchActive and ns.WatchActive() then stopWatch() end
     for _,slot in pairs(targets) do hide(slot) end
     if ns.FrameDenied then ns.FrameDenied() end
+    if not selfRestricted() then
+        C_Timer.After(0.5,function()
+            if not selfRestricted() then
+                blocked=nil
+                for _,slot in pairs(targets) do if slot.enabled then slot.waiting=false end end
+            end
+        end)
+    end
 end
 ns.On("ADDON_ACTION_BLOCKED",denied)
 ns.On("ADDON_ACTION_FORBIDDEN",denied)
 ns.On("PLAYER_REGEN_ENABLED",function()
-    blocked=nil
+    blocked,watchStopped=nil,forbidden
     for _,slot in pairs(targets) do
         if slot.waiting and slot.enabled then slot.failed=nil; ns.RequestIcons(slot) end
     end
