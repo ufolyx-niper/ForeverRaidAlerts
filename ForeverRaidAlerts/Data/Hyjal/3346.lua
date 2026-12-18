@@ -11,6 +11,7 @@ ns.DefineBoss(3346, function(lib)
     -- shadow: what is only written to the recording (the first Haunt after the channel, 0.6 to 9.6 s after it ends).
     local boss = {
         id = 3346, map = MAP, zh = "鬼影缠身的卡斯里斯", en = "Kathris the Haunted",
+        roster = { { zh = "卡斯里斯", en = "Kathris" } },
         lateRecog = true,
         pattern = { expire = 3.5, lock = 20, cancelAt = "hauntAt", key = "tether", yell = { -0.3, 0.6 }, channelAt = { 2.7, 3.3 } },
         -- 1.6.3: Haunt (a 1.5 s cast that turns into a channel) and Soul Tether (a 3.0 s cast that turns into a channel) are told apart by how old the

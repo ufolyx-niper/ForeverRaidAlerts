@@ -140,6 +140,10 @@ end
 
 -- A read-only layer. Never reassign a secure click to a discovered unit.
 local watch, viewing, board, page = {}, nil, nil, 0
+local pull, members, encounterTitle
+local function rosterFor(e)
+    return e and e==pull and members or nil
+end
 local locale=GetLocale()
 ns.RosterLocale=locale=="zhCN" or locale=="enUS" or locale=="enGB"
 local function clearView(r)
@@ -150,7 +154,9 @@ local function clearView(r)
 end
 local function stopView()
     if board then board:SetAlpha(0) end
-    if viewing then for _,r in ipairs(watch) do clearView(r) end end
+    if viewing then
+        for _,r in ipairs(watch) do r.button:SetAlpha(0); clearView(r) end
+    end
     viewing=nil
 end
 function ns.WatchActive() return viewing~=nil end
@@ -169,7 +175,10 @@ local function identify(u,roster,plate)
         or read(UnitIsDeadOrGhost,u)~=false then return end
     local name=read(UnitName,u)
     if type(name)=="string" and name~="" then
-        for i,m in ipairs(roster) do if name==m[locale=="zhCN" and "zh" or "en"] then return i end end
+        local lang=locale=="zhCN" and "zh" or "en"
+        for i,m in ipairs(roster) do if name==m[lang] then return i end end
+        if #roster==1 and (name==encounterTitle or name==pull.boss[lang]) then return 1 end
+        if #roster==1 and not encounterTitle and not roster[1][lang] and plate and read(UnitIsBossMob,u)==true then return 0 end
     else
         note("identity","unavailable")
         -- Distinct plates can supply a display even with protected names.
@@ -179,8 +188,9 @@ local function identify(u,roster,plate)
 end
 local function observe()
     local e=ns.enc
-    local roster=e and e.boss and e.boss.roster
-    if not roster or not board or not board.ready or e.map~=board.map or not ns.db.enabled or not ns.db.bossFrames.on
+    local roster=rosterFor(e)
+    if not roster or not board or not board.ready or #roster==0 or #roster>board.capacity
+        or e.map~=board.map or not ns.db.enabled or not ns.db.bossFrames.on
         or not ns.db.bossFrames.roster then return stopView() end
     for i=5,8 do
         if rows[i].unit and read(rows[i].button.IsVisible,rows[i].button)~=false then return stopView() end
@@ -188,7 +198,10 @@ local function observe()
     if viewing~=e then
         stopView(); viewing=e; page=0
         local available=0
-        for _,r in ipairs(watch) do if r[2].enabled then available=available+1 end end
+        for i,r in ipairs(watch) do
+            r.button:SetAlpha(i<=#roster and 1 or 0)
+            if i<=#roster and r[2].enabled then available=available+1 end
+        end
         note("watch-icons",available)
     end
     local chosen,plates={},{}
@@ -208,14 +221,20 @@ local function observe()
     local function consider(u,plate)
         if not checked[u] then add(u,identify(u,roster,plate),plate) end
     end
-    -- At most ten new plates and ten raid slots per tick, only on a roster encounter.
-    consider("target"); consider("focus"); consider("pettarget"); consider("targettarget")
-    local count=math.min(40,read(GetNumGroupMembers) or 0)
-    for n=page*10+1,page*10+10 do
-        consider("nameplate"..n,true)
-        if n<=count then consider("raid"..n.."target") end
+    -- Keep a confirmed plate until it actually changes. With all seats
+    -- filled from plates there is no reason to poll the rest of the group.
+    local filled=#plates
+    for _,u in pairs(chosen) do if u:match("^nameplate") then filled=filled+1 end end
+    if filled<#roster then
+        consider("target"); consider("focus"); consider("pettarget"); consider("targettarget")
+        local raid=read(IsInRaid)
+        local count=raid and math.min(40,read(GetNumGroupMembers) or 0) or 4
+        for n=page*10+1,page*10+10 do
+            consider("nameplate"..n,true)
+            if n<=count then consider((raid and "raid" or "party")..n.."target") end
+        end
+        page=(page+1)%4
     end
-    page=(page+1)%4
     -- A protected plate might be an alias of a known group target. Keep
     -- non-plate sources only when they can be distinguished from every plate.
     if #plates>0 then
@@ -228,7 +247,8 @@ local function observe()
         end
     end
     local nextPlate,live=1,0
-    for i,r in ipairs(watch) do
+    for i=1,#roster do
+        local r=watch[i]
         local u,id=chosen[i],i
         if not u and plates[nextPlate] then u,id=plates[nextPlate],0; nextPlate=nextPlate+1 end
         if r.unit~=u or r.slot~=id and u then
@@ -245,13 +265,14 @@ local function observe()
         if u then
             live=live+1; paint(r)
         else
-            r.name:SetText(#plates==0 and roster[i][locale=="zhCN" and "zh" or "en"] or "—")
+            local label=roster[i][locale=="zhCN" and "zh" or "en"] or encounterTitle
+            r.name:SetText(#plates==0 and label or "—")
         end
     end
     note("watch-count",live)
     board:SetAlpha(1)
 end
-local function prepareWatch(anchor,offset)
+local function prepareWatch(anchor,offset,capacity)
     local p=ns.db.bossFrames
     if not board then
         board=CreateFrame("Frame",nil,UIParent)
@@ -261,10 +282,11 @@ local function prepareWatch(anchor,offset)
     end
     board:SetScale(anchor.scale)
     board:ClearAllPoints(); board:SetPoint("CENTER",UIParent,"CENTER",anchor.x,anchor.y)
-    for i=1,4 do
+    board.capacity=capacity
+    for i=1,capacity do
         local r=watch[i] or make(board,false)
         watch[i]=r
-        r.button:EnableMouse(false); r.button:Show()
+        r.button:EnableMouse(false); r.button:SetAlpha(0); r.button:Show()
         style(r,board,offset+i,L.observe,false)
         clearView(r)
         local slot=r[2]
@@ -278,6 +300,7 @@ local function releaseWatch()
     stopView()
     if board then board.ready=false end
     for _,r in ipairs(watch) do
+        r.button:SetAlpha(0)
         local s=r[2]
         if s.bound then pcall(function() s.container:SetEnabled(false) end) end
         s.enabled=false
@@ -307,7 +330,7 @@ local function tick(f,dt)
     f.elapsed=(f.elapsed or 0)+dt
     if f.elapsed<0.25 then return end
     f.elapsed=0
-    if board and board.ready and (viewing or (ns.enc and ns.enc.boss and ns.enc.boss.roster)) then
+    if board and board.ready and (viewing or rosterFor(ns.enc)) then
         if not pcall(observe) then stopView(); board.ready=false; pending=true; note("watch","failed") end
     end
     for _,r in ipairs(rows) do
@@ -368,14 +391,14 @@ local function configure(force)
             end
         end
     end
-    local roster=false
-    if raid and p.roster and ns.RosterLocale then
-        local map=ns.CurrentMap()
+    local map,capacity=ns.CurrentMap(),0
+    if (raid or kind=="party") and p.roster and ns.RosterLocale and map and ns.zones[map] then
         for _,def in pairs(ns.bosses) do
-            if def.roster and def.map==map then roster=true; break end
+            if def.map==map then capacity=math.max(capacity,def.roster and #def.roster or 1) end
         end
+        capacity=math.min(capacity,4)
     end
-    local sig=tostring(roster)..kind.."/"..(units[3] or "-").."/"..(units[4] or "-")
+    local sig=table.concat({map or 0,capacity,kind,units[3] or "-",units[4] or "-"},"/")
     if signature==sig and not force then return end
     release()
     if not root then
@@ -386,7 +409,7 @@ local function configure(force)
     local n=0
     for i=1,4 do if units[i] then n=n+1 end end
     local offsetRows=n
-    if roster or units[5] then n=n+4 end
+    n=n+(units[5] and 4 or capacity)
     if n==0 then return end
     -- Keep the entire stack inside the screen, not just the first row.
     local ux,uy=UIParent:GetCenter()
@@ -426,7 +449,7 @@ local function configure(force)
             bind(r,units[i])
         end
     end
-    if roster and not pcall(prepareWatch,{scale=scale,x=x,y=y},offsetRows) then
+    if capacity>0 and not pcall(prepareWatch,{scale=scale,x=x,y=y},offsetRows,capacity) then
         releaseWatch(); note("watch","failed")
     end
     signature=sig
@@ -476,10 +499,22 @@ end)
 ns.On("NAME_PLATE_UNIT_REMOVED",function(_,u) invalidate(ns.pub(u)) end)
 ns.On("NAME_PLATE_UNIT_ADDED",function(_,u) invalidate(ns.pub(u)) end)
 ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function() for i=1,4 do swap(nil,"boss"..i) end end)
+local function clearPull()
+    pull,members,encounterTitle=nil,nil,nil
+    stopView()
+end
+ns.On("PLAYER_LEAVING_WORLD",clearPull)
 ns.On("PLAYER_ENTERING_WORLD",function() stopView(); cancel(); ns.FrameRefresh("zone") end)
 ns.On("PLAYER_REGEN_DISABLED",cancel)
-ns.On("ENCOUNTER_START",function()
-    cancel(); stopView(); last,budget={},24; swap()
+ns.On("ENCOUNTER_START",function(event,id,name)
+    cancel(); clearPull(); last,budget={},24
+    local e=ns.enc
+    if ns.RosterLocale and e and e.boss then
+        pull=e; members=e.boss.roster or {e.boss}
+        name=ns.pub(name)
+        if type(name)=="string" and name~="" then encounterTitle=name end
+    end
+    swap()
     if signature then
         local n=0
         for _,r in ipairs(rows) do
@@ -488,7 +523,7 @@ ns.On("ENCOUNTER_START",function()
         note("frame-debuff-slots",n)
     end
 end)
-ns.On("ENCOUNTER_END",function() if not ns.enc then stopView(); last={} end end)
+ns.On("ENCOUNTER_END",function() if not ns.enc then clearPull(); last={} end end)
 ns.On("PLAYER_REGEN_ENABLED",function() if pending then ns.FrameRefresh(true) end end)
 for _,ev in ipairs({"GROUP_ROSTER_UPDATE","PLAYER_ROLES_ASSIGNED"}) do
     ns.On(ev,function() if viewing then invalidate() end; ns.FrameRefresh(false) end)

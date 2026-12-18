@@ -8,6 +8,7 @@ ns.DefineBoss(3485, function(lib)
     -- Love Crazed and Heartbreak are what a missed Primal Attraction leads to: no alert of their own.
     local boss = {
         id = 3485, map = MAP, zh = "萨亚德的折磨", en = "Torment of the Sayaad",
+        roster = { { zh = "拉弗斯", en = "Ravus" }, { zh = "达莉莎", en = "Darlissa" } },
         recog = {
             quietGuess = true,
             drives = { "nova", "nova2", "ravish", "ravish2" },

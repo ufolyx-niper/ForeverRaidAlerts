@@ -10,6 +10,7 @@ ns.DefineBoss(3337, function()
     local COV = "海加尔窗口-1.6.4.json"
     return {
         id = 3337, map = 2981, zh = "班达拉尔", en = "Bandalar", resync = "fon",
+        roster = { { zh = "班达拉尔，巅峰守卫", en = "Bandalar, Summit Guardian" } },
         brief = {
             TANK = {
                 T("让首领背对团队，狂野挥砍只打正面锥形。", "Face the boss away from the raid. Wild Slash only hits the cone in front of him."),

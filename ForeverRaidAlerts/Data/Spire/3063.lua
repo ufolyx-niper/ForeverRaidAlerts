@@ -5,6 +5,7 @@ ns.DefineBoss(3063, function(lib)
     -- 3063 Warchief Rend Blackhand (the encounter is Gyth's): Breath of Fire is recorded only, nothing is planned or shown.
     local boss = {
         id = 3063, map = MAP, zh = "大酋长雷德·黑手", en = "Warchief Rend Blackhand", dungeon = true, hidden = true, spells = {},
+        roster = { { zh = "盖斯", en = "Gyth" }, { zh = "大酋长雷德·黑手", en = "Warchief Rend Blackhand" } },
         recog = {
             castDur = { 1.95, 2.08 },          -- measured 2.00 to 2.02 s (Breath of Fire cast time)
             minDur = 0.5,

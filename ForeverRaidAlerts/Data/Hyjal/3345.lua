@@ -9,6 +9,7 @@ ns.DefineBoss(3345, function(lib)
     -- recognised health events (empty lists until then); the arrival of Kathris is a live prompt.
     local boss = {
         id = 3345, map = MAP, zh = "深渊者加拉里斯", en = "Gharalis the Abyssal",
+        roster = { { zh = "深渊者加拉里斯", en = "Gharalis the Abyssal" }, { zh = "卡斯里斯", en = "Kathris" } },
         targets = { burst = { "possess", 1287664 } },
         recog = {
             drives = { "spit", "scream", "miasma", "bite", "possess", "wail" },

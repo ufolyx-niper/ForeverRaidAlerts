@@ -8,6 +8,7 @@ ns.DefineBoss(3349, function()
     -- 3349 The Wild King. Windows come from the coverage file; the health driven events (Dreamfall, Convoke the Spirits, Wild Form) are live prompts or planned after one.
     return {
         id = 3349, map = MAP, zh = "荒野之王", en = "The Wild King",
+        roster = { { zh = "瓦尔德鲁斯·黑棘", en = "Valdrus Blackthorne" } },
         -- 1.6.4: a boss level cast still running 3.3 s after its start is Wild Form, recognised once per fight; the green pool follows 15.7 to 21.9 s later.
         recog = {
             drives = { "pool" },
