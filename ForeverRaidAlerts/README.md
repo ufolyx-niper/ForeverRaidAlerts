@@ -1,8 +1,16 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.0 尚待实战验证。
+版本 1.8.1，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.1 尚待实战验证。
 
 ## 本版内容
+
+- 右键点击本插件任一实际血条，即可将该单位设为焦点，当前目标不变。只有在焦点血条上按 Shift + 右键才会清除焦点。
+- “右键设为焦点”默认开启，在 /fra 的“首领框架”中可单独关闭，和左键选人互不影响。
+- 已有的点击施法绑定可能优先生效。战斗中修改设置，脱战后生效。新版尚待实战验证。
+
+焦点血条未显示时，可输入 `/clearfocus` 清除焦点。关闭右键设置也会关闭组合键清除功能。
+
+### 1.8.0
 
 - 新增首领框架（试用）。在 /fra 的“首领框架”预览和拖动位置，五人本和团本默认开启，野外可单独开启。
 - 整条血条都可用于鼠标悬停宏，左键选中。敌方增益与您和宠物施加的减益分开显示，换目标或焦点时刷新。
@@ -386,7 +394,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.0-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.1-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -434,7 +442,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.0 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.0 has not yet been tested in game.
+Version 1.8.1 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.1 has not yet been tested in game.
+
+- Right-click a live Boss Frames health bar to set focus without changing targets, and Shift+right-click only the Focus bar to clear it
+- Right-click is on by default and toggles separately from left-click in /fra > Boss Frames
+- Existing click-cast bindings may take priority, changes apply out of combat, and in-game testing is still pending
+
+If the Focus bar is hidden, type /clearfocus to clear your focus.
+
+### 1.8.0
 
 - Version 1.8.0 adds trial boss frames in /fra > Boss frames. They are on in dungeons and raids and optional in the open world.
 - The full health bar works with mouseover macros, and left-clicking targets the unit. Enemy buffs are shown separately from your debuffs and your pet's debuffs, and both refresh when targets change.
@@ -511,7 +527,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.0 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.1 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

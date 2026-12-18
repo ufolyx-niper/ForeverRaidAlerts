@@ -136,6 +136,7 @@ local function release()
         local b=r.button
         if r.unit then UnregisterStateDriver(b,"visibility") end
         b:Hide(); b:SetAttribute("unit",nil); b:SetAttribute("type1",nil)
+        b:SetAttribute("type2",nil); b:SetAttribute("shift-type2",nil); b:SetAttribute("shift-macrotext2",nil)
         r.unit=nil
         for j=1,2 do
             local slot=r[j]
@@ -159,8 +160,15 @@ local function bind(r,u)
     local b=r.button
     b:SetAttribute("unit",u)
     b:SetAttribute("type1",p.click and "target" or nil)
-    b:RegisterForClicks("LeftButtonUp")
-    b:SetMouseClickEnabled(p.click); b:SetMouseMotionEnabled(true)
+    -- No wildcard modifiers. Only the actual focus bar can clear focus.
+    b:SetAttribute("type2",p.rightFocus and "focus" or nil)
+    local clear=p.rightFocus and u=="focus"
+    b:SetAttribute("shift-type2",clear and "macro" or nil)
+    b:SetAttribute("shift-macrotext2",clear and "/clearfocus" or nil)
+    if p.click and p.rightFocus then b:RegisterForClicks("LeftButtonUp","RightButtonUp")
+    elseif p.click then b:RegisterForClicks("LeftButtonUp")
+    elseif p.rightFocus then b:RegisterForClicks("RightButtonUp") end
+    b:SetMouseClickEnabled(p.click or p.rightFocus); b:SetMouseMotionEnabled(true)
     for j,filter in ipairs({"HELPFUL","HARMFUL|PLAYER"}) do
         if (j==1 and ns.db.auraBar.enemy) or (j==2 and p.mine) then
             r[j].enabled=read(ns.FrameIcons,r[j],u,filter)==true
@@ -226,8 +234,13 @@ local function configure(force)
             r=make(root,true); rows[i]=r
             local function change() ns.Try("frames",i,refresh,r) end
             r.button:HookScript("OnShow",change); r.button:HookScript("OnHide",change)
-            r.button:HookScript("PostClick",function()
-                if r.unit and ns.db.bossFrames.click then note("left-"..r.unit,"attempt") end
+            r.button:HookScript("PostClick",function(b,button)
+                button=ns.pub(button)
+                if not r.unit or not button or ns.db.targetProbe==false then return end
+                local action=read(SecureButton_GetModifiedAttribute,b,"type",button)
+                if button=="LeftButton" and action=="target" then note("left-"..r.unit,"attempt")
+                elseif button=="RightButton" and action=="focus" then note("right-"..r.unit,"attempt")
+                elseif button=="RightButton" and action=="macro" and r.unit=="focus" then note("clear-focus","attempt") end
             end)
         end
         if units[i] then

@@ -774,7 +774,8 @@ local function buildFrames(W, pg)
     for _, k in ipairs({"raid","party","world"}) do toggle(k) end
     cd = pg.section(L.sources)
     addNote(cd,L.hint,12)
-    for _, k in ipairs({"target","focus","bossRows","tankRows","click"}) do toggle(k) end
+    for _, k in ipairs({"target","focus","bossRows","tankRows","click","rightFocus"}) do toggle(k) end
+    addNote(cd,L.focusHint,12)
     cd = pg.section(L.style)
     addNote(cd,L.hint2,12)
     W.frames.buffs = addToggle(cd,L.buffs,function() return ns.db.auraBar.enemy end,function(v) ns.SetAuraBar("enemy",v) end)
