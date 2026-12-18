@@ -36,11 +36,11 @@ end
 
 -- A direct lookup only establishes presence. An empty or protected result
 -- must never certify the absence of a shield.
-local function byID(st, api, unit, id)
+local function byID(path, api, unit, id)
     if not api.GetUnitAuraBySpellID then return "missing" end
-    if st.idDenied then return "denied" end
+    if path.idDenied then return "denied" end
     local ok, data = pcall(api.GetUnitAuraBySpellID, unit, id)
-    if not ok then st.idDenied = true; return "denied" end
+    if not ok then path.idDenied = true; return "denied" end
     if isSecret(data) then return "secret" end
     if data == nil then return "empty" end
     if publicID(data) ~= id then return "unverified" end
@@ -48,7 +48,7 @@ local function byID(st, api, unit, id)
     return "id"
 end
 
--- A missing result from a by-name lookup NEVER proves absence. For a
+-- Failure on one unit must not disable the other. For a
 -- negative result require a nonempty, completely readable list and explicit
 -- permission for each blocking spell. Stop trying a denied index API.
 local function indexed(...)
@@ -59,14 +59,15 @@ end
 local function observe(st, unit)
     local api, rules, seen = C_UnitAuras, st.rules, {}
     if not api then return nil, "noapi" end
+    local path = st.paths[unit]
     local restricted = value(C_Secrets and C_Secrets.ShouldAurasBeSecret)
     local clear = restricted == false
         and value(C_ChatInfo and C_ChatInfo.InChatMessagingLockdown) == false
     local complete = false
-    if clear and not st.denied and api.GetAuraDataByIndex then
+    if clear and not path.denied and api.GetAuraDataByIndex then
         for i = 1, 17 do
             local ok, entry = indexed(pcall(api.GetAuraDataByIndex, unit, i, "HELPFUL"))
-            if not ok then st.denied = true; break end
+            if not ok then path.denied = true; break end
             if isSecret(entry) then break end
             if entry == nil then complete = i > 1; break end
             local id = publicID(entry)
@@ -83,12 +84,12 @@ local function observe(st, unit)
                 if action == "guard" and hidden ~= false then complete = false end
                 if seen[id] then st[unit] = "index"
                 elseif not complete then
-                    st[unit] = (hidden == true or restricted == true) and "restricted" or byID(st, api, unit, id)
+                    st[unit] = (hidden == true or restricted == true) and "restricted" or byID(path, api, unit, id)
                     if st[unit] == "id" then seen[id] = true end
                     local name = st.names[id]
-                    if not seen[id] and hidden ~= true and name and not st.nameDenied and api.GetAuraDataBySpellName then
+                    if not seen[id] and hidden ~= true and name and not path.nameDenied and api.GetAuraDataBySpellName then
                         local ok, data = pcall(api.GetAuraDataBySpellName, unit, name, "HELPFUL")
-                        if not ok then st.nameDenied = true
+                        if not ok then path.nameDenied = true
                         elseif not isSecret(data) and publicID(data) == id then seen[id], st[unit] = true, "name" end
                     end
                 end
@@ -104,7 +105,7 @@ local function observe(st, unit)
             if seen[id] then return nil, "clear", true end
         end
     end
-    return nil, complete and "clear" or (st.denied and "denied" or "unknown")
+    return nil, complete and "clear" or (path.denied and "denied" or "unknown")
 end
 
 local function inspect(st, unit, display)
@@ -185,7 +186,7 @@ local function tick(st)
 end
 
 function ns.TargetStart(boss)
-    local st = { rules = boss.targets, boss = boss, names = {}, nextSound = {}, left = 60,
+    local st = { paths = {target={}, focus={}}, rules = boss.targets, boss = boss, names = {}, nextSound = {}, left = 60,
         order = { "guard", "avatar", "shield", "burst" } }
     ns.enc.targets = st
     for _, k in ipairs(st.order) do

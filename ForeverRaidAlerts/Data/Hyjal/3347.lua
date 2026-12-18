@@ -1,6 +1,6 @@
 local _, ns = ...
 ns.DefineBoss(3347, function()
-    local function T(zh, en) return { zh = zh, en = en } end
+    local function T(zh, en, npc) return { zh = zh, en = en, npc = npc } end
     local FIT = "时间表重算-1.3.4.md"
     local FIELD = "2026-12-16" -- 1.60.1 after the Hurricane and Force of Nature hotfix
     local COV = "海加尔窗口-1.6.4.json"
@@ -9,10 +9,10 @@ ns.DefineBoss(3347, function()
     -- 3347 Council of Thorns. Pure pull clock, each druid has its own cycle or list of windows. Tiger's Fury is a separate dispellable buff, not a second cat form.
     return {
         id = 3347, map = MAP, zh = "荆棘议会", en = "Council of Thorns",
-        -- Full Chinese and English names checked against local and public encounters.
+        -- Stable roster order. Creature IDs from the local raid log, 2026-12-16.
         roster = {
-            T("长者森达瑞尔", "Elder Sendariel"), T("星歌夫人", "Lady Starsong"),
-            T("贝林·灰叶", "Baelin Ashleaf"), T("梅芙·语风", "Mave Whisperwind"),
+            T("长者森达瑞尔", "Elder Sendariel", 250082), T("星歌夫人", "Lady Starsong", 250083),
+            T("贝林·灰叶", "Baelin Ashleaf", 250084), T("梅芙·语风", "Mave Whisperwind", 250085),
         },
         targets = { identity = { 1289136, 1289137, 1289238 }, guard = { "bark", 1289128 }, burst = { "stun", 1289143, voice = "dpshard" } },
         brief = {

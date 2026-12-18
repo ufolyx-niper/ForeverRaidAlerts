@@ -8,7 +8,7 @@ local function read(fn, ...)
     if ok then return ns.pub(v) end
 end
 
--- No names, raw game values, spell IDs or inferred hits in diagnostics.
+-- Frame status only. Public aura samples are isolated in Probe.lua.
 local function note(key,value)
     if not ns.db.enabled or not ns.db.bossFrames.on or ns.db.targetProbe == false or last[key]==value then return end
     last[key]=value
@@ -163,21 +163,21 @@ local locale=GetLocale()
 ns.RosterLocale=locale=="zhCN" or locale=="enUS" or locale=="enGB"
 local function clearView(r)
     r.unit=nil; r.slot=nil; r.plate=nil
-    r[2].visible=false; ns.HideEnemyIcons(r[2])
+    for _,icon in ipairs(r) do icon.visible=false; ns.HideEnemyIcons(icon) end
     r.mark:Hide(); r.name:SetText(""); r.pct:SetText(""); r.bar:SetValue(0)
     r.button:SetAlpha(0)
 end
 local function stopView()
     if board then board:SetAlpha(0) end
     if viewing then
-        for _,r in ipairs(watch) do r.button:SetAlpha(0); clearView(r) end
+        for _,r in ipairs(watch) do clearView(r) end
     end
     viewing=nil
 end
 function ns.WatchActive() return viewing~=nil end
 function ns.WatchDenied()
     if viewing then flag("frames:denied") end
-    for _,r in ipairs(watch) do ns.HideEnemyIcons(r[2]) end
+    for _,r in ipairs(watch) do for _,icon in ipairs(r) do ns.HideEnemyIcons(icon) end end
     pending=true; note("watch","denied")
 end
 local function invalidate(u)
@@ -205,41 +205,83 @@ local function creature(u)
     return nil,state.."/"..why
 end
 local function tri(v) return v==true and "yes" or v==false and "no" or "?" end
-local function identify(u,roster,plate,target,focus)
-    if not read(UnitExists,u) or read(UnitIsPlayer,u)~=false or read(UnitCanAttack,"player",u)~=true
-        or read(UnitIsDeadOrGhost,u)~=false then return end
-    local key=plate and "src-plate" or u=="target" and "src-target" or u=="focus" and "src-focus"
-    local log=sampling()
-    if log and not log["frames:candidate"] then ns.Count("frames:candidate") end
-    local probe=log and key and not last[key..":done"] and budget>6
+local lang=locale=="zhCN" and "zh" or "en"
+local function eligible(u)
+    return read(UnitExists,u) and read(UnitIsPlayer,u)==false and read(UnitCanAttack,"player",u)==true
+        and read(UnitIsDeadOrGhost,u)==false
+end
+local function identity(u,roster,boss,title)
     local id,how
     if roster[1].npc then id,how=creature(u) end
     local name,state=public(UnitName,u)
     local known=type(name)=="string"
-    local lang=locale=="zhCN" and "zh" or "en"
-    local slot
     for i,m in ipairs(roster) do
-        if (id and id==m.npc) or (not id and known and name==m[lang]) then slot=i; break end
+        if id and id==m.npc then return i,"npc",state,how end
+        if not id and known and name==m[lang] then return i,"name",state,how end
     end
-    if not id and known and #roster==1 and (name==encounterTitle or name==pull.boss[lang]) then slot=1 end
-    local unknown=not id and not known
+    if not id and known and #roster==1 and (name==title or name==boss[lang]) then return 1,"name",state,how end
+    return nil,(id or known) and "other" or "unknown",state,how
+end
+
+-- Never cache a name, GUID or nameplate token across pulls. Only an unchanged
+-- target/focus can carry a public out-of-combat roster match into this pull.
+local prior,claimed={},{}
+local function remember(u)
+    prior[u]=nil
+    if not ns.RosterLocale or ns.enc or locked() or not ns.db or not eligible(u) then return end
+    local map=ns.CurrentMap()
+    if not map or not ns.zones[map] then return end
+    for _,b in pairs(ns.bosses) do
+        if b.map==map and b.roster and #b.roster>1 then
+            local slot=identity(u,b.roster,b)
+            if slot then
+                if prior[u] then prior[u]=nil; return end
+                prior[u]={map=map,enc=b.id,slot=slot}
+            end
+        end
+    end
+end
+
+local function identify(u,roster,plate,target,focus)
+    if not eligible(u) then prior[u]=nil; return end
+    local key=plate and "src-plate" or u=="target" and "src-target" or u=="focus" and "src-focus"
+    local log=sampling()
+    if log and not log["frames:candidate"] then ns.Count("frames:candidate") end
+    local probe=log and key and not last[key..":done"] and budget>6
+    local slot,via,state,how=identity(u,roster,pull.boss,encounterTitle)
+    local pin=prior[u]
+    if pin then
+        if pin.map~=pull.map or pin.enc~=pull.id or via=="other" or (slot and slot~=pin.slot) then
+            prior[u]=nil
+        elseif not slot then slot,via=pin.slot,"prior" end
+    end
+    local unknown=via=="unknown"
     local sameTarget,sameFocus,boss
     if plate and (probe or unknown) then
         if probe or target then sameTarget=read(UnitIsUnit,u,"target") end
         if probe or focus then sameFocus=read(UnitIsUnit,u,"focus") end
         if unknown then
-            if target and sameTarget==true then slot=target
-            elseif focus and sameFocus==true then slot=focus end
+            if target and sameTarget==true then slot,via=target,"target"
+            elseif focus and sameFocus==true then slot,via=focus,"focus" end
         end
     end
-    local anonymous=plate and not id and not slot and (unknown or (#roster==1 and not encounterTitle and not roster[1][lang]))
+    local anonymous=plate and not slot and (unknown or (not how and #roster==1 and not encounterTitle and not roster[1][lang]))
     if probe or anonymous then boss=read(UnitIsBossMob,u) end
     if probe then
         local pair=plate and tri(sameTarget).."/"..tri(sameFocus) or tri(read(UnitIsUnit,"target","focus"))
         detail(key,table.concat({state,how or "-",tri(boss),pair,slot and "match" or "none"},","))
     end
-    if slot then return slot end
-    if anonymous and boss==true then return 0 end
+    if anonymous and boss==true then slot,via=0,"anonymous" end
+    if pull.samples and ns.db.targetProbe~=false then pcall(ns.ProbeMember,u,slot,via,state,how) end
+    return slot
+end
+
+-- Also collect when the native boss buttons take precedence or the UI is off.
+local function sampleDirect()
+    if pull~=ns.enc or not pull or not pull.samples or ns.db.targetProbe==false then return end
+    identify("target",members); identify("focus",members)
+    for i=1,4 do identify("boss"..i,members) end
+    ns.After(5,sampleDirect)
 end
 local function observe()
     local e=ns.enc
@@ -289,30 +331,45 @@ local function observe()
         end
         page=(page+1)%4
     end
-    -- A protected plate might be an alias of a known group target. Keep
-    -- non-plate sources only when they can be distinguished from every plate.
-    if #plates>0 then
-        for i,u in pairs(chosen) do
-            if not u:match("^nameplate") then
-                for _,plate in ipairs(plates) do
-                    if read(UnitIsUnit,plate,u)~=false then chosen[i]=nil; break end
-                end
-            end
+    -- A named target is stronger evidence than an anonymous plate. Only keep
+    -- the latter if distinct. Do not compact surviving anonymous rows on loss.
+    local vacant,used={},{}
+    for _,u in ipairs(plates) do
+        local separate=true
+        for _,v in pairs(chosen) do
+            if not v:match("^nameplate") and read(UnitIsUnit,u,v)~=false then separate=false; break end
+        end
+        if separate then vacant[u]=true end
+    end
+    for i=1,#roster do
+        local r=watch[i]
+        if chosen[i] and #roster>1 then claimed[i]=true end
+        if not claimed[i] and r.slot==0 and vacant[r.unit] then
+            used[i]=r.unit; vacant[r.unit]=nil
         end
     end
     local nextPlate,live=1,0
     for i=1,#roster do
         local r=watch[i]
         local u,id=chosen[i],i
-        if not u and plates[nextPlate] then u,id=plates[nextPlate],0; nextPlate=nextPlate+1 end
-        if r.unit~=u or r.slot~=id and u then
+        if not u and not claimed[i] then
+            u,id=used[i],0
+            while not u and plates[nextPlate] do
+                local p=plates[nextPlate]; nextPlate=nextPlate+1
+                if vacant[p] then u=p end
+            end
+        end
+        if r.unit~=u or (u and r.slot~=id) then
             clearView(r)
             if u then
                 r.unit,r.slot,r.plate=u,id,u:match("^nameplate")~=nil
                 r.source:SetText(L.observe); r.button:SetAlpha(1)
-                if r[2].enabled then
-                    r[2].visible=true
-                    if not ns.RequestIcons(r[2],u) then pending=true end
+                for j=2,1,-1 do
+                    local icon=r[j]
+                    if icon.enabled then
+                        icon.visible=true
+                        if not ns.RequestIcons(icon,u) then pending=true end
+                    end
                 end
             end
         end
@@ -339,9 +396,9 @@ local function prepareWatch(anchor,offset,capacity)
         r.button:EnableMouse(false); r.button:SetAlpha(0); r.button:Show()
         style(r,board,offset+i,L.observe,false)
         clearView(r)
-        local slot=r[2]
-        slot.watch=true
-        slot.enabled=p.mine and read(ns.FrameIcons,slot,"target","HARMFUL|PLAYER")==true
+        r[1].watch,r[2].watch=true,true
+        r[2].enabled=p.mine and read(ns.FrameIcons,r[2],"target","HARMFUL|PLAYER")==true
+        r[1].enabled=ns.db.auraBar.enemy and read(ns.FrameIcons,r[1],"target","HELPFUL")==true
     end
     board.map=ns.CurrentMap()
     board.ready=true
@@ -351,9 +408,10 @@ local function releaseWatch()
     if board then board.ready=false end
     for _,r in ipairs(watch) do
         r.button:SetAlpha(0)
-        local s=r[2]
-        if s.bound then pcall(function() s.container:SetEnabled(false) end) end
-        s.enabled=false
+        for _,s in ipairs(r) do
+            if s.bound then pcall(function() s.container:SetEnabled(false) end) end
+            s.enabled=false
+        end
     end
 end
 
@@ -535,9 +593,9 @@ local function swap(_,unit)
         if r.unit and (not unit or r.unit==unit) then refresh(r) end
     end
 end
-ns.On("PLAYER_TARGET_CHANGED",function() invalidate("targettarget"); swap(nil,"target") end)
+ns.On("PLAYER_TARGET_CHANGED",function() remember("target"); invalidate("targettarget"); swap(nil,"target") end)
 ns.On("UNIT_PET",function(_,owner) if ns.pub(owner)=="player" then invalidate("pettarget") end end)
-ns.On("PLAYER_FOCUS_CHANGED",function() swap(nil,"focus") end)
+ns.On("PLAYER_FOCUS_CHANGED",function() remember("focus"); swap(nil,"focus") end)
 ns.On("UNIT_TARGET",function(_,u)
     u=ns.pub(u)
     if not signature then return end
@@ -550,17 +608,32 @@ ns.On("NAME_PLATE_UNIT_REMOVED",function(_,u) invalidate(ns.pub(u)) end)
 ns.On("NAME_PLATE_UNIT_ADDED",function(_,u) invalidate(ns.pub(u)) end)
 ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function() for i=1,4 do swap(nil,"boss"..i) end end)
 local function clearPull()
+    prior,claimed={},{}
     pull,members,encounterTitle=nil,nil,nil
     stopView()
 end
 ns.On("PLAYER_LEAVING_WORLD",clearPull)
-ns.On("PLAYER_ENTERING_WORLD",function() stopView(); cancel(); ns.FrameRefresh("zone") end)
+ns.On("PLAYER_ENTERING_WORLD",function()
+    clearPull(); cancel(); ns.FrameRefresh("zone")
+    remember("target"); remember("focus")
+end)
 ns.On("PLAYER_REGEN_DISABLED",cancel)
 ns.On("ENCOUNTER_START",function(event,id,name)
-    cancel(); clearPull(); last,budget={},24
+    cancel()
+    local before=not pull and prior or {}
+    clearPull(); last,budget={},24
     local e=ns.enc
     if ns.RosterLocale and e and e.boss then
         pull=e; members=e.boss.roster or {e.boss}
+        if #members>1 then
+            prior=before
+            if ns.db.targetProbe~=false and ns.Recording() and #ns.RecSession().rows<5600 then
+                e.samples={extra=0,possible=0}
+                ns.Rec("probe","prepared",prior.target and prior.target.enc==e.id and prior.target.slot or "-",
+                    prior.focus and prior.focus.enc==e.id and prior.focus.slot or "-")
+                ns.After(0.4,sampleDirect)
+            end
+        end
         name=ns.pub(name)
         if type(name)=="string" and name~="" then encounterTitle=name end
     end
@@ -576,7 +649,14 @@ end)
 ns.On("ENCOUNTER_END",function() if not ns.enc then clearPull(); last={} end end)
 ns.On("PLAYER_REGEN_ENABLED",function() if pending then ns.FrameRefresh(true) end end)
 for _,ev in ipairs({"GROUP_ROSTER_UPDATE","PLAYER_ROLES_ASSIGNED"}) do
-    ns.On(ev,function() if viewing then invalidate() end; ns.FrameRefresh(false) end)
+    ns.On(ev,function()
+        if viewing then
+            for _,r in ipairs(watch) do
+                if r.unit and (r.unit:match("^raid") or r.unit:match("^party")) then clearView(r) end
+            end
+        end
+        ns.FrameRefresh(false)
+    end)
 end
 
 -- An independent, unprotected preview. Dragging never moves a real unit button.

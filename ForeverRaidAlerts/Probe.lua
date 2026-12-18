@@ -90,6 +90,83 @@ local function probeOnce(st)
     ns.Rec("probe", "taura", st.rows, callOk and "ok" or "err", first, entries, parts[1], parts[2], parts[3], parts[4])
 end
 
+-- Multi-boss evidence only. Never feed samples back into alerts or targeting.
+-- A complete empty API response still does not certify absence in combat.
+local function field(fn,unit,limit)
+    if not fn then return "absent" end
+    local ok,v=pcall(fn,unit)
+    if not ok then return "error" end
+    if isSecret(v) then return "secret" end
+    if v==nil then return "empty" end
+    if type(v)=="number" and (not limit or (v>=1 and v<=limit)) then return v end
+    return "unknown"
+end
+
+local function auraIDs(u,filter)
+    local api=C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+    if not api then return "absent" end
+    local ids={}
+    for i=1,8 do
+        local ok,data=pcall(api,u,i,filter)
+        if not ok then ids[i]="error"; break end
+        if isSecret(data) then ids[i]="secret"; break end
+        if data==nil then return i==1 and "empty" or table.concat(ids,",") end
+        if type(data)~="table" or not canaccesstable or ns.pub(canaccesstable(data))~=true then
+            ids[i]="locked"; break
+        end
+        local id=data.spellId
+        if isSecret(id) then ids[i]="secret"; break end
+        if type(id)~="number" or id<=0 then ids[i]="unknown"; break end
+        ids[i]=id
+        if i==8 then ids[9]="+" end
+    end
+    return table.concat(ids,",")
+end
+
+-- 8 target/focus + 8 native + 12 roster + 8 boss-like + 4 other. A crowd cannot
+-- spend the budget for a named member. One failed filter never stops another.
+function ns.ProbeMember(u,slot,via,state,how)
+    local e=ns.enc
+    if not e or not e.samples or ns.db.targetProbe==false then return end
+    local s,session=e.samples,ns.RecSession()
+    if not session or #session.rows>=5600 then return end
+    local key,limit
+    if u=="target" or u=="focus" then key,limit=u,4
+    elseif u:match("^boss[1-4]$") then key,limit=u,2
+    elseif slot and slot>0 then key,limit=slot,3
+    elseif u:match("^nameplate") and (s.extra<4 or s.possible<8) then key,limit=u,2
+    else return end
+    local prev=s[key]
+    local now=GetTime()
+    if prev and (prev.n>=limit or now<prev.due) then return end
+    local row=prev or {n=0}
+    s[key]=row; row.due=now+5
+    local ok,v=pcall(UnitIsBossMob,u)
+    local boss
+    if ok then boss=ns.pub(v) end
+    local flag=boss==true and "yes" or boss==false and "no" or "?"
+    local mark=field(GetRaidTargetIndex,u,8)
+    local level=field(UnitLevel,u)
+    local pool
+    if key==u and u:match("^nameplate") then
+        -- Level and marker only prioritise evidence, never the displayed roster.
+        pool=(slot==0 or level==-1 or type(mark)=="number") and "possible" or "extra"
+        if (pool=="extra" and (s.extra>=4 or row.n>=1)) or (pool=="possible" and s.possible>=8) then return end
+    end
+    local function sample(filter)
+        if row[filter]==u then return "error" end
+        local ok,result=pcall(auraIDs,u,filter)
+        if not ok or result=="error" then row[filter]=u; return "error" end
+        return result
+    end
+    local buffs,mine=sample("HELPFUL"),sample("HARMFUL|PLAYER")
+    local payload=table.concat({u,slot or "-",via,level,mark,flag,state,how or "-",buffs,mine},"|")
+    if payload==row.last then return end
+    row.last=payload; row.n=row.n+1
+    if pool then s[pool]=s[pool]+1 end
+    ns.Rec("probe","member",payload)
+end
+
 local function makeTick(st)
     local tick
     tick = function()

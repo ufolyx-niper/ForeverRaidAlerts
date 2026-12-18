@@ -1,8 +1,18 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.5，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.5 尚待实战验证。
+版本 1.8.6，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.6 尚待实战验证。
 
 ## 本版内容
+
+- 多首领战中，已确认的首领按名册固定观察位置。一只离开视野，其他已确认的首领不挪位。游戏允许时显示增益和你及宠物施加的减益。
+- 修复了当前目标与焦点互相影响的问题。一边读取增益失败，另一边仍会独立检查。
+- 在原有记录开关下抽样记录多首领的等级、团队标记、身份依据和增减益读取结果。仅保留少量公开技能编号，不保存姓名和单位唯一标识。实际团本效果待验证。
+
+输入 /fra 打开“首领框架”。开战前选中首领或右键设为焦点，如果当时能确认身份，且此后没有切换该目标或焦点，开战后会尝试沿用它的位置。转身后能否继续显示，取决于游戏是否仍提供该单位。插件不会替你切换目标。只有当前目标、焦点等可操作行支持点击和悬停施法。未确认身份的观察行可能隐藏，离屏再回来时可能换位。关闭“副本首领追踪（试用）”可停用补充观察行，保留目标和焦点。
+
+“记录与试用功能”页沿用原来的记录开关。多首领战的 `probe|prepared` 表示战前匹配的目标和焦点位置，`probe|member` 依次记录单位来源、名册序号、识别依据、等级、标记、游戏首领标志、名字和编号能否读取、增益、本人或宠物的减益。0 为未确认具体身份的首领，横线表示没有匹配。每次每类最多看 8 项，末尾加号表示达到上限。每场最多 40 条成员样本。读不到或没抽到某个效果，不能证明它不存在。
+
+### 1.8.5
 
 - 首领框架会隐藏没有可靠来源的观察行。祖尔法拉克新增按怪物编号识别首领，游戏限制读取时可能仍看不到独立血条。
 - 根据五趟战斗记录修正安图苏尔的治疗结界，补充冰柱、热疫等技能。沿用五人本试用开关，游戏提供技能编号时才按编号提醒。没有新增固定倒计时。
@@ -209,7 +219,7 @@
 - 机制试听。首领页每个技能行有"试听"按钮，按当前职责请求该技能的语音。当前职责没有语音的技能不播放声音，结果文字会注明。语音包缺少该音频时请求内置提示音。预计范围较宽的提醒在实战中可能改播"准备"类语音或内置提示音，试听不模拟这一点。声音开关已关闭的技能也能试听，结果文字会注明。只采集数据时不出声。首领战中点"试听"，回退为内置音时，记录里多一行 `probe|sound`。
 - 计时条两种样式：实心条（默认）和细线条，在"外观与位置"页的"计时条样式"切换。"计时条材质"默认改为"纯色"。从旧版本升级时，材质仍是旧默认值"经典"的存档会改成"纯色"一次，可在外观页改回。
 - 默认位置调整：计时条右移，本人减益栏、另一名坦克减益栏和要点卡在左侧排成一列。只对新安装和重置过位置的玩家生效；1.3.6 及以后版本存档里已保存的位置不变。
-- 目标减益探测。首领战中每 5 秒记录一次敌对目标身上的减益字段能否读取，只写入记录（行首为 `probe|taura`），不显示，不提醒。默认开，可在"记录与试用功能"页的"记录目标减益和试用功能中目标、焦点增益的可读性"关闭。用途是为以后是否做团队减益监控收集数据。
+- 目标减益探测。首领战中每 5 秒记录一次敌对目标身上的减益字段能否读取，只写入记录（行首为 `probe|taura`），不显示，不提醒。默认开，可在"记录与试用功能"页的"记录目标、焦点与多首领的增减益、等级、标记和悬停情况（含野外）"关闭。用途是为以后是否做团队减益监控收集数据。
 - 以上五项均未在游戏内实测，只经过本地模拟测试和历史日志核对。待实测项见"已知限制"。设置窗口出现问题时，`/fra test`、`/fra unlock`、`/fra log`、`/fra collect` 仍可使用。
 - 首领页分左右两栏，各自滚动。左栏是首领按钮，右栏是所选首领的机制开关。点选首领只把右栏滚回顶部，左栏保持原位。打开设置窗口时，当前首领（战斗中正在打的首领是列出的首领时选中它，否则沿用上次选的首领；正在打的是共享或隐藏首领时同样沿用上次选的）如果不完全在左栏可视范围内，左栏滚动到刚好能看到它。
 - 总览页"我的职责"下新增一行"当前生效"，写出实际使用的职责和来源（手动选择或团队职责）。选"自动"但没有识别到团队职责时，这一行写明：提醒不按职责筛选；另一名坦克的减益提示音和图标只在职责为坦克时登记，需要时请手动选择坦克。这一行随队伍和职责变化更新，只读取职责，不写记录。
@@ -426,7 +436,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.5-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.6-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -474,7 +484,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.5 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.5 has not yet been tested in game.
+Version 1.8.6 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.6 has not yet been tested in game.
+
+- Boss Frames tracking trial gives confirmed multi-boss members reserved view-only positions, and one missing source no longer moves other identified bosses. In-game validation is pending.
+- Fixed a failed buff query on target stopping focus checks, and the reverse.
+- Optional diagnostics in Records and trials now sample enemy level, raid markers, identification and whether buffs and player or pet debuffs can be read in multi-boss fights. Only limited public spell IDs are kept, with no names or GUIDs. No new settings.
+
+Open /fra and choose Boss Frames. In multi-boss fights, confirmed members hold reserved view-only positions, and one missing source does not move other identified bosses. Before pulling, selecting or focusing a boss can help when its identity is readable and you keep the same target or focus. The addon does not reassign your targets and cannot promise tracking after a nameplate is lost. Unconfirmed plates may move when they are reacquired, and unidentified or missing units may be hidden. Observed rows can show buffs and your own or pet debuffs when the game allows, and they have no dynamic click targets. Target and focus remain interactive, with right-click to focus and mouseover support. The preview shows target and focus only. To fall back to target and focus, turn off the tracking trial in Boss Frames. Existing optional diagnostics in Records and trials can be disabled at any time and do not promise live access to restricted values. In-game validation is pending.
+
+### 1.8.5
 
 - View-only backup boss rows now hide when data is missing, and Zul'Farrak bosses are matched by public creature IDs when available. Interactive rows keep the existing target and focus mouseover macros and right-click to set focus.
 - Added more Zul'Farrak spell data and corrected the Healing Ward ID based on combat logs. This requires the dungeon spell ID trial and readable IDs, and no new fixed timers were added.
@@ -591,7 +609,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.5 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.6 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

@@ -246,11 +246,6 @@ local function castTimes(unit, channel)
     return nil
 end
 
-local function isDungeon()
-    local e = ns.enc
-    return e and e.boss and e.boss.dungeon
-end
-
 -- Diagnostics (1.0.1): which kind of unit token an event arrived on.
 local function tokenClass(unit)
     if issecretvalue and issecretvalue(unit) then return "secret" end   -- before any comparison
