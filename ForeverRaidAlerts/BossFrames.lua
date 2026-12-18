@@ -26,6 +26,21 @@ local function note(key,value)
         list[#list+1]=table.concat({time(),key,value},"|")
     end
 end
+-- A summary survives detail churn without consuming recorder rows.
+local function sampling()
+    if ns.db.targetProbe==false or not ns.db.enabled or not ns.db.bossFrames.on then return end
+    local s=ns.RecSession()
+    if s and #s.rows<5600 then return s.counts end
+end
+local function flag(key)
+    local counts=sampling()
+    if counts and not counts[key] then ns.Count(key) end
+end
+local function detail(key,value)
+    if last[key]==value or last[key..":done"] then return end
+    if last[key]~=nil then last[key..":done"]=true end
+    note(key,value)
+end
 local function colour(f,layer,r,g,b,a)
     local t=f:CreateTexture(nil,layer)
     t:SetColorTexture(r,g,b,a); t:SetAllPoints()
@@ -150,7 +165,7 @@ local function clearView(r)
     r.unit=nil; r.slot=nil; r.plate=nil
     r[2].visible=false; ns.HideEnemyIcons(r[2])
     r.mark:Hide(); r.name:SetText(""); r.pct:SetText(""); r.bar:SetValue(0)
-    r.source:SetText(L.observe.."  /  "..L.missing)
+    r.button:SetAlpha(0)
 end
 local function stopView()
     if board then board:SetAlpha(0) end
@@ -161,6 +176,7 @@ local function stopView()
 end
 function ns.WatchActive() return viewing~=nil end
 function ns.WatchDenied()
+    if viewing then flag("frames:denied") end
     for _,r in ipairs(watch) do ns.HideEnemyIcons(r[2]) end
     pending=true; note("watch","denied")
 end
@@ -169,22 +185,61 @@ local function invalidate(u)
     for _,r in ipairs(watch) do if not u or r.unit==u then clearView(r) end end
 end
 
--- The old generation must disappear before another actor takes this token.
-local function identify(u,roster,plate)
+-- Never save the value or compare a protected result.
+local function public(fn,u)
+    if not fn then return nil,"absent" end
+    local ok,v=pcall(fn,u)
+    if not ok then return nil,"error" end
+    if issecretvalue and issecretvalue(v) then return nil,"secret" end
+    if v==nil or v=="" then return nil,"empty" end
+    return v,"read"
+end
+local function creature(u)
+    local id,state=public(UnitCreatureID,u)
+    if type(id)=="number" and id>0 then return id,"direct" end
+    local guid,why=public(UnitGUID,u)
+    if type(guid)=="string" then
+        id=tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+        if id and id>0 then return id,"guid" end
+    end
+    return nil,state.."/"..why
+end
+local function tri(v) return v==true and "yes" or v==false and "no" or "?" end
+local function identify(u,roster,plate,target,focus)
     if not read(UnitExists,u) or read(UnitIsPlayer,u)~=false or read(UnitCanAttack,"player",u)~=true
         or read(UnitIsDeadOrGhost,u)~=false then return end
-    local name=read(UnitName,u)
-    if type(name)=="string" and name~="" then
-        local lang=locale=="zhCN" and "zh" or "en"
-        for i,m in ipairs(roster) do if name==m[lang] then return i end end
-        if #roster==1 and (name==encounterTitle or name==pull.boss[lang]) then return 1 end
-        if #roster==1 and not encounterTitle and not roster[1][lang] and plate and read(UnitIsBossMob,u)==true then return 0 end
-    else
-        note("identity","unavailable")
-        -- Distinct plates can supply a display even with protected names.
-        -- Do not assign them a member identity or infer one from health.
-        if plate and read(UnitIsBossMob,u)==true then return 0 end
+    local key=plate and "src-plate" or u=="target" and "src-target" or u=="focus" and "src-focus"
+    local log=sampling()
+    if log and not log["frames:candidate"] then ns.Count("frames:candidate") end
+    local probe=log and key and not last[key..":done"] and budget>6
+    local id,how
+    if roster[1].npc then id,how=creature(u) end
+    local name,state=public(UnitName,u)
+    local known=type(name)=="string"
+    local lang=locale=="zhCN" and "zh" or "en"
+    local slot
+    for i,m in ipairs(roster) do
+        if (id and id==m.npc) or (not id and known and name==m[lang]) then slot=i; break end
     end
+    if not id and known and #roster==1 and (name==encounterTitle or name==pull.boss[lang]) then slot=1 end
+    local unknown=not id and not known
+    local sameTarget,sameFocus,boss
+    if plate and (probe or unknown) then
+        if probe or target then sameTarget=read(UnitIsUnit,u,"target") end
+        if probe or focus then sameFocus=read(UnitIsUnit,u,"focus") end
+        if unknown then
+            if target and sameTarget==true then slot=target
+            elseif focus and sameFocus==true then slot=focus end
+        end
+    end
+    local anonymous=plate and not id and not slot and (unknown or (#roster==1 and not encounterTitle and not roster[1][lang]))
+    if probe or anonymous then boss=read(UnitIsBossMob,u) end
+    if probe then
+        local pair=plate and tri(sameTarget).."/"..tri(sameFocus) or tri(read(UnitIsUnit,"target","focus"))
+        detail(key,table.concat({state,how or "-",tri(boss),pair,slot and "match" or "none"},","))
+    end
+    if slot then return slot end
+    if anonymous and boss==true then return 0 end
 end
 local function observe()
     local e=ns.enc
@@ -197,9 +252,9 @@ local function observe()
     end
     if viewing~=e then
         stopView(); viewing=e; page=0
+        flag("frames:scan")
         local available=0
         for i,r in ipairs(watch) do
-            r.button:SetAlpha(i<=#roster and 1 or 0)
             if i<=#roster and r[2].enabled then available=available+1 end
         end
         note("watch-icons",available)
@@ -209,24 +264,23 @@ local function observe()
         if id==0 then plates[#plates+1]=u
         elseif id and (not chosen[id] or plate) then chosen[id]=u end
     end
-    local checked={}
-    for _,r in ipairs(watch) do
-        if r.unit then
-            local id=identify(r.unit,roster,r.plate)
-            if id==r.slot then
-                checked[r.unit]=true; add(r.unit,id,r.plate)
-            else clearView(r) end
+    -- Recheck existing plates against the same direct evidence as new ones.
+    local target,focus=identify("target",roster),identify("focus",roster)
+    add("target",target); add("focus",focus)
+    local checked={target=true,focus=true}
+    local function consider(u,plate)
+        if not checked[u] then
+            checked[u]=true
+            add(u,identify(u,roster,plate,target,focus),plate)
         end
     end
-    local function consider(u,plate)
-        if not checked[u] then add(u,identify(u,roster,plate),plate) end
-    end
+    for _,r in ipairs(watch) do if r.unit then consider(r.unit,r.plate) end end
     -- Keep a confirmed plate until it actually changes. With all seats
     -- filled from plates there is no reason to poll the rest of the group.
     local filled=#plates
     for _,u in pairs(chosen) do if u:match("^nameplate") then filled=filled+1 end end
     if filled<#roster then
-        consider("target"); consider("focus"); consider("pettarget"); consider("targettarget")
+        consider("pettarget"); consider("targettarget")
         local raid=read(IsInRaid)
         local count=raid and math.min(40,read(GetNumGroupMembers) or 0) or 4
         for n=page*10+1,page*10+10 do
@@ -255,22 +309,18 @@ local function observe()
             clearView(r)
             if u then
                 r.unit,r.slot,r.plate=u,id,u:match("^nameplate")~=nil
-                r.source:SetText(L.observe)
+                r.source:SetText(L.observe); r.button:SetAlpha(1)
                 if r[2].enabled then
                     r[2].visible=true
                     if not ns.RequestIcons(r[2],u) then pending=true end
                 end
             end
         end
-        if u then
-            live=live+1; paint(r)
-        else
-            local label=roster[i][locale=="zhCN" and "zh" or "en"] or encounterTitle
-            r.name:SetText(#plates==0 and label or "—")
-        end
+        if u then live=live+1; paint(r) end
     end
-    note("watch-count",live)
-    board:SetAlpha(1)
+    if live>0 then flag("frames:live") end
+    if sampling() then detail("watch-count",live) end
+    board:SetAlpha(live>0 and 1 or 0)
 end
 local function prepareWatch(anchor,offset,capacity)
     local p=ns.db.bossFrames
