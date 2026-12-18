@@ -1,8 +1,16 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.3，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.3 尚待实战验证。
+版本 1.8.4，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.4 尚待实战验证。
 
 ## 本版内容
+
+- 新增祖尔法拉克 8 个首领战编号，包含敲锣召唤的加兹瑞拉和水占师维蕾萨。
+- 金字塔的耐克鲁姆和暗影祭司塞瑟斯、尾王乌克兹和卢兹鲁分别追踪。补充行仅供观察，鼠标悬停施法请用当前目标、焦点或游戏头顶血条。
+- 沿用现有副本追踪和五人本试用开关。追踪依赖游戏发出开战事件并提供可用的单位信息，仍需实战验证。
+
+进本前开启敌方姓名板，在 /fra 的“首领框架”中检查“五人副本”和“副本首领追踪”。五人本的技能编号识别仍按原试用设置执行，不提供未经实测的固定技能倒计时。普通小怪和没有独立开战事件的额外敌人仍可用当前目标或焦点查看。
+
+### 1.8.3
 
 - “副本首领追踪（试用）”扩展到已支持的团本和五人本，单首领只显示一条观察行，多首领按各自名单分开显示。
 - 切去打小怪时，只要能从头顶血条或队伍目标确认原首领，就继续显示血量与个人减益。五人本也会检查小队成员的目标。
@@ -410,7 +418,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.3-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.4-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -458,7 +466,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.3 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.3 has not yet been tested in game.
+Version 1.8.4 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.4 has not yet been tested in game.
+
+- This data update adds all eight Zul'Farrak encounter entries, including the gong-summoned Gahz'rilla and Hydromancer Velratha. Tracking requires client encounter events and readable sources, and in-game testing is still pending.
+- When fallback tracking is available, the pyramid pair and Chief Ukorz Sandscalp with Ruuzlu are tracked separately on extra rows that are for viewing only. Your existing mouseover macros still work on your target and focus frames, so use target or focus for mouseover actions.
+- Your existing dungeon trial settings are kept, and Zul'Farrak uses the existing shared toggle for dungeon and raid tracking.
+
+Turn on enemy nameplates in the game options so more sources can be readable during Zul'Farrak. Then type /fra and open Boss Frames to set up how the boss frames are shown.
+
+### 1.8.3
 
 - View-only backup tracking now extends beyond Council of Thorns to other supported raids and dungeons.
 - Rows keep tracking through target changes using available sources such as enemy nameplates or party targets, and your personal debuffs stay updated.
@@ -559,7 +575,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.3 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.4 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 
