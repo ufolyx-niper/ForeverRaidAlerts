@@ -133,10 +133,10 @@ end
 
 function ns.Sound(sev, tone)
     local id = ns.sounds[tone or bySev[sev] or "warn"]
-    local ok, played = pcall(PlaySoundFile, id, ns.db.channel)
+    local ok, played, handle = pcall(PlaySoundFile, id, ns.db.channel)
     local accepted = ok and ns.pub(played) and true or false
     ns.Rec("probe", "sound", id, accepted)
-    return accepted
+    return accepted, ok and ns.pub(handle)
 end
 
 -- Voice packs are other addons installed on this machine. Their files are referenced by path only;
@@ -242,10 +242,11 @@ function ns.Voice(key, sev, preview, prio, tone, personal)
     prio = prio or ns.VoicePriority(key, sev)
     local now = GetTime()
     if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap", "none/none" end
-    local res, why
+    local res, why, handle
     local vt, bt = "none", "none"
     local function builtin()
-        local accepted = ns.Sound(sev, tone or ns.Tone(key, sev))
+        local accepted
+        accepted, handle = ns.Sound(sev, tone or ns.Tone(key, sev))
         bt = accepted and "ok" or "failed"
         return accepted
     end
@@ -256,8 +257,9 @@ function ns.Voice(key, sev, preview, prio, tone, personal)
     else
         local pack = ns.VoiceCurrent()
         if ns.HasClip(pack, key) then
-            local ok, played = pcall(PlaySoundFile, "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. key .. ".ogg", ns.db.channel)
+            local ok, played, clip = pcall(PlaySoundFile, "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. key .. ".ogg", ns.db.channel)
             if ok and ns.pub(played) then
+                handle = ns.pub(clip)
                 res, vt = "voice", "ok"
             else
                 vt = "refused"
@@ -271,7 +273,14 @@ function ns.Voice(key, sev, preview, prio, tone, personal)
         end
     end
     if res == "failed" then why = "failed" end
-    if not preview and res ~= "failed" then lastVoice = { t = now, prio = prio } end
+    if not preview and res ~= "failed" then
+        -- Only a successful pre-emption may interrupt our previous clip.
+        if type(handle) ~= "number" or handle <= 0 then handle = nil end
+        if handle and lastVoice and lastVoice.handle and lastVoice.handle ~= handle and now - lastVoice.t < VOICE_GAP and StopSound then
+            pcall(StopSound, lastVoice.handle, 0)
+        end
+        lastVoice = { t = now, prio = prio, handle = handle }
+    end
     return res, why, vt .. "/" .. bt
 end
 

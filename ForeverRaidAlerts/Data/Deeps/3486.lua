@@ -18,7 +18,7 @@ ns.DefineBoss(3486, function(lib)
             windDedupe = 5, windPrompt = 20,   -- Wind Totem: a channel start of a hostile unit that is not boss level
             -- totems: name plates of hostile units out of combat that are not boss level, counted for plateSettle seconds from the first one
             plateWindow = 0.3, plateSettle = 0.4, plateLost = 1.5, totemDedupe = 30,
-            resNeed = 3, resSecond = 10.0, resFrom = 60,                   -- Resurgence: this many plates at once, or a second group this soon after a group (the shortest Summon Totem gap is 42.4 s)
+            resNeed = 3, resSecond = 10.0, resFrom = 65,                   -- Resurgence: this many plates at once, or a second group this soon after a group (the shortest Summon Totem gap is 42.4 s)
             maxWidth = 6.0,
         },
         brief = {

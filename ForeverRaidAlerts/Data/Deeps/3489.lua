@@ -48,9 +48,9 @@ ns.DefineBoss(3489, function(lib)
               act = { TANK = T("开减伤或药水", "Use a defensive or a potion"), HEALER = T("读条前给坦克套盾", "Shield the tank before the cast ends") } },
             -- the player who is chased has a voice of his own (AuraList.lua)
             { key = "fixate", spell = 1308207, zh = "凝视", en = "Fixate", kind = "list",
-              times = { { 0.0, 0.1 }, { 8.0, 21.6, true }, { 19.8, 42.7, true }, { 41.6, 65.7, true }, { 63.5, 86.7, true }, { 84.5, 107.7, true }, { 98.3, 128.8, true }, { 120.1, 149.8, true }, { 139.5, 170.8, true }, { 145.6, 191.8, true }, { 166.6, 210.8, true }, { 187.6, 232.7, true }, { 202.7, 253.7, true }, { 223.7, 265.8, true }, { 244.7, 286.8, true }, { 265.7, 265.8, true } }, bar = true, text = true, sound = false, sev = 1,
+              times = { { 0.0, 0.1 }, { 19.8, 22.3 }, { 40.6, 43.3, true }, { 41.6, 65.7, true }, { 63.5, 86.7, true }, { 84.5, 107.7, true }, { 98.3, 128.8, true }, { 120.1, 149.8, true }, { 139.5, 170.8, true }, { 145.6, 191.8, true }, { 166.6, 210.8, true }, { 187.6, 232.7, true }, { 202.7, 253.7, true }, { 223.7, 265.8, true }, { 244.7, 286.8, true }, { 265.7, 265.8, true } }, bar = true, text = true, sound = false, sev = 1,
               src = WIN, n = 24,
-              act = { ALL = T("卡利斯换目标，近战离开", "Khalith changes target, melee move away") } },
+              act = { ALL = T("凝视可能提前换人，近战离开", "Fixate may change target early. Melee, back away") } },
             { key = "gallows", spell = 1308194, zh = "盘绕的绞架", en = "Coiled Gallows", kind = "live",
               text = true, sound = true, sev = 3, say = { DAMAGER = "killmob" }, src = WIN, n = 11,
               act = { TANK = T("留意被裹住的队友", "Watch for a webbed teammate"), HEALER = T("抬住被裹住的队友", "Keep the webbed teammate alive"), DAMAGER = T("立刻打破蛛网", "Break the web at once") } },
@@ -84,7 +84,7 @@ ns.DefineBoss(3489, function(lib)
             st.tok[unit], st.fix[unit] = nil, nil
             if s and (st.lastFix == nil or math.abs(s - st.lastFix) >= rc.fixateDedupe - EPS) then
                 -- An early retarget starts its channel before the ordinary next window. Keep the regular clock for all other casts.
-                if st.lastFix and s - st.lastFix < rc.fixateGap[1] - EPS then
+                if (st.lastFix or s >= rc.fixateDedupe) and s - (st.lastFix or 0) < rc.fixateGap[1] - EPS then
                     emit(r, R3489, "fixate", "channel", nil, "live", s)
                 end
                 st.lastFix = s

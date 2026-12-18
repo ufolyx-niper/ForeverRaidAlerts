@@ -472,9 +472,9 @@ ticker:SetScript("OnUpdate", function(self, dt)
             if b.cast then b:SetStatusBarColor(1, 0.3, 0.2) else b:SetStatusBarColor(0.25, 0.55, 0.95) end
         elseif now <= b.l then
             b:SetMinMaxValues(0, 1)
-            b:SetValue(1)
+            b:SetValue(b.windowCountdown and (b.l - now) / (b.l - b.e) or 1)
             b:SetStatusBarColor(0.95, 0.6, 0.1)
-            b.time:SetText(ns.L.anyMoment)
+            b.time:SetText(b.windowCountdown and (ns.L.anyMoment .. " " .. math.ceil(b.l - now)) or ns.L.anyMoment)
         else
             if b.preview then ns.BarStop(id, "elapsed")
             elseif b.cast then
@@ -495,6 +495,7 @@ function ns.BarStart(info)
     end
     local now = GetTime()
     b.id, b.e, b.l, b.cast, b.open, b.preview = info.id, info.e, info.l, info.cast, info.open, info.preview
+    b.owner, b.windowCountdown = info.owner, info.windowCountdown
     b.emphasize = info.emphasize
     b.sev = info.sev or 2      -- set on every start, so a frame taken from the pool or updated in place never keeps an old value
     b.total = math.max(info.e - now, 0.1)
@@ -510,9 +511,9 @@ function ns.BarStart(info)
 end
 
 -- Returns true when a bar with this id was showing.
-function ns.BarStop(id, reason)
+function ns.BarStop(id, reason, owner)
     local b = active[id]
-    if not b then return false end
+    if not b or (owner and b.owner ~= owner) then return false end
     active[id] = nil
     b:Hide()
     table.insert(pool, b)

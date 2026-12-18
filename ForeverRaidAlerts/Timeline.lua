@@ -215,8 +215,20 @@ end
 
 -- The bar of one planned range, from an item of the pending list of its mechanism (see bar). One place for the first display
 -- and for the resume after the master switch came back on, so both write the same row.
+-- Timers due in one frame can run in either order. Only the owner
+-- of the displayed window can expire it, even if the frame is reused.
+local function expire(m, it)
+    it.ended = true
+    if ns.BarStop(m.key, "elapsed", it) then ns.Out(m.key, it.round, "bar", "end", it.basis) end
+end
+
 local function startBar(m, it)
-    ns.BarStart({ id = m.key, label = expectedLabel(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
+    local s = st[m.key]
+    if it.ended or (s.latest and s.latest.gen == it.gen and s.latest.round > it.round) then return end
+    local active = ns.BarActive(m.key)
+    if active and active.owner and active.owner ~= it then expire(m, active.owner) end
+    s.latest = it
+    ns.BarStart({ id = m.key, owner = it, windowCountdown = m.windowCountdown and it.l > it.e, label = expectedLabel(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
     ns.Out(m.key, it.round, "bar", "start", it.basis, string.format("%.1f-%.1f", it.e, it.l))
 end
 
@@ -270,6 +282,7 @@ local function bar(boss, m, round, from, e, l, basis, mark)
     end
     local now = ns.Now()
     if at <= now then ns.Try("bar", m.key, show) else ns.After(at - now, show, m.key) end
+    return it
 end
 
 -- The master switch came back on in the middle of a fight: every planned bar that is due, still running and not on screen is
@@ -313,9 +326,9 @@ local function follow(boss, f, round, from, e, l, basis)
     fs.gen = fs.gen + 1
     if ns.BarStop(f.key, "reschedule") then ns.Out(f.key, round, "bar", "cancel", basis, "reschedule") end
     local fe, fl = e + f.off[1], l + f.off[2]
-    bar(boss, f, round, from, fe, fl, basis)
+    local item = bar(boss, f, round, from, fe, fl, basis)
     later(f, fe, function() alert(boss, f, round, basis, fe, fl) end)
-    later(f, fl, function() if ns.BarStop(f.key, "elapsed") then ns.Out(f.key, round, "bar", "end", basis) end end)
+    later(f, fl, function() expire(f, item) end)
 end
 
 local function followers(boss, m, round, from, e, l, basis)
@@ -335,13 +348,13 @@ scheduleRound = function(boss, m, n, from)
     end
     -- rounds counted from a signal are marked as such, so their accuracy can be told apart offline
     local basis = (s.anchor and n > s.anchor.n) and "signal" or "clock"
-    bar(boss, m, n, from, e, l, basis)
+    local item = bar(boss, m, n, from, e, l, basis)
     later(m, e, function()
         alert(boss, m, n, basis, e, l)
         followers(boss, m, n, e, e, l, basis)
     end)
     later(m, l, function()
-        local ok, stopped = ns.Try("bar-end", m.key, ns.BarStop, m.key, "elapsed")
+        local ok, stopped = ns.Try("bar-end", m.key, ns.BarStop, m.key, "elapsed", item)
         if ok and stopped then ns.Try("bar-record", m.key, ns.Out, m.key, n, "bar", "end", basis) end
         s.lastL = l
         attempt(m, scheduleRound, boss, m, n + 1, l)
@@ -443,13 +456,13 @@ local function scheduleList(boss, m)
     local BAR_ONLY = { quiet = { text = true, sound = true } }       -- 1.6.5: a third entry `true` in a window: this round shows its bar only (a guess)
     local cut = ns.CutOverlaps(src)
     local function enqueue(e, l, i)
-        bar(boss, m, i, from, e, l, "clock")
+        local item = bar(boss, m, i, from, e, l, "clock")
         -- 1.6.4: a list item starts its follow-ups at the earliest moment of its range, like a cycle round
         later(m, e, function()
             alert(boss, m, i, "clock", e, l, full[i] and full[i][3] == true and BAR_ONLY or nil)
             followers(boss, m, i, e, e, l, "clock")
         end)
-        later(m, l, function() if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, i, "bar", "end", "clock") end end)
+        later(m, l, function() expire(m, item) end)
         from = l
         -- Only the last observed window continues, one estimate at a time, under the same encounter and generation.
         local gap = m.repeatEvery
@@ -510,10 +523,11 @@ function ns.TimelineEvent(boss, key)
         end
         if ns.MechOn(boss, m, "bar") and m.dur then
             local now = GetTime()
-            ns.BarStart({ id = m.key, label = name(m), spell = m.spell, e = now + m.dur, l = now + m.dur, sev = m.sev or 2 })
+            local owner = { round = round, basis = "pattern" }
+            ns.BarStart({ id = m.key, owner = owner, label = name(m), spell = m.spell, e = now + m.dur, l = now + m.dur, sev = m.sev or 2 })
             ns.Out(m.key, round, "bar", "start", "pattern", string.format("%.1f", m.dur))
             later(m, ns.Now() + m.dur, function()
-                if ns.BarStop(m.key, "elapsed") then ns.Out(m.key, round, "bar", "end", "pattern") end
+                if ns.BarStop(m.key, "elapsed", owner) then ns.Out(m.key, round, "bar", "end", "pattern") end
             end)
         end
     end
@@ -619,14 +633,14 @@ local function plan(boss, key, windows)
         local mark = w.id and { id = w.id, quiet = w.quiet } or nil
         local nofollow = w.nofollow
         -- one bar at a time: the next item may show only when the one before it is over
-        bar(boss, m, round, from, e, l, "recog", mark)
+        local item = bar(boss, m, round, from, e, l, "recog", mark)
         if e > now then
             later(m, e, function()
                 alert(boss, m, round, "recog", e, l, mark)
                 if not nofollow then followers(boss, m, round, e, e, l, "recog") end
             end)
         end
-        later(m, l, function() if ns.BarStop(key, "elapsed") then ns.Out(key, round, "bar", "end", "recog") end end)
+        later(m, l, function() expire(m, item) end)
         from = l
     end
     return true
