@@ -140,7 +140,7 @@ end
 ns.EditCancel = editCancel
 
 local function editReset()
-    for name, a in pairs(ns.defaults.anchors) do ns.db.anchors[name] = ns.copy(a) end    -- positions and scale only
+    for name in pairs(ns.defaults.anchors) do ns.db.anchors[name] = ns.DefaultAnchor(name) end    -- positions and scale only
     ns.ApplyLayout()
     ns.OptionsRefresh()
 end
@@ -786,7 +786,7 @@ local function buildFrames(W, pg)
             get=function() return ns.db.bossFrames[k] end,
             set=function(v) ns.SetFrameOption(k,v) end})
     end
-    slider("width",220,360,10); slider("height",36,64,2); slider("font",12,18,1)
+    slider("width",200,360,10); slider("height",34,64,2); slider("font",12,18,1)
     slider("icon",16,30,1); slider("gap",2,20,2)
     cd = pg.section(L.stageTitle)
     toggle("stages")
@@ -807,6 +807,12 @@ local function buildLook(W, pg)
     W.resetPage = button(brow, ns.L.resetPage, 220, function() ns.ResetLook() end)
     W.resetPage:SetPoint("LEFT", W.unlock, "RIGHT", 10, 0)
 
+    local function jointToggle(key,label)
+        W[key]=addToggle(cd,ns.L["layout_"..label],function() return ns.db[key] end,function(v) ns.SetJointOption(key,v) end)
+    end
+    jointToggle("joint","joint")
+    jointToggle("entryFlash","flash")
+    jointToggle("castSolid","solid")
     W.anchorRows = {}
     local function anchorRow(name, vis)
         local row = cd.row(40, vis)
@@ -845,7 +851,20 @@ local function buildLook(W, pg)
     end
     barToggle("self", ns.L.auraBarSelf, "self", "auraBarSelf")
     barToggle("cotank", ns.L.auraBarCotank, "cotank", "auraBarCotank")
-    barToggle("bossOnly", ns.L.auraBarBossOnly, nil, "auraBarBossOnly")
+    barToggle("bossOnly", ns.L.layout_tankFilter, nil, "auraBarBossOnly")
+    W.personalMode=addDropdown(cd,ns.L.layout_personal,{w=244,values=function() return {"inherit","strict","standard","all"} end,
+        get=function() return ns.db.personalMode end,show=function(v) return ns.L["layout_"..v] end,
+        set=function(v) ns.SetJointOption("personalMode",v) end})
+    jointToggle("personalExtra","extra")
+    jointToggle("personalBridge","bridge")
+    local function personalSlider(key,label,lo,hi)
+        W[key]=addSlider(cd,ns.L["layout_"..label],{lo=lo,hi=hi,step=1,w=200,fmt="%d",scroll=pg.scroll,
+            get=function() return ns.db[key] end,set=function(v) ns.SetJointOption(key,v) end},function() return ns.db.joint end)
+    end
+    personalSlider("personalSize","size",28,80)
+    personalSlider("personalGap","gap",2,12)
+    personalSlider("personalRed","red",0,10)
+    addNote(cd,ns.L.layout_note,12)
     W.auraBarNote = addNote(cd, ns.L.auraBarNote, 12)
     barToggle("enemy", ns.L.targetIcons, nil, "targetIcons")
     addNote(cd, ns.L.targetHint, 12)

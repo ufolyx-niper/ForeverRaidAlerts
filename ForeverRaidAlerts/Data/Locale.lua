@@ -1,6 +1,22 @@
 local _, ns = ...
 
 local zh = {
+    layout_joint = "使用团本统一布局（关闭可恢复原布局）",
+    layout_flash = "强调条首次出现时短暂亮起",
+    layout_solid = "首领读条使用独立实体条",
+    layout_personal = "本人减益筛选",
+    layout_inherit = "沿用原筛选",
+    layout_strict = "仅首领或职责",
+    layout_standard = "排除玩家和宠物来源",
+    layout_all = "全部来源（含本人）",
+    layout_extra = "试用补充本人减益（受游戏限制）",
+    layout_bridge = "临时隐藏 DBM 个人图标",
+    layout_gap = "本人图标间距",
+    layout_size = "本人图标大小",
+    layout_red = "紧急倒计时秒数",
+    layout_tankFilter = "副坦和沿用原筛选的本人栏仅显示首领或职责减益",
+    layout_note = "统一布局下，排除玩家和宠物来源时，第六格仅补充允许按编号筛选的减益。漏显自身叠层时可选全部来源。仅在统一布局、非严格筛选、本人栏就绪且 DBM 上限不超过五格时临时隐藏其个人栏。",
+
     title = "永恒团本警报",
     testNote = "版本 %s。记录器始终开启。",
     openPanel = "打开设置窗口",
@@ -139,6 +155,22 @@ local zh = {
     searchHint = "搜索首领", searchNone = "没有匹配的首领",
 }
 local en = {
+    layout_joint = "Use shared raid layout",
+    layout_flash = "Emphasis entrance pulse",
+    layout_solid = "Solid boss cast bar",
+    layout_personal = "Personal debuff filter",
+    layout_inherit = "Follow existing tank filter",
+    layout_strict = "Boss or role debuffs only",
+    layout_standard = "Exclude player and pet sources",
+    layout_all = "Include player and pet sources",
+    layout_extra = "Trial additional player-source debuff",
+    layout_bridge = "Temporarily hide DBM personal icons",
+    layout_gap = "Icon gap",
+    layout_size = "Icon size",
+    layout_red = "Urgent seconds",
+    layout_tankFilter = "Other tanks only boss/role, inherited filter",
+    layout_note = "The new layout shows five personal icons, with a supplementary sixth only in non-player mode for non-secret IDs. All sources can show self-applied effects, and DBM icons are hidden only in the matching layout once its frame is ready and the DBM icon limit is five or fewer.",
+
     title = "Forever Raid Alerts",
     testNote = "Version %s. The recorder is always on.",
     openPanel = "Open settings window",

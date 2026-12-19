@@ -8,7 +8,7 @@ local _, ns = ...
 --  * No sound, text, instruction or recorder row is derived from anything shown here.
 
 local MAPS = { [2981] = true, [3052] = true, [249] = true }
-local ORDER = { "self", "co1", "co2" }
+local ORDER = { "self", "co1", "co2", "extra" }
 local YOFF = { self = 0, co1 = 0, co2 = -38 }
 local SIZE, SPACING, LINE = 36, 2, 302       -- 8 icons of 36 with 7 gaps of 2
 local MAX_ERRORS, MAX_REDO, MAX_CREATE = 5, 5, 3
@@ -45,7 +45,7 @@ do
         local right = AnchorUtil.FlowDirection.Right
         local down = AnchorUtil.FlowDirection.Down
         if axis == nil or right == nil or down == nil then return nil end
-        return { axis = axis, right = right, down = down }
+        return { axis = axis, right = right, down = down, up = AnchorUtil.FlowDirection.Up }
     end)
     if ok then enums = e end
 end
@@ -56,12 +56,57 @@ local function opt(key)
     return t[key]
 end
 
+-- Entries from the raid logs are candidates only. A non-secret reading out of
+-- combat is not sufficient; the base classification must be NeverSecret.
+local extraIDs={
+    [2981]={1313330,1258753,1258971,1289126,1289131,1270810},
+    [3052]={1293537,1303673,1305350},
+}
+local excludes={57723,80354,57724,390435,264689,160455,95809,124255,71041,206151}
+local function personal(name) return name=="self" or name=="extra" end
+function ns.PersonalMode()
+    local v=ns.db.personalMode
+    if v=="standard" or v=="all" or v=="strict" then return v end
+    return opt("bossOnly")==false and "standard" or "strict"
+end
+local function allowedIDs(map)
+    local ids=extraIDs[map]
+    local fn=C_Secrets and C_Secrets.GetSpellAuraSecrecy
+    local never=Enum and Enum.SecrecyLevel and Enum.SecrecyLevel.NeverSecret
+    if not ids or not fn or never==nil then return end
+    local result={}
+    for _,id in ipairs(ids) do
+        local ok,value=pcall(fn,id)
+        if ok and ns.pub(value)==never then result[id]=true end
+    end
+    if next(result) then return result end
+end
+local function filtersFor(r)
+    if not personal(r.name) then
+        if opt("bossOnly")~=false then return {isBossOrRoleAura=true} end
+        return {isFromPlayerOrPlayerPet=false}
+    end
+    if r.name=="extra" then return {isFromPlayerOrPlayerPet=true,includeSpellIDs=r.ids} end
+    local mode=ns.PersonalMode()
+    if mode=="strict" then return {isBossOrRoleAura=true} end
+    if ns.db.personalMode=="inherit" then return {isFromPlayerOrPlayerPet=false} end
+    local filters={excludeSpellIDs={}}
+    for _,id in ipairs(excludes) do filters.excludeSpellIDs[id]=true end
+    if mode=="standard" then filters.isFromPlayerOrPlayerPet=false end
+    return filters
+end
+
 -- off: switch or master switch off. away: not one of the three raid maps.
 local function wanted(r)
     if not ns.db or not ns.db.enabled then return false, "off" end
-    if opt(r.name == "self" and "self" or "cotank") == false then return false, "off" end
+    if opt(personal(r.name) and "self" or "cotank") == false then return false, "off" end
     local map = ns.CurrentMap()
     if not (map and MAPS[map]) then return false, "away" end
+    if r.name=="extra" then
+        if not ns.db.joint or not ns.db.personalExtra or ns.PersonalMode()~="standard" then return false,"off" end
+        if not r.ids or r.map~=map then r.map=map;r.ids=allowedIDs(map) end
+        if not r.ids then return false,"noapi" end
+    end
     return true
 end
 
@@ -161,15 +206,15 @@ local function stepLayer(button, e)
 end
 local function stepCount(button, e)
     local fs = (e.layer or button):CreateFontString(nil, "OVERLAY")
-    fs:SetFont(ns.FontPath(), 14, "OUTLINE")
+    fs:SetFont(ns.FontPath(), e.large and 11 or 14, "OUTLINE")
     fs:SetPoint("BOTTOMRIGHT", button, "BOTTOMRIGHT", -1, 1)
     fs:Show()
     e.count = fs
     button:SetApplicationCount(fs, {})
 end
 local function stepTime(button, e)
-    local fs = (e.layer or button):CreateFontString(nil, "OVERLAY")
-    fs:SetFont(ns.FontPath(), 13, "OUTLINE")
+    local fs = e.time or (e.layer or button):CreateFontString(nil, "OVERLAY")
+    fs:SetFont(ns.FontPath(), e.large and 16 or 13, "OUTLINE")
     fs:SetPoint("CENTER", button, "CENTER", 0, 0)
     e.time = fs
     local binding = C_DurationUtil.CreateDurationTextBinding()
@@ -177,10 +222,16 @@ local function stepTime(button, e)
     local curve = C_CurveUtil.CreateColorCurve()
     curve:SetType(Enum.LuaCurveType.Step)
     curve:ClearPoints()
-    curve:AddPoint(0, CreateColor(1, 1, 1, 1))
+    local threshold=e.large and ns.db.personalRed or 0
+    if threshold>0 then
+        curve:AddPoint(0, CreateColor(1,.36,.22,1))
+        curve:AddPoint(threshold, CreateColor(1,1,1,1))
+    else curve:AddPoint(0, CreateColor(1, 1, 1, 1)) end
     binding:SetTextColorCurve(curve, Enum.DurationTextBindingProperty.RemainingDuration)
     local formatter = C_StringUtil.CreateNumericRuleFormatter()
-    formatter:SetBreakpoints({ { threshold = 0.01, format = "" }, { threshold = 0.011, format = "%d" } })
+    local bp={{threshold=.01,format=""},{threshold=.011,format=threshold>0 and "%0.1f" or "%d"}}
+    if threshold>0 then bp[3]={threshold=threshold,format="%d"} end
+    formatter:SetBreakpoints(bp)
     binding:SetFormatter(formatter)
     button:SetDurationText(fs, { binding = binding })
 end
@@ -190,7 +241,7 @@ end
 -- limited to unrestricted moments and to MAX_REDO rounds per row.
 local function initButton(rowName, button)
     if type(button) ~= "table" or buttons[button] then return end
-    local e = { row = rowName }
+    local e = { row = rowName, large=personal(rowName) and ns.db.joint }
     buttons[button] = e
     guard("size", stepSize, button, e)
     guard("icon", stepIcon, button, e)
@@ -205,6 +256,7 @@ local function initButton(rowName, button)
     if not (e.sized and e.iconBound and e.cdBound) then
         local r = rows[rowName]
         if r then
+            if rowName=="self" and ns.HasBridge and ns.HasBridge() then ns.BridgeLater() end
             r.unready = true      -- a health flag only; the row state is decided in the refresh
             if r.redo < MAX_REDO then schedule() end
         end
@@ -273,22 +325,26 @@ end
 
 local function configure(r, unit)
     if not ensureContainer(r) then return false end
-    local anchor = ns.Anchor(r.name == "self" and "aura" or "cotank")
+    local anchor = ns.Anchor(personal(r.name) and "aura" or "cotank")
+    local joint=personal(r.name) and ns.db.joint
+    local extra=r.name=="extra"
+    local gap=joint and ns.db.personalGap*36/ns.db.personalSize or SPACING
+    local profile=joint and table.concat({ns.db.personalSize,ns.db.personalGap,ns.db.personalRed},"/") or "legacy"
+    local changed=r.profile and r.profile~=profile
     local function step(name, fn)
         if pcall(fn) then return true end
         fail(r, name)
         return false
     end
-    local boss = opt("bossOnly") ~= false
-    local filters = boss and { isBossOrRoleAura = true } or { isFromPlayerOrPlayerPet = false }
-    local key = "FRA2_" .. r.name
+    local filters=filtersFor(r)
+    local key="FRA2_"..r.name
     local method, direction = sortValues()
     local name = r.name
     local options = {
-        maxFrameCount = 8, sortMethod = method, sortDirection = direction,
+        maxFrameCount = extra and 1 or joint and 5 or 8, sortMethod = method, sortDirection = direction,
         initializeFrame = function(button) pcall(initButton, name, button) end,
         candidateFilters = filters,
-        layout = { elementWidth = SIZE, elementHeight = SIZE, elementSpacing = SPACING, lineSpacing = SPACING },
+        layout = { elementWidth = SIZE, elementHeight = SIZE, elementSpacing = gap, lineSpacing = gap },
     }
     r.unit = nil
     local c = r.container
@@ -296,15 +352,35 @@ local function configure(r, unit)
         and step("place", function()
             if not anchor then error("no anchor") end
             cm(r, "ClearAllPoints"); cm(r, "SetParent", anchor); cm(r, "SetSize", SIZE, SIZE)
-            cm(r, "SetPoint", "TOPLEFT", anchor, "TOPLEFT", 0, YOFF[name])
+            if joint then
+                cm(r,"SetScale",ns.db.personalSize/36)
+                local point=enums.up and "BOTTOMLEFT" or "TOPLEFT"
+                cm(r,"SetPoint",point,anchor,point,extra and 36+gap or 0,extra and (enums.up and 2 or -2)*(36+gap) or 0)
+            else
+                if changed then cm(r,"SetScale",1) end
+                cm(r,"SetPoint","TOPLEFT",anchor,"TOPLEFT",0,YOFF[name])
+            end
         end)
         and step("unit", function()
-            cm(r, "SetUnit", unit); cm(r, "SetFlowLayoutAxis", enums.axis); cm(r, "SetFlowLayoutAnchorPoint", "TOPLEFT")
-            cm(r, "SetFlowLayoutGrowthDirection", enums.right, enums.down); cm(r, "SetFlowLayoutMaximumLineSize", LINE)
+            cm(r, "SetUnit", unit); cm(r, "SetFlowLayoutAxis", enums.axis); cm(r, "SetFlowLayoutAnchorPoint", joint and enums.up and "BOTTOMLEFT" or "TOPLEFT")
+            cm(r, "SetFlowLayoutGrowthDirection", enums.right, joint and enums.up or enums.down); cm(r, "SetFlowLayoutMaximumLineSize", joint and 72+gap+.01 or LINE)
         end)
         and step("group", function()
-            if c:HasAuraGroup(key) then c:SetAuraGroupCandidateFilters(key, filters)
+            if c:HasAuraGroup(key) then
+                if changed then
+                    c:SetAuraGroupMaxFrameCount(key,options.maxFrameCount)
+                    c:SetAuraGroupLayout(key,options.layout)
+                    for b,e in pairs(buttons) do
+                        if e.row==name then
+                            e.large=joint
+                            if e.count then e.count:SetFont(ns.FontPath(),joint and 11 or 14,"OUTLINE") end
+                            if e.time then guard("time",stepTime,b,e) end
+                        end
+                    end
+                end
+                c:SetAuraGroupCandidateFilters(key, filters)
             else c:AddAuraGroup(key, "HARMFUL", options) end
+            r.profile=profile
         end)
         and step("show", function() cm(r, "Show"); cm(r, "SetEnabled", true) end)
         and step("preview", function() if ns.unlocked then cm(r, "Hide") end end)
@@ -328,7 +404,7 @@ local function stepRow(r)
         r.state = "noapi"
         return
     end
-    local isSelf = r.name == "self"
+    local isSelf = personal(r.name)
     if isSelf and selfRestricted() or (not isSelf and coRestricted()) then
         if isSelf then
             if r.state ~= "ready" then r.state = "waiting" end
@@ -390,8 +466,16 @@ refresh = function(why)
         if ns.OptionsRefresh then guard("options", ns.OptionsRefresh) end
     end)
     if not ok then noteError("refresh") end
+    if ns.SyncBridge then pcall(ns.SyncBridge,not ok) end
 end
 ns.AuraBarRefresh = refresh
+function ns.PersonalReady()
+    local r=rows.self
+    return ns.db and ns.db.enabled and ns.db.joint and not ns.unlocked and ns.db.personalBridge
+        and opt("self")~=false and ns.PersonalMode()~="strict" and ns.AuraBarStatus("self")=="ready"
+        and not r.cleanup and not r.dead and not apiDead and r.enabled and r.shown and r.unit=="player"
+        and MAPS[ns.CurrentMap()] and ns.Anchor("aura"):IsShown()
+end
 
 ------------------------------------------------------------------ status for the settings page
 

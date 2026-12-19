@@ -36,7 +36,7 @@ end
 --   solid: the bar fills the slot, name left and time right inside it, a 1 pixel black edge and a 2 high accent line at the bottom.
 --   line:  the bar is LINE_H high at the bottom of the slot, name and time above it, the icon as high as the slot.
 local function shape(b)
-    local line = barStyle(b.big) == "line"
+    local line = not (b.direct and ns.db.castSolid) and barStyle(b.big) == "line"
     local h = b.slotH
     b:SetHeight(line and math.max(LINE_H, math.floor(h/6)) or h)
     b.icon:SetSize(h, h)
@@ -72,18 +72,32 @@ local function styleBar(b)
     shape(b)
     local label = math.min(b.big and 21 or 18, math.floor(h*.3+7))
     local digits = b.big and math.min(h-11,b.urgent and 27 or 23) or label
+    if ns.db.joint then label=b.big and 14 or b.direct and 14 or 11;digits=b.big and 17 or b.direct and 15 or 11 end
     b.name:SetFont(font,label,"OUTLINE")
     b.time:SetFont(font,b.waiting and 13 or digits,"OUTLINE")
     if b.slotWidth then
         -- The English wait label can be wider than the countdown digits.
         local reserve = b.waiting and (b.windowCountdown and 105 or 82) or b.wide and 68 or b.big and 85 or 53
+        if ns.db.joint then reserve=b.waiting and (b.windowCountdown and 80 or 60) or b.direct and 99 or b.big and 46 or 44 end
         b.time:SetWidth(reserve)
         b.time:SetJustifyH("RIGHT")
         ns.Skin.OneLine(b.time)
         b.name:SetWidth(math.max(26,b.slotWidth-reserve-12))
         ns.Skin.OneLine(b.name)
     end
-    if b.shield and b.shield.text then b.shield.text:SetFont(font, 14, "OUTLINE") end
+    if b.shield and b.shield.text then
+        b.shield:ClearAllPoints()
+        if ns.db.castSolid then
+            b.shield:SetSize(68,h);b.shield:SetPoint("RIGHT",b,"RIGHT",-30,0)
+            b.shield.text:SetFont(font,11,"OUTLINE")
+            b.shield.text:SetWidth(68);ns.Skin.OneLine(b.shield.text)
+            b.name:SetWidth(math.max(26,b:GetWidth()-108));ns.Skin.OneLine(b.name)
+        else
+            b.shield:SetSize(84,BAR_H);b.shield:SetPoint("BOTTOMLEFT",b,"BOTTOMRIGHT",4,0)
+            b.shield.text:SetFont(font,14,"OUTLINE");b.shield.text:SetWidth(84)
+            b.name:SetWidth(math.max(26,b:GetWidth()-12))
+        end
+    end
     if b.line then b.line:SetFont(font, 26, "OUTLINE") end
 end
 
@@ -105,6 +119,12 @@ local function makeAnchor(name, w, h)
         local ux, uy = UIParent:GetCenter()
         local s = self:GetScale()
         local a = ns.db.anchors[name]
+        if ns.db.joint then
+            local k=ns.DesignScale()
+            a.x,a.y=(cx*s-ux)/k,(cy*s-uy)/k
+            if ns.db.snap and math.abs(a.x)<=12 then a.x=0 end
+            return
+        end
         a.x = math.floor(cx * s - ux + 0.5)
         a.y = math.floor(cy * s - uy + 0.5)
         if ns.db.snap and math.abs(a.x) <= 12 then a.x = 0 end
@@ -129,6 +149,7 @@ function ns.Anchor(name) return anchors[name] end
 local function paintAnchors()
     for name, f in pairs(anchors) do
         local live = (ns.unlocked and (name ~= "emph" or ns.db.emphSeparate == true)) and true or false
+        if ns.db.joint and ((name=="cotank" and ns.Role()~="TANK") or (name=="advice" and ns.Role()~="DAMAGER")) then live=false end
         f.unlocked = live
         f:EnableMouse(live)
         if live then
@@ -148,7 +169,23 @@ end
 local castBar, castShown = nil, false
 local castSample = nil
 
+local function castGeometry(b)
+    b.direct=true
+    b.slotH=ns.db.castSolid and 26 or BAR_H
+    b:SetWidth(ns.db.castSolid and 184 or ns.db.barWidth)
+    styleBar(b)
+    if b.line then if ns.db.castSolid then b.line:Hide() else b.line:Show() end end
+end
+local function viewport()
+    local w,h=UIParent:GetWidth(),UIParent:GetHeight()
+    if not w or not h or w<=0 or h<=0 then return end
+    ns.designK=math.min(w/1920,h/1080)
+    if ns.db.jointPending then
+        ns.db.jointPending=nil;ns.JointPreset(true)
+    end
+end
 function ns.ApplyLayout()
+    viewport()
     if not anchors.bars then
         makeAnchor("bars", 280, BAR_H)
         makeAnchor("emph", 280, BAR_H)
@@ -162,16 +199,41 @@ function ns.ApplyLayout()
     end
     for name, f in pairs(anchors) do
         local a = ns.db.anchors[name]
-        f:SetScale(a.scale)
-        f:ClearAllPoints()
-        f:SetPoint("CENTER", UIParent, "CENTER", a.x / a.scale, a.y / a.scale)
-        if name ~= "text" and name ~= "brief" and name ~= "aura" and name ~= "cotank" and name ~= "advice" then
-            f:SetWidth(name=="emph" and ns.db.emphWidth or ns.db.barWidth)
-            f:SetHeight(name=="emph" and ns.db.emphHeight or name=="bars" and ns.db.barHeight or BAR_H)
+        local k=ns.DesignScale()
+        local mult=a.scale
+        if name=="aura" then
+            if ns.db.joint then
+                local size,gap=ns.db.personalSize,ns.db.personalGap
+                f:SetSize(size*2+gap,size*3+gap*2)
+            else f:SetSize(302,36) end
+        elseif name=="cast" then f:SetSize(ns.db.castSolid and 184 or ns.db.barWidth,ns.db.castSolid and 26 or BAR_H)
+        elseif name=="emph" then f:SetSize(ns.db.emphWidth,ns.db.emphHeight)
+        elseif name=="bars" then f:SetWidth(ns.db.barWidth);f:SetHeight(ns.db.barHeight) end
+        local x,y=a.x*k,a.y*k
+        if ns.db.joint then
+            local w,h=UIParent:GetWidth()/2-12*k,UIParent:GetHeight()/2-12*k
+            local l,r,t,b=f:GetWidth()/2,f:GetWidth()/2,f:GetHeight()/2,f:GetHeight()/2
+            if name=="bars" then
+                l=l+ns.db.barHeight+2;b=b+10*(ns.db.barHeight+2)
+                if not ns.db.emphSeparate then
+                    l=l+ns.db.emphHeight+4;r=math.max(r,ns.db.emphWidth-ns.db.barWidth/2)
+                    b=b+2*math.max(0,ns.db.emphHeight+5-ns.db.barHeight-2)
+                end
+            elseif name=="emph" then l=l+ns.db.emphHeight*1.12+2;t=t+ns.db.emphHeight+8
+            elseif name=="cast" then l=l+t*2+2
+            elseif name=="text" then b=b+46 end
+            if w>0 and h>0 then
+                mult=math.min(mult,2*w/(k*(l+r)),2*h/(k*(t+b)))
+                x=math.max(l*k*mult-w,math.min(w-r*k*mult,x))
+                y=math.max(b*k*mult-h,math.min(h-t*k*mult,y))
+            end
         end
+        local scale=k*mult
+        f:SetScale(scale);f:ClearAllPoints()
+        f:SetPoint("CENTER",UIParent,"CENTER",x/scale,y/scale)
     end
-    if castBar then castBar:SetWidth(ns.db.barWidth) end
-    if castSample then castSample:SetWidth(ns.db.barWidth) end
+    if castBar then castGeometry(castBar) end
+    if castSample then castGeometry(castSample) end
     if ns.unlocked then paintAnchors() end
     layout()
 end
@@ -253,14 +315,14 @@ function ns.CastBarShow()
     end
     local b = castBar
     -- back to the unnamed state first; each protected item is applied afterwards by the caller
-    b:SetWidth(ns.db.barWidth)
+    castGeometry(b)
     b.name:SetText(ns.L.genericCast)
     b.time:SetText("")
     b.icon:Hide()
     b.shield:SetAlpha(0)
     b:SetMinMaxValues(0, 1)
     b:SetValue(1)
-    b:SetStatusBarColor(1, 0.3, 0.2)
+    if ns.db.castSolid then b:SetStatusBarColor(.55,.21,.18) else b:SetStatusBarColor(1, 0.3, 0.2) end
     b:Show()
     castShown = true
     refreshSamples()
@@ -306,6 +368,7 @@ local function ensureSamples()
     castSample.line:SetPoint("BOTTOM", anchors.cast, "TOP", 0, 6)
     castSample.line:SetTextColor(1, 0.5, 0.1)
     castSample.line:SetText(ns.L.pvCastText)
+    castGeometry(castSample)
     castSample:Hide()
 end
 
@@ -316,6 +379,10 @@ local AURA_SAMPLE_ICON, AURA_SAMPLE_COUNTS = 136243, { "1", "3", "12" }
 
 -- Built in a local table and published only when complete. A failure hides whatever was made and leaves no samples.
 local function ensureAuraSamples()
+    if auraSamples and ns.db.joint and #auraSamples.frames==9 then
+        for _,f in ipairs(auraSamples.frames) do f:Hide() end
+        auraSamples.label:Hide();auraSamples=nil
+    end
     if auraSamples or auraSamplesFailed then return end
     local built = { frames = {}, fonts = {} }
     local made = {}
@@ -346,6 +413,7 @@ local function ensureAuraSamples()
         row(anchors.aura, 0)
         row(anchors.cotank, 0)
         row(anchors.cotank, -38)
+        if ns.db.joint then row(anchors.aura,0) end
         local label = anchors.cotank:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
         made[#made + 1] = label
         label:SetPoint("BOTTOMLEFT", anchors.cotank, "TOPLEFT", 0, 4)
@@ -374,8 +442,23 @@ local function refreshAuraSamples()
         if not anchors.aura then return end
         ensureAuraSamples()
         if not auraSamples then return end
-        for _, f in ipairs(auraSamples.frames) do f:Show() end
-        auraSamples.label:Show()
+        local d=ns.db
+        local showTank=not d.joint or ns.Role()=="TANK"
+        for i,f in ipairs(auraSamples.frames) do
+            if i<=3 or i>9 then
+                local j=i>9 and i-6 or i
+                f:ClearAllPoints()
+                if d.joint then
+                    f:SetScale(d.personalSize/36)
+                    local pitch=36+36*d.personalGap/d.personalSize
+                    f:SetPoint("BOTTOMLEFT",anchors.aura,"BOTTOMLEFT",(j-1)%2*pitch,math.floor((j-1)/2)*pitch)
+                else
+                    f:SetScale(1);f:SetPoint("TOPLEFT",anchors.aura,"TOPLEFT",(i-1)*38,0)
+                end
+            end
+            if i<=3 or (i>9 and d.joint) or (i>3 and i<=9 and showTank) then f:Show() else f:Hide() end
+        end
+        if showTank then auraSamples.label:Show() else auraSamples.label:Hide() end
     end)
 end
 
@@ -423,12 +506,36 @@ local function icon(spell)
     end
 end
 
+local function settle(b)
+    if not b.flashStart then return end
+    b.flashStart=nil
+    b.icon:SetSize(b.slotH,b.slotH)
+    if b.icon.SetVertexColor then b.icon:SetVertexColor(1,1,1) end
+    for _,v in ipairs(b.edges) do v:SetColorTexture(0,0,0,1) end
+    shape(b)
+end
+local function pulse(b,now)
+    if not b.big or not ns.db.entryFlash then settle(b);return end
+    if not b.entered then b.entered=true;b.flashStart=now end
+    if not b.flashStart then return end
+    local left=math.min(1,1-(now-b.flashStart-.08)/.24)
+    if left<=0 then settle(b);return end
+    local p=left^1.5
+    local size=b.slotH*(1+.12*p)
+    b.icon:ClearAllPoints()
+    b.icon:SetPoint("CENTER",b,"LEFT",-2-b.slotH/2,barStyle(true)=="line" and (b.slotH-b:GetHeight())/2 or 0)
+    b.icon:SetSize(size,size)
+    if b.icon.SetVertexColor then b.icon:SetVertexColor(1+.6*p,1+.6*p,1+.6*p) end
+    for _,v in ipairs(b.edges) do v:SetColorTexture(p,.88*p,.61*p,1) end
+end
 local function place(b, anchor, y, h, big, now)
     local rem=b.e-now
     local waiting=rem<=0
     if b.waiting~=waiting then b.waiting=waiting; b.slotWidth=nil end
     setSlot(b,anchor,y,h,big,big and rem<=2 and not waiting,big and ns.db.emphWidth or ns.db.barWidth)
     paintTimer(b,waiting)
+    if big and not ns.db.entryFlash then b.entered=true end
+    pulse(b,now)
     if not waiting then
         b:SetMinMaxValues(0,b.big and math.min(b.total,b.emphasize or ns.db.emphasize,ns.db.emphasize) or b.total)
         b:SetValue(rem)
@@ -485,17 +592,18 @@ layout = function()
     local eh,bh=ns.db.emphHeight,ns.db.barHeight
     -- Keep room for the previous three near slots even if a broad estimate stays small.
     local normal=MAX.bars+math.min(3,near)-#emphList
+    local step=eh+((ns.db.joint or ns.db.entryFlash) and math.max(5,math.ceil(eh*.12)+1) or GAP)
     local shown = 0
     for i, b in ipairs(emphList) do
-        place(b, eAnchor, (i - 1) * (eh + GAP), eh, true, now)
+        place(b, eAnchor, (i - 1) * step * (separate and ns.db.joint and -1 or 1), eh, true, now)
         shown = i
     end
-    local base = (not separate and shown > 0) and shown * (eh + GAP) or 0
+    local base = (not separate and shown > 0) and shown * step or 0
     for i, b in ipairs(barList) do
         if i <= normal then
             place(b, anchors.bars, base + (i - 1) * (bh + GAP), bh, false, now)
         else
-            b:Hide()
+            settle(b); b:Hide()
         end
     end
     refreshSamples()
@@ -550,6 +658,7 @@ function ns.BarStop(id, reason, owner)
     local b = active[id]
     if not b or (owner and b.owner ~= owner) then return false end
     active[id] = nil
+    settle(b);b.entered=nil
     b:Hide()
     table.insert(pool, b)
     refreshSamples()      -- the samples come back when the last preview bar is gone
@@ -622,7 +731,7 @@ end
 function ns.ApplyStyle()
     if not ns.db then return end
     if ns.TextStyle then ns.TextStyle(ns.FontPath()) end
-    for _, b in ipairs(every) do styleBar(b) end
+    for _, b in ipairs(every) do if not ns.db.entryFlash then settle(b) end;styleBar(b) end
     if auraSamples then
         for _, t in ipairs(auraSamples.fonts) do pcall(t.fs.SetFont, t.fs, ns.FontPath(), t.size, "OUTLINE") end
     end
@@ -632,6 +741,7 @@ function ns.Preview()
     if ns.enc then return end
     if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return end
     local now = GetTime()
+    ns.BarStop("pv1","preview")
     ns.BarStart({ id = "pv1", label = ns.L.pvBar1, e = now + 4, l = now + 4, preview = true })
     ns.BarStart({ id = "pv2", label = ns.L.pvBar2, e = now + 12, l = now + 17, preview = true })
     ns.BarStart({ id = "pv3", label = ns.L.pvBar3, e = now + 25, l = now + 25, preview = true })
@@ -651,3 +761,16 @@ function ns.Preview()
         end)
     end
 end
+
+local function reflow()
+    if not ns.db or not (ns.db.joint or ns.db.jointPending) or UIParent:GetWidth()<=0 or UIParent:GetHeight()<=0 then return end
+    if InCombatLockdown and InCombatLockdown() then ns.resizeDue=true;return end
+    ns.resizeDue=nil
+    ns.ApplyLayout()
+    if ns.FrameRefresh then ns.FrameRefresh(true) end
+    if ns.AuraBarRefresh then ns.AuraBarRefresh("resize") end
+end
+ns.On("PLAYER_ENTERING_WORLD",function() if ns.db and ns.db.jointPending then reflow() end end)
+ns.On("DISPLAY_SIZE_CHANGED",reflow)
+ns.On("UI_SCALE_CHANGED",reflow)
+ns.On("PLAYER_REGEN_ENABLED",function() if ns.resizeDue then reflow() end end)

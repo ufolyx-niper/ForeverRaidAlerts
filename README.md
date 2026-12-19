@@ -1,8 +1,16 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.11，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.11 尚待实战验证。
+版本 1.9.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.9.0 尚待实战验证。
 
 ## 本版内容
+
+输入 /fra，进入「外观与位置」。新安装默认使用团本统一布局，升级保留原位置。勾选「使用团本统一布局」后，左侧最多显示两条临近提醒，先到期的在下方。首次进入时亮起约 0.32 秒，可关闭。独立实体首领读条和普通预计条可分别设置。取消勾选可还原旧布局。统一布局的首领框架上下光环均从左端起排，间距计入两排图标。副坦与输出目标按职责分开预览。
+
+本人减益栏仍在海加尔山、深穴和奥妮克希亚的巢穴启用。布局开关不改变筛选。默认沿用原筛选。选择「排除玩家和宠物来源」时采用 DBM 12.1.30 的来源规则和十项排除。统一布局下五格为基础栏，第六格试用补充玩家来源机制，仅限客户端确认始终可按编号筛选的技能。悲伤之井的「势不可挡」若仍漏显，请选择「全部来源（含本人）」，会多显示职业减益，仍排除疲劳等十项。图标、层数和倒数由游戏绘制。无法保证每种机制都能显示。
+
+统一布局下，非严格筛选、本人栏就绪、DBM 个人栏开启且不超过五格时，默认临时隐藏 DBM 个人图标。在减益设置中可以关闭。不会更改 DBM 存档、副坦和语音。接口变化或受限时可能重复显示，恢复也可能延迟至脱战。尚待游戏内实测。
+
+### 1.8.11
 
 - 奥妮克希亚的首领血条新增 65% 升空和 40% 落地两道刻度，默认从 68% 和 43% 开始高亮，按职责显示准备提示。
 - 40% 后仍可能有火球或深呼吸。等她实际落地，再让坦克接稳。守卫计时和原有语音保持不变。
@@ -475,7 +483,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.11-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.9.0-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -491,7 +499,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 换坦提示音只在本人职责为坦克且队伍中有另一名坦克时注册，最多对两名坦克。另一名坦克需要在团队中带有坦克职责，或被标记为主坦克；两者都没有时不会注册，设置页显示"需坦克职责与另一坦克"。战斗中、首领战和挑战模式的限制期间不注册，限制解除后补上。该功能未在实战团本中验证。
 
-减益图标栏由游戏绘制图标、层数和剩余时间，插件不读取这些内容，无法按层数发出提醒。本人减益栏一行，另一名坦克减益栏两行（每名坦克一行）。"外观与位置"页的"减益图标栏"一节可分别关闭两个栏，也可改为显示除玩家和宠物施加以外的全部减益；两个栏和其他显示区域一样可以解锁后拖动、缩放。只在三座团本内显示，未在实战团本中验证。
+减益图标栏由游戏绘制图标、层数和剩余时间，插件不读取这些内容，无法按层数发出提醒。独立布局中本人减益栏一行，另一名坦克减益栏两行（每名坦克一行）。"外观与位置"页的"减益图标栏"一节可分别关闭两个栏，也可改为显示除玩家和宠物施加以外的全部减益；两个栏和其他显示区域一样可以解锁后拖动、缩放。只在三座团本内显示，未在实战团本中验证。
 
 显示区域的说明：
 
@@ -523,7 +531,14 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.11 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.11 has not yet been tested in game.
+Version 1.9.0 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.9.0 has not yet been tested in game.
+
+- Adds a shared raid layout with five personal icons, an emphasized bottom timer and a separate solid boss cast bar.
+- DBM personal icons can be hidden temporarily without saving any changes to DBM.
+
+Open /fra and go to Appearance and Position. New installs use a shared raid layout that works independently of class addons. When you upgrade, your previous positions are kept, and you can turn the shared layout off to restore your earlier setup. The emphasized timer at the bottom shows the earliest alerts, up to two at a time, and the boss cast bar appears separately as a solid bar. Personal debuffs stay on by default in the three supported raids. The non-player filter uses the exclusions from DBM 12.1.30. The DBM option only hides DBM personal icons temporarily and does not save any changes to DBM, though if something fails, restoring them may be delayed until combat ends. Icons for other tanks are unchanged. In-game validation is still pending. These are visual alerts only and come with no guarantees.
+
+### 1.8.11
 
 - Boss Frames now shows Onyxia ticks at 65% and 40% on the boss health bar.
 - The gold highlight and preparation text start at 68% and 43% with the default 3-point lead, adjustable from 1 to 5 points.
@@ -687,7 +702,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.11 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.9.0 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

@@ -406,7 +406,20 @@ local function castStart(mode, unit, spellID, channel, guid)
         if channel then v = select(7, UnitChannelInfo(unit)) else v = select(8, UnitCastingInfo(unit)) end
         if present(v) then b.shield:SetAlphaFromBoolean(v); flags[4] = "1" end
     end)
-    if ns.db.castText then
+    if ns.db.castText and ns.db.castSolid then
+        -- The spell is already on the solid bar. Pass only the target to the
+        -- separate line. Neither the value nor the rendered text is read back.
+        ns.CastTextHide()
+        pcall(function()
+            if not UnitSpellTargetName then return end
+            local target=UnitSpellTargetName(unit)
+            if present(target) then
+                ns.CastTextShow(target)
+                flags[5]="1"
+                ns.Out("generic",0,"text","show","anon")
+            end
+        end)
+    elseif ns.db.castText then
         -- start from the unnamed text, then the name alone, then name and target; each step is isolated
         ns.CastTextShow(ns.L.genericCast)
         if haveName then

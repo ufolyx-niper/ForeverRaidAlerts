@@ -39,6 +39,9 @@ end
 
 function ns.CastTextShow(value)
     if not castLine then return end
+    castLine:SetWidth(ns.db.castSolid and 184 or 600)
+    ns.Skin.OneLine(castLine)
+    castLine:SetFont(ns.FontPath(),ns.db.castSolid and 16 or 26,"OUTLINE")
     castLine:SetText(value)
     castLine:Show()
 end

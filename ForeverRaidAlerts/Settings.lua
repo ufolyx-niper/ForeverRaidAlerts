@@ -6,8 +6,8 @@ local ADDON, ns = ...
 -- Range and step of the stepper controls: { low, high, step }.
 ns.limits = {
     scale = { 0.6, 2.0, 0.1 },
-    barWidth = { 140, 400, 10 }, barHeight = { 22, 40, 2 },
-    emphWidth = { 200, 460, 10 }, emphHeight = { 30, 60, 2 },
+    barWidth = { 140, 400, 2 }, barHeight = { 18, 40, 2 },
+    emphWidth = { 150, 460, 2 }, emphHeight = { 28, 60, 2 },
     emphasize = { 0, 15, 1 },
     lead = { 0, 60, 5 },
 }
@@ -99,8 +99,25 @@ function ns.SetAnchorScale(name, v)
 end
 
 local resizing
+function ns.SetJointOption(k,v)
+    if ns.enc or (InCombatLockdown and InCombatLockdown()) then
+        if ns.OptionsRefresh then ns.OptionsRefresh() end
+        return false
+    end
+    if k=="joint" then
+        if ns.CancelFramePreview then ns.CancelFramePreview() end
+        if ns.unlocked then ns.SetUnlocked(false) end
+        ns.JointPreset(v)
+    else ns.db[k]=v end
+    if k=="joint" or k=="castSolid" then ns.CastTextHide() end
+    ns.ApplyLayout();ns.ApplyStyle()
+    if k=="joint" then ns.FrameRefresh(true) end
+    ns.AuraBarRefresh("profile")
+    if ns.OptionsRefresh then ns.OptionsRefresh() end
+    return true
+end
 function ns.SetFrameOption(k,v)
-    if k=="reset" then ns.db.bossFrames=ns.copy(ns.defaults.bossFrames)
+    if k=="reset" then ns.db.bossFrames=ns.copy(ns.defaults.bossFrames);ns.FrameDefaults(ns.db.bossFrames)
     else ns.db.bossFrames[k]=v end
     if type(v)=="number" then
         if not resizing then
@@ -156,6 +173,8 @@ function ns.ResetLook()
     for _, k in ipairs({ "barWidth", "barHeight", "emphWidth", "emphHeight", "emphStyle", "emphTexture", "emphSeparate", "snap", "font", "texture", "barStyle", "emphasize", "lead" }) do
         ns.db[k] = d[k]
     end
+    for _,k in ipairs({"personalMode","personalExtra","personalBridge","entryFlash","castSolid","personalSize","personalGap","personalRed"}) do ns.db[k]=d[k] end
+    if ns.db.joint then ns.JointPreset(true) end
     ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
     ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.FrameRefresh(true); ns.OptionsRefresh()
 end

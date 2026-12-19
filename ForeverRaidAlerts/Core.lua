@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.8.11"
+ns.version = "1.9.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -82,6 +82,8 @@ ns.defaults = {
         tankRows=false, roster=true, stages=true, stageLead=3, click=true, rightFocus=true, mine=true, flip=false, reverse=false, width=260, height=44,
         icon=22, gap=6, font=15, x=335, y=170 },
     enabled = true,
+    joint=false, entryFlash=false, castSolid=false, personalSize=43, personalGap=3, personalRed=3,
+    personalMode="inherit", personalExtra=true, personalBridge=true,
     emphasize = 5,
     channel = "Master",
     lead = 0,
@@ -202,6 +204,51 @@ local function upgrade5(db)
     db.schema = 5
 end
 
+-- Joint coordinates are unrounded design offsets from UIParent centre (positive up).
+local grid={
+    bars={323,223,1}, emph={-219,136,1}, cast={-9,178,1}, aura={141,182,1},
+    cotank={-428,80,236/302}, advice={-206,64,240/322}, text={0,316,.8}, brief={-416,340,.8},
+}
+local appearance={"entryFlash","anchors","emphSeparate","barWidth","barHeight","emphWidth","emphHeight","barStyle","emphStyle","castSolid","personalSize","personalGap"}
+local frameFields={"width","height","icon","gap","font","x","y"}
+function ns.DesignScale()
+    if not ns.db or not ns.db.joint then return 1 end
+    return ns.designK or 1
+end
+function ns.DefaultAnchor(name)
+    local g=ns.db.joint and grid[name]
+    if g then return {x=g[1],y=g[2],scale=g[3]} end
+    return copy(ns.defaults.anchors[name])
+end
+function ns.FrameDefaults(p)
+    if ns.db.joint then
+        p.x,p.y,p.width,p.height,p.gap,p.font,p.icon=579,211,200,34,6,12,17
+    end
+end
+function ns.JointPreset(on)
+    local d=ns.db
+    if on then
+        if not d.joint then
+            local old={frames={}}
+            for _,key in ipairs(appearance) do old[key]=copy(d[key]) end
+            for _,key in ipairs(frameFields) do old.frames[key]=d.bossFrames[key] end
+            d.independent=old
+        end
+        d.joint=true;d.entryFlash=true
+        for name in pairs(grid) do d.anchors[name]=ns.DefaultAnchor(name) end
+        d.barWidth,d.barHeight,d.emphWidth,d.emphHeight=216,18,154,28
+        d.barStyle,d.emphStyle,d.emphSeparate,d.castSolid="line","solid",true,true
+        d.personalSize,d.personalGap=43,3
+        ns.FrameDefaults(d.bossFrames)
+    elseif d.joint then
+        local old=d.independent or {}
+        for _,key in ipairs(appearance) do
+            if type(old[key])==type(ns.defaults[key]) then d[key]=copy(old[key]) else d[key]=copy(ns.defaults[key]) end
+        end
+        for _,key in ipairs(frameFields) do d.bossFrames[key]=(old.frames and old.frames[key]) or ns.defaults.bossFrames[key] end
+        d.independent=nil;d.joint=false
+    end
+end
 function ns.InitDB()
     if type(FRA2DB) ~= "table" then FRA2DB = {} end
     local fresh=next(FRA2DB)==nil
@@ -212,6 +259,8 @@ function ns.InitDB()
     if fresh then FRA2DB.emphSeparate=ns.defaults.emphSeparate end
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
+    if fresh or ns.db.applyJoint190==true then ns.db.jointPending=true end
+    ns.db.applyJoint190=nil
     if pending then
         for _, tag in ipairs(pending) do pcall(note, tag) end
         pending = nil
@@ -219,16 +268,18 @@ function ns.InitDB()
 end
 
 function ns.ResetAnchor(name)
-    ns.db.anchors[name] = copy(ns.defaults.anchors[name])
+    ns.db.anchors[name] = ns.DefaultAnchor(name)
     if ns.ApplyLayout then ns.ApplyLayout() end
 end
 
 function ns.ResetAll()
+    local unified=ns.db.joint
     local wasOn = ns.db.enabled
     ns.RecCfg("reset")        -- before anything is cleared: every explicit setting is unset after this row
     local sessions, probes = ns.db.sessions, ns.db.frameProbes
     for k in pairs(ns.db) do ns.db[k] = nil end
     fill(ns.db, ns.defaults)
+    if unified then ns.JointPreset(true) end
     ns.db.sessions, ns.db.frameProbes = sessions, probes
     pcall(ns.PerfToggle, true)
     if ns.Recording() then ns.RecCfg("voice", ns.db.voice, ns.VoiceCurrent() or 0) end

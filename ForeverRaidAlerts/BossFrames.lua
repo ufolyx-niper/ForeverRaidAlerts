@@ -79,7 +79,10 @@ end
 
 local function stride(p)
     local extras=(p.mine or ns.db.auraBar.enemy) and p.icon+6 or 0
-    if p.mine and ns.db.auraBar.enemy and p.width<8.4*p.icon+6 then extras=extras*2 end
+    if ns.db.joint then
+        extras=(p.mine and p.icon+4 or 0)+(ns.db.auraBar.enemy and p.icon+4 or 0)
+        if (p.mine and not ns.db.auraBar.enemy) or (not p.mine and ns.db.auraBar.enemy) then extras=extras-1 end
+    elseif p.mine and ns.db.auraBar.enemy and p.width<8.4*p.icon+6 then extras=extras*2 end
     return (p.height+p.gap+extras)*(p.reverse and 1 or -1)
 end
 -- Health may be display-only. A step curve is evaluated by the client and
@@ -169,7 +172,11 @@ local function style(r,parent,i,title,focus)
         local host=r[j].host
         host:ClearAllPoints(); host:SetScale(p.icon/36)
         local top=(j==1)~=p.flip
-        host:SetPoint(top and "BOTTOMRIGHT" or "TOPLEFT",r.button,top and "TOPRIGHT" or "BOTTOMLEFT",0,top and 4 or -4)
+        if ns.db.joint then
+            host:SetPoint(top and "BOTTOMLEFT" or "TOPLEFT",r.button,top and "TOPLEFT" or "BOTTOMLEFT",0,(top and 3 or -3)*36/p.icon)
+        else
+            host:SetPoint(top and "BOTTOMRIGHT" or "TOPLEFT",r.button,top and "TOPRIGHT" or "BOTTOMLEFT",0,top and 4 or -4)
+        end
     end
 end
 
@@ -671,15 +678,16 @@ local function configure(force)
     -- Keep the entire stack inside the screen, not just the first row.
     local ux,uy=UIParent:GetCenter()
     local half=math.abs(stride(p))*(n-1)/2
-    local scale=math.min(1,uy/(half+p.height/2+p.icon+5))
+    local k=ns.DesignScale()
+    local scale=math.min(k,uy/(half+p.height/2+p.icon+5))
     if scale<=0 then scale=1 end
     root:SetScale(scale)
     local limit=math.max(0,uy/scale-half-p.height/2-p.icon-5)
     local dx=math.max(0,ux/scale-p.width/2)
     local offset=p.reverse and half or -half
     root:ClearAllPoints()
-    local x=math.max(-dx,math.min(dx,p.x/scale))
-    local y=math.max(-limit,math.min(limit,p.y/scale+offset))-offset
+    local x=math.max(-dx,math.min(dx,p.x*k/scale))
+    local y=math.max(-limit,math.min(limit,p.y*k/scale+offset))-offset
     root:SetPoint("CENTER",UIParent,"CENTER",x,y)
     local ix=0
     for i=1,8 do
@@ -839,11 +847,13 @@ function ns.FramePreview()
             local x,y=preview:GetCenter()
             local ux,uy=UIParent:GetCenter()
             local p=ns.db.bossFrames
-            p.x,p.y=x-ux,y-uy-stride(p)/2
+            local k=ns.DesignScale()
+            p.x,p.y=x-ux/k,y-uy/k-stride(p)/2
             cancel(); ns.FrameRefresh(true); ns.OpenOptions()
         end)
     end
     local p=ns.db.bossFrames
+    preview:SetScale(ns.DesignScale())
     preview:SetSize(p.width,p.height+math.abs(stride(p)))
     preview:ClearAllPoints(); preview:SetPoint("CENTER",UIParent,"CENTER",p.x,p.y+stride(p)/2)
     for i,r in ipairs(preview.samples) do
@@ -860,7 +870,7 @@ function ns.FramePreview()
         r.button:SetPoint("CENTER",preview,"CENTER",0,(i-1.5)*stride(p))
         for j,slot in ipairs(r) do
             slot.icon:ClearAllPoints()
-            slot.icon:SetPoint((j==1)~=p.flip and "RIGHT" or "LEFT")
+            slot.icon:SetPoint(not ns.db.joint and ((j==1)~=p.flip) and "RIGHT" or "LEFT")
             slot.host:SetAlpha(((j==1 and ns.db.auraBar.enemy) or (j==2 and p.mine)) and 1 or 0)
         end
     end
