@@ -6,9 +6,12 @@ ns.DefineBoss(3343, function()
     local COV = "海加尔窗口-1.6.4.json"
     local MAP = 2981
 
-    -- 3343 Tracker Stillwind. Pure pull clock; Enrage comes at about 15% health and is in the briefing only.
+    -- 3343 Tracker Stillwind. Pure pull clock; Enrage comes at about 15% health and is a preparation cue for tanks and healers.
     return {
         id = 3343, map = MAP, zh = "追踪者静风", en = "Tracker Stillwind",
+        milestones = {
+            [1] = { npc = 250074, solo = true, { 15, "enrage", T("狂怒", "Enrage soon"), TANK = T("准备减伤", "Prep defence"), HEALER = T("准备群疗", "Prep healing") } },
+        },
         brief = {
             TANK = {
                 T("Pierce Armor 后是否换坦按团队约定，不要让首领朝向团队。", "Whether to swap tanks after Pierce Armor follows your raid's plan. Do not let the boss face the raid."),

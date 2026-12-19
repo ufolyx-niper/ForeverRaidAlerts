@@ -33,6 +33,12 @@ ns.DefineBoss(3488, function(lib)
     -- the rift: it is in the sentence of the imps.
     return {
         id = 3488, map = MAP, zh = "翁布里诺斯", en = "Umbrinoth",
+        milestones = {
+            [1] = { npc = 259913, solo = true, { 80, "rift", T("留意开门", "Rift soon") },
+                { 60, "rift", T("留意开门", "Rift soon") },
+                { 40, "rift", T("留意开门", "Rift soon") },
+                { 20, "legion", T("留意多门", "Rifts soon") } },
+        },
         recog = {
             quietGuess = true, channel = channel,
             drives = { "slash", "rain", "imps" },

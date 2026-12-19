@@ -8,6 +8,9 @@ ns.DefineBoss(3487, function(lib)
     -- the one before (recog.gaps, 方案 1.6.6 section 9 B2). Time Stop and Open Portal belong to the end of the fight: no alert.
     local boss = {
         id = 3487, map = MAP, zh = "德利纳尔·歌木", en = "Del'lynar Songwood",
+        milestones = {
+            [1] = { npc = 259911, solo = true, { 10, false, T("时间停止", "Time stop due") } },
+        },
         recog = {
             quietGuess = true,
             drives = { "orb", "advance", "tempest", "cascade" },

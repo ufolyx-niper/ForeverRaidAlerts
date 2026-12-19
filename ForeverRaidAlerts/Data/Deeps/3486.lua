@@ -7,6 +7,9 @@ ns.DefineBoss(3486, function(lib)
     -- 3486 Elder Tangleclaw. Totemic Resurgence comes at about 30 percent health (92 to 198 s in the records): no bar, a prompt when its totems appear.
     local boss = {
         id = 3486, map = MAP, zh = "长者纠爪", en = "Elder Tangleclaw",
+        milestones = {
+            [1] = { npc = 259904, solo = true, { 30, "resurgence", T("图腾复苏", "Totems soon"), TANK = T("准备减伤", "Prep defence"), HEALER = T("准备群疗", "Prep healing") } },
+        },
         recog = {
             quietGuess = true,
             drives = { "chain" },

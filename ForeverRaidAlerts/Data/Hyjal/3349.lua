@@ -8,6 +8,11 @@ ns.DefineBoss(3349, function()
     -- 3349 The Wild King. Windows come from the coverage file; the health driven events (Dreamfall, Convoke the Spirits, Wild Form) are live prompts or planned after one.
     return {
         id = 3349, map = MAP, zh = "荒野之王", en = "The Wild King",
+        milestones = {
+            [1] = { npc = 250079, solo = true, { 85, "dreamfall", T("梦境陨落", "Dreamfall"), HEALER = T("准备群疗", "Prep healing") },
+                { 65, "convoke", T("留意召唤", "Spirits soon") },
+                { 45, "wildformnow", T("野性形态", "Wild form due") } },
+        },
         roster = { { zh = "瓦尔德鲁斯·黑棘", en = "Valdrus Blackthorne" } },
         -- 1.6.4: a boss level cast still running 3.3 s after its start is Wild Form, recognised once per fight; the green pool follows 15.7 to 21.9 s later.
         recog = {

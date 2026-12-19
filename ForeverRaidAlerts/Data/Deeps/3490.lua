@@ -8,8 +8,14 @@ ns.DefineBoss(3490, function(lib)
     -- module below tells them apart (方案 1.6.6 sections 9 to 13). Forceful Kick is always followed by Shadow Strike 1.2 s later, Blink by Fan of Knives 0.5 s
     -- later: one alert for each pair.
     local beam = T("渡鸦印记：激光追你就持续跑，别穿过人群。其他人避开光束。", "Mark of the Raven. Keep moving if pursued and keep the beam away from allies. Others move out.")
+    local intermission = T("准备转阶段", "Intermission")
     local boss = {
         id = 3490, map = MAP, zh = "索尼娅·暗影之谷", en = "Sonya Darkhallow",
+        milestones = {
+            [1] = { npc = 259912, solo = true, { 75, "shroud", intermission },
+                { 50, "shroud", intermission },
+                { 25, "shroud", intermission } },
+        },
         targets = { avatar = { "avatar", 1292836 } },
         recog = {
             quietGuess = true,
@@ -36,17 +42,17 @@ ns.DefineBoss(3490, function(lib)
             TANK = {
                 beam,
                 T("强力踢击会击退，背靠墙站；紧接着暗影打击破甲 95%，另一名坦克立刻嘲讽。", "Forceful Kick knocks back, so stand against a wall. Shadow Strike follows at once and removes 95% of armour, so the other tank taunts immediately."),
-                T("隐身约 22 秒，现身后接住首领。末阶段两坦分接首领和化身，注意换坦。", "Pick Sonya back up when she reappears after about 22 seconds hidden. In the last phase, one tank takes Sonya and one takes the Avatar. Stay close enough to swap."),
+                T("隐身约 22 秒，现身后接住首领。第三次过场结束后，等化身出现再分坦，注意换坦。", "After the third intermission, one tank keeps Sonya and one takes Avatar when it arrives, ready to swap."),
             },
             HEALER = {
                 beam,
                 T("笼罩之影期间全团每秒受伤约 22 秒，占承伤约三分之一，留团队冷却。", "Enveloping Shadows hurts the whole raid every second for about 22 seconds, about a third of all damage taken. Save raid cooldowns for it."),
-                T("刀扇后注意 15 秒流血，化身阶段及时治疗被暗影法球击中的队员。", "Watch the 15-second bleed after Fan of Knives and spot heal anyone hit by Shadow Spheres."),
+                T("刀扇后注意 15 秒流血。第三次过场结束、化身出现后，治疗被暗影法球击中的队员。", "Fan of Knives leaves a 15 sec bleed. When Avatar arrives after intermission three, heal through orb hits."),
             },
             DAMAGER = {
                 beam,
                 T("笼罩之影期间躲开三次暗影弹幕和地上的暗影之池，避开会定身的黑夜陷阱。", "During Enveloping Shadows avoid the three Shadow Barrages, the pools they leave and the traps that root you."),
-                T("闪现后躲开刀扇。复仇化身出现后首领减伤 99%，立即转火化身。", "Move away after Blink to avoid Fan of Knives. Focus the Avatar as soon as it spawns because Sonya takes 99% less damage."),
+                T("闪现后躲开刀扇。第三次过场后等化身出现再转火，此时首领减伤 99%。", "Dodge Fan of Knives after Blink. Switch to Avatar when it arrives, as Sonya takes 99% less damage."),
             },
         },
         mechs = {
@@ -130,6 +136,7 @@ ns.DefineBoss(3490, function(lib)
         if same and st.conf then return end
         if not st.conf or not same then st.n = st.n + 1 end
         st.A, st.conf = s, true
+        if st.n >= r.rc.phases and ns.enc and ns.enc.boss == boss then ns.enc.stagesOver = true end
         if same then
             note(r, R3490, "shroud", verdict, s)
             if st.n == r.rc.phases then avatar3490(r, verdict) end

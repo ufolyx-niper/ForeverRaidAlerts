@@ -788,6 +788,10 @@ local function buildFrames(W, pg)
     end
     slider("width",220,360,10); slider("height",36,64,2); slider("font",12,18,1)
     slider("icon",16,30,1); slider("gap",2,20,2)
+    cd = pg.section(L.stageTitle)
+    toggle("stages")
+    slider("stageLead",1,5,1)
+    addNote(cd,L.stageHint,12)
     table.insert(refreshers,pg.layout)
 end
 

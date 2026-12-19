@@ -22,7 +22,9 @@ local function secretState()
         for _, name in ipairs({ "ShouldAurasBeSecret", "ShouldCooldownsBeSecret", "ShouldUnitIdentityBeSecret", "ShouldUnitHealthMaxBeSecret" }) do
             local fn = C_Secrets[name]
             if fn then
-                local ok, v = pcall(fn)
+                local ok, v
+                if name == "ShouldUnitHealthMaxBeSecret" then ok, v = pcall(fn, "target")
+                else ok, v = pcall(fn) end
                 out[name] = ok and enc(v) or "error"
             else
                 out[name] = "missing"

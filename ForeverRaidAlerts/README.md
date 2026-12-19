@@ -1,8 +1,16 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.8，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.8 尚待实战验证。
+版本 1.8.9，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.9 尚待实战验证。
 
 ## 本版内容
+
+- 海加尔山和深穴的部分首领新增血量刻度。接近预计血线时，首领框架会亮起金边并显示准备提示。
+- 默认提前 3 个百分点提醒，可调为 1 至 5 个百分点或关闭。血线不触发额外语音。
+- 索尼娅的 75%、50%、25% 都提示准备转阶段。第三次过场结束后，等复仇化身出现再转火。
+
+输入 /fra，进入“首领框架”的“血量阶段”。脱战后可用“预览并拖动”查看布局，“恢复框架默认”会重置整个框架。以 25% 转阶段为例，默认从 28% 开始提示。只在战斗中给能辨认的首领标注，身份不明时可能不显示，游戏限制下可能只有刻度。提示针对预计血线，请以实际施法为准。关联技能关闭大字时，对应血线也关闭。记录与试用功能里的目标记录开关同时控制血量显示诊断，只记录读取权限和显示调用状态，不保存血量。副本效果待实测。
+
+### 1.8.8
 
 - 索尼娅的渡鸦印记改为激光预警。激光追你时持续跑，别穿过人群，其他人避开光束。
 - 本人碰到激光时用“快跑”提醒。只有游戏允许确认本人减益时才补大字，碰到激光不代表被锁定。长者敏德雷尔的辉光射线改为提醒躲开。
@@ -452,7 +460,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.8-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.9-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -500,7 +508,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.8 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.8 has not yet been tested in game.
+Version 1.8.9 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.9 has not yet been tested in game.
+
+- Health markers now appear in /fra > Boss Frames for selected Hyjal Summit and The Barrow Deeps bosses
+- Amber warnings are on by default with a 3 point lead you can set from 1 to 5, and marks are estimates with no voice alerts
+- Sonya's 25 percent mark is her third intermission, and Avatar arrives later once it ends
+
+Open /fra and choose Boss Frames to show health markers and amber warnings for selected Hyjal Summit and The Barrow Deeps bosses. Not every boss is covered. Warnings are on by default and glow 1 to 5 percentage points before each mark, with 3 as the default. Use Preview and drag out of combat to place your frames, or Reset frame defaults to start over. Marks are estimates and add no voice alerts. Unknown bosses may show no markers, and restricted game data may leave static ticks only. Sonya has intermissions at 75, 50 and 25 percent. Avatar arrives later, after the third intermission ends. Optional health diagnostics log only access and display call status, never raw health values. In-game validation is still pending.
+
+### 1.8.8
 
 - Sonya Darkhallow's predicted Mark of the Raven plays a prep tone in wide windows and a beam voice in narrow windows.
 - The game triggers the run voice on the personal contact debuff. Personal text shows only when your client publicly confirms the debuff, so it is not a lock-on call. Elder Minderel's Lucent Beam contact now uses a dodge cue.
@@ -641,7 +657,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.8 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.9 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

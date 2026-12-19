@@ -7,8 +7,15 @@ ns.DefineBoss(3339, function(lib)
 
     -- 3339 Time-Lost Battalion. Three bosses swap by health; their abilities count from the moment each one enters. The add wave is a cycle from the
     -- recorded yells; Avalanche Wave and Boulder Toss are planned by the yell recognition (RecogYell) and are empty lists until it fires.
+    local join, leave = { 50, false, T("留意援军", "Boss joining") }, { 40, false, T("即将退场", "Boss leaving") }
+    local late = { 10, false, T("或有援军", "Boss joining?") }
     local boss = {
         id = 3339, map = MAP, zh = "迷时军团", en = "Time-Lost Battalion",
+        milestones = {
+            [1] = { npc = 250080, join, leave, late },
+            [2] = { npc = 250081, join, leave, late },
+            [3] = { npc = 261790, join, leave },
+        },
         roster = { { zh = "巴萨图斯", en = "Basaltus" }, { zh = "瓦洛里安", en = "Vaelorian" }, { zh = "阿斯特蕾亚", en = "Astraea" } },
         targets = { shield = { "aegisnow", 1291148, 1291149 }, paired = "aegis" },
         -- 1.6.4: Boulder Toss and Avalanche Wave are told apart by when the monster yell arrives (only the arrival time is used, never the text).

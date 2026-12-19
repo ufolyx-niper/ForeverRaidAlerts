@@ -8,6 +8,10 @@ ns.DefineBoss(3340, function()
     -- 3340 Sylvestris Dusksong. Two health thresholds (about 79% and 59%). Charged Shot has a live prompt (chargednow) from the long cast recognition.
     return {
         id = 3340, map = MAP, zh = "希尔维斯翠丝·暮歌", en = "Sylvestris Dusksong",
+        milestones = {
+            [1] = { npc = 257638, { 80, "phase2", T("双首领", "Two bosses") } },
+            [2] = { npc = 250071, { 60, "aura", T("闪电光环", "Lightning due") } },
+        },
         roster = { { zh = "希尔维斯翠丝·暮歌", en = "Sylvestris Dusksong" }, { zh = "风暴怨灵", en = "Stormwraith" } },
         targets = { guard = { "phase2", 1272794, 1272804 } },
         -- 1.6.4: a boss level cast still running 2.3 s after its start is Charged Shot (a four second cast; the other casts end sooner).

@@ -8,6 +8,10 @@ ns.DefineBoss(3342, function(lib)
     -- 3342 Elder Minderel. Phase 1 is planned from the pull; phase 2 from the first Cyclone, recognised below (empty lists until then).
     local boss = {
         id = 3342, map = MAP, zh = "长者敏德雷尔", en = "Elder Minderel",
+        milestones = {
+            [2] = { npc = 254160, { 50, "rage", T("月神之怒", "Lunar Rage") } },
+            [3] = { npc = 254161, { 50, "rage", T("月神之怒", "Lunar Rage") } },
+        },
         roster = { { zh = "长者敏德雷尔", en = "Elder Minderel" }, { zh = "女猎手阿兰德拉", en = "Huntress Aelandra" }, { zh = "女猎手希兰德里斯", en = "Huntress Sylandris" } },
         -- 1.6.4: the first boss level cast of 1.85 to 2.15 s that ends with a success is the anchor of phase 2 (in the public fights it is the first
         -- Cyclone). Everything of phase 2 is planned from its start. A later 2 s cast less than cycloneMin after the last

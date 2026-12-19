@@ -11,6 +11,11 @@ ns.DefineBoss(3346, function(lib)
     -- shadow: what is only written to the recording (the first Haunt after the channel, 0.6 to 9.6 s after it ends).
     local boss = {
         id = 3346, map = MAP, zh = "鬼影缠身的卡斯里斯", en = "Kathris the Haunted",
+        milestones = {
+            [1] = { npc = 250077, solo = true, { 30, "tether", T("灵魂束缚", "Soul Tether"), DAMAGER = T("准备打灵魂", "Souls inbound") },
+                { 20, "tether", T("灵魂束缚", "Soul Tether"), DAMAGER = T("准备打灵魂", "Souls inbound") },
+                { 10, "tether", T("灵魂束缚", "Soul Tether"), DAMAGER = T("准备打灵魂", "Souls inbound") } },
+        },
         roster = { { zh = "卡斯里斯", en = "Kathris" } },
         lateRecog = true,
         pattern = { expire = 3.5, lock = 20, cancelAt = "hauntAt", key = "tether", yell = { -0.3, 0.6 }, channelAt = { 2.7, 3.3 } },

@@ -61,12 +61,12 @@ local function make(parent,live)
     r.edge:ClearAllPoints(); r.edge:SetPoint("TOPLEFT"); r.edge:SetPoint("BOTTOMLEFT"); r.edge:SetWidth(3)
     r.mark=bar:CreateTexture(nil,"OVERLAY")
     r.mark:SetTexture("Interface\\TargetingFrame\\UI-RaidTargetingIcons")
-    r.mark:SetSize(18,18); r.mark:SetPoint("RIGHT",-69,0); r.mark:Hide()
+    r.mark:SetSize(18,18); r.mark:Hide()
     r.name=S.Text(bar,""); S.OneLine(r.name)
     r.name:SetPoint("TOPLEFT",12,-3)
     r.source=S.Text(bar,""); S.OneLine(r.source)
     r.source:SetPoint("BOTTOMLEFT",12,3); r.source:SetTextColor(0.84,0.91,0.94)
-    r.pct=S.Text(bar,"",66,nil,"RIGHT"); r.pct:SetPoint("RIGHT",-9,0)
+    r.pct=S.Text(bar,"",66,nil,"RIGHT")
     b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
     b:GetHighlightTexture():SetVertexColor(0.75,1,1,0.14)
     for j=1,2 do
@@ -82,11 +82,81 @@ local function stride(p)
     if p.mine and ns.db.auraBar.enemy and p.width<8.4*p.icon+6 then extras=extras*2 end
     return (p.height+p.gap+extras)*(p.reverse and 1 or -1)
 end
+-- Health may be display-only. A step curve is evaluated by the client and
+-- goes straight to the two regions, never back into encounter logic.
+local curves = {}
+local function alphaCurve(pct,lead)
+    local key=pct*10+lead
+    if not curves[key] then
+        local c=C_CurveUtil.CreateCurve()
+        c:SetType(Enum.LuaCurveType.Step)
+        c:AddPoint(0,0); c:AddPoint(pct/100,1); c:AddPoint((pct+lead)/100+0.000001,0)
+        curves[key]=c
+    end
+    return curves[key]
+end
+local function clearStage(m)
+    m.line:Hide(); m.text:SetAlpha(0); m.glow:SetAlpha(0); m.spec=nil
+end
+local function clearStages(r)
+    r.static=nil
+    if not r.active then return end
+    for _,m in ipairs(r.stages) do clearStage(m) end
+    r.active=nil
+end
+local function setupStages(r,p)
+    if not r.stages then
+        local stages={}
+        for i=1,4 do
+            local line=r.bar:CreateTexture(nil,"OVERLAY")
+            line:SetColorTexture(1,.83,.43,1); line:SetSize(2,6)
+            local glow=r.bar:CreateTexture(nil,"OVERLAY")
+            glow:SetColorTexture(1,.65,.12,1); glow:SetHeight(3)
+            glow:SetPoint("TOPLEFT"); glow:SetPoint("TOPRIGHT")
+            local text=S.Text(r.bar,"",nil,nil,"RIGHT"); S.OneLine(text)
+            text:SetTextColor(1,.84,.40); text:SetPoint("BOTTOMRIGHT",-8,3)
+            stages[i]={line=line,glow=glow,text=text}
+            clearStage(stages[i])
+        end
+        r.stages=stages
+    end
+    r.inner=p.width-4
+    for _,m in ipairs(r.stages) do
+        m.text:SetWidth(p.width-110); m.text:SetFont(ns.FontPath(),p.width<240 and 11 or 12,"OUTLINE")
+    end
+end
+local function stageLabel(r,m,spec,role)
+    if m.spec==spec and m.role==role then return end
+    r.active=true
+    m.line:ClearAllPoints()
+    m.line:SetPoint("BOTTOMLEFT",r.bar,"BOTTOMLEFT",r.inner*spec[1]/100-1,-2)
+    m.text:SetText(L.expectedHP..spec[1].."% "..ns.LT(spec[role] or spec[3]))
+    m.line:Show()
+    m.spec,m.role=spec,role
+end
+local function stageAlpha(m,alpha)
+    m.text:SetAlpha(alpha); m.glow:SetAlpha(alpha)
+end
+local function highlight(m,unit,pct,lead)
+    stageAlpha(m,UnitHealthPercent(unit,false,alphaCurve(pct,lead)))
+end
+local updateStages,healthFlag
 local function style(r,parent,i,title,focus)
     local p=ns.db.bossFrames
     r.button:SetSize(p.width,p.height); r.button:ClearAllPoints()
     r.button:SetPoint("CENTER",parent,"CENTER",0,(i-1)*stride(p))
-    r.name:SetWidth(p.width-108); r.source:SetWidth(p.width-96)
+    local _,kind=GetInstanceInfo()
+    local staged=p.stages and (parent==preview or ns.pub(kind)=="raid")
+    clearStages(r)
+    if staged then staged=pcall(setupStages,r,p) end
+    r.stageReady=staged
+    r.mark:ClearAllPoints(); r.pct:ClearAllPoints()
+    if staged then
+        r.mark:SetPoint("TOPRIGHT",-69,-2); r.pct:SetPoint("TOPRIGHT",-9,-3)
+    else
+        r.mark:SetPoint("RIGHT",-69,0); r.pct:SetPoint("RIGHT",-9,0)
+    end
+    r.name:SetWidth(p.width-108); r.source:SetWidth(staged and 84 or p.width-96)
     r.name:SetFont(ns.FontPath(),math.min(p.font,p.height-22),"OUTLINE")
     r.source:SetFont(ns.FontPath(),11,"OUTLINE"); r.source:SetText(title)
     r.pct:SetFont(ns.FontPath(),math.min(p.font,16),"OUTLINE")
@@ -104,7 +174,9 @@ local function style(r,parent,i,title,focus)
 end
 
 local function health(r)
-    r.bar:SetValue(UnitHealthPercent(r.unit,false))
+    local value=UnitHealthPercent(r.unit,false)
+    r.bar:SetValue(value)
+    return issecretvalue and issecretvalue(value) and "secret" or "public"
 end
 local function percent(r)
     r.pct:SetFormattedText("%.0f%%",UnitHealthPercent(r.unit,false,CurveConstants.ScaleTo100))
@@ -114,13 +186,17 @@ local function title(r)
 end
 local function paint(r)
     if not pcall(title,r) then r.name:SetText("") end
-    local ok=pcall(health,r)
+    local ok,state=pcall(health,r)
     if not ok then r.bar:SetValue(0) end
     if not ok or not pcall(percent,r) then r.pct:SetText("") end
     local mark=read(GetRaidTargetIndex,r.unit)
     if type(mark)=="number" and mark>=1 and mark<=8 and pcall(SetRaidTargetIconTexture,r.mark,mark) then
         r.mark:Show()
     else r.mark:Hide() end
+    if ns.enc and ns.db.targetProbe~=false then healthFlag(r,ok and state or "failed") end
+    if r.stageReady and not pcall(updateStages,r,ok) then
+        pcall(clearStages,r); healthFlag(r,"error")
+    end
     if r.slot then return end
     note(r.unit,ok and "bar" or "nohp")
     if read(r.button.IsMouseOver,r.button) then
@@ -162,6 +238,7 @@ end
 local locale=GetLocale()
 ns.RosterLocale=locale=="zhCN" or locale=="enUS" or locale=="enGB"
 local function clearView(r)
+    clearStages(r)
     r.unit=nil; r.slot=nil; r.plate=nil; r.hidden=nil
     for _,icon in ipairs(r) do icon.visible=false; ns.HideEnemyIcons(icon) end
     r.mark:Hide(); r.name:SetText(""); r.pct:SetText(""); r.bar:SetValue(0)
@@ -225,18 +302,75 @@ end
 
 -- Never cache a name, GUID or nameplate token across pulls. Only an unchanged
 -- target/focus can carry a public out-of-combat roster match into this pull.
-local prior,claimed={},{}
+local prepared,prior,claimed={},{},{}
+-- A plate's position is not proof of identity. Public IDs win, then
+-- public names, then an unchanged target or focus selected before combat.
+local function stageGroup(r,boss)
+    local u,groups=r.unit,boss.milestones
+    if not eligible(u) then return end
+    local npc=creature(u)
+    if npc then
+        for _,group in pairs(groups) do if npc==group.npc then return group end end
+        return
+    end
+    local slot,via=identity(u,members,boss,encounterTitle)
+    if slot then return groups[slot] end
+    if via=="other" then return end
+    local pin=prior[u]
+    if pin and pin.enc==boss.id and pin.map==pull.map then return groups[pin.slot] end
+    if r.slot and r.slot>0 then return groups[r.slot] end
+    if #members==1 and groups[1] and groups[1].solo and read(UnitIsBossMob,u)==true then return groups[1] end
+end
+healthFlag=function(r,state)
+    if ns.db.targetProbe==false or not ns.enc or not ns.db.enabled or not ns.Recording() then return end
+    local source=r.slot and "watch" or r.unit:match("^boss%d") and "boss" or r.unit
+    if source~="watch" and source~="target" and source~="focus" and source~="boss" then return end
+    local k="hp:"..source..":"..state
+    if not last[k] then flag(k); last[k]=true end
+end
+updateStages=function(r,healthy)
+    local p=ns.db.bossFrames
+    if not healthy or not p.stages or not p.on or not p.raid or not ns.db.enabled
+        or not pull or ns.enc~=pull or pull.stagesOver or not pull.boss.milestones
+        or (not r.slot and r.unit:find("target$") and r.unit~="target") then return clearStages(r) end
+    local boss=pull.boss
+    local group=stageGroup(r,boss)
+    if not group then clearStages(r); healthFlag(r,"unmatched"); return end
+    if r.static and r.static~=group then r.static=nil end
+    local lead=p.stageLead
+    if type(lead)~="number" or lead<1 or lead>5 or lead%1~=0 then lead=3 end
+    local role=ns.Role()
+    local status
+    for i,m in ipairs(r.stages) do
+        local spec=group[i]
+        local mech=spec and spec[2] and boss.byKey[spec[2]]
+        if spec and (not spec[2] or mech and ns.MechOn(boss,mech,"text") and ns.RoleOK(mech)) then
+            stageLabel(r,m,spec,role)
+            if r.static or not pcall(highlight,m,r.unit,spec[1],lead) then
+                if not r.static then
+                    for _,other in ipairs(r.stages) do stageAlpha(other,0) end
+                    r.static=group
+                end
+                status="static"
+            else status="curve" end
+        elseif m.spec then clearStage(m) end
+    end
+    if status then healthFlag(r,status) end
+end
 local function remember(u)
-    prior[u]=nil
+    prepared[u],prior[u]=nil,nil
     if not ns.RosterLocale or ns.enc or locked() or not ns.db or not eligible(u) then return end
     local map=ns.CurrentMap()
     if not map or not ns.zones[map] then return end
+    -- The same public name can be in different encounters on this map.
+    local npc=creature(u)
     for _,b in pairs(ns.bosses) do
-        if b.map==map and b.roster and #b.roster>1 then
-            local slot=identity(u,b.roster,b)
-            if slot then
-                if prior[u] then prior[u]=nil; return end
-                prior[u]={map=map,enc=b.id,slot=slot}
+        if b.map==map and (b.milestones or b.roster and #b.roster>1) then
+            local slot=identity(u,b.roster or {b},b)
+            local group=b.milestones and b.milestones[slot]
+            if slot and (not npc or not group or group.npc==npc) then
+                prepared[u]=prepared[u] or {}
+                prepared[u][b.id]={map=map,enc=b.id,slot=slot}
             end
         end
     end
@@ -435,6 +569,7 @@ local function release()
     if not root then return end
     root:Hide()
     for _,r in ipairs(rows) do
+        clearStages(r)
         local b=r.button
         if r.unit then UnregisterStateDriver(b,"visibility") end
         b:Hide(); b:SetAttribute("unit",nil); b:SetAttribute("type1",nil)
@@ -622,7 +757,10 @@ ns.On("NAME_PLATE_UNIT_REMOVED",function(_,u) invalidate(ns.pub(u)) end)
 ns.On("NAME_PLATE_UNIT_ADDED",function(_,u) invalidate(ns.pub(u)) end)
 ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function() for i=1,4 do swap(nil,"boss"..i) end end)
 local function clearPull()
-    prior,claimed={},{}
+    for _,list in ipairs({rows,watch}) do
+        for _,r in ipairs(list) do clearStages(r) end
+    end
+    prepared,prior,claimed={},{},{}
     pull,members,encounterTitle=nil,nil,nil
     stopView()
 end
@@ -634,13 +772,13 @@ end)
 ns.On("PLAYER_REGEN_DISABLED",cancel)
 ns.On("ENCOUNTER_START",function(event,id,name)
     cancel()
-    local before=not pull and prior or {}
+    local before=not pull and prepared or {}
     clearPull(); last,budget={},24
     local e=ns.enc
     if ns.RosterLocale and e and e.boss then
         pull=e; members=e.boss.roster or {e.boss}
+        for u,candidates in pairs(before) do prior[u]=candidates[e.id] end
         if #members>1 then
-            prior=before
             if ns.db.targetProbe~=false and ns.Recording() and #ns.RecSession().rows<5600 then
                 e.samples={extra=0,possible=0}
                 ns.Rec("probe","prepared",prior.target and prior.target.enc==e.id and prior.target.slot or "-",
@@ -689,8 +827,7 @@ function ns.FramePreview()
             local r=make(preview,false)
             preview.samples[i]=r
             r.button:EnableMouse(false); r.button:Show()
-            r.name:SetText(L["sample"..i]); r.pct:SetText(i==1 and "82%" or "54%")
-            r.bar:SetValue(i==1 and 0.82 or 0.54)
+            r.name:SetText(L["sample"..i])
             for j,tex in ipairs({135940,132204}) do
                 local t=r[j].host:CreateTexture(nil,"ARTWORK")
                 t:SetTexture(tex); t:SetSize(36,36)
@@ -711,6 +848,14 @@ function ns.FramePreview()
     preview:ClearAllPoints(); preview:SetPoint("CENTER",UIParent,"CENTER",p.x,p.y+stride(p)/2)
     for i,r in ipairs(preview.samples) do
         style(r,preview,i,i==1 and L.target or L.focus,i==2)
+        r.pct:SetText(i==1 and "81%" or "54%"); r.bar:SetValue(i==1 and .81 or .54)
+        if r.stageReady then
+            for j,x in ipairs({25,50,80}) do
+                local m=r.stages[j]
+                stageLabel(r,m,{x,false,L.sampleHP},"NONE")
+                stageAlpha(m,i==1 and j==3 and 1 or 0)
+            end
+        end
         r.button:ClearAllPoints()
         r.button:SetPoint("CENTER",preview,"CENTER",0,(i-1.5)*stride(p))
         for j,slot in ipairs(r) do
