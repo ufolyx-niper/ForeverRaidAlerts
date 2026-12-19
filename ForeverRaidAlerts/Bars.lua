@@ -453,7 +453,8 @@ local function refreshAuraSamples()
                     local pitch=36+36*d.personalGap/d.personalSize
                     f:SetPoint("BOTTOMLEFT",anchors.aura,"BOTTOMLEFT",(j-1)%2*pitch,math.floor((j-1)/2)*pitch)
                 else
-                    f:SetScale(1);f:SetPoint("TOPLEFT",anchors.aura,"TOPLEFT",(i-1)*38,0)
+                    local x=i==3 and ns.PreviewBonus() and ns.IndependentBonusX() or (i-1)*38
+                    f:SetScale(1);f:SetPoint("TOPLEFT",anchors.aura,"TOPLEFT",x,0)
                 end
             end
             if i<=3 or (i>9 and d.joint) or (i>3 and i<=9 and showTank) then f:Show() else f:Hide() end

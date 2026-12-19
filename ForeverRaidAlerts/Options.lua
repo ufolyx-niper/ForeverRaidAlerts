@@ -852,8 +852,8 @@ local function buildLook(W, pg)
     barToggle("self", ns.L.auraBarSelf, "self", "auraBarSelf")
     barToggle("cotank", ns.L.auraBarCotank, "cotank", "auraBarCotank")
     barToggle("bossOnly", ns.L.layout_tankFilter, nil, "auraBarBossOnly")
-    W.personalMode=addDropdown(cd,ns.L.layout_personal,{w=244,values=function() return {"inherit","strict","standard","all"} end,
-        get=function() return ns.db.personalMode end,show=function(v) return ns.L["layout_"..v] end,
+    W.personalMode=addDropdown(cd,ns.L.layout_personal,{w=244,values=function() return {"standard","strict","all"} end,
+        get=function() return ns.PersonalMode() end,show=function(v) return ns.L["layout_"..v] end,
         set=function(v) ns.SetJointOption("personalMode",v) end})
     jointToggle("personalExtra","extra")
     jointToggle("personalBridge","bridge")

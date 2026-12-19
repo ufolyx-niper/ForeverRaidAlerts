@@ -34,7 +34,7 @@ local function sync(force)
     local limit=state and state.settings and state.settings.Limit
     if force or blocked or hooked~=handler or not c or state.unit~="player" or state.initialized~=true
         or handler.IsInPreview or opts.DontShowPrivateAuraFrame or opts.PrivateAurasPlayerEnabled2~=true
-        or type(limit)~="number" or limit<1 or limit>5 or not ns.PersonalReady() then
+        or type(limit)~="number" or limit<1 or limit>(ns.db.joint and 5 or 8) or not ns.PersonalReady() then
         restore(state,opts);return
     end
     if InCombatLockdown() or c:IsProtected() or not c:IsShown() then return end

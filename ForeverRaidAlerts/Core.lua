@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.9.0"
+ns.version = "1.9.1"
 ns.bosses = {}
 ns.zones = {}
 
@@ -83,7 +83,7 @@ ns.defaults = {
         icon=22, gap=6, font=15, x=335, y=170 },
     enabled = true,
     joint=false, entryFlash=false, castSolid=false, personalSize=43, personalGap=3, personalRed=3,
-    personalMode="inherit", personalExtra=true, personalBridge=true,
+    personalFilterVersion=1, personalMode="standard", personalExtra=true, personalBridge=true,
     emphasize = 5,
     channel = "Master",
     lead = 0,
@@ -257,6 +257,12 @@ function ns.InitDB()
     upgrade4(FRA2DB)
     upgrade5(FRA2DB)
     if fresh then FRA2DB.emphSeparate=ns.defaults.emphSeparate end
+    -- Check before fill. A reset uses defaults directly and must also count
+    -- as migrated, so later manual filter choices survive the next login.
+    if FRA2DB.personalFilterVersion==nil then
+        FRA2DB.personalMode="standard"
+        FRA2DB.personalFilterVersion=1
+    end
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
     if fresh or ns.db.applyJoint190==true then ns.db.jointPending=true end

@@ -67,7 +67,7 @@ local function personal(name) return name=="self" or name=="extra" end
 function ns.PersonalMode()
     local v=ns.db.personalMode
     if v=="standard" or v=="all" or v=="strict" then return v end
-    return opt("bossOnly")==false and "standard" or "strict"
+    return "standard"
 end
 local function allowedIDs(map)
     local ids=extraIDs[map]
@@ -89,24 +89,44 @@ local function filtersFor(r)
     if r.name=="extra" then return {isFromPlayerOrPlayerPet=true,includeSpellIDs=r.ids} end
     local mode=ns.PersonalMode()
     if mode=="strict" then return {isBossOrRoleAura=true} end
-    if ns.db.personalMode=="inherit" then return {isFromPlayerOrPlayerPet=false} end
     local filters={excludeSpellIDs={}}
     for _,id in ipairs(excludes) do filters.excludeSpellIDs[id]=true end
     if mode=="standard" then filters.isFromPlayerOrPlayerPet=false end
     return filters
 end
 
--- off: switch or master switch off. away: not one of the three raid maps.
+-- Instance membership is independent of encounter data, group size and
+-- combat state. A protected map id cannot suppress the basic personal row.
+local function inPve()
+    if type(IsInInstance)~="function" then return false end
+    local ok,inside,kind=pcall(IsInInstance)
+    if not ok then return false end
+    inside=ns.pub(inside)
+    if inside~=true and inside~=1 then return false end
+    kind=ns.pub(kind)
+    return kind=="party" or kind=="raid" or kind=="scenario"
+end
+local function knownMap()
+    local ok,map=pcall(ns.CurrentMap)
+    if ok then return ns.pub(map) end
+end
+-- Reserve the ninth slot on the side nearest screen centre. The original
+-- eight positions and the space above the other tank are left untouched.
+function ns.IndependentBonusX()
+    return ns.db.anchors.aura.x>0 and -38 or 304
+end
 local function wanted(r)
-    if not ns.db or not ns.db.enabled then return false, "off" end
-    if opt(personal(r.name) and "self" or "cotank") == false then return false, "off" end
-    local map = ns.CurrentMap()
-    if not (map and MAPS[map]) then return false, "away" end
-    if r.name=="extra" then
-        if not ns.db.joint or not ns.db.personalExtra or ns.PersonalMode()~="standard" then return false,"off" end
+    if not ns.db or not ns.db.enabled then return false,"off" end
+    if opt(personal(r.name) and "self" or "cotank")==false then return false,"off" end
+    if personal(r.name) then
+        if not inPve() then return false,"away" end
+        if r.name=="self" then return true end
+        if not ns.db.personalExtra or ns.PersonalMode()~="standard" then return false,"off" end
+        local map=knownMap()
+        if not map or not extraIDs[map] then return false,"away" end
         if not r.ids or r.map~=map then r.map=map;r.ids=allowedIDs(map) end
         if not r.ids then return false,"noapi" end
-    end
+    elseif not MAPS[knownMap()] then return false,"away" end
     return true
 end
 
@@ -358,7 +378,7 @@ local function configure(r, unit)
                 cm(r,"SetPoint",point,anchor,point,extra and 36+gap or 0,extra and (enums.up and 2 or -2)*(36+gap) or 0)
             else
                 if changed then cm(r,"SetScale",1) end
-                cm(r,"SetPoint","TOPLEFT",anchor,"TOPLEFT",0,YOFF[name])
+                cm(r,"SetPoint","TOPLEFT",anchor,"TOPLEFT",extra and ns.IndependentBonusX() or 0,extra and 0 or YOFF[name])
             end
         end)
         and step("unit", function()
@@ -391,6 +411,7 @@ end
 local function stepRow(r)
     local want, why = wanted(r)
     if not want then
+        if r.name=="extra" then r.boundMap=nil end
         deactivate(r)
         r.state, r.unit = why, nil
         return
@@ -407,6 +428,11 @@ local function stepRow(r)
     local isSelf = personal(r.name)
     if isSelf and selfRestricted() or (not isSelf and coRestricted()) then
         if isSelf then
+            if r.name=="extra" and r.boundMap~=r.map then
+                deactivate(r)
+                r.state="waiting"
+                return
+            end
             if r.state ~= "ready" then r.state = "waiting" end
         elseif r.dirty then
             deactivate(r)
@@ -434,6 +460,7 @@ local function stepRow(r)
     end
     local retry = r.unready and r.redo < MAX_REDO      -- flagged before this refresh began
     if configure(r, unit) then
+        if r.name=="extra" then r.boundMap=r.map end
         r.state, r.unit, r.dirty = "ready", unit, false
         if retry then
             r.redo = r.redo + 1
@@ -469,12 +496,15 @@ refresh = function(why)
     if ns.SyncBridge then pcall(ns.SyncBridge,not ok) end
 end
 ns.AuraBarRefresh = refresh
+function ns.PreviewBonus()
+    return ns.db.personalExtra and ns.PersonalMode()=="standard" and rows.extra.state=="ready"
+end
 function ns.PersonalReady()
     local r=rows.self
-    return ns.db and ns.db.enabled and ns.db.joint and not ns.unlocked and ns.db.personalBridge
+    return ns.db and ns.db.enabled and not ns.unlocked and ns.db.personalBridge
         and opt("self")~=false and ns.PersonalMode()~="strict" and ns.AuraBarStatus("self")=="ready"
         and not r.cleanup and not r.dead and not apiDead and r.enabled and r.shown and r.unit=="player"
-        and MAPS[ns.CurrentMap()] and ns.Anchor("aura"):IsShown()
+        and inPve() and ns.Anchor("aura"):IsShown()
 end
 
 ------------------------------------------------------------------ status for the settings page
