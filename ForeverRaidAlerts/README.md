@@ -1,8 +1,15 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.10，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.10 尚待实战验证。
+版本 1.8.11，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.11 尚待实战验证。
 
 ## 本版内容
+
+- 奥妮克希亚的首领血条新增 65% 升空和 40% 落地两道刻度，默认从 68% 和 43% 开始高亮，按职责显示准备提示。
+- 40% 后仍可能有火球或深呼吸。等她实际落地，再让坦克接稳。守卫计时和原有语音保持不变。
+
+输入 /fra，打开“首领框架”中的“血量阶段”，可统一调整提前量或关闭提示。刻度位置固定，调整提前量只改变何时高亮。若游戏限制血量显示，可能只剩刻度。若名字和编号都受限，仅凭游戏首领标志判断可能漏标或标错。本版血线提示待副本实测。
+
+### 1.8.10
 
 - 战斗计时条只显示图标、技能名和时间。默认剩 5 秒时突出最多两项，最后 2 秒进一步强调。时间范围较宽的技能留在普通区，用约数提示最早可能施放的时间。
 - 输入 /fra，进入“外观与位置”，从“编辑对象”选择普通条或强调条，分别设置宽度、高度、样式和纹理。新安装默认分区，升级保留原选择。
@@ -468,7 +475,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.10-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.11-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -516,7 +523,14 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.10 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.10 has not yet been tested in game.
+Version 1.8.11 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.11 has not yet been tested in game.
+
+- Boss Frames now shows Onyxia ticks at 65% and 40% on the boss health bar.
+- The gold highlight and preparation text start at 68% and 43% with the default 3-point lead, adjustable from 1 to 5 points.
+
+The lead slider in /fra > Boss Frames is shared by every boss that uses health markers. Guard timing and audio are unchanged. Do not stop damage before Onyxia actually lands, and keep dodging Deep Breath. Boss identity restrictions may prevent markers from showing or cause a wrong match when the addon relies on the boss flag. In-game testing is pending.
+
+### 1.8.10
 
 - Pick normal or emphasized bars in Bars to edit under /fra > Appearance. Each group has its own size, style and texture.
 - Imprecise timings stay on normal bars with no range annotations and count down to the earliest possible cast.
@@ -673,7 +687,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.10 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.11 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

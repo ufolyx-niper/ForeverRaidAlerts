@@ -1,7 +1,8 @@
 local _, ns = ...
 ns.DefineBoss(1084, function()
-    -- Onyxia's Lair (map 249), encounter 1084, 40 players. No timetable from the pull: the phases are decided by health, which the addon cannot
-    -- read, and the local logs hold too few fights to fit one (证据/机制表/1084.md section 4). 1.6.5: Deep Breath is announced from the arrival of the
+    -- Health markers are preparation only. Local pulls still had airborne casts below 40%.
+    -- Keep Fireball and Roar as the independent anchors for the guard timers.
+    -- Deep Breath is announced from the arrival of the
     -- boss emote line (the text is never read), with the boss cast that is still running 3.3 s after its start as the fallback; the first Fireball
     -- (a 3.0 s cast that succeeds) confirms the fireball phase and plans the lair guards (Ignite Weapon, Shock Nova) from that cast, bars and text only
     -- (证据/调查/奥妮克希亚-20261215/结论.md: one fight of 470 s plus five fireball phases of the older logs).
@@ -11,6 +12,13 @@ ns.DefineBoss(1084, function()
     local function T(zh, en) return { zh = zh, en = en } end
     return {
         id = 1084, map = 249, zh = "奥妮克希亚", en = "Onyxia",
+        milestones = {
+            [1] = { npc = 10184, solo = true,
+                { 65, false, T("准备升空", "Takeoff prep"), TANK = T("升空备接怪", "Prep for adds"),
+                  HEALER = T("升空前分散", "Spread prep"), DAMAGER = T("升空前分散", "Spread prep") },
+                { 40, false, T("准备落地", "Landing prep"), TANK = T("落地接首领", "Prep for boss"),
+                  HEALER = T("落地防恐", "Fear prep"), DAMAGER = T("落地看仇恨", "Watch threat") } },
+        },
         brief = {
             TANK = {
                 T("把首领拉到北墙，头朝墙，背靠墙站，翼击会击退。", "Tank the boss at the north wall, facing the wall, with your back to a wall. Wing Buffet knocks back."),
