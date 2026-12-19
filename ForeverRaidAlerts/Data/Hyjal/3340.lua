@@ -62,7 +62,7 @@ ns.DefineBoss(3340, function()
               act = { HEALER = T("分散，准备群疗", "Spread out, ready group heals"), ALL = T("分散站位", "Spread out") } },
             -- public first events 49.9 to 67.9 s
             { key = "phase2", spell = 1272794, ownName = true, zh = "双首领", en = "Two bosses", caution = 0, prepare = T("准备应对两名首领", "Prepare for two bosses"), kind = "list", times = { { 49.9, 67.9 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14, guess = true,
+              stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14, guess = true,
               act = { TANK = T("接住另一名首领", "Pick up the other boss"), HEALER = T("转看新坦克", "Watch the new tank"), DAMAGER = T("转火无盾目标", "Attack the target without a shield") } },
             -- WCL 2026-12-15: offsets from the second boss joining (10.9-17.0, 35.2-42.5, 58.3-70.4, 83.8-95.9, 106.8-122.2) added to the two boss window 49.9 to 67.9; overlaps cut at the middle
             { key = "ruin", spell = 1272973, zh = "毁灭诅咒", en = "Ruination", kind = "list", times = { { 63.2, 80.0 }, { 88.7, 104.4 }, { 112.5, 130.1 }, { 137.3, 155.6 }, { 161.0, 182.3 }, { 185.3, 207.8 }, { 210.0, 234.5 }, { 235.0, 257.6 }, { 263.0, 281.9 }, { 288.5, 305.0 }, { 314.1, 328.0 }, { 338.5, 338.6 } },
@@ -72,8 +72,8 @@ ns.DefineBoss(3340, function()
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = TAIL, n = 14, guess = true,
               act = { HEALER = T("分散，准备群疗", "Spread out, ready group heals"), ALL = T("分散站位", "Spread out") } },
             -- public 99.5 to 138.3 s
-            { key = "aura", spell = 1307007, zh = "闪电光环", en = "Lightning Aura", onSignal = true, liveText = T("试用 · 闪电光环，保持分散", "Trial · Lightning Aura, stay spread"), caution = 0, prepare = T("留意光环，准备分散", "Watch for the aura and prepare to spread"), kind = "list", times = { { 99.0, 139.0 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = COV, n = 14, guess = true,
+            { key = "aura", spell = 1307007, zh = "闪电光环", en = "Lightning Aura", onSignal = true, liveText = T("闪电光环，保持分散", "Lightning Aura, stay spread"), caution = 0, prepare = T("留意光环，准备分散", "Watch for the aura and prepare to spread"), kind = "list", times = { { 99.0, 139.0 } },
+              stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = COV, n = 14, guess = true,
               act = { HEALER = T("持续群疗", "Keep group healing"), ALL = T("分散站位", "Spread out") } },
         },
     }

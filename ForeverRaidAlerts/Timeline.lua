@@ -30,7 +30,7 @@ local function keyAction(key, noSentence)
 end
 
 -- Large text of a predicted alert: the action sentence of the mechanism, else the generic action of the selected
--- voice key, else only the name. Always with the "expected" prefix. raw: the key of the player's role before the
+-- voice key, else only the name. A small tilde distinguishes this from a confirmed event. raw: the key of the player's role before the
 -- wide range replaced it (see selectKey).
 local function expectedText(m, key, noSentence, raw)
     local nm = name(m)
@@ -154,13 +154,6 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
     ns.Out(m.key, round, "text", "fallback", basis, e and string.format("%.1f-%.1f", e, l) or nil)
 end
 
--- Label of a predicted bar.
-local function expectedLabel(m)
-    local nm = name(m)
-    if ns.L.barExpected then return ns.L.barExpected:format(nm) end
-    return nm
-end
-
 -- Range of round n for a cycle mechanism, in seconds since pull.
 local function range(m, s, n)
     if s.anchor and n > s.anchor.n then
@@ -185,6 +178,12 @@ local function report(boss, m, mark, channel)
 end
 
 local function present(boss, m, round, basis, e, l, mark)
+    -- Phase-only guesses must never turn into timed calls, even after a re-plan.
+    -- Keep the range as evidence, without claiming a visible or audible alert.
+    if m.stage=="marker" then
+        ns.Rec("rule",m.key,"health",round,basis,string.format("%.1f-%.1f",e,l))
+        return
+    end
     local quiet = mark and mark.quiet
     report(boss, m, mark, "text"); report(boss, m, mark, "sound")
     if not ns.db.enabled or not ns.RoleOK(m) then return end
@@ -228,7 +227,7 @@ local function startBar(m, it)
     local active = ns.BarActive(m.key)
     if active and active.owner and active.owner ~= it then expire(m, active.owner) end
     s.latest = it
-    ns.BarStart({ id = m.key, owner = it, windowCountdown = m.windowCountdown and it.l > it.e, label = expectedLabel(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
+    ns.BarStart({ id = m.key, owner = it, windowCountdown = m.windowCountdown and it.l > it.e, label = name(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
     ns.Out(m.key, it.round, "bar", "start", it.basis, string.format("%.1f-%.1f", it.e, it.l))
 end
 

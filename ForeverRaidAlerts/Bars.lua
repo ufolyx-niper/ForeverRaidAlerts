@@ -1,9 +1,9 @@
 local _, ns = ...
 
-local BAR_H, GAP, EMPH_H = 24, 2, 30
-local LINE_H = 4        -- height of the bar itself in the "line" style; the slot keeps its own height
+local BAR_H, GAP = 24, 2
+local LINE_H = 4        -- minimum thickness, independent of the full row height
 local ACCENT = ns.Skin.C.accent      -- the one accent colour of the 1.5.0 look (Skin.lua is loaded before this file)
-local MAX = { bars = 8, emph = 3 }
+local MAX = { bars = 8, emph = 2 }
 local anchors = {}
 local pool = {}
 local active = {}      -- id -> bar frame
@@ -22,13 +22,13 @@ function ns.FontPath()
     if key == "damage" then return DAMAGE_TEXT_FONT or STANDARD_TEXT_FONT end
     return STANDARD_TEXT_FONT
 end
-local function texturePath()
-    return TEXTURES[ns.db and ns.db.texture or "classic"] or TEXTURES.classic
+local function texturePath(big)
+    return TEXTURES[ns.db and ns.db[big and "emphTexture" or "texture"] or "classic"] or TEXTURES.classic
 end
 
 -- "solid" (default) or "line". A missing or unknown value is "solid".
-local function barStyle()
-    return (ns.db and ns.db.barStyle == "line") and "line" or "solid"
+local function barStyle(big)
+    return (ns.db and ns.db[big and "emphStyle" or "barStyle"] == "line") and "line" or "solid"
 end
 
 -- Draws a bar in the saved style from the slot values the bar keeps itself (slotAnchor, slotY, slotH; set by setSlot).
@@ -36,9 +36,9 @@ end
 --   solid: the bar fills the slot, name left and time right inside it, a 1 pixel black edge and a 2 high accent line at the bottom.
 --   line:  the bar is LINE_H high at the bottom of the slot, name and time above it, the icon as high as the slot.
 local function shape(b)
-    local line = barStyle() == "line"
+    local line = barStyle(b.big) == "line"
     local h = b.slotH
-    b:SetHeight(line and LINE_H or h)
+    b:SetHeight(line and math.max(LINE_H, math.floor(h/6)) or h)
     b.icon:SetSize(h, h)
     b.icon:ClearAllPoints()
     b.name:ClearAllPoints()
@@ -65,13 +65,24 @@ local function shape(b)
     end
 end
 
--- Only SetFont, SetStatusBarTexture and the geometry of shape() are applied here; nothing is read back from any frame.
+-- The live target cast is independent and may contain protected text.
 local function styleBar(b)
-    local font = ns.FontPath()
-    b:SetStatusBarTexture(texturePath())
+    local font,h = ns.FontPath(), b.slotH
+    b:SetStatusBarTexture(texturePath(b.big))
     shape(b)
-    b.name:SetFont(font, 14, "OUTLINE")
-    b.time:SetFont(font, 14, "OUTLINE")
+    local label = math.min(b.big and 21 or 18, math.floor(h*.3+7))
+    local digits = b.big and math.min(h-11,b.urgent and 27 or 23) or label
+    b.name:SetFont(font,label,"OUTLINE")
+    b.time:SetFont(font,b.waiting and 13 or digits,"OUTLINE")
+    if b.slotWidth then
+        -- The English wait label can be wider than the countdown digits.
+        local reserve = b.waiting and (b.windowCountdown and 105 or 82) or b.wide and 68 or b.big and 85 or 53
+        b.time:SetWidth(reserve)
+        b.time:SetJustifyH("RIGHT")
+        ns.Skin.OneLine(b.time)
+        b.name:SetWidth(math.max(26,b.slotWidth-reserve-12))
+        ns.Skin.OneLine(b.name)
+    end
     if b.shield and b.shield.text then b.shield.text:SetFont(font, 14, "OUTLINE") end
     if b.line then b.line:SetFont(font, 26, "OUTLINE") end
 end
@@ -154,7 +165,10 @@ function ns.ApplyLayout()
         f:SetScale(a.scale)
         f:ClearAllPoints()
         f:SetPoint("CENTER", UIParent, "CENTER", a.x / a.scale, a.y / a.scale)
-        if name ~= "text" and name ~= "brief" and name ~= "aura" and name ~= "cotank" and name ~= "advice" then f:SetWidth(ns.db.barWidth) end
+        if name ~= "text" and name ~= "brief" and name ~= "aura" and name ~= "cotank" and name ~= "advice" then
+            f:SetWidth(name=="emph" and ns.db.emphWidth or ns.db.barWidth)
+            f:SetHeight(name=="emph" and ns.db.emphHeight or name=="bars" and ns.db.barHeight or BAR_H)
+        end
     end
     if castBar then castBar:SetWidth(ns.db.barWidth) end
     if castSample then castSample:SetWidth(ns.db.barWidth) end
@@ -201,11 +215,25 @@ end
 
 -- Puts a bar into a slot of an anchor block: parent, offset from the top of the block and height of the slot. What the bar looks like
 -- inside the slot is up to shape().
-local function setSlot(b, anchor, y, h)
+local function setSlot(b, anchor, y, h, big, urgent, width)
+    if b.slotAnchor==anchor and b.slotY==y and b.slotH==h and b.big==big and b.urgent==urgent and b.slotWidth==width then return end
     b:SetParent(anchor)
     b:SetScale(1)
     b.slotAnchor, b.slotY, b.slotH = anchor, y, h
-    shape(b)
+    b.big,b.urgent,b.slotWidth=big,urgent,width
+    if width then b:SetWidth(width) end
+    styleBar(b)
+end
+
+local function paintTimer(b,waiting)
+    if b.cast then b:SetStatusBarColor(1,.3,.2)
+    elseif b.urgent then b:SetStatusBarColor(.92,.20,.08)
+    elseif b.big then b:SetStatusBarColor(.96,.58,.08)
+    elseif waiting then b:SetStatusBarColor(.82,.53,.14)
+    elseif b.wide then b:SetStatusBarColor(.34,.47,.62)
+    else b:SetStatusBarColor(.25,.55,.95) end
+    if b.urgent then b.time:SetTextColor(1,.86,.4)
+    else b.time:SetTextColor(1,1,1) end
 end
 
 -- Dedicated bar for the cast of the current target. It lives outside the timer pool and the refresh loop
@@ -374,10 +402,12 @@ refreshSamples = function()
     local y = 0
     for i = 1, 3 do
         local b = samples[i]
-        local h = (merged and i == 1) and EMPH_H or BAR_H
-        setSlot(b, anchors.bars, y, h)
-        b:SetWidth(ns.db.barWidth)
-        y = y + h + GAP
+        local big=i==1
+        local h=big and ns.db.emphHeight or ns.db.barHeight
+        local split=big and not merged
+        setSlot(b,split and anchors.emph or anchors.bars,y,h,big,false,big and ns.db.emphWidth or ns.db.barWidth)
+        paintTimer(b,false)
+        if not split then y=y+h+GAP end
         if show then b:Show() else b:Hide() end
     end
     if castShown then castSample:Hide() else castSample:Show() end
@@ -393,9 +423,23 @@ local function icon(spell)
     end
 end
 
-local function place(b, anchor, y, h)
-    setSlot(b, anchor, y, h)
-    b:SetWidth(ns.db.barWidth)
+local function place(b, anchor, y, h, big, now)
+    local rem=b.e-now
+    local waiting=rem<=0
+    if b.waiting~=waiting then b.waiting=waiting; b.slotWidth=nil end
+    setSlot(b,anchor,y,h,big,big and rem<=2 and not waiting,big and ns.db.emphWidth or ns.db.barWidth)
+    paintTimer(b,waiting)
+    if not waiting then
+        b:SetMinMaxValues(0,b.big and math.min(b.total,b.emphasize or ns.db.emphasize,ns.db.emphasize) or b.total)
+        b:SetValue(rem)
+        b.time:SetText(b.open and "" or b.wide and ("~"..math.ceil(rem)) or string.format(rem<10 and "%.1f" or "%d",rem))
+    elseif b.l>b.e then
+        b:SetMinMaxValues(0,1)
+        b:SetValue(b.windowCountdown and math.max(0,(b.l-now)/(b.l-b.e)) or 1)
+        b.time:SetText(b.windowCountdown and (ns.L.anyMoment.." "..math.max(0,math.ceil(b.l-now))) or ns.L.anyMoment)
+    else
+        b:SetValue(0); b.time:SetText("")
+    end
     b:Show()
 end
 
@@ -415,13 +459,15 @@ local function byRank(a, c)
 end
 
 -- A bar inside the emphasis window takes one of MAX.emph slots by rank. A candidate that finds no slot is shown in the normal
--- group instead of being hidden. Only the normal group is cut at MAX.bars.
+-- group instead of being hidden. Overflow keeps the previous capacity.
 layout = function()
     clearList(emphList); clearList(barList)
-    local now = GetTime()
+    local now,near = GetTime(),0
     for _, b in pairs(active) do
         local rem = b.e - now
-        if not b.cast and rem <= ns.db.emphasize and (not b.emphasize or rem <= b.emphasize) then
+        local close = not b.cast and rem <= ns.db.emphasize and (not b.emphasize or rem <= b.emphasize)
+        if close then near=near+1 end
+        if close and ns.db.emphasize>0 and not b.wide then
             emphList[#emphList + 1] = b
         else
             barList[#barList + 1] = b
@@ -436,16 +482,18 @@ layout = function()
     table.sort(barList, byTime)
     local separate = ns.db.emphSeparate == true
     local eAnchor = separate and anchors.emph or anchors.bars
-    local eh = separate and BAR_H or EMPH_H
+    local eh,bh=ns.db.emphHeight,ns.db.barHeight
+    -- Keep room for the previous three near slots even if a broad estimate stays small.
+    local normal=MAX.bars+math.min(3,near)-#emphList
     local shown = 0
     for i, b in ipairs(emphList) do
-        place(b, eAnchor, (i - 1) * (eh + GAP), eh)
+        place(b, eAnchor, (i - 1) * (eh + GAP), eh, true, now)
         shown = i
     end
-    local base = (not separate and shown > 0) and shown * (EMPH_H + GAP) or 0
+    local base = (not separate and shown > 0) and shown * (eh + GAP) or 0
     for i, b in ipairs(barList) do
-        if i <= MAX.bars then
-            place(b, anchors.bars, base + (i - 1) * (BAR_H + GAP), BAR_H)
+        if i <= normal then
+            place(b, anchors.bars, base + (i - 1) * (bh + GAP), bh, false, now)
         else
             b:Hide()
         end
@@ -464,18 +512,7 @@ ticker:SetScript("OnUpdate", function(self, dt)
     local any = false
     for id, b in pairs(active) do
         any = true
-        local rem = b.e - now
-        if rem > 0 then
-            b:SetMinMaxValues(0, b.total)
-            b:SetValue(rem)
-            b.time:SetText(b.open and "" or string.format(rem < 10 and "%.1f" or "%d", rem))
-            if b.cast then b:SetStatusBarColor(1, 0.3, 0.2) else b:SetStatusBarColor(0.25, 0.55, 0.95) end
-        elseif now <= b.l then
-            b:SetMinMaxValues(0, 1)
-            b:SetValue(b.windowCountdown and (b.l - now) / (b.l - b.e) or 1)
-            b:SetStatusBarColor(0.95, 0.6, 0.1)
-            b.time:SetText(b.windowCountdown and (ns.L.anyMoment .. " " .. math.ceil(b.l - now)) or ns.L.anyMoment)
-        else
+        if now > b.l then
             if b.preview then ns.BarStop(id, "elapsed")
             elseif b.cast then
                 if ns.BarStop(id, "elapsed") then ns.Out(id, 0, "bar", "end", "-", "timeout") end
@@ -499,11 +536,9 @@ function ns.BarStart(info)
     b.emphasize = info.emphasize
     b.sev = info.sev or 2      -- set on every start, so a frame taken from the pool or updated in place never keeps an old value
     b.total = math.max(info.e - now, 0.1)
-    local label = info.label or "?"
-    if info.l - info.e >= 0.5 then
-        label = ns.L.rangeFmt:format(label, info.l - info.e)
-    end
-    b.name:SetText(label)
+    b.wide=not info.cast and info.l-info.e>ns.VOICE_WIDE+1e-6
+    b.slotWidth=nil -- refresh measurement when the same pooled object gets a different label
+    b.name:SetText(info.label or "?")
     local tex = icon(info.spell)
     if tex then b.icon:SetTexture(tex); b.icon:Show() else b.icon:Hide() end
     ticker:Show()

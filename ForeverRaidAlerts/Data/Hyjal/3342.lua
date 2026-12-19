@@ -59,8 +59,8 @@ ns.DefineBoss(3342, function(lib)
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
               act = { HEALER = T("奶满友方目标", "Heal the friendly target to full") } },
             { key = "rage", spell = 1306794, zh = "月神之怒", en = "Lunar Rage", kind = "list", times = { { 22, 45, true }, { 55, 135, true } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "runaway", src = "2026-12-16", n = 4, guess = true,
-              liveText = T("预计 · 月神之怒，远离女猎手", "Expected Lunar Rage. Move away from the huntress"),
+              stage = "marker", bar = false, text = true, sound = true, sev = 2, lead = 25, voice = "runaway", src = "2026-12-16", n = 4, guess = true,
+              liveText = T("月神之怒，远离女猎手", "Lunar Rage, move away from the huntress"),
               act = { ALL = T("远离女猎手", "Stay away from the huntress") } },
             -- One warning per wave, not a timer for each individual add's enrage.
             { key = "claw", spell = 1331089, ownName = true, zh = "利爪德鲁伊出现", en = "Druid of the Claw wave", kind = "cycle", first = { 65, 89 }, gap = { 60, 60 },
@@ -71,7 +71,7 @@ ns.DefineBoss(3342, function(lib)
               act = { TANK = T("首领背对团队，横向躲开", "Face away, step sideways"), ALL = T("横向躲开往返旋风", "Step sideways out of the cyclone") } },
             -- anchor + seven windows (the 2nd to the 8th Cyclone minus the first; the 8th is a hand window: median 161.2 +- 3 s)
             { key = "cyclone", merge = "cyclone", spell = 1289916, zh = "旋风", en = "Cyclone", kind = "list", times = {},
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "wwsoon", liveText = T("预计 · 旋风，横向躲开", "Expected Cyclone. Sidestep"), src = COV, n = 14,
+              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "wwsoon", liveText = T("旋风，横向躲开", "Cyclone, sidestep"), src = COV, n = 14,
               act = { TANK = T("首领背对团队，横向躲开", "Face away, step sideways"), ALL = T("横向躲开往返旋风", "Step sideways out of the cyclone") } },
             { key = "prismnow", spell = 1286043, zh = "棱彩苦痛", en = "Prismatic Affliction", kind = "live",
               text = true, sound = true, sev = 2, say = { HEALER = "dispelnow" }, src = COV, n = 14,

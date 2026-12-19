@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.8.9"
+ns.version = "1.8.10"
 ns.bosses = {}
 ns.zones = {}
 
@@ -87,7 +87,7 @@ ns.defaults = {
     lead = 0,
     anchors = {
         bars = { x = 420, y = 120, scale = 1.0 },
-        emph = { x = 0, y = 180, scale = 1.2 },
+        emph = { x = 530, y = 300, scale = 1.0 },
         text = { x = 0, y = 260, scale = 1.0 },
         brief = { x = -470, y = 60, scale = 1.0 },
         cast = { x = 0, y = 138, scale = 1.0 },     -- where the cast bar sat in 1.2.0: 122 below the centre of the text block
@@ -96,7 +96,8 @@ ns.defaults = {
         cotank = { x = -470, y = 150, scale = 1.0 },   -- debuff icons on the other tank (-130 up to 1.3.3, -300 -160 up to 1.4.0)
     },
     schema = 5,              -- layout of this table; saves from 1.2.0 and earlier have no such key; 3 = 1.3.4 sizes, 4 = 1.3.6, 5 = 1.5.0
-    emphSeparate = false,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
+    barHeight = 24, emphWidth = 340, emphHeight = 44, emphStyle = "solid", emphTexture = "flat",
+    emphSeparate = true,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
     snap = true,             -- a block dropped within 12 of the vertical centre line of the screen goes onto it
     font = "standard",       -- "standard", "name" or "damage"
     texture = "flat",        -- "classic", "flat" or "smooth" (classic up to 1.4.0)
@@ -203,10 +204,12 @@ end
 
 function ns.InitDB()
     if type(FRA2DB) ~= "table" then FRA2DB = {} end
+    local fresh=next(FRA2DB)==nil
     upgrade(FRA2DB)
     upgrade3(FRA2DB)
     upgrade4(FRA2DB)
     upgrade5(FRA2DB)
+    if fresh then FRA2DB.emphSeparate=ns.defaults.emphSeparate end
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
     if pending then
@@ -248,6 +251,7 @@ end
 
 -- Per-mechanism channel switch: channel is "bar", "text" or "sound".
 function ns.MechOn(boss, mech, channel)
+    if channel=="bar" and mech.stage then return false end
     local key = boss.id .. ":" .. mech.key .. ":" .. channel
     local v = ns.db.mech[key]
     if v == nil then return mech[channel] and true or false end

@@ -96,7 +96,7 @@ ns.DefineBoss(3346, function(lib)
               shadow = { { key = "haunt2", spell = 1269872, off = { 0.6, 9.6 } } } },
             -- 1.6.5: the next Soul Tether (planned by the recognition of one; bar and text, no voice)
             { key = "nexttether", spell = 1270498, ownName = true, zh = "下一次灵魂束缚", en = "Next Soul Tether", kind = "list", times = { { 34.2, 51.1 } },
-              bar = true, text = true, sound = false, sev = 1, lead = 25, src = TAIL, n = 14,
+              stage = "marker", bar = false, text = true, sound = false, sev = 1, lead = 25, src = TAIL, n = 14,
               act = { ALL = T("灵魂束缚即将到来", "Soul Tether is coming") } },
         },
     }

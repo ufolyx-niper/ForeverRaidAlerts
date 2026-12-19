@@ -283,9 +283,9 @@ local function addSlider(cd, text, o, vis)
 end
 
 -- label on the left, drop-down on the right
-local function addDropdown(cd, text, o)
+local function addDropdown(cd, text, o, vis)
     o.w = o.w or 200
-    local row = labelRow(cd, text, o.w, 40)
+    local row = labelRow(cd, text, o.w, 40, vis)
     local d = S.Dropdown(row, o)
     d:SetPoint("RIGHT", row, "RIGHT", -12, 0)
     table.insert(refreshers, d.Update)
@@ -701,7 +701,7 @@ local function buildBoss(W, pg)
                 row.sep:Show()
                 for _, chan in ipairs({ "bar", "text", "sound" }) do
                     -- no bar switch for a five-man item by spell id that is not a cast start (1.6.1: m.on ~= nil, a list mechanism of a five-man encounter keeps its bar switch), nor for a mechanism that is only ever shown when recognised
-                    if (b.dungeon and chan == "bar" and m.on ~= nil and m.on ~= "START") or (chan == "bar" and m.kind == "live") then row[chan]:Hide() else row[chan]:Show() end
+                    if (b.dungeon and chan == "bar" and m.on ~= nil and m.on ~= "START") or (chan == "bar" and (m.stage or m.kind == "live")) then row[chan]:Hide() else row[chan]:Show() end
                 end
                 if m.liveVoice then row.live:Show(); anyLive = true else row.live:Hide() end
                 row.audition:Show()
@@ -855,24 +855,35 @@ local function buildLook(W, pg)
         values = function() return { "standard", "name", "damage" } end,
         get = function() return ns.db.font end, set = function(v) ns.Set("font", v) end,
         show = function(v) return ns.L["font_" .. tostring(v)] or ns.L.font_standard end })
-    W.texture = addDropdown(cd, ns.L.texture, { w = 200,
-        values = function() return { "classic", "flat", "smooth" } end,
-        get = function() return ns.db.texture end, set = function(v) ns.Set("texture", v) end,
-        show = function(v) return ns.L["texture_" .. tostring(v)] or ns.L.texture_classic end })
-    W.barStyle = addDropdown(cd, ns.L.barStyle, { w = 200,
-        values = function() return { "solid", "line" } end,
-        get = function() return ns.db.barStyle == "line" and "line" or "solid" end, set = function(v) ns.Set("barStyle", v) end,
-        show = function(v) return ns.L["barStyle_" .. (v == "line" and "line" or "solid")] end })
-
-    cd = pg.section(ns.L.secTiming)
-    local function limitSlider(key, fmt)
+    local editing="normal"
+    W.barTarget=addDropdown(cd,ns.L.barTarget,{values=function() return {"normal","emph"} end,
+        get=function() return editing end, show=function(k) return ns.L["edit_"..k] end,
+        set=function(k) editing=k; ns.OptionsRefresh() end})
+    local function limitSlider(key, fmt, label, vis)
         local lim = ns.limits[key]
-        return (addSlider(cd, ns.L[key], { lo = lim[1], hi = lim[2], step = lim[3], w = 200, fmt = fmt,
-            get = function() return ns.db[key] end, set = function(v) ns.Set(key, v) end, scroll = pg.scroll }))
+        return (addSlider(cd, label or ns.L[key], { lo = lim[1], hi = lim[2], step = lim[3], w = 200, fmt = fmt,
+            get = function() return ns.db[key] end, set = function(v) ns.Set(key, v) end, scroll = pg.scroll },vis))
     end
-    W.barWidth = limitSlider("barWidth", "%d")
+    local function group(id,width,height,style,texture)
+        local function visible() return editing==id end
+        W[width]=limitSlider(width,"%d",ns.L.editWidth,visible)
+        W[height]=limitSlider(height,"%d",ns.L.editHeight,visible)
+        W[style]=addDropdown(cd,ns.L.barStyle,{
+            values=function() return {"solid","line"} end,
+            get=function() return ns.db[style]=="line" and "line" or "solid" end,
+            set=function(v) ns.Set(style,v) end,
+            show=function(v) return ns.L["barStyle_"..v] end},visible)
+        W[texture]=addDropdown(cd,ns.L.texture,{
+            values=function() return {"classic","flat","smooth"} end,
+            get=function() return ns.db[texture] end, set=function(v) ns.Set(texture,v) end,
+            show=function(v) return ns.L["texture_"..tostring(v)] or ns.L.texture_classic end},visible)
+    end
+    group("normal","barWidth","barHeight","barStyle","texture")
+    group("emph","emphWidth","emphHeight","emphStyle","emphTexture")
+    cd = pg.section(ns.L.secTiming)
     W.emphasize = limitSlider("emphasize", "%d")
     W.lead = limitSlider("lead", "%d")
+    addNote(cd,ns.L.timingHint,12)
     table.insert(refreshers, pg.layout)
 end
 

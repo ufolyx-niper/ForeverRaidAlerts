@@ -70,7 +70,7 @@ ns.DefineBoss(3339, function(lib)
               act = { TANK = T("仇恨重置后重新接怪", "Pick the boss up after the threat reset") } },
             -- public 36.2 to 50.6 s, local log 48.2 to 55.5 s
             { key = "basaltus", zh = "巴萨图斯上场", en = "Basaltus enters", caution = 0, prepare = T("留意新首领入场", "Watch for the next boss"), kind = "list", times = { { 36.2, 55.5 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon", DAMAGER = "phasechange" }, src = COV, n = 14, guess = true,
+              stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon", DAMAGER = "phasechange" }, src = COV, n = 14, guess = true,
               act = { TANK = T("准备接住新首领", "Get ready to take the new boss"), HEALER = T("准备解除诅咒", "Get ready to remove curses"), DAMAGER = T("按约定转火", "Switch targets as agreed") } },
             -- 1.6.5: a mechanism of its own (it was a follow-up of Basaltus enters, which gave one curse a fight of the 7 to 8 there are). The first one is counted
             -- from the pull; the next ones come after every Boulder Toss and Avalanche Wave that is recognised, the first one of the later cycle after the Fel Kindling
@@ -79,14 +79,14 @@ ns.DefineBoss(3339, function(lib)
               act = { HEALER = T("优先解巨石路径上的人", "Cleanse players in the boulder path first") } },
             -- public 87.9 to 128.7 s, local log 121.8 to 151.3 s
             { key = "astraea", zh = "阿斯特蕾亚上场", en = "Astraea enters", caution = 0, prepare = T("留意新首领入场", "Watch for the next boss"), kind = "list", times = { { 87.9, 151.3 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
+              stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
               act = { TANK = T("准备接住新首领", "Get ready to take the new boss"), HEALER = T("留减伤，准备群疗", "Save defensives, ready group heals"), DAMAGER = T("准备打破护盾", "Get ready to break the shield") } },
             { key = "aegis", spell = 1291148, zh = "棱彩神盾", en = "Prismatic Aegis", textSlot = "aegis", caution = 0, prepare = T("等护盾出现再转火", "Wait for the shield before switching"), kind = "list", times = { { 114.5, 160.3 }, { 157.1, 248.8 }, { 335.8, 362.6 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "attackshield", HEALER = "aesoon", TANK = "attackshield" }, src = TAIL, n = 14, guess = true,
               act = { TANK = T("稳住首领，躲开地面", "Hold the boss, avoid the ground"), HEALER = T("开群疗，躲开地面", "Use group heals, avoid the ground"), DAMAGER = T("全力打破护盾", "Break the shield with everything") } },
             -- public 143.2 to 227.3 s, local log 201.1 to 246.0 s
             { key = "return", zh = "瓦洛里安回场", en = "Vaelorian returns", caution = 0, prepare = T("留意首领回场", "Watch for the boss returning"), kind = "list", times = { { 143.2, 246.0 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
+              stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
               act = { TANK = T("准备接回首领", "Get ready to take the boss back"), HEALER = T("留意新坦克", "Watch the new tank"), DAMAGER = T("等坦克接稳再打", "Wait for the tank to settle") } },
             { key = "bouldernow", spell = 1291084, zh = "投掷巨石", en = "Boulder Toss", kind = "live",
               text = true, sound = true, sev = 3, voice = "frontal", src = COV, n = 14,

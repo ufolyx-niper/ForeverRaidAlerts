@@ -47,11 +47,11 @@ ns.DefineBoss(3349, function()
               } },
             -- The first local Dreamfall landed at 40.394 s. Give the team time to prepare.
             { key = "dreamfall", spell = 1269045, zh = "梦境陨落", en = "Dreamfall", caution = 0, prepare = T("全团会持续掉血，留好减伤", "Sustained raid damage. Save defensives"), kind = "list", times = { { 35.0, 94.1 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "aesoon", src = FIELD, n = 15, guess = true,
+              stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, voice = "aesoon", src = FIELD, n = 15, guess = true,
               act = { ALL = T("全团会持续掉血，留好减伤", "Sustained raid damage. Save defensives") } },
             -- First local cast at 110.67 s, spirits from 118.71 s.
             { key = "convoke", spell = 1269047, zh = "召唤众灵", en = "Convoke the Spirits", caution = 0, prepare = T("等灵魂出现再转火", "Wait for spirits before switching"), kind = "list", times = { { 105.0, 142.6 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "ghostsoon", src = FIELD, n = 15, guess = true,
+              stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, voice = "ghostsoon", src = FIELD, n = 15, guess = true,
               act = { TANK = T("留出风筝路线", "Leave a kiting route"), HEALER = T("抬满被追的人", "Top up the chased player"), DAMAGER = T("立即转火灵魂", "Switch to the spirits now") } },
             { key = "wildformnow", spell = 1269150, zh = "野性形态", en = "Wild Form", kind = "live",
               text = true, sound = true, sev = 3, voice = "phasechange", src = COV, n = 14,

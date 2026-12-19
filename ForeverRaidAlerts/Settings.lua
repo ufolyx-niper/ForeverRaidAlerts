@@ -6,7 +6,8 @@ local ADDON, ns = ...
 -- Range and step of the stepper controls: { low, high, step }.
 ns.limits = {
     scale = { 0.6, 2.0, 0.1 },
-    barWidth = { 140, 400, 10 },
+    barWidth = { 140, 400, 10 }, barHeight = { 22, 40, 2 },
+    emphWidth = { 200, 460, 10 }, emphHeight = { 30, 60, 2 },
     emphasize = { 0, 15, 1 },
     lead = { 0, 60, 5 },
 }
@@ -58,7 +59,12 @@ setters.font = function(v) ns.db.font = v; ns.ApplyStyle() end
 setters.texture = function(v) ns.db.texture = v; ns.ApplyStyle() end
 setters.barStyle = function(v) ns.db.barStyle = v; ns.ApplyStyle() end
 setters.barWidth = function(v) ns.db.barWidth = v; ns.ApplyLayout() end
-setters.emphasize = function(v) ns.db.emphasize = v end
+for _,field in ipairs({"emphWidth","barHeight","emphHeight"}) do
+    setters[field]=function(v) ns.db[field]=v; ns.ApplyLayout() end
+end
+setters.emphStyle=function(v) ns.db.emphStyle=v; ns.ApplyStyle() end
+setters.emphTexture=function(v) ns.db.emphTexture=v; ns.ApplyStyle() end
+setters.emphasize = function(v) ns.db.emphasize = v; ns.ApplyLayout() end
 setters.lead = function(v) ns.RecCfg("lead", v); ns.db.lead = v end
 setters.channel = function(v) ns.RecCfg("channel", v); ns.db.channel = v; ns.AuraRefresh("channel") end
 setters.voice = function(v)
@@ -147,7 +153,7 @@ function ns.ResetLook()
     local d = ns.defaults
     ns.RecCfg("lead", d.lead)           -- the only setting of this page that the recording lists
     for name, a in pairs(d.anchors) do ns.db.anchors[name] = ns.copy(a) end
-    for _, k in ipairs({ "barWidth", "emphSeparate", "snap", "font", "texture", "barStyle", "emphasize", "lead" }) do
+    for _, k in ipairs({ "barWidth", "barHeight", "emphWidth", "emphHeight", "emphStyle", "emphTexture", "emphSeparate", "snap", "font", "texture", "barStyle", "emphasize", "lead" }) do
         ns.db[k] = d[k]
     end
     ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
@@ -274,6 +280,7 @@ end
 
 -- Grey line under a mechanism row: how far the data covers the fight (generated from the data).
 function ns.CoverText(m)
+    if m.stage then return ns.L.phaseMarker end
     local parent = parentOf[m]
     if parent then return ns.L.coverFollow:format(ns.SpellName(parent)) end
     if m.kind == "list" then

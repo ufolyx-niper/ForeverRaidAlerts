@@ -57,7 +57,7 @@ ns.DefineBoss(3490, function(lib)
         },
         mechs = {
             { key = "shroud", spell = 1292989, zh = "笼罩之影", en = "Enveloping Shadows", kind = "list",
-              times = { { 37.1, 76.3, true }, { 97.7, 165.6, true }, { 154.7, 286.5, true } }, bar = true, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "phasechange" },
+              times = { { 37.1, 76.3, true }, { 97.7, 165.6, true }, { 154.7, 286.5, true } }, stage = "marker", bar = false, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "phasechange" },
               src = WIN, n = 22,
               act = { TANK = T("首领隐身，准备重新接住", "The boss hides, get ready to pick it up again"), HEALER = T("开团队冷却", "Use raid cooldowns"), DAMAGER = T("跟团移动，躲三次弹幕", "Move with the raid and dodge three Barrages") } },
             { key = "barrage", spell = 1305053, zh = "暗影弹幕", en = "Shadow Barrage", kind = "list", times = {},
