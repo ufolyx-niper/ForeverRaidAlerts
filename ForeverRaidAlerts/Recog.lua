@@ -238,7 +238,9 @@ local function qGet(r, key)
             -- what the opening schedule of the timeline has already shown is not shown again
             if (w and w[1] <= now) or (not w and it.l <= now) then
                 it.done.bar = true
-                if not isQuiet(r, it) then it.done.text, it.done.sound = true, true end
+            end
+            if (it.done.bar or (w and w[1] - (m.warnBefore or 0) <= now)) and not isQuiet(r, it) then
+                it.done.text, it.done.sound = true, true
             end
             q.items[#q.items + 1] = it
         end
@@ -958,6 +960,14 @@ end
 
 function GEN.cast(r, short, unit, guid, hostile, level)
     local st, rc = r.s, r.rc
+    if short == "CHANNEL_START" and rc.channel then
+        local c = st.c
+        if c and c.units[unit] and tokenOK(unit) and bossLevel(r, short, hostile, level)
+            and (not guid or not c.guid or guid == c.guid) and rc.channel(r, c, GetTime()) then
+            st.c = nil
+        end
+        return
+    end
     if not isCastEvent(short) then return end
     if not bossLevel(r, short, hostile, level) then return end
     local now = GetTime()

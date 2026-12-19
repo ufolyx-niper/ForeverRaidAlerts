@@ -103,7 +103,7 @@ local function emitSound(boss, m, round, basis, e, l)
     end
     local wide = e and l - e > ns.VOICE_WIDE + 1e-6
     local early = prepare(m, e, l)
-    local res, why, trace = ns.Voice(key, m.sev or 2, false, early and 0 or nil, early and "info" or ns.Tone(key, m.sev or 2, wide))
+    local res, why, trace = ns.Voice(key, m.sev or 2, false, early and 0 or m.voicePriority, early and "info" or ns.Tone(key, m.sev or 2, wide))
     if early then why = res == "play" and "prepare" or why
     elseif raw == nil then why = "nokey"
     elseif ns.db.timerVoice == false or ns.db.voice == "none" then why = "muted"
@@ -448,6 +448,22 @@ function ns.CutOverlaps(items)
     return res
 end
 
+-- An early cue never moves the bar or its followers. A replacement plan
+-- cannot replay a cue whose deadline has already passed.
+local function listCue(boss, m, round, basis, e, l, mark, nofollow)
+    local cue = e - (m.warnBefore or 0)
+    local follow = m.follow and not nofollow
+    if basis == "clock" or cue > ns.Now() then
+        later(m, cue, function()
+            alert(boss, m, round, basis, e, l, mark)
+            if follow and cue == e then followers(boss, m, round, e, e, l, basis) end
+        end)
+    end
+    if follow and cue < e and e > ns.Now() then
+        later(m, e, function() followers(boss, m, round, e, e, l, basis) end)
+    end
+end
+
 local function scheduleList(boss, m)
     local from = 0
     local full = ns.ListTimes(m)
@@ -457,11 +473,7 @@ local function scheduleList(boss, m)
     local cut = ns.CutOverlaps(src)
     local function enqueue(e, l, i)
         local item = bar(boss, m, i, from, e, l, "clock")
-        -- 1.6.4: a list item starts its follow-ups at the earliest moment of its range, like a cycle round
-        later(m, e, function()
-            alert(boss, m, i, "clock", e, l, full[i] and full[i][3] == true and BAR_ONLY or nil)
-            followers(boss, m, i, e, e, l, "clock")
-        end)
+        listCue(boss, m, i, "clock", e, l, full[i] and full[i][3] == true and BAR_ONLY or nil)
         later(m, l, function() expire(m, item) end)
         from = l
         -- Only the last observed window continues, one estimate at a time, under the same encounter and generation.
@@ -634,12 +646,7 @@ local function plan(boss, key, windows)
         local nofollow = w.nofollow
         -- one bar at a time: the next item may show only when the one before it is over
         local item = bar(boss, m, round, from, e, l, "recog", mark)
-        if e > now then
-            later(m, e, function()
-                alert(boss, m, round, "recog", e, l, mark)
-                if not nofollow then followers(boss, m, round, e, e, l, "recog") end
-            end)
-        end
+        listCue(boss, m, round, "recog", e, l, mark, nofollow)
         later(m, l, function() expire(m, item) end)
         from = l
     end

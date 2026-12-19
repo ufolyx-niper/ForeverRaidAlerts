@@ -162,7 +162,7 @@ end
 local locale=GetLocale()
 ns.RosterLocale=locale=="zhCN" or locale=="enUS" or locale=="enGB"
 local function clearView(r)
-    r.unit=nil; r.slot=nil; r.plate=nil
+    r.unit=nil; r.slot=nil; r.plate=nil; r.hidden=nil
     for _,icon in ipairs(r) do icon.visible=false; ns.HideEnemyIcons(icon) end
     r.mark:Hide(); r.name:SetText(""); r.pct:SetText(""); r.bar:SetValue(0)
     r.button:SetAlpha(0)
@@ -283,6 +283,15 @@ local function sampleDirect()
     for i=1,4 do identify("boss"..i,members) end
     ns.After(5,sampleDirect)
 end
+-- Keep the observation binding, order and icon state through target swaps.
+-- Unknown comparisons, missing rows and hidden action buttons never hide data.
+local function duplicate(u)
+    for i=1,2 do
+        local r=rows[i]
+        if r.unit and read(r.button.IsVisible,r.button)==true and read(UnitIsUnit,u,r.unit)==true then return true end
+    end
+    return false
+end
 local function observe()
     local e=ns.enc
     local roster=rosterFor(e)
@@ -363,7 +372,7 @@ local function observe()
             clearView(r)
             if u then
                 r.unit,r.slot,r.plate=u,id,u:match("^nameplate")~=nil
-                r.source:SetText(L.observe); r.button:SetAlpha(1)
+                r.source:SetText(L.observe)
                 for j=2,1,-1 do
                     local icon=r[j]
                     if icon.enabled then
@@ -373,7 +382,12 @@ local function observe()
                 end
             end
         end
-        if u then live=live+1; paint(r) end
+        if u then
+            live=live+1
+            local hidden=duplicate(u)
+            if not hidden then paint(r) end
+            if r.hidden~=hidden then r.button:SetAlpha(hidden and 0 or 1); r.hidden=hidden end
+        end
     end
     if live>0 then flag("frames:live") end
     if sampling() then detail("watch-count",live) end

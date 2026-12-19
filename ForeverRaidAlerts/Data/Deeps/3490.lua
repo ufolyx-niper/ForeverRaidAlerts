@@ -25,7 +25,7 @@ ns.DefineBoss(3490, function(lib)
                 barrage = { { 6.3, 7.8 }, { 12.9, 15.0 }, { 19.0, 22.0 } },
                 kick = { { 39.9, 41.6 }, { 60.5, 63.2 }, { 81.2, 92.4 }, { 102.0, 112.0 }, { 122.6, 132.6 }, { 143.8, 154.3, true, 0 }, { 164.0, 176.0 }, { 184.0, 198.0 }, { 204.0, 221.0 }, { 224.0, 243.0 } },
                 knives = { { 45.4, 47.2 }, { 75.7, 78.3 }, { 106.3, 114.5 }, { 137.0, 144.8, true, 0 }, { 167.2, 176.0 }, { 197.0, 208.0 }, { 227.0, 240.0 } },
-                raven = { { 36.4, 38.0 }, { 61.7, 66.0 }, { 87.2, 98.5 }, { 112.5, 120.8 }, { 139.0, 146.6, true, 0 }, { 163.0, 172.3 }, { 188.0, 198.0 }, { 213.0, 224.0 } },
+                raven = { { 36.4, 38.0 }, { 61.7, 66.0 }, { 87.2, 99.2 }, { 112.5, 124.5 }, { 139.0, 146.6, true, 0 }, { 163.0, 172.3 }, { 188.0, 198.0 }, { 213.0, 224.0 } },
             },
             shroudNext = { 56.9, 127.6 }, phases = 3,
             kickGap0 = { 15.6, 16.7 }, kickGap = { 20.4, 22.7 },      -- measured: Kick to the next Kick before the first and after any Enveloping Shadows
@@ -65,11 +65,12 @@ ns.DefineBoss(3490, function(lib)
               src = WIN, n = 22,
               act = { ALL = T("若首领闪现，离开落点", "Move away if the boss blinks"), HEALER = T("若首领闪现，留意流血的人", "Watch for a bleed if the boss blinks") } },
             { key = "raven", spell = 1308915, zh = "渡鸦印记", en = "Mark of the Raven", kind = "list", times = {},
+              caution = 4, prepare = T("留意雕像读条，准备挡视线", "Watch the statues. Prepare to break line of sight."),
               bar = true, text = true, sound = true, sev = 2, voice = "breaklos", src = WIN, n = 22,
               act = { ALL = T("躲到雕像看不见的地方", "Break line of sight to the effigy") } },
             { key = "avatar", spell = 1292836, zh = "复仇化身", en = "Avatar of Vengeance", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 3, say = { TANK = "mobsoon", HEALER = "aesoon", DAMAGER = "mobsoon" }, src = WIN, n = 17,
-              act = { TANK = T("准备接化身，出现后贴近它", "Prepare to pick up the avatar when it appears"), HEALER = T("准备抬接化身的坦克", "Prepare to heal the avatar tank"), DAMAGER = T("准备转火，化身出现后再打", "Prepare to switch. Attack avatar only once it appears") } },
+              act = { TANK = T("准备接化身，出现后贴近它", "Prepare to pick up the avatar when it appears"), HEALER = T("准备抬接化身的坦克", "Prepare to heal the avatar tank"), DAMAGER = T("化身出现后转火，让坦克站最近接法球", "Switch once the avatar appears. Let the tank stand closest.") } },
         },
     }
     local DEF_MIN_DUR, EPS, REPLACE, STOP_GRACE, bossLevel = lib.DEF_MIN_DUR, lib.EPS, lib.REPLACE, lib.STOP_GRACE, lib.bossLevel

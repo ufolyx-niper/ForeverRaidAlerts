@@ -1,8 +1,16 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.6，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.6 尚待实战验证。
+版本 1.8.7，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.7 尚待实战验证。
 
 ## 本版内容
+
+- 翁布里诺斯的军团印记和混乱之雨提前预警。识别到混乱之雨从读条转为引导时，校准下一轮。狱火挥砍时间不确定时，改用准备提示，避免过早喊人分摊。
+- 索尼娅的渡鸦印记时间不确定时，提示留意雕像读条。复仇化身出现前，提醒输出转火和站位。
+- 首领观察行与可见的目标或焦点确认相同时，暂时隐藏重复行，切换后保留原位置。虚空撕裂、军团之力和塌方计时条最多提前 45 秒出现。
+
+输入 /fra 可调整计时条提前显示时间。设置短于 45 秒时沿用你的设置。只隐藏重复的“仅观察”行，当前目标和焦点的点击、右键及悬停操作不变。预计时间请以实战施法为准，以上调整已经过回放测试，仍需游戏内验证。
+
+### 1.8.6
 
 - 多首领战中，已确认的首领按名册固定观察位置。一只离开视野，其他已确认的首领不挪位。游戏允许时显示增益和你及宠物施加的减益。
 - 修复了当前目标与焦点互相影响的问题。一边读取增益失败，另一边仍会独立检查。
@@ -436,7 +444,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.6-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.7-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -484,7 +492,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.6 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.6 has not yet been tested in game.
+Version 1.8.7 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.7 has not yet been tested in game.
+
+- For Umbrinoth, Marks of the Legion pre-warnings now arrive earlier, and wide Infernal Slash forecasts show prep text with a low-priority tone when sounds are allowed. Rain of Chaos gives an earlier raid damage warning, and the next forecast can adjust from a confirmed cast-to-channel transition. Nether Tear, Might of the Legion and Cave In bars can appear up to 45 seconds early.
+- For Sonya Darkhallow, uncertain Mark of the Raven forecasts now use a prep cue. Separately, the Avatar reminder now includes positioning for damage dealers.
+- A duplicate view-only row is now hidden only when it matches a visible target or focus, and it keeps its position when you switch. Your original settings remain unchanged.
+
+Type /fra to review bar lead times. If your player lead is shorter, it takes priority over the bar lead. This release adds no new settings. Timer projections are estimates, so keep watching for actual casts. These changes were tested with replays, and live verification is still pending.
+
+### 1.8.6
 
 - Boss Frames tracking trial gives confirmed multi-boss members reserved view-only positions, and one missing source no longer moves other identified bosses. In-game validation is pending.
 - Fixed a failed buff query on target stopping focus checks, and the reverse.
@@ -609,7 +625,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.6 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.7 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 
