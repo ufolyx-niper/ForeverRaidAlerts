@@ -50,7 +50,7 @@ ns.DefineBoss(3342, function(lib)
               act = { ALL = T("分散站位", "Spread out") } },
             { key = "beam", spell = 1288490, zh = "辉光射线", en = "Lucent Beam", kind = "list", times = { { 15.3, 16.2 }, { 47.2, 52.2 }, { 78.9, 95.9, true }, { 110.6, 128.8, true } },
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = TAIL, n = 14,
-              act = { HEALER = T("抬满被点名的人", "Top up the marked player") } },
+              act = { HEALER = T("治疗被辉光射线击中的队员", "Heal players hit by Lucent Beam") } },
             { key = "debil", spell = 1307882, zh = "衰弱", en = "Debilitate", kind = "list", times = { { 34.7, 36.0 }, { 64.8, 66.0 }, { 94.7, 96.7 }, { 124.8, 126.0 }, { 154.9, 155.7 }, { 184.9, 185.9 }, { 214.8, 215.8 }, { 244.8, 245.8 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
               act = { HEALER = T("奶满友方目标", "Heal the friendly target to full") } },

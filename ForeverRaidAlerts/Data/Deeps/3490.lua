@@ -7,6 +7,7 @@ ns.DefineBoss(3490, function(lib)
     -- 3490 Sonya Darkhallow. Enveloping Shadows (3.0 s, at about 75, 50 and 25 percent health) starts every clock again. Shadow Barrage has the same cast time: the
     -- module below tells them apart (方案 1.6.6 sections 9 to 13). Forceful Kick is always followed by Shadow Strike 1.2 s later, Blink by Fan of Knives 0.5 s
     -- later: one alert for each pair.
+    local beam = T("渡鸦印记：激光追你就持续跑，别穿过人群。其他人避开光束。", "Mark of the Raven. Keep moving if pursued and keep the beam away from allies. Others move out.")
     local boss = {
         id = 3490, map = MAP, zh = "索尼娅·暗影之谷", en = "Sonya Darkhallow",
         targets = { avatar = { "avatar", 1292836 } },
@@ -33,26 +34,26 @@ ns.DefineBoss(3490, function(lib)
         },
         brief = {
             TANK = {
+                beam,
                 T("强力踢击会击退，背靠墙站；紧接着暗影打击破甲 95%，另一名坦克立刻嘲讽。", "Forceful Kick knocks back, so stand against a wall. Shadow Strike follows at once and removes 95% of armour, so the other tank taunts immediately."),
-                T("笼罩之影期间首领隐身约 22 秒，结束后重新接住。", "During Enveloping Shadows the boss is hidden for about 22 seconds. Pick it up again afterwards."),
-                T("约 25% 血量后出现复仇化身，一名坦克接化身，贴近它承接暗影法球。", "After about 25% health the Avatar of Vengeance appears. One tank takes it and stays close to take the Shadow Spheres."),
+                T("隐身约 22 秒，现身后接住首领。末阶段两坦分接首领和化身，注意换坦。", "Pick Sonya back up when she reappears after about 22 seconds hidden. In the last phase, one tank takes Sonya and one takes the Avatar. Stay close enough to swap."),
             },
             HEALER = {
+                beam,
                 T("笼罩之影期间全团每秒受伤约 22 秒，占承伤约三分之一，留团队冷却。", "Enveloping Shadows hurts the whole raid every second for about 22 seconds, about a third of all damage taken. Save raid cooldowns for it."),
-                T("刀扇会留 15 秒流血，盯住首领闪现位置附近的人。", "Fan of Knives leaves a 15 second bleed. Watch the players near the spot the boss blinks to."),
-                T("化身阶段暗影法球打最近的人，是样本里最多的死因，重点抬承接的坦克。", "During the Avatar, Shadow Spheres hit the closest player. They are the most common cause of death in the records. Focus the tank who takes them."),
+                T("刀扇后注意 15 秒流血，化身阶段及时治疗被暗影法球击中的队员。", "Watch the 15-second bleed after Fan of Knives and spot heal anyone hit by Shadow Spheres."),
             },
             DAMAGER = {
+                beam,
                 T("笼罩之影期间躲开三次暗影弹幕和地上的暗影之池，避开会定身的黑夜陷阱。", "During Enveloping Shadows avoid the three Shadow Barrages, the pools they leave and the traps that root you."),
-                T("首领闪现后马上离开它的落点，随后是刀扇。", "Move away from the spot the boss blinks to. Fan of Knives follows."),
-                T("守卫雕像盯住你时躲到它看不见的地方；化身在场时首领减伤 99%，只打化身。", "When a Guardian Effigy watches you, break its line of sight. While the Avatar is up the boss takes 99% less damage, so attack only the Avatar."),
+                T("闪现后躲开刀扇。复仇化身出现后首领减伤 99%，立即转火化身。", "Move away after Blink to avoid Fan of Knives. Focus the Avatar as soon as it spawns because Sonya takes 99% less damage."),
             },
         },
         mechs = {
             { key = "shroud", spell = 1292989, zh = "笼罩之影", en = "Enveloping Shadows", kind = "list",
               times = { { 37.1, 76.3, true }, { 97.7, 165.6, true }, { 154.7, 286.5, true } }, bar = true, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "phasechange" },
               src = WIN, n = 22,
-              act = { TANK = T("首领隐身，准备重新接住", "The boss hides, get ready to pick it up again"), HEALER = T("开团队冷却", "Use raid cooldowns"), DAMAGER = T("分散，躲三次弹幕", "Spread out, avoid three Barrages") } },
+              act = { TANK = T("首领隐身，准备重新接住", "The boss hides, get ready to pick it up again"), HEALER = T("开团队冷却", "Use raid cooldowns"), DAMAGER = T("跟团移动，躲三次弹幕", "Move with the raid and dodge three Barrages") } },
             { key = "barrage", spell = 1305053, zh = "暗影弹幕", en = "Shadow Barrage", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, voice = "watchstep", src = WIN, n = 22,
               act = { ALL = T("离开落点和暗影之池", "Leave the impact and the pool") } },
@@ -65,12 +66,12 @@ ns.DefineBoss(3490, function(lib)
               src = WIN, n = 22,
               act = { ALL = T("若首领闪现，离开落点", "Move away if the boss blinks"), HEALER = T("若首领闪现，留意流血的人", "Watch for a bleed if the boss blinks") } },
             { key = "raven", spell = 1308915, zh = "渡鸦印记", en = "Mark of the Raven", kind = "list", times = {},
-              caution = 4, prepare = T("留意雕像读条，准备挡视线", "Watch the statues. Prepare to break line of sight."),
-              bar = true, text = true, sound = true, sev = 2, voice = "breaklos", src = WIN, n = 22,
-              act = { ALL = T("躲到雕像看不见的地方", "Break line of sight to the effigy") } },
+              caution = 4, prepare = T("留意雕像激光，准备跑开", "Watch for the statue beam"),
+              bar = true, text = true, sound = true, sev = 2, voice = "beamincoming", src = WIN, n = 22,
+              act = { ALL = T("激光追你就跑，别穿人群；其他人躲开光束", "Keep running if chased. Do not cross the group. Others sidestep.") } },
             { key = "avatar", spell = 1292836, zh = "复仇化身", en = "Avatar of Vengeance", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 3, say = { TANK = "mobsoon", HEALER = "aesoon", DAMAGER = "mobsoon" }, src = WIN, n = 17,
-              act = { TANK = T("准备接化身，出现后贴近它", "Prepare to pick up the avatar when it appears"), HEALER = T("准备抬接化身的坦克", "Prepare to heal the avatar tank"), DAMAGER = T("化身出现后转火，让坦克站最近接法球", "Switch once the avatar appears. Let the tank stand closest.") } },
+              act = { TANK = T("准备接化身，注意换坦", "Avatar incoming. Get ready to pick it up and swap."), HEALER = T("准备抬化身坦克和中法球的队员", "Avatar incoming. Get ready to heal the Avatar tank and anyone hit by orbs."), DAMAGER = T("化身出现后立即转火", "Switch once the avatar appears.") } },
         },
     }
     local DEF_MIN_DUR, EPS, REPLACE, STOP_GRACE, bossLevel = lib.DEF_MIN_DUR, lib.EPS, lib.REPLACE, lib.STOP_GRACE, lib.bossLevel
@@ -297,5 +298,37 @@ ns.DefineBoss(3490, function(lib)
         for _, l in ipairs({ st.seq, st.open }) do for _, y in ipairs(l) do y.units[unit] = nil end end      -- the token shows another unit from now on
         if st.aUnit == unit then st.aUnit = nil end
     end
+    -- Contact can affect bystanders. It never proves the beam is tracking you.
+    -- Let the game handle the independent personal sound, including in combat.
+    local contact = T("快跑，离开激光", "Move out of the beam now")
+    local function checkBeam(e)
+        local data = C_UnitAuras.GetPlayerAuraBySpellID(1310753)
+        if issecretvalue and issecretvalue(data) then return end
+        if data == nil then
+            if C_Secrets and C_Secrets.ShouldAurasBeSecret and ns.pub(C_Secrets.ShouldAurasBeSecret()) == false
+                and C_Secrets.ShouldSpellAuraBeSecret and ns.pub(C_Secrets.ShouldSpellAuraBeSecret(1310753)) == false then
+                e.beamContact = nil
+            end
+            return
+        end
+        if type(data) ~= "table" or not canaccesstable or ns.pub(canaccesstable(data)) ~= true then return end
+        if ns.pub(data.spellId) ~= 1310753 or ns.pub(data.isHarmful) ~= true then return end
+        local id = ns.pub(data.auraInstanceID)
+        local current = type(id) == "number" and id > 0 and id or true
+        local prev = e.beamContact
+        e.beamContact = current
+        if prev and (prev == current or prev == true or current == true) then return end
+        local now = ns.Now()
+        if now < (e.beamNext or 0) then return end
+        e.beamNext = now + 3
+        ns.Text(ns.LT(contact), 3, "raven")
+        ns.Out("raven", 0, "text", "show", "contact")
+    end
+    ns.On("UNIT_AURA", function(_, unit)
+        local e = ns.enc
+        if not e or e.boss ~= boss or ns.pub(unit) ~= "player" or not ns.db.enabled then return end
+        if ns.MechOn(boss, boss.byKey.raven, "text") and ns.RoleOK(boss.byKey.raven)
+            and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then pcall(checkBeam, e) end
+    end)
     return boss, mod3490
 end)

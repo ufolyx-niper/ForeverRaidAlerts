@@ -50,7 +50,7 @@ ns.Aura(2981, 1313148, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md"
 ns.Aura(2981, 1272973, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "curseyou")
 ns.Aura(2981, 1270651, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "runout")
 ns.Aura(2981, 1288560, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "helpdispel")
-ns.Aura(2981, 1300821, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "beamyou")
+ns.Aura(2981, 1300821, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "watchfeet")
 ns.Aura(2981, 1294444, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "stunyou")
 ns.Aura(2981, 1289141, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "bleedyou")
 ns.Aura(2981, 1289941, 0, "danger", "Own:证据/点名后本人提醒-0.6.11.md", nil, nil, "debuffyou")
@@ -107,7 +107,7 @@ ns.Aura(3052, 1295722, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, n
 ns.Aura(3052, 1292387, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "debuffyou")
 ns.Aura(3052, 1305343, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
 ns.Aura(3052, 1305350, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "debuffyou")
-ns.Aura(3052, 1310753, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "breaklos")
+ns.Aura(3052, 1310753, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "justrun")
 ns.Aura(3052, 1305338, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
 -- Tank swap sounds: the debuff lands on another tank of the group. Registered only while the player is a tank.
 ns.Aura(2981, 1258572, 1, "taunt", "HyjalSummit/AncientofDecay.lua:23", nil, "cotank", "tauntboss")

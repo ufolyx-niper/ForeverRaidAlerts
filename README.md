@@ -1,8 +1,16 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.8.7，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.7 尚待实战验证。
+版本 1.8.8，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.8.8 尚待实战验证。
 
 ## 本版内容
+
+- 索尼娅的渡鸦印记改为激光预警。激光追你时持续跑，别穿过人群，其他人避开光束。
+- 本人碰到激光时用“快跑”提醒。只有游戏允许确认本人减益时才补大字，碰到激光不代表被锁定。长者敏德雷尔的辉光射线改为提醒躲开。
+- 修正索尼娅转阶段和复仇化身的站位说明，以及翁布里诺斯末日印记的驱散说明。保留原有计时和开关。
+
+输入 /fra 打开“首领”。渡鸦印记时间较准时用光束语音预告，时间范围较宽时保留准备提示音。个人减益音由游戏独立触发，受语音包和个人开关影响。大字沿用渡鸦印记的“大字”开关。实际显示和声音仍需副本验证。
+
+### 1.8.7
 
 - 翁布里诺斯的军团印记和混乱之雨提前预警。识别到混乱之雨从读条转为引导时，校准下一轮。狱火挥砍时间不确定时，改用准备提示，避免过早喊人分摊。
 - 索尼娅的渡鸦印记时间不确定时，提示留意雕像读条。复仇化身出现前，提醒输出转火和站位。
@@ -135,7 +143,7 @@
 
 - 长者敏德雷尔的月神之怒保留预计条。识别到女猎手持续读条或第一轮引导时才提醒远离，不再按开战后的固定秒数喊跑。没有收到信号时可能只有计时条。
 - 进入第二阶段时，根据喊话和读条试着识别第一轮旋风。预计和实际读条共用一行提示，五秒内同一次躲避只响一次。首轮晶化只给预计条。
-- 利爪德鲁伊按波次提醒，坦克准备接怪，输出准备集火。辉光射线和月火术中到自己时分别提醒光束和减伤。VV 语音包对应“光束点你”和“注意减伤”。
+- 利爪德鲁伊按波次提醒，坦克准备接怪，输出准备集火。被辉光射线击中时提醒躲开，中了月火术时提醒开减伤。
 - 敌对目标的减益读取连续三次在第一项就失败时，暂停本场探测。下一场自动重试，不影响本人中招提醒。
 
 输入 /fra，选择「首领」中的长者敏德雷尔。旋风的预计和识别提示分别保留原开关。两者相邻时优先更新文字，预计没有出声时仍可由实际读条补报。「记录与试用功能」中的读条识别沿用原有试用开关。倒地后仍可听到团队提示。
@@ -290,9 +298,9 @@
 | 3485 | 萨亚德的折磨 Torment of the Sayaad | 有 yes | Out With a Bang [预计 20 次 20 times] [语音 voice: scattersoon]、Primal Attraction [预计 15 次 15 times] [语音 voice: TANK findmc，DAMAGER findmc；其余职责无声 the other roles are silent]、Passion Nova 1 [预计 29 次 29 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon；其余职责无声 the other roles are silent]、Passion Nova 2 [预计 29 次 29 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon；其余职责无声 the other roles are silent]、Ravish 1 [预计 46 次 46 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Ravish 2 [预计 44 次 44 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent] |
 | 3486 | 长者纠爪 Elder Tangleclaw | 有 yes | Summon Totem [预计 8 次 8 times] [提前预告为提示音 / early warning tone · DAMAGER]、Chain Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)]、Summon Fire Totem [仅在认出时提示 Shown only when recognised] [语音 voice: attacktotem / 内置音 built-in sound]、Totems appeared [仅在认出时提示 Shown only when recognised] [语音 voice: attacktotem / 内置音 built-in sound]、Totemic Resurgence [仅在认出时提示 Shown only when recognised] [语音 voice: TANK defensive / 内置音 built-in sound，HEALER aesoon，DAMAGER attacktotem / 内置音 built-in sound；其余职责无声 the other roles are silent]、Summon Water Totem [仅在认出时提示 Shown only when recognised]、Summon Wind Totem [仅在认出时提示 Shown only when recognised] [语音 voice: TANK defensive / 内置音 built-in sound；其余职责无声 the other roles are silent] |
 | 3487 | 德利纳尔·歌木 Del'lynar Songwood | 有 yes | Arcane Orb [预计 12 次 12 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon，ALL watchorb]、Inexorable Advance [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone] [语音 voice: chargemove]、Runic Tempest [预计 7 次 7 times] [开启试用识别后重排 re-planned when recognised (trial)]、Arcane Cascade [预计 16 次 16 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep] |
-| 3488 | 翁布里诺斯 Umbrinoth | 有 yes | Infernal Slash [预计 27 次 27 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: gathershare / soakincoming]、Marks of the Legion [预计 14 次 14 times] [语音 voice: scattersoon]、Infernal Call [随 follows: Marks of the Legion]、Rain of Chaos [预计 17 次 17 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL watchstep]、Nether Tear [预计 3 次 3 times]、Nether Tear [仅在认出时提示 Shown only when recognised] [语音 voice: newportal]、Might of the Legion [预计 1 次 1 times] [语音 voice: mobsoon]、Cave In [预计 1 次 1 times]、Cave In landed [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Berserk [预计 1 次 1 times]、Imp Summon [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK killmob / mobsoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent] |
+| 3488 | 翁布里诺斯 Umbrinoth | 有 yes | Infernal Slash [预计 27 次 27 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone] [语音 voice: gathershare / soakincoming]、Marks of the Legion [预计 14 次 14 times] [语音 voice: scattersoon]、Infernal Call [随 follows: Marks of the Legion]、Rain of Chaos [预计 17 次 17 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: ALL aesoon]、Nether Tear [预计 3 次 3 times]、Nether Tear [仅在认出时提示 Shown only when recognised] [语音 voice: newportal]、Might of the Legion [预计 1 次 1 times] [语音 voice: mobsoon]、Cave In [预计 1 次 1 times]、Cave In landed [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Berserk [预计 1 次 1 times]、Imp Summon [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK killmob / mobsoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent] |
 | 3489 | 恐网者卡利斯 Khalith the Dreadspinner | 有 yes | Ruinous Blight [预计 13 次 13 times] [语音 voice: aesoon]、Dreadful Pierce [预计 21 次 21 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: defensive / 内置音 built-in sound]、Fixate [预计 16 次 16 times] [开启试用识别后重排 re-planned when recognised (trial)]、Coiled Gallows [仅在认出时提示 Shown only when recognised] [语音 voice: DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent] |
-| 3490 | 索尼娅·暗影之谷 Sonya Darkhallow | 有 yes | Enveloping Shadows [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL phasechange]、Shadow Barrage [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep]、Forceful Kick [预计 15 次 15 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Fan of Knives [预计 13 次 13 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon；其余职责无声 the other roles are silent]、Mark of the Raven [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breaklos]、Avatar of Vengeance [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK mobsoon，HEALER aesoon，DAMAGER mobsoon；其余职责无声 the other roles are silent] |
+| 3490 | 索尼娅·暗影之谷 Sonya Darkhallow | 有 yes | Enveloping Shadows [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL phasechange]、Shadow Barrage [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep]、Forceful Kick [预计 15 次 15 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Fan of Knives [预计 13 次 13 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon；其余职责无声 the other roles are silent]、Mark of the Raven [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone] [语音 voice: beamincoming]、Avatar of Vengeance [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK mobsoon，HEALER aesoon，DAMAGER mobsoon；其余职责无声 the other roles are silent] |
 | 3491 | 寒嚎 Chillhowl | 有 yes | Rime Slam [预计 18 次 18 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: slamincoming]、Snowlder Toss [预计 10 次 10 times] [开启试用识别后重排 re-planned when recognised (trial)]、Snowlder Toss [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Stalagmite Upheaval [预计 20 次 20 times] [开启试用识别后重排 re-planned when recognised (trial)]、Frigid Squall [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)]、Furious Smash [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] |
 
 深穴（地图 3052）九个首领都有要点卡和预计计时条。1.7.7 在原有 195 场公开记录和 7 场本机日志的基础上，又核对了 134 场公开记录。部分轮次只出计时条，读条识别可调整后续时间。翁布里诺斯的多门、塌方和狂暴均为预计，请以实际施法为准。深穴的读条识别尚未在游戏内实测。恐网者卡利斯的搭档 Broodweaver Arrax 沿用英文名。
@@ -444,7 +452,7 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.7-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.8.8-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -492,7 +500,15 @@ Enabled in the three raid maps, untested in real raids. One bar shows the debuff
 
 ## English
 
-Version 1.8.7 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.7 has not yet been tested in game.
+Version 1.8.8 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.8.8 has not yet been tested in game.
+
+- Sonya Darkhallow's predicted Mark of the Raven plays a prep tone in wide windows and a beam voice in narrow windows.
+- The game triggers the run voice on the personal contact debuff. Personal text shows only when your client publicly confirms the debuff, so it is not a lock-on call. Elder Minderel's Lucent Beam contact now uses a dodge cue.
+- Sonya intermission, Avatar advice and Umbrinoth dispel wording are clearer. Previous switches, /fra and timers are unchanged. In-game validation is pending.
+
+Forever Raid Alerts predicts Sonya Darkhallow's Mark of the Raven. In wide windows you hear a prep tone, and in narrow windows you hear a beam voice. The run voice is separate. The game triggers it when the contact debuff lands on you. Personal text appears only when your client publicly confirms that debuff, so it never means the beam is locked on to you. Elder Minderel's Lucent Beam contact now plays a dodge cue. Your switches, /fra commands and timers work as before.
+
+### 1.8.7
 
 - For Umbrinoth, Marks of the Legion pre-warnings now arrive earlier, and wide Infernal Slash forecasts show prep text with a low-priority tone when sounds are allowed. Rain of Chaos gives an earlier raid damage warning, and the next forecast can adjust from a confirmed cast-to-channel transition. Nether Tear, Might of the Legion and Cave In bars can appear up to 45 seconds early.
 - For Sonya Darkhallow, uncertain Mark of the Raven forecasts now use a prep cue. Separately, the Avatar reminder now includes positioning for damage dealers.
@@ -625,7 +641,7 @@ Labels describe the intended action. Wording depends on the voice pack. A sample
 
 - **Performance recording.** Open /fra and select Records and trials, then Addon performance. Recording is on by default. The summary covers loading, the first settings window build, out-of-combat samples and the last recorded fight.
 - **Sampling.** The addon reads its own combat metrics at the start and end of a fight. It does not poll every frame. Automatic memory readings are cached and cannot measure growth during a fight. A manual refresh checks all addons and is available outside combat once every 30 seconds.
-- **Testing.** Version 1.8.7 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
+- **Testing.** Version 1.8.8 has been tested with simulations and recorded fights. In-game behaviour and attribution of the client encounter average remain unverified. Instance loading is unchanged.
 
 Elapsed load time includes initialization and may include other client work. The two counts show how often this addon took over 5 ms or 10 ms per client update between the two samples. They overlap. Session peak covers the time since login or reload. The client average is omitted for fights under 5 seconds, unchanged readings, missing data or a zero end value.
 

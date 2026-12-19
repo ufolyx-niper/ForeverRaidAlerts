@@ -52,7 +52,7 @@ ns.DefineBoss(3488, function(lib)
                 T("首领拉离地狱火、地面火焰和传送门小怪。", "Keep the boss away from infernals, fire on the ground and the rift adds."),
             },
             HEALER = {
-                T("末日印记 10 秒内必须驱散，驱散时会炸到 5 码内的人，等点名者离开人群再驱散。", "Mark of Doom must be dispelled within 10 seconds. The dispel hits everyone within 5 yards, so wait until the player has left the group."),
+                T("末日印记会在驱散时爆炸，等点名者离开人群，在印记生效后 10 秒内驱散。", "Mark of Doom explodes when dispelled. Let the marked player leave the group first, but dispel no later than 10 seconds after it is applied."),
                 T("混乱之雨持续 6 秒，占承伤约一半，提前开团队减伤。", "Rain of Chaos lasts 6 seconds and is about half of the damage taken. Use raid cooldowns before it."),
                 T("第一道门后约 10 秒出小鬼，后期多门齐开时还会再出两波。", "Imps arrive about 10 seconds after the first rift. Watch for two more waves when multiple rifts open together."),
             },
