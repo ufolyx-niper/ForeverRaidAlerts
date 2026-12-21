@@ -466,8 +466,178 @@ en.frames = {
     of = " target",
     failed = "Boss frames are unavailable right now. Leave combat and try again.",
 }
+-- Only add-on authored strings enter this converter. Use the client's
+-- original spelling for live unit names and for spells resolved by the game.
+local locale = GetLocale()
+ns.chinese = locale == "zhCN" or locale == "zhTW"
 ns.locales = { zhCN = zh, enUS = en }
-ns.L = (GetLocale() == "zhCN" or GetLocale() == "zhTW") and zh or en
+local twText
+if locale == "zhTW" then
+    -- Each pair is one simplified character followed by its display form.
+    -- The left side covers the distinct characters in FRA, not user input.
+    local pairsText = table.concat({
+        "与與专專业業丝絲丢丟两兩严嚴个個临臨为為义義乌烏乱亂于於亚亞仅僅从從们們众眾优優会會传傳伤傷体體",
+        "余餘侧側兰蘭关關兹茲兽獸内內册冊军軍冲衝况況冻凍净淨准準减減几幾凶兇击擊则則刚剛创創别別动動势勢",
+        "区區医醫单單卢盧卫衛却卻压壓双雙发發变變叠疊台臺叶葉号號后後听聽启啟员員唤喚啸嘯喷噴团團围圍图圖",
+        "场場坏壞块塊坠墜垒壘墙牆声聲处處备備复復够夠头頭夺奪奥奧娅婭学學宁寧宝寶实實宠寵宽寬对對导導将將",
+        "尔爾尽盡层層属屬岩巖巅巔师師带帶帮幫干乾并並应應开開弹彈强強归歸当當录錄径徑态態总總恒恆恶惡悬懸",
+        "惧懼戏戲战戰户戶扫掃护護报報担擔拢攏拦攔择擇挂掛挡擋挥揮换換据據掷擲摊攤敌敵数數斗鬥断斷无無旧舊",
+        "时時显顯晕暈暂暫术術机機杀殺权權条條来來标標栏欄树樹样樣档檔梦夢检檢棱稜槛檻横橫残殘殴毆毁毀气氣",
+        "汉漢没沒泪淚测測涛濤渊淵游遊满滿潜潛灭滅灵靈点點烂爛状狀独獨狱獄猎獵玛瑪环環现現电電疗療监監盖蓋",
+        "盘盤着著码碼确確离離种種积積称稱稳穩窝窩竖豎笋筍笼籠筛篩筝箏类類紧緊纠糾约約级級纯純纳納线線练練",
+        "组組细細终終经經绑綁结結绕繞绘繪给給绞絞统統绪緒续續维維绽綻绿綠缓緩编編缘緣缚縛缝縫缠纏缩縮网網",
+        "罗羅职職脉脈脚腳脱脫腾騰苍蒼苏蘇范範茧繭荆荊药藥获獲萨薩蓝藍虚虛虫蟲蛮蠻补補袭襲装裝观觀规規视視",
+        "览覽计計认認让讓训訓议議记記许許讽諷设設证證诅詛识識试試话話该該语語说說请請诺諾读讀谁誰调調谢謝",
+        "贝貝负負责責败敗账賬质質贴貼费費跃躍踪蹤转轉轮輪载載辉輝辑輯输輸边邊达達过過还還这這进進远遠连連",
+        "迟遲适適选選采採针針钟鐘钮鈕铃鈴链鏈锁鎖锋鋒锥錐键鍵锯鋸镇鎮长長门門闪閃闭閉闲閒间間阈閾队隊阴陰",
+        "阶階际際陨隕险險随隨隐隱雏雛雾霧静靜页頁顶頂项項顺順须須预預领領频頻颗顆额額风風飓颶飞飛马馬驱驅",
+        "验驗鲁魯鸦鴉齐齊齿齒龙龍",
+    })
+    local glyph = {}
+    for i = 1, #pairsText, 6 do
+        glyph[pairsText:sub(i,i+2)] = pairsText:sub(i+3,i+5)
+    end
+    -- Apply full names before shorter terms, after converting the characters.
+    local terms = {
+        {"永恆團本警報", "永恆團隊警報"},
+        {"團隊點名列表", "團隊點名清單"},
+        {"模塊", "模組"},
+        {"復蘇", "復甦"},
+        {"高亮", "醒目顯示"},
+        {"日志", "日誌"},
+        {"注冊", "註冊"},
+        {"周期", "週期"},
+        {"占承傷", "佔承傷"},
+        {"團隊職責", "團隊角色"},
+        {"鼠標", "滑鼠"},
+        {"團員受傷識別", "團員受傷辨識"},
+        {"識別", "辨識"},
+        {"默認值", "預設值"},
+        {"點擊", "點選"},
+        {"數據", "資料"},
+        {"選中", "選取"},
+        {"只讀內存", "僅讀取記憶體"},
+        {"緩存", "快取"},
+        {"保存", "儲存"},
+        {"聊天框", "聊天視窗"},
+        {"戰栗圖騰", "戰慄圖騰"},
+        {"無可靠匹配", "無法確認目標"},
+        {"匹配", "符合"},
+        {"發送", "傳送"},
+        {"吞咽", "吞嚥"},
+        {"當前", "目前"},
+        {"名單行距", "名單列距"},
+        {"圖標", "圖示"},
+        {"插件", "外掛"},
+        {"界面", "介面"},
+        {"設置", "設定"},
+        {"窗口", "視窗"},
+        {"布局", "配置"},
+        {"默認", "預設"},
+        {"屏幕", "畫面"},
+        {"刷新", "重新整理"},
+        {"內存", "記憶體"},
+        {"文件", "檔案"},
+        {"賬號", "帳號"},
+        {"登錄", "登入"},
+        {"加載", "載入"},
+        {"重載", "重新載入"},
+        {"復制", "複製"},
+        {"重復", "重複"},
+        {"採集資料", "收集資料"},
+        {"研究採集", "研究記錄"},
+        {"性能", "效能"},
+        {"列表", "清單"},
+        {"清單里", "清單裡"},
+        {"客戶端", "用戶端"},
+        {"創建", "建立"},
+        {"監控", "監看"},
+        {"音頻", "音效"},
+        {"開始讀條", "開始施法"},
+        {"正在讀條", "正在施法"},
+        {"讀條就", "施法就"},
+        {"讀條前", "施法前"},
+        {"讀條時", "施法時"},
+        {"讀條後", "施法後"},
+        {"讀條結束", "施法結束"},
+        {"讀條開始", "施法開始"},
+        {"讀條能否", "施法能否"},
+        {"讀條四秒", "施法四秒"},
+        {"讀條的蘑菇", "施法的蘑菇"},
+        {"讀條", "施法條"},
+        {"打斷", "中斷"},
+        {"團本", "團隊副本"},
+        {"五人本", "五人副本"},
+        {"血條", "血量條"},
+        {"姓名板", "名條"},
+        {"水里", "水裡"},
+        {"池里", "池裡"},
+        {"泡里", "泡裡"},
+        {"形里", "形裡"},
+        {"躍里", "躍裡"},
+        {"一只", "一隻"},
+        {"迷時軍團", "時光流逝軍團"},
+        {"希爾維斯翠絲·暮歌", "席兒維絲翠‧暮歌"},
+        {"老暮暗潛伏者", "老幽潛者"},
+        {"班達拉爾，巔峰守衛", "邦達拉爾"},
+        {"班達拉爾", "邦達拉爾"},
+        {"長者敏德雷爾", "明德瑞"},
+        {"阿娜拉·寒風", "安娜拉‧冰風"},
+        {"深淵者加拉里斯", "『深淵』嘉拉利斯"},
+        {"加拉里斯", "嘉拉利斯"},
+        {"鬼影纏身的卡斯里斯", "陰森的卡思莉絲"},
+        {"卡斯里斯", "卡思莉絲"},
+        {"寒嚎", "寒嘯"},
+        {"恐網者卡利斯", "『驚懼紡織者』卡利斯"},
+        {"阿梅斯拉克斯", "紫晶雷克斯"},
+        {"長者糾爪", "纏爪長者"},
+        {"德利納爾·歌木", "德萊納‧歌木"},
+        {"索尼婭·暗影之谷", "宋雅‧暗聖"},
+        {"大酋長雷德·黑手", "大酋長雷德‧黑手"},
+        {"·黑棘", "‧黑棘"},
+        {"·灰葉", "‧灰葉"},
+        {"·語風", "‧語風"},
+        {"·沙頂", "‧沙頂"},
+    }
+    local cache = {}
+    twText = function(value)
+        value = ns.pub(value)
+        if type(value) ~= "string" then return value end
+        local cached = cache[value]
+        if cached then return cached end
+        local result = value:gsub("[\228-\233][\128-\191][\128-\191]", glyph)
+        for _,term in ipairs(terms) do
+            result = result:gsub(term[1],term[2])
+        end
+        cache[value] = result
+        return result
+    end
+    local function translate(t)
+        local copy = {}
+        for k,v in pairs(t) do
+            if type(v) == "table" then copy[k] = translate(v)
+            else copy[k] = twText(v) end
+        end
+        return copy
+    end
+    ns.locales.zhTW = translate(zh)
+    -- Additional public IDs for TW roster slots lacking a nameplate ID or
+    -- milestone in the boss data. Keys are stable authored names only.
+    ns.twRosterNPC = {
+        ["Elder Minderel"] = 253861, ["Gharalis the Abyssal"] = 250075,
+        Ravus = 259905, Darlissa = 259906, Gyth = 10339,
+        ["Warchief Rend Blackhand"] = 10429,
+    }
+end
+ns.L = ns.locales[locale] or en
+
+local function localText(t)
+    if ns.chinese then
+        if twText then return twText(t.zh) end
+        return t.zh
+    end
+    return t.en
+end
 
 -- ownName (1.6.4): the row borrows the spell of another ability for its icon, so the name of the data is shown, not the client's spell name.
 function ns.SpellName(m)
@@ -477,25 +647,25 @@ function ns.SpellName(m)
             local ok, v = pcall(C_Spell.GetSpellName, m.spell)
             if ok then name = ns.pub(v) end
         elseif GetSpellInfo then
-            name = GetSpellInfo(m.spell)
+            name = ns.pub(GetSpellInfo(m.spell))
         end
         if name and name ~= "" then return name end
     end
-    local loc = (ns.L == zh) and m.zh or m.en
+    local loc = localText(m) or m.en
     if loc then return loc end
     return m.spell and ("#" .. m.spell) or m.key
 end
 
 function ns.BossName(b)
-    return (ns.L == zh) and b.zh or b.en or tostring(b.id)
+    return localText(b) or b.en or tostring(b.id)
 end
 
 -- Picks the line for the client language from a { zh = ..., en = ... } table. Falls back to the other language.
 function ns.LT(t)
     if t == nil then return nil end
     if type(t) ~= "table" then return t end
-    local a, b = t.en, t.zh
-    if ns.L == zh then a, b = t.zh, t.en end
-    if a ~= nil then return a end
-    return b
+    local value = localText(t)
+    if value ~= nil then return value end
+    if ns.chinese then return t.en end
+    return t.zh
 end

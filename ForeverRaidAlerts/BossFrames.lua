@@ -244,7 +244,8 @@ local function rosterFor(e)
     return e and e==pull and members or nil
 end
 local locale=GetLocale()
-ns.RosterLocale=locale=="zhCN" or locale=="enUS" or locale=="enGB"
+local tw=locale=="zhTW"
+ns.RosterLocale=ns.chinese or locale=="enUS" or locale=="enGB"
 local function clearView(r)
     clearStages(r)
     r.unit=nil; r.slot=nil; r.plate=nil; r.hidden=nil
@@ -291,21 +292,31 @@ local function creature(u)
 end
 ns.PublicCreature=creature
 local function tri(v) return v==true and "yes" or v==false and "no" or "?" end
-local lang=locale=="zhCN" and "zh" or "en"
+local lang=ns.chinese and "zh" or "en"
 local function eligible(u)
     return read(UnitExists,u) and read(UnitIsPlayer,u)==false and read(UnitCanAttack,"player",u)==true
         and read(UnitIsDeadOrGhost,u)==false
 end
 local function identity(u,roster,boss,title)
     local id,how
-    if roster[1].npc then id,how=creature(u) end
+    if tw or roster[1].npc then id,how=creature(u) end
     local name,state=public(UnitName,u)
     local known=type(name)=="string"
     for i,m in ipairs(roster) do
-        if id and id==m.npc then return i,"npc",state,how end
-        if not id and known and name==m[lang] then return i,"name",state,how end
+        local npc=m.npc
+        if tw and not npc then
+            local group=boss.milestones and boss.milestones[i]
+            npc=(group and group.npc) or ns.twRosterNPC[m.en]
+        end
+        if id and id==npc then return i,"npc",state,how end
+        if not tw and not id and known and name==m[lang] then return i,"name",state,how end
+        -- Never use display translations as identity evidence. Without an ID
+        -- only the native encounter title can identify a single TW boss.
+        if tw and #roster==1 and known and name==title and (not id or not npc) then
+            return 1,"name",state,how
+        end
     end
-    if not id and known and #roster==1 and (name==title or name==boss[lang]) then return 1,"name",state,how end
+    if not tw and not id and known and #roster==1 and (name==title or name==boss[lang]) then return 1,"name",state,how end
     return nil,(id or known) and "other" or "unknown",state,how
 end
 

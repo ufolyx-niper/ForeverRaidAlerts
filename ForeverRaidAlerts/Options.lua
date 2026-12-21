@@ -25,7 +25,7 @@ local function nchars(str) return (select(2, str:gsub("[^\128-\191]", ""))) end
 
 -- Number of lines a text takes in a width (about: 13 pixels a character in Chinese, 6.6 in English), for the height of a row.
 local function lines(text, width)
-    local per = math.max(1, math.floor(width / (ns.L == ns.locales.zhCN and 13 or 6.6)))
+    local per = math.max(1, math.floor(width / (ns.chinese and 13 or 6.6)))
     return math.max(1, math.ceil(nchars(text or "") / per))
 end
 
@@ -435,7 +435,7 @@ local function buildHome(W, pg)
     for _, t in ipairs({ ns.L.roleNowNone, ns.L.roleNowManual:format(ns.L.role_DAMAGER), ns.L.roleNowGroup:format(ns.L.role_DAMAGER) }) do
         longest = math.max(longest, nchars(t))
     end
-    local per = math.max(1, math.floor((CW - 24) / (ns.L == ns.locales.zhCN and 13 or 6.6)))
+    local per = math.max(1, math.floor((CW - 24) / (ns.chinese and 13 or 6.6)))
     row = cd.row(14 * math.ceil(longest / per) + 18)
     W.roleNow = S.Text(row, "", CW - 24, "GameFontDisableSmall")
     W.roleNow:SetPoint("LEFT", row, "LEFT", 12, 0)
@@ -976,7 +976,7 @@ local function buildSound(W, pg)
     for _, k in ipairs({ "voice", "missing", "refused", "nopack", "muted", "nokey", "failed" }) do longest = math.max(longest, nchars(ns.L["audRes_" .. k])) end
     for _, t in pairs(ns.L.voiceText) do longestKey = math.max(longestKey, nchars(t)) end
     local nch = longest + longestKey + nchars(ns.L.auditionSep)
-    local per = math.floor(470 / (ns.L == ns.locales.zhCN and 13 or 6.6))
+    local per = math.floor(470 / (ns.chinese and 13 or 6.6))
     W.auditionHeight = math.max(48, 14 * math.ceil(nch / per) + 24)
     local arow = cd.row(W.auditionHeight)
     W.audition = button(arow, ns.L.audition, 90, function()

@@ -61,7 +61,7 @@ end
 -- Never measure the text of a unit or aura. Reserve the candidate warning
 -- before the spell, including on every preallocated native button.
 local function positionCall(r,possible)
-    local tagWidth=ns.L==ns.locales.zhCN and 40 or 54
+    local tagWidth=ns.chinese and 40 or 54
     local start=27+(possible and tagWidth or 0)
     local arrow=possible and 135 or 117
     local function slot(f,x,w)
@@ -77,7 +77,7 @@ local function positionCall(r,possible)
 end
 local function warningFont(tag)
     -- Keep the full warning in its reserved slot even at small UI scales.
-    local size=ns.L==ns.locales.zhCN and fontHeight(11) or 11
+    local size=ns.chinese and fontHeight(11) or 11
     tag:SetFont(ns.FontPath(),size,"OUTLINE")
 end
 local function face(b,possible)
