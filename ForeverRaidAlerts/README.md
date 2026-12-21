@@ -1,8 +1,18 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.11.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.11.0 尚待实战验证。
+版本 1.12.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.12.0 尚待实战验证。
 
 ## 本版内容
+
+**团队点名。** 每条按「技能 > 玩家」显示，左侧是图标，名字用职业色，右侧显示可用的剩余秒数。能直接读取时间时，最后两秒的数字变红。同一人中了不同减益时可以占多行。名单总共六行，可能少于六人。按队序显示时，排在前面的队员不一定层数最高。
+
+**候选。** 海加尔山无法精确识别时，标有「候选」的行只表示符合初筛条件。阿娜拉的两种火可为每名已确认的坦克留出两项候选，其余名单每人最多一项候选。请核对游戏显示的技能名和图标。
+
+**团队层数。** 悲伤之井能完整读取全团层数且已设置门槛时，「势不可挡」共用一个标题。层数靠右，色条按当前最高层数等比显示，不代表危险程度。标题旁的 +N 表示还有 N 人达到显示门槛。默认门槛仍为 0，关闭本场团队排名，保留本人保底设置。
+
+**预览。** 脱战后输入 `/fra listtest`，可同时看到点名、候选和层数的示例。实战按当前首领启用对应内容。位置、缩放、行距和开关沿用原有设置。实战可见性待确认。
+
+### 1.11.0
 
 脱战后输入 `/fra`，在「外观与位置」的「团队点名列表」中设置。名单最多六行，保留职业色和原位置。游戏能提供完整信息时显示确认目标。只能由游戏按编号筛选时按队序显示真实图标、层数和时间，无法按层数排名。层数大于一时显示数字。
 
@@ -522,7 +532,7 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.11.0-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.12.0-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -570,7 +580,11 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## English
 
-Version 1.11.0 for the Forever client.
+Version 1.12.0 for the Forever client.
+
+Each Team debuff targets row shows the ability name, direction marker, player in class colour and time left when available. Different debuffs on one player can take separate rows, within six rows overall. Rows marked Possible remain candidates. A complete readable Well of Sorrow ranking shares one Power Overwhelming heading. +N counts others at the set threshold or higher, and bars scale to the top stack count, not a danger threshold. Out of combat, /fra listtest shows a mixed demo. Live visibility awaits confirmation.
+
+### 1.11.0
 
 Forever Raid Alerts 1.11.0 covers team debuff targets for the four existing Hyjal groups and for Power Overwhelming in the Well of Sorrow. What each list can show depends on the data the game makes readable during an encounter. Outside combat, open /fra > Appearance > Team debuff targets to change these settings.
 

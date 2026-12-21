@@ -2,7 +2,7 @@ local _,ns=...
 -- Only public aura fields may feed ranking. Never inspect native output,
 -- visibility, positions or sizes. Native layers and the plain list are exclusive.
 local groups,personal,preview,plain,mode={},{},nil,nil,nil
-local samples={}
+local rankHeight,headHeight=20,22
 local function fontHeight(size)
     if GetPhysicalScreenSize then
         local w,h=GetPhysicalScreenSize()
@@ -15,22 +15,16 @@ local function fontHeight(size)
     return size
 end
 local W,H,limit=246,24,6
-local function label(parent,x,width,size)
+local function label(parent,x,width,size,height)
     local f=parent:CreateFontString(nil,"OVERLAY")
     f:SetFont(ns.FontPath(),fontHeight(size),"OUTLINE")
     f:SetPoint("LEFT",parent,"LEFT",x,0)
-    f:SetSize(width,H)
+    f:SetSize(width,height or H)
     f:SetWordWrap(false)
     f:SetMaxLines(1)
     f:SetJustifyH("LEFT")
     return f
 end
--- Keep the warning only on possible matches. Both name slots end at x=139.
-local function nameSlot(possible)
-    if possible then return ns.L.rl_candidate,63,76 end
-    return "",28,111
-end
-
 local function accessible(t)
     t=ns.pub(t)
     if type(t)=="table" and canaccesstable and ns.pub(canaccesstable(t))==true then return t end
@@ -49,32 +43,58 @@ local function classRGB(unit,example)
 end
 local function tint(name,unit,example)
     local ok,r,g,b=pcall(classRGB,unit,example)
-    if ok and r and g and b and pcall(name.SetTextColor,name,r,g,b) then return end
+    if ok and r and g and b and pcall(name.SetTextColor,name,r,g,b) then return r,g,b end
     -- A replacement in the same raid slot must never inherit the previous colour.
     pcall(name.SetTextColor,name,1,1,1)
+    return 1,1,1
 end
 local function displayMember(r)
     ns.DisplayUnitTitle(r)
-    tint(r.name,r.unit)
+    return tint(r.name,r.unit)
 end
 
-local function face(b,possible)
+local function backdrop(b)
     local bg=b:CreateTexture(nil,"BACKGROUND")
     bg:SetAllPoints(b)
-    bg:SetColorTexture(.035,.055,.085,.92)
+    bg:SetColorTexture(.035,.055,.085,.64)
+end
+-- Never measure the text of a unit or aura. Reserve the candidate warning
+-- before the spell, including on every preallocated native button.
+local function positionCall(r,possible)
+    local tagWidth=ns.L==ns.locales.zhCN and 40 or 54
+    local start=27+(possible and tagWidth or 0)
+    local arrow=possible and 135 or 117
+    local function slot(f,x,w)
+        f:ClearAllPoints()
+        f:SetPoint("LEFT",r.button,"LEFT",x,0)
+        f:SetWidth(w)
+    end
+    r.tag:SetText(possible and ns.L.rl_candidate or "")
+    slot(r.tag,26,tagWidth)
+    slot(r.spell,start,arrow-start-1)
+    slot(r.arrow,arrow,12)
+    slot(r.name,arrow+14,211-arrow-14)
+end
+local function warningFont(tag)
+    -- Keep the full warning in its reserved slot even at small UI scales.
+    local size=ns.L==ns.locales.zhCN and fontHeight(11) or 11
+    tag:SetFont(ns.FontPath(),size,"OUTLINE")
+end
+local function face(b,possible)
+    backdrop(b)
     local icon=b:CreateTexture(nil,"ARTWORK")
     icon:SetPoint("LEFT",b,"LEFT",1,0)
     icon:SetSize(22,22)
-    local tag=label(b,26,36,11)
-    local text,x,width=nameSlot(possible)
-    tag:SetText(text)
-    tag:SetTextColor(1,.8,.32)
-    local name=label(b,x,width,12)
-    local spell=label(b,141,70,11)
-    spell:SetTextColor(.7,.88,1)
-    local time=label(b,212,31,12)
-    time:SetJustifyH("RIGHT")
-    return icon,name,spell,time,tag
+    local r={button=b,icon=icon,tag=label(b,26,32,11),name=label(b,0,1,13),
+        spell=label(b,0,1,12),time=label(b,213,31,13),arrow=label(b,0,1,12)}
+    warningFont(r.tag)
+    r.tag:SetTextColor(1,.8,.32)
+    r.arrow:SetText(">")
+    r.arrow:SetTextColor(.67,.77,.82)
+    r.spell:SetTextColor(.94,.96,1)
+    r.time:SetJustifyH("RIGHT")
+    positionCall(r,possible)
+    return r
 end
 local function numberLabel(b)
     local f=label(b,0,23,12)
@@ -113,11 +133,11 @@ local function bind(g,r,b)
     b:SetMouseClickEnabled(false)
     b:SetMouseMotionEnabled(false)
     b:SetSize(W,H)
-    local icon,name,spell,time,tag=face(b,g.possible)
-    -- The provider pre-allocates a batch even with maxFrameCount=1.
-    local row={tag=tag,spell=spell,time=time,button=b,unit=r.unit,name=name}
-    b:SetIcon(icon)
-    b:SetSpellName(spell)
+    local row=face(b,g.possible)
+    row.unit=r.unit
+    local time=row.time
+    b:SetIcon(row.icon)
+    b:SetSpellName(row.spell)
     local binding=C_DurationUtil.CreateDurationTextBinding()
     binding:SetFontString(time)
     local fmt=C_StringUtil.CreateNumericRuleFormatter()
@@ -128,7 +148,7 @@ local function bind(g,r,b)
     pcall(function() b:SetApplicationCount(row.count,{}) end)
     if g.rule.stackControl then pcall(accent,row,ns.db.raidWellMin) end
     if g.personal then
-        name:SetText(ns.L.rl_self)
+        row.name:SetText(ns.L.rl_self)
     else
         displayMember(row)
     end
@@ -201,6 +221,11 @@ local function setup(g,filters,possible)
         return
     end
     local tanks=possible and g.rule.tankCandidate
+    -- A broad filter can include unrelated short effects. The two tank
+    -- fires share one filter but need two slots on the same tank.
+    local capacity=math.min(3,#g.rule.ids)
+    if g.personal then capacity=limit
+    elseif possible then capacity=tanks and math.min(2,capacity) or 1 end
     local slots={}
     if g.personal then slots[1]=1
     else
@@ -229,7 +254,7 @@ local function setup(g,filters,possible)
         prev=c
         local layout={elementWidth=W,elementHeight=H+gap+1,elementSpacing=-1,lineSpacing=0}
         if not r.added then
-            c:AddAuraGroup("Targets","HARMFUL",{candidateFilters=filters,maxFrameCount=g.personal and limit or 1,layout=layout,
+            c:AddAuraGroup("Targets","HARMFUL",{candidateFilters=filters,maxFrameCount=capacity,layout=layout,
                 initializeFrame=function(b)
                     if not pcall(bind,g,r,b) then
                         g.failed=true
@@ -238,22 +263,17 @@ local function setup(g,filters,possible)
                 end})
             r.added=true
         else
+            if r.capacity~=capacity then c:SetAuraGroupMaxFrameCount("Targets",capacity) end
             c:SetAuraGroupCandidateFilters("Targets",filters)
             c:SetAuraGroupLayout("Targets",layout)
             if g.rule.stackControl then
                 for _,cell in ipairs(r.faces) do pcall(accent,cell,ns.db.raidWellMin) end
             end
             if r.possible~=possible then
-                local text,x,width=nameSlot(possible)
-                for _,faceRow in ipairs(r.faces) do
-                    faceRow.tag:SetText(text)
-                    faceRow.name:ClearAllPoints()
-                    faceRow.name:SetPoint("LEFT",faceRow.button,"LEFT",x,0)
-                    faceRow.name:SetWidth(width)
-                end
+                for _,row in ipairs(r.faces) do positionCall(row,possible) end
             end
         end
-        r.possible=possible
+        r.possible,r.capacity=possible,capacity
         c:Show()
         c:SetEnabled(true)
         if g.failed or ns.raidConfiguring=="denied" then error("raid list unavailable") end
@@ -298,13 +318,98 @@ end
 
 -- A plain, unprotected frame, populated exclusively from a complete public
 -- sample. Never infer a match from what a native container is displaying.
-local function directRow(parent)
+local function directRow(parent,possible)
     local b=CreateFrame("Frame",nil,parent)
     b:EnableMouse(false)
     b:SetSize(W,H)
-    local icon,name,spell,time,tag=face(b,false)
+    local r=face(b,possible)
+    r.frame,r.count=b,numberLabel(b)
     b:Hide()
-    return {frame=b,icon=icon,name=name,spell=spell,time=time,tag=tag,count=numberLabel(b)}
+    return r
+end
+local function place(frame,parent,y)
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT",parent,"TOPLEFT",0,-y)
+end
+local function countdown(row,expires)
+    local left=expires and expires-GetTime()
+    if left and left>0 then
+        row.time:SetText(math.ceil(left))
+        if left<=2 then row.time:SetTextColor(1,.42,.29)
+        else row.time:SetTextColor(1,1,1) end
+    else row.time:SetText("") end
+end
+
+-- Only the fully readable ranked path uses this panel. Native rows keep
+-- their own icon, real title and stack binding even if all look alike.
+local function rankPanel(parent,capacity)
+    local p=CreateFrame("Frame",nil,parent)
+    p:Hide()
+    p:EnableMouse(false)
+    p.owner=parent
+    p:SetSize(W,headHeight)
+    backdrop(p)
+    p.icon=p:CreateTexture(nil,"ARTWORK")
+    p.icon:SetSize(20,20)
+    p.icon:SetPoint("LEFT",1,0)
+    p.title=label(p,27,162,13,headHeight)
+    p.more=label(p,190,50,12,headHeight)
+    p.more:SetJustifyH("RIGHT")
+    p.more:SetTextColor(.76,.86,.91)
+    p.items={}
+    for i=1,capacity do
+        local b=CreateFrame("Frame",nil,p)
+        b:EnableMouse(false)
+        b:SetSize(W,rankHeight)
+        backdrop(b)
+        local fill=b:CreateTexture(nil,"BORDER")
+        fill:SetPoint("LEFT")
+        local row={frame=b,fill=fill,name=label(b,7,135,13,rankHeight),
+            time=label(b,144,36,12,rankHeight),count=label(b,181,59,16,rankHeight)}
+        row.time:SetJustifyH("RIGHT")
+        row.count:SetJustifyH("RIGHT")
+        row.count:SetTextColor(1,.88,.66)
+        p.items[i]=row
+    end
+    return p
+end
+local function layoutRanks(p,y)
+    place(p,p.owner,y)
+    p.title:SetFont(ns.FontPath(),fontHeight(13),"OUTLINE")
+    p.more:SetFont(ns.FontPath(),fontHeight(12),"OUTLINE")
+    for i,row in ipairs(p.items) do
+        place(row.frame,p,headHeight+(i-1)*rankHeight+i*ns.db.raidGap)
+        row.name:SetFont(ns.FontPath(),fontHeight(13),"OUTLINE")
+        row.time:SetFont(ns.FontPath(),fontHeight(12),"OUTLINE")
+        row.count:SetFont(ns.FontPath(),fontHeight(16),"OUTLINE")
+    end
+end
+local function showRanks(p,rows,title,icon)
+    p.title:SetText(title)
+    p.icon:SetTexture(icon)
+    p.more:SetText(#rows>#p.items and ("+"..(#rows-#p.items)) or "")
+    for i,row in ipairs(p.items) do
+        local data=rows[i]
+        row.frame:Hide()
+        row.name:SetText("")
+        row.unit=nil
+        if data then
+            local r,g,b
+            if data.sample then
+                row.name:SetText(data.sample)
+                r,g,b=tint(row.name,nil,data.class)
+            else
+                row.unit=data.unit
+                r,g,b=displayMember(row)
+            end
+            row.count:SetText(data.n)
+            row.fill:SetSize(math.max(1,W*(data.n/rows[1].n)),rankHeight)
+            row.fill:SetColorTexture(r,g,b,.22)
+            countdown(row,data.expires)
+            row.frame:Show()
+        end
+    end
+    p:Show()
 end
 local function plainRows()
     if not plain then
@@ -314,6 +419,8 @@ local function plainRows()
         p:SetAllPoints()
         p.items={}
         for i=1,limit do p.items[i]=directRow(p) end
+        p.ranks=rankPanel(p,limit)
+        layoutRanks(p.ranks,0)
         plain=p
     end
     return plain.items
@@ -336,7 +443,7 @@ local function inspect(u,rule,seat)
         or ns.pub(UnitIsVisible(u))~=true then return false end
     local list=accessible(C_UnitAuras.GetUnitAuras(u,"HARMFUL"))
     if not list then return false end
-    local best
+    local byID={}
     local count,last=0,0
     for index,raw in pairs(list) do
         index=ns.pub(index)
@@ -351,23 +458,37 @@ local function inspect(u,rule,seat)
             local n=ns.pub(a.applications)
             if type(n)~="number" or not (n>=0 and n<math.huge and n==math.floor(n)) then return false end
             local exp=ns.pub(a.expirationTime)
-            if not best or n>best.n then
-                if type(exp)=="number" and exp>0 and exp<=GetTime() then return false end
-                best={n=n,unit=u,seat=seat,id=id,expires=type(exp)=="number" and exp>0 and exp or nil}
+            if type(exp)=="number" and exp>0 and exp<=GetTime() then return false end
+            local expires=type(exp)=="number" and exp>0 and exp<math.huge and exp or nil
+            local prev=byID[id]
+            if not prev or n>prev.n or (n==prev.n and (expires or 0)>(prev.expires or 0)) then
+                byID[id]={n=n,unit=u,seat=seat,id=id,expires=expires}
             end
         end
     end
     if count~=last then return false end
-    return true,best
+    if not rule.stackControl then return true,nil,byID end
+    local best
+    for _,id in ipairs(rule.ids) do
+        local item=byID[id]
+        if item and (not best or item.n>best.n) then best=item end
+    end
+    return true,best,byID
 end
 local function collect(rule,minimum)
     local n=ns.pub(GetNumGroupMembers())
     if type(n)~="number" or not (n>=1 and n<=40 and n==math.floor(n)) or ns.pub(IsInRaid())~=true then return end
     local rows={}
     for i=1,n do
-        local ok,item=inspect("raid"..i,rule,i)
+        local ok,item,byID=inspect("raid"..i,rule,i)
         if not ok then return end
-        if item and item.n>=minimum then rows[#rows+1]=item end
+        if rule.stackControl then
+            if item and item.n>=minimum then rows[#rows+1]=item end
+        else
+            for _,id in ipairs(rule.ids) do
+                if byID[id] then rows[#rows+1]=byID[id] end
+            end
+        end
     end
     if ns.pub(GetNumGroupMembers())~=n then return end
     if rule.stackControl then
@@ -380,8 +501,17 @@ local function collect(rule,minimum)
 end
 local function drawPublic(rows,how)
     local cells=plainRows()
+    plain.ranks:Hide()
+    local ranked=how=="ranked"
+    if ranked and rows[1] then
+        local id=rows[1].id
+        local title=ns.pub(C_Spell.GetSpellName(id))
+        local texture=ns.pub(C_Spell.GetSpellTexture(id))
+        if type(title)~="string" or title=="" or not texture then return false end
+        showRanks(plain.ranks,rows,title,texture)
+    end
     for i,c in ipairs(cells) do
-        local data=rows[i]
+        local data=not ranked and rows[i]
         local b=c.frame
         b:Hide()
         c.name:SetText("")
@@ -389,20 +519,18 @@ local function drawPublic(rows,how)
         if data then
             local title=ns.pub(C_Spell.GetSpellName(data.id))
             local texture=ns.pub(C_Spell.GetSpellTexture(data.id))
-            if type(title)~="string" or not texture then return false end
+            if type(title)~="string" or title=="" or not texture then return false end
             c.spell:SetText(title)
             c.icon:SetTexture(texture)
             c.unit=data.unit
             if how=="self" then c.name:SetText(ns.L.rl_self);tint(c.name,"player")
             else displayMember(c) end
             c.count:SetText(data.n>1 and data.n or "")
-            if how=="ranked" or (how=="self" and ns.db.raidWellMin>0 and data.n>=ns.db.raidWellMin) then
+            if how=="self" and ns.db.raidWellMin>0 and data.n>=ns.db.raidWellMin then
                 c.count:SetTextColor(1,.55,.18)
             else c.count:SetTextColor(1,.94,.68) end
-            local left=data.expires and data.expires-GetTime()
-            c.time:SetText(left and left>0 and math.ceil(left) or "")
-            b:ClearAllPoints()
-            b:SetPoint("TOPLEFT",plain,"TOPLEFT",0,-(H+ns.db.raidGap)*(i-1))
+            countdown(c,data.expires)
+            place(b,plain,(H+ns.db.raidGap)*(i-1))
             b:Show()
         end
     end
@@ -480,6 +608,7 @@ local function refresh(why)
     end
     if why=="brief" and preview and ns.BriefState().shown then preview:Hide() end
     if why=="brief" or ns.enc then return present() end
+    if why=="settings" then ns.RaidListPosition() end
     dim()
     if locked() or ns.unlocked then return end
     local map=ns.db.enabled and ns.db.raidList and ns.CurrentMap()
@@ -543,25 +672,28 @@ function ns.RaidListReport()
 end
 local function restyle(r)
     if not r.name then return end
-    r.name:SetFont(ns.FontPath(),fontHeight(12),"OUTLINE")
-    r.spell:SetFont(ns.FontPath(),fontHeight(11),"OUTLINE")
-    r.time:SetFont(ns.FontPath(),fontHeight(12),"OUTLINE")
-    r.tag:SetFont(ns.FontPath(),fontHeight(11),"OUTLINE")
+    r.name:SetFont(ns.FontPath(),fontHeight(13),"OUTLINE")
+    r.spell:SetFont(ns.FontPath(),fontHeight(12),"OUTLINE")
+    r.time:SetFont(ns.FontPath(),fontHeight(13),"OUTLINE")
+    r.arrow:SetFont(ns.FontPath(),fontHeight(12),"OUTLINE")
+    warningFont(r.tag)
     if r.count then r.count:SetFont(ns.FontPath(),fontHeight(12),"OUTLINE") end
 end
-local sampleClasses={"HUNTER","MAGE","PALADIN","ROGUE","DRUID","WARLOCK"}
 local function draw()
-    for i,b in ipairs(preview.rows) do
-        restyle(b)
-        tint(b.name,nil,sampleClasses[i])
-        b:ClearAllPoints()
-        b:SetPoint("TOPLEFT",preview,"TOPLEFT",0,-(i-1)*(H+ns.db.raidGap))
+    for i,row in ipairs(preview.rows) do
+        restyle(row)
+        tint(row.name,nil,i==1 and "HUNTER" or "MAGE")
+        place(row.frame,preview,(i-1)*(H+ns.db.raidGap))
     end
+    layoutRanks(preview.ranks,#preview.rows*(H+ns.db.raidGap))
 end
 function ns.RaidListPosition()
     if preview then draw() end
     if ns.enc or locked() then return end
-    if plain then for _,cell in ipairs(plain.items) do restyle(cell) end end
+    if plain then
+        for _,cell in ipairs(plain.items) do restyle(cell) end
+        layoutRanks(plain.ranks,0)
+    end
     for _,pool in ipairs({groups,personal}) do
         for _,g in pairs(pool) do
             for _,r in pairs(g.rows) do
@@ -575,35 +707,43 @@ function ns.RaidListPreview(on)
     if not on or ns.enc or not ns.db.enabled or not ns.db.raidList or ns.pub(InCombatLockdown())~=false then return end
     ns.BriefPreview(false)
     if ns.BriefState().shown then ns.BriefClose() end
-    if #samples==0 then
+    if not preview then
+        local samples,rankID={}
         for _,b in pairs(ns.bosses) do
-            if b.raidList then for _,id in ipairs(b.raidList.ids) do table.insert(samples,id) end end
+            local rule=b.raidList
+            if rule and rule.stackControl then rankID=rule.ids[1]
+            elseif rule then
+                for _,id in ipairs(rule.ids) do table.insert(samples,id) end
+            end
         end
         table.sort(samples)
-        if #samples==0 then samples[1]=1 end
-    end
-    if not preview then
-        preview=CreateFrame("Frame",nil,ns.Anchor("raidlist"))
-        preview:Hide()
-        preview:EnableMouse(false)
-        preview:SetAllPoints()
-        preview.rows={}
-        for i=1,limit do
-            local b=CreateFrame("Frame",nil,preview)
-            b:EnableMouse(false);b:SetSize(W,H)
-            local icon,name,spell,time,tag=face(b,i==limit)
-            b.count=numberLabel(b)
-            b.count:SetText(i==1 and "36" or i==2 and "12" or "")
-            b.name,b.spell,b.time,b.tag=name,spell,time,tag
-            local id=samples[(i-1)%#samples+1]
-            local info=C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
-            if not ns.readable(info) or (canaccesstable and not canaccesstable(info)) then info={} end
-            icon:SetTexture(ns.pub(info.iconID) or 134400)
-            name:SetText(ns.L.rl_sample.." "..i)
-            spell:SetText(ns.pub(info.name) or ("#"..id))
-            time:SetText(tostring(i+2))
-            preview.rows[i]=b
+        local function sample(id)
+            local info=id and C_Spell and C_Spell.GetSpellInfo and C_Spell.GetSpellInfo(id)
+            info=accessible(info) or {}
+            return ns.pub(info.name) or ("#"..(id or 1)),ns.pub(info.iconID) or 134400
         end
+        local p=CreateFrame("Frame",nil,ns.Anchor("raidlist"))
+        p:Hide()
+        p:EnableMouse(false)
+        p:SetAllPoints()
+        p.rows={}
+        for i=1,2 do
+            local row=directRow(p,i==2)
+            local title,texture=sample(samples[i])
+            row.icon:SetTexture(texture)
+            row.spell:SetText(title)
+            row.name:SetText(ns.L.rl_sample.." "..i)
+            countdown(row,GetTime()+(i==1 and 2 or 5))
+            row.frame:Show()
+            p.rows[i]=row
+        end
+        p.ranks=rankPanel(p,3)
+        showRanks(p.ranks,{
+            {n=36,sample=ns.L.rl_sample.." 3",class="DRUID"},
+            {n=24,sample=ns.L.rl_sample.." 4",class="WARRIOR"},
+            {n=12,sample=ns.L.rl_sample.." 1",class="HUNTER"},
+        },sample(rankID))
+        preview=p
     end
     draw()
     preview:Show()
