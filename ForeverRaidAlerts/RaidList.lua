@@ -25,6 +25,39 @@ local function label(parent,x,width,size)
     f:SetJustifyH("LEFT")
     return f
 end
+-- Keep the warning only on possible matches. Both name slots end at x=139.
+local function nameSlot(possible)
+    if possible then return ns.L.rl_candidate,63,76 end
+    return "",28,111
+end
+
+local function accessible(t)
+    t=ns.pub(t)
+    if type(t)=="table" and canaccesstable and ns.pub(canaccesstable(t))==true then return t end
+end
+local function component(value)
+    value=ns.pub(value)
+    if type(value)=="number" and value>=0 and value<=1 then return value end
+end
+local function classRGB(unit,example)
+    local class=example
+    if unit then class=ns.pub(select(2,UnitClass(unit))) end
+    if type(class)~="string" then return end
+    local palette=accessible(RAID_CLASS_COLORS)
+    local c=palette and accessible(palette[class])
+    if c then return component(c.r),component(c.g),component(c.b) end
+end
+local function tint(name,unit,example)
+    local ok,r,g,b=pcall(classRGB,unit,example)
+    if ok and r and g and b and pcall(name.SetTextColor,name,r,g,b) then return end
+    -- A replacement in the same raid slot must never inherit the previous colour.
+    pcall(name.SetTextColor,name,1,1,1)
+end
+local function displayMember(r)
+    ns.DisplayUnitTitle(r)
+    tint(r.name,r.unit)
+end
+
 local function face(b,possible)
     local bg=b:CreateTexture(nil,"BACKGROUND")
     bg:SetAllPoints(b)
@@ -33,9 +66,10 @@ local function face(b,possible)
     icon:SetPoint("LEFT",b,"LEFT",1,0)
     icon:SetSize(22,22)
     local tag=label(b,26,36,11)
-    tag:SetText(possible and ns.L.rl_candidate or ns.L.rl_trial)
+    local text,x,width=nameSlot(possible)
+    tag:SetText(text)
     tag:SetTextColor(1,.8,.32)
-    local name=label(b,63,76,12)
+    local name=label(b,x,width,12)
     local spell=label(b,141,70,11)
     spell:SetTextColor(.7,.88,1)
     local time=label(b,212,31,12)
@@ -47,7 +81,7 @@ local function bind(g,r,b)
     b:SetMouseMotionEnabled(false)
     b:SetSize(W,H)
     local icon,name,spell,time,tag=face(b,g.possible)
-    r.tag,r.spell,r.time=tag,spell,time
+    r.tag,r.spell,r.time,r.button=tag,spell,time,b
     b:SetIcon(icon)
     b:SetSpellName(spell)
     local binding=C_DurationUtil.CreateDurationTextBinding()
@@ -57,7 +91,7 @@ local function bind(g,r,b)
     binding:SetFormatter(fmt)
     b:SetDurationText(time,{binding=binding})
     r.name=name
-    ns.DisplayUnitTitle(r)
+    displayMember(r)
 end
 
 local function locked()
@@ -161,8 +195,15 @@ local function setup(g,filters,possible)
         else
             c:SetAuraGroupCandidateFilters("Targets",filters)
             c:SetAuraGroupLayout("Targets",layout)
-            if r.tag then r.tag:SetText(possible and ns.L.rl_candidate or ns.L.rl_trial) end
+            if r.name and r.possible~=possible then
+                local text,x,width=nameSlot(possible)
+                r.tag:SetText(text)
+                r.name:ClearAllPoints()
+                r.name:SetPoint("LEFT",r.button,"LEFT",x,0)
+                r.name:SetWidth(width)
+            end
         end
+        r.possible=possible
         c:Show()
         c:SetEnabled(true)
         if g.failed or ns.raidConfiguring=="denied" then error("raid list unavailable") end
@@ -199,7 +240,7 @@ local function present()
     for _,r in pairs(g.rows) do
         if r.active then
             if not member(r.unit,g.tanks) then return end
-            if r.name then r.name:SetText("");ns.DisplayUnitTitle(r) end
+            if r.name then r.name:SetText("");displayMember(r) end
         end
     end
     g.panel:SetAlpha(1)
@@ -253,9 +294,11 @@ local function restyle(r)
     r.time:SetFont(ns.FontPath(),fontHeight(12),"OUTLINE")
     r.tag:SetFont(ns.FontPath(),fontHeight(11),"OUTLINE")
 end
+local sampleClasses={"HUNTER","MAGE","PALADIN","ROGUE","DRUID","WARLOCK"}
 local function draw()
     for i,b in ipairs(preview.rows) do
         restyle(b)
+        tint(b.name,nil,sampleClasses[i])
         b:ClearAllPoints()
         b:SetPoint("TOPLEFT",preview,"TOPLEFT",0,-(i-1)*(H+ns.db.raidGap))
     end

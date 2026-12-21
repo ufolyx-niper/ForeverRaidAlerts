@@ -1,8 +1,12 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.10.1，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.10.1 尚待实战验证。
+版本 1.10.2，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.10.2 尚待实战验证。
 
 ## 本版内容
+
+团队点名列表中的队员名字按职业着色。无法取得职业或颜色时，名字显示为白色。名单和预览不再逐行显示「试用」，设置页保留试用说明。非精确匹配的行仍标注「候选」。名单位置和已有设置保持不变。
+
+### 1.10.1
 
 团队点名列表的默认位置上移 40 像素（按 1920 × 1080 计算），为人物血条左侧的状态图标留出空间。已保存的位置保持不变。如需使用新位置，脱战后输入 `/fra`，在「外观与位置」中找到「团队点名列表 缩放」，点击该行的「恢复默认」。这会同时恢复名单的默认缩放。
 
@@ -507,7 +511,7 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.10.1-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.10.2-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -555,7 +559,11 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## English
 
-Version 1.10.1 for the Forever client.
+Version 1.10.2 for the Forever client.
+
+Player names in the team debuff target list now use class colours, or white when the class or colour is unavailable. The Trial label no longer appears on individual rows, including in the preview, though the setting itself is still marked as a trial. Possible matches still show Possible. The list's location and your settings have not changed.
+
+### 1.10.1
 
 In Forever Raid Alerts 1.10.1, the default position of the team debuff target list is 40 pixels higher on a 1920 × 1080 screen. Saved positions are unchanged. If you want the new position, leave combat, open /fra > Appearance and use Reset on the Team debuff targets scale row.
 
