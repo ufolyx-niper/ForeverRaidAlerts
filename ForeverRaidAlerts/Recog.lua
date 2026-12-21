@@ -1145,6 +1145,8 @@ end
 -- A trial switch was turned off or reset to its default during the encounter: what that switch took over is voided now, so no
 -- prediction of recognition stays on screen or fires later. The other switch is not touched.
 function ns.RecogTrialOff(trial)
+    local b=ns.enc and ns.enc.boss
+    if trial=="recast" and b and b.observe then ns.ObservedTime(b,b.observe,nil) end
     local r = R
     if not r or not r.taken[trial] then return end
     pcall(function()

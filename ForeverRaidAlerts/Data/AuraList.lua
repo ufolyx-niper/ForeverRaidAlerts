@@ -30,6 +30,7 @@ ns.Aura(2981, 1271352, 0, "danger", "HyjalSummit/PriestessoftheEclipse.lua:15", 
 ns.Aura(2981, 1270650, 0, "danger", "HyjalSummit/PriestessoftheEclipse.lua:51", nil, nil, "runout")
 ns.Aura(2981, 1288561, 0, "danger", "HyjalSummit/RestorationofAlaro.lua:38", nil, nil, "debuffyou")
 ns.Aura(2981, 1331079, 0, "danger", "HyjalSummit/RestorationofAlaro.lua:14", nil, nil, "defensive")
+ns.Aura(2981, 1323243, 0, "aura", "HyjalSummit/HyjalSummitTrash.lua:23", nil, nil, "watchfeet")
 ns.Aura(2981, 1272606, 0, "aura", "Own:证据/覆盖/海加尔-1.6.4.csv", nil, nil, "watchfeet")
 ns.Aura(2981, 1272962, 0, "danger", "HyjalSummit/SylvestrisandStormwraith.lua:24", nil, nil, "slowyou")
 ns.Aura(2981, 1327369, 0, "danger", "HyjalSummit/TheWildKing.lua:12", nil, nil, "fixateyou")
@@ -91,7 +92,7 @@ ns.Aura(329, 16869, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/MalekitheP
 ns.Aura(329, 6016, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/Narubenkan.lua", true)
 ns.Aura(329, 17405, 0, "danger", "DBM-Party-Vanilla/Shared/Stratholme/Balnazzar.lua", true)
 -- 1084 Onyxia (map 249): Bellowing Roar, the fear on you. DBM-Raids-Vanilla rev 20261213020456, the call is enabled in the restricted branch.
-ns.Aura(249, 22686, 0, "danger", "Vanilla:VanillaOnyxia/Onyxia.lua:23", nil, nil, "fearyou")
+ns.Aura(249, 22686, 0, "danger", "Vanilla:VanillaOnyxia/Onyxia.lua:22", nil, nil, "fearyou")
 -- 1.6.6 Barrow Deeps (map 3052): the debuffs of the coverage table that no public add-on carries. The ids come from public records; the sound in the game is not verified.
 ns.Aura(3052, 1306262, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
 ns.Aura(3052, 1292397, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runout")

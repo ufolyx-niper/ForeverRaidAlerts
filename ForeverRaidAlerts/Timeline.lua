@@ -184,6 +184,7 @@ local function present(boss, m, round, basis, e, l, mark)
         ns.Rec("rule",m.key,"health",round,basis,string.format("%.1f-%.1f",e,l))
         return
     end
+    if boss.observe and boss.observe.key==m.key then st[m.key].lastCue=ns.Now() end
     local quiet = mark and mark.quiet
     report(boss, m, mark, "text"); report(boss, m, mark, "sound")
     if not ns.db.enabled or not ns.RoleOK(m) then return end
@@ -463,8 +464,8 @@ local function listCue(boss, m, round, basis, e, l, mark, nofollow)
     end
 end
 
-local function scheduleList(boss, m)
-    local from = 0
+local function scheduleList(boss, m, afterTime, observed, interval)
+    local from = afterTime and ns.Now() or 0
     local full = ns.ListTimes(m)
     local src = {}
     for i, t in ipairs(full) do src[i] = { e = t[1], l = t[2] or t[1] } end
@@ -481,7 +482,66 @@ local function scheduleList(boss, m)
             later(m, l, function() enqueue(e + gap, l + gap, i + 1) end)
         end
     end
-    for _, w in ipairs(cut) do enqueue(w[1], w[2], w.src) end
+    if afterTime and #cut>0 and m.repeatEvery then
+        local w=cut[#cut]
+        while w[1]<=afterTime do
+            w={w[1]+m.repeatEvery,w[2]+m.repeatEvery,src=w.src+1}
+            cut[#cut+1]=w
+        end
+    end
+    for _,w in ipairs(cut) do
+        if not afterTime or w[1]>afterTime then
+            local e,l=w[1],w[2]
+            -- Only refine a compatible future window. Keep all the other
+            -- rounds, including the repeating tail, if another cast is missed.
+            if observed and interval then
+                local lo,hi=observed+interval[1],observed+interval[2]
+                if lo<=l and hi>=e then e,l=lo,hi end
+                observed=nil
+            end
+            enqueue(e,l,w.src)
+        end
+    end
+end
+
+-- Public cast confirmation is independent of the anonymous pattern engine.
+-- The next round is recalculated, never the whole fight from a single interval.
+function ns.ObservedTime(boss,rule,at)
+    local m=boss.byKey[rule.key]
+    local s=m and st and st[m.key]
+    if not s or not ns.enc or ns.enc.boss~=boss then return end
+    local now=ns.Now()
+    if m.kind=="live" then
+        if at then ns.TimelineLive(boss,m.key) end
+        return
+    end
+    if not at and not s.observed then return end
+    local previous=s.observed
+    s.observed=at
+    s.gen=s.gen+1
+    s.pending=nil
+    if ns.BarStop(m.key,"recog") then ns.Out(m.key,s.n or 0,"bar","cancel","recog","recog") end
+    if m.kind=="cycle" then
+        local n=math.max(1,math.floor(((at or previous)-m.first[1])/m.gap[1]+.5)+1)
+        if not at then
+            n=math.max(n,math.floor((now-m.first[1])/m.gap[1])+1)
+            for _,f in ipairs(m.follow or {}) do
+                local fs=st[f.key]
+                fs.gen=fs.gen+1;fs.pending=nil
+                ns.BarStop(f.key,"switched_off")
+            end
+        end
+        s.anchor=at and {t=at,n=n} or nil
+        if at then followers(boss,m,n,now,at,at,"signal") end
+        attempt(m,scheduleRound,boss,m,n+1,now)
+    else
+        -- Ignore a late copy of the same forecast even when its lower
+        -- edge was later than the cast. Other windows keep their own basis.
+        attempt(m,scheduleList,boss,m,math.max(now,(at or previous)+rule.lock/2),at,rule.interval)
+    end
+    if at and (not s.lastCue or now-s.lastCue>rule.lock/2 or rule.interrupt) then
+        ns.TimelineLive(boss,m.key)
+    end
 end
 
 function ns.TimelineEnd() st = nil end

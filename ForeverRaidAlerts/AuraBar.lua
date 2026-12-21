@@ -495,7 +495,10 @@ refresh = function(why)
     if not ok then noteError("refresh") end
     if ns.SyncBridge then pcall(ns.SyncBridge,not ok) end
 end
-ns.AuraBarRefresh = refresh
+function ns.AuraBarRefresh(why)
+    refresh(why)
+    if ns.RaidListRefresh then ns.RaidListRefresh(why) end
+end
 function ns.PreviewBonus()
     return ns.db.personalExtra and ns.PersonalMode()=="standard" and rows.extra.state=="ready"
 end
@@ -661,6 +664,7 @@ end
 local function denied(event,addon,func)
     if ns.pub(addon)~="ForeverRaidAlerts" then return end
     func=ns.pub(func)
+    if ns.raidConfiguring then ns.raidConfiguring="denied"; return end
     if calling then
         calling.failed=true
         if not calling.watch then return end

@@ -7,6 +7,8 @@ ns.DefineBoss(3349, function()
 
     -- 3349 The Wild King. Windows come from the coverage file; the health driven events (Dreamfall, Convoke the Spirits, Wild Form) are live prompts or planned after one.
     return {
+        -- Local casts and sources, 2026-12-11 to 17. Public signals only.
+        observe={spell=1269868,npc=250079,key="slam",lock=5,span=3},
         id = 3349, map = MAP, zh = "荒野之王", en = "The Wild King",
         milestones = {
             [1] = { npc = 250079, solo = true, { 85, "dreamfall", T("梦境陨落", "Dreamfall"), HEALER = T("准备群疗", "Prep healing") },
@@ -37,6 +39,9 @@ ns.DefineBoss(3349, function()
             },
         },
         mechs = {
+            { key="slam", spell=1269868, zh="野蛮猛击", en="Savage Slam", kind="live",
+              text=true, sound=true, sev=3, voice="watchstep", src=FIELD, n=1,
+              act={ ALL=T("躲开野蛮猛击","Dodge Savage Slam") } },
             { key = "shift", spell = 1268815, zh = "变形", en = "Shape Shift", kind = "list", times = { { 20.2, 22.2 }, { 55.5, 58.7 }, { 100.5, 106.0 }, { 136.4, 142.0 }, { 173.3, 186.4 }, { 217.5, 221.2 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = FIELD, n = 15,
               act = { TANK = T("准备换坦，变蜥蜴就拉离人群", "Prepare to swap. Tank the lizard away from the group"), HEALER = T("准备群疗，变蜥蜴就分散", "Prepare group heals. Spread for the lizard"), ALL = T("看形态，变蜥蜴就分散防闪电链", "Check form. Spread for Chain Lightning if lizard") },

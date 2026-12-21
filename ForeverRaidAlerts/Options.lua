@@ -176,7 +176,7 @@ end
 
 local PAGES = { "home", "boss", "frames", "look", "sound", "data" }
 local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
-local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank", "advice" }     -- "emph" follows "bars" while it has its own group
+local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank", "advice", "raidlist" }     -- "emph" follows "bars" while it has its own group
 
 -- Text of the audition result from the three return values of ns.Voice. ns.Voice only knows whether the client accepted a play
 -- request, not whether anything was heard; trace is "<voice attempt>/<built-in attempt>" and "missing" covers both a pack that
@@ -838,6 +838,27 @@ local function buildLook(W, pg)
     W.emphSeparate = addToggle(cd, ns.L.emphSeparate, function() return ns.db.emphSeparate end,
         function(v) ns.Set("emphSeparate", v) end)
 
+    cd = pg.section(ns.L.rl_roster)
+    local function raidToggle(key,text)
+        W[key]=addToggle(cd,text,function() return ns.db[key] end,function(v)
+            ns.SetRaidList(key,v)
+        end)
+    end
+    raidToggle("raidList",ns.L.rl_enable)
+    raidToggle("raidCandidates",ns.L.rl_candidates)
+    W.raidGap=addSlider(cd,ns.L.rl_spacing,{lo=1,hi=5,step=1,w=200,fmt="%d",scroll=pg.scroll,
+        get=function() return ns.db.raidGap end,set=function(v) ns.SetRaidList("raidGap",v) end})
+    local actions=cd.row(44)
+    W.raidPreview=button(actions,ns.L.rl_preview,162,function()
+        if ns.db.raidList and ns.SetUnlocked(true) then ns.RaidListPreview(true) end
+    end)
+    W.raidPreview:SetPoint("LEFT",12,0)
+    W.raidReset=button(actions,ns.L.rl_reset,180,function() ns.SetRaidList("reset") end)
+    W.raidReset:SetPoint("LEFT",W.raidPreview,"RIGHT",12,0)
+    W.raidState=S.Text(actions,"",176)
+    W.raidState:SetPoint("LEFT",W.raidReset,"RIGHT",12,0)
+    table.insert(refreshers,function() W.raidState:SetText(ns.RaidListStatus()) end)
+    addNote(cd,ns.L.rl_note.." "..ns.L.rl_overlap,12)
     cd = pg.section(ns.L.secAuraBar)
     local function barToggle(key, text, row, field)
         local o = row and { status = true, statusW = 170 } or {}

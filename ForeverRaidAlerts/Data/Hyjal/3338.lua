@@ -9,6 +9,8 @@ ns.DefineBoss(3338, function()
     -- 3338 Old Gloomlurker. Chinese encounter names follow the zhCN achievement wording (cross-checked against two sources;
     -- 3337, 3339 and 3344 also against local combat logs).
     return {
+        -- Local casts and sources, 2026-12-11 to 17. Public signals only.
+        observe={spell=1315307,npc=250070,key="beseech",lock=30,span=3},
         id = 3338, map = MAP, zh = "老暮暗潜伏者", en = "Old Gloomlurker",
         -- 1.6.5: Gruesome Wail is recognised from the group: physical damage (school 1) on 7 members in one frame, at most once in 10 s. The next
         -- wail is rolled on (advance, gap measured as the start of a wail to the next start, at most 30 s). The windows of the list are the whole fixed

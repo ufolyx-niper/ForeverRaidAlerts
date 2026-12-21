@@ -7,6 +7,9 @@ ns.DefineBoss(3341, function()
 
     -- 3341 Anara Chillwind. Windows come from the coverage file (tools/cover_windows.py); the marks and fires have one window per public round.
     return {
+        raidList={ids={1270650,1270651}, tankCandidate=true, possible={isFromPlayerOrPlayerPet=false,includeDispelTypes={Magic=true}}},
+        -- Local casts and sources, 2026-12-11 to 17. Public signals only.
+        ticks={spell=1288388,npc=249787,remaining={2/3,1/3}},
         id = 3341, map = MAP, zh = "阿娜拉·寒风", en = "Anara Chillwind",
         -- 1.6.5: measured in the 14 public fights and in the two fights of 2026-12-15 (证据/调查/今晚四首领-20261215/月蚀校准.py). The fight opens in one of two
         -- ways: the Lunar Mark first (5.1 to 6.1 s, 10 fights) or the Lunar Fire first (8.1 to 8.5 s, 6 fights, both of ours). The first cast tells which one, and the

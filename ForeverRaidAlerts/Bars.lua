@@ -119,8 +119,8 @@ local function makeAnchor(name, w, h)
         local ux, uy = UIParent:GetCenter()
         local s = self:GetScale()
         local a = ns.db.anchors[name]
-        if ns.db.joint then
-            local k=ns.DesignScale()
+        if ns.db.joint or name=="raidlist" then
+            local k=name=="raidlist" and (ns.designK or 1) or ns.DesignScale()
             a.x,a.y=(cx*s-ux)/k,(cy*s-uy)/k
             if ns.db.snap and math.abs(a.x)<=12 then a.x=0 end
             return
@@ -194,12 +194,14 @@ function ns.ApplyLayout()
         makeAnchor("cast", 280, BAR_H)
         makeAnchor("advice", 322, 100)
         makeAnchor("aura", 302, 36)        -- debuff icon bars: fixed size, 8 icons of 36 with gaps of 2
+        makeAnchor("raidlist",246,174)
         makeAnchor("cotank", 302, 74)      -- two rows
         ns.TextInit(anchors.text, anchors.cast)
     end
     for name, f in pairs(anchors) do
         local a = ns.db.anchors[name]
         local k=ns.DesignScale()
+        if name=="raidlist" then k=ns.designK or 1 end
         local mult=a.scale
         if name=="aura" then
             if ns.db.joint then
@@ -210,7 +212,7 @@ function ns.ApplyLayout()
         elseif name=="emph" then f:SetSize(ns.db.emphWidth,ns.db.emphHeight)
         elseif name=="bars" then f:SetWidth(ns.db.barWidth);f:SetHeight(ns.db.barHeight) end
         local x,y=a.x*k,a.y*k
-        if ns.db.joint then
+        if ns.db.joint or name=="raidlist" then
             local w,h=UIParent:GetWidth()/2-12*k,UIParent:GetHeight()/2-12*k
             local l,r,t,b=f:GetWidth()/2,f:GetWidth()/2,f:GetHeight()/2,f:GetHeight()/2
             if name=="bars" then
@@ -229,10 +231,15 @@ function ns.ApplyLayout()
             end
         end
         local scale=k*mult
-        f:SetScale(scale);f:ClearAllPoints()
-        f:SetPoint("CENTER",UIParent,"CENTER",x/scale,y/scale)
+        if name=="raidlist" and InCombatLockdown and ns.pub(InCombatLockdown())~=false then
+            ns.resizeDue=true
+        else
+            f:SetScale(scale);f:ClearAllPoints()
+            f:SetPoint("CENTER",UIParent,"CENTER",x/scale,y/scale)
+        end
     end
-    if castBar then castGeometry(castBar) end
+    if ns.RaidListPosition then ns.Try("raid-list-layout",nil,ns.RaidListPosition) end
+    if castBar then castGeometry(castBar);ns.ChannelTicks(castBar.fractions) end
     if castSample then castGeometry(castSample) end
     if ns.unlocked then paintAnchors() end
     layout()
@@ -300,6 +307,23 @@ end
 
 -- Dedicated bar for the cast of the current target. It lives outside the timer pool and the refresh loop
 -- below never touches it, because its name, icon and timer may be protected values owned by the client.
+-- Fractions are measured from the empty end of a remaining-time bar.
+function ns.ChannelTicks(fractions)
+    local b=castBar
+    if not b then return end
+    b.dividers=b.dividers or {}
+    for _,t in ipairs(b.dividers) do t:Hide() end
+    for i,x in ipairs(fractions or {}) do
+        local t=b.dividers[i] or b:CreateTexture(nil,"ARTWORK")
+        b.dividers[i]=t
+        t:SetColorTexture(1,.87,.55,.95)
+        t:SetSize(2,7)
+        t:ClearAllPoints()
+        t:SetPoint("BOTTOM",b,"BOTTOMLEFT",b:GetWidth()*x,0)
+        t:Show()
+    end
+    b.fractions=fractions
+end
 function ns.CastBarShow()
     if not anchors.cast then return nil end
     if not castBar then
@@ -314,6 +338,7 @@ function ns.CastBarShow()
         castBar.shield.text:SetText(ns.L.noKick)
     end
     local b = castBar
+    ns.ChannelTicks()
     -- back to the unnamed state first; each protected item is applied afterwards by the caller
     castGeometry(b)
     b.name:SetText(ns.L.genericCast)
@@ -329,7 +354,7 @@ function ns.CastBarShow()
     return b
 end
 function ns.CastBarHide()
-    if castBar then castBar:Hide() end
+    if castBar then ns.ChannelTicks();castBar:Hide() end
     castShown = false
     refreshSamples()
 end
@@ -703,7 +728,7 @@ function ns.SetUnlocked(on)
     on = on and true or false
     if on then
         if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return false end
-        if ns.enc then print(ns.L.title .. ": " .. ns.L.unlockBlocked); return false end
+        if ns.enc or (InCombatLockdown and ns.pub(InCombatLockdown())~=false) then print(ns.L.title .. ": " .. ns.L.unlockBlocked); return false end
     else
         for _, f in pairs(anchors) do
             if f.moving then f:finishDrag() end      -- a drag in progress is saved first
@@ -712,6 +737,7 @@ function ns.SetUnlocked(on)
     -- 1.3.8: the settings window and the unlocked state never show together; the toolbar keeps the positions as they were
     if on and ns.CancelFramePreview then ns.CancelFramePreview() end
     if on and not ns.unlocked and ns.EditBarEnter then ns.EditBarEnter() end
+    if not on and ns.RaidListPreview then ns.RaidListPreview(false) end
     ns.unlocked = on
     paintAnchors()
     if ns.BriefPreview then ns.BriefPreview(on) end
@@ -731,6 +757,7 @@ end
 -- geometry of shape() are called.
 function ns.ApplyStyle()
     if not ns.db then return end
+    if ns.RaidListPosition then ns.Try("raid-list-style",nil,ns.RaidListPosition) end
     if ns.TextStyle then ns.TextStyle(ns.FontPath()) end
     for _, b in ipairs(every) do if not ns.db.entryFlash then settle(b) end;styleBar(b) end
     if auraSamples then
@@ -764,7 +791,7 @@ function ns.Preview()
 end
 
 local function reflow()
-    if not ns.db or not (ns.db.joint or ns.db.jointPending) or UIParent:GetWidth()<=0 or UIParent:GetHeight()<=0 then return end
+    if not ns.db or UIParent:GetWidth()<=0 or UIParent:GetHeight()<=0 then return end
     if InCombatLockdown and InCombatLockdown() then ns.resizeDue=true;return end
     ns.resizeDue=nil
     ns.ApplyLayout()

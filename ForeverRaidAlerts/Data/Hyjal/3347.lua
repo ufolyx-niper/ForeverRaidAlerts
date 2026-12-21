@@ -8,6 +8,8 @@ ns.DefineBoss(3347, function()
 
     -- 3347 Council of Thorns. Pure pull clock, each druid has its own cycle or list of windows. Tiger's Fury is a separate dispellable buff, not a second cat form.
     return {
+        -- Local casts and sources, 2026-12-11 to 17. Public signals only.
+        observe={spell=1280634,npc=250085,key="tranq",interrupt=true,lock=15,span=1.5,interval={20.5,23.1}},
         id = 3347, map = MAP, zh = "荆棘议会", en = "Council of Thorns",
         -- Stable roster order. Creature IDs from the local raid log, 2026-12-16.
         roster = {

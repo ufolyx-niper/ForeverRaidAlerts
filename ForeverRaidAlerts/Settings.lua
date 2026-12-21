@@ -127,6 +127,18 @@ function ns.SetFrameOption(k,v)
     else ns.FrameRefresh(true) end
 end
 
+function ns.SetRaidList(key,value)
+    if key=="reset" then
+        ns.db.raidList,ns.db.raidCandidates,ns.db.raidGap=true,false,3
+        ns.ResetAnchor("raidlist")
+    elseif key=="raidList" or key=="raidCandidates" or key=="raidGap" then
+        ns.db[key]=value
+        ns.CheckListSettings(ns.db)
+    end
+    ns.RaidListRefresh("settings")
+    ns.OptionsRefresh()
+end
+
 function ns.SetAuraBar(key, v)
     ns.db.auraBar[key] = v
     if key == "enemy" then ns.FrameRefresh(true) end
@@ -175,6 +187,7 @@ function ns.ResetLook()
     end
     for _,k in ipairs({"personalMode","personalExtra","personalBridge","entryFlash","castSolid","personalSize","personalGap","personalRed"}) do ns.db[k]=d[k] end
     if ns.db.joint then ns.JointPreset(true) end
+    ns.db.raidList,ns.db.raidCandidates,ns.db.raidGap=d.raidList,d.raidCandidates,d.raidGap
     ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
     ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.FrameRefresh(true); ns.OptionsRefresh()
 end

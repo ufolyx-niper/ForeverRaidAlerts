@@ -111,6 +111,7 @@ local function render()
     else
         card:Hide()
     end
+    if ns.RaidListRefresh then ns.RaidListRefresh("brief") end
 end
 
 local function hide()

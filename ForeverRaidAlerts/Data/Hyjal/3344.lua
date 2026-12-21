@@ -7,6 +7,7 @@ ns.DefineBoss(3344, function(lib)
     local LOG = "WoWCombatLog-121126_210430.txt"
     local COV = "海加尔窗口-1.6.4.json"
     local boss = {
+        raidList={ids={1258971}, possible={includeDispelTypes={Disease=true}}},
         id = 3344, map = 2981, zh = "腐朽古树", en = "Ancient of Decay", resync = "putre",
         -- 1.6.5: the boss channels at the start of every Putrefaction (first boss level CHANNEL_START, 30 s dedupe): the rounds of the three keys of that
         -- corruption are planned from it (offsets from the channel start, public fights, all corruptions pooled, not cut; true: seen in fewer than three fights).

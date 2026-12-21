@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.9.1"
+ns.version = "1.10.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -82,12 +82,14 @@ ns.defaults = {
         tankRows=false, roster=true, stages=true, stageLead=3, click=true, rightFocus=true, mine=true, flip=false, reverse=false, width=260, height=44,
         icon=22, gap=6, font=15, x=335, y=170 },
     enabled = true,
+    raidList=true, raidCandidates=false, raidGap=3,
     joint=false, entryFlash=false, castSolid=false, personalSize=43, personalGap=3, personalRed=3,
     personalFilterVersion=1, personalMode="standard", personalExtra=true, personalBridge=true,
     emphasize = 5,
     channel = "Master",
     lead = 0,
     anchors = {
+        raidlist = { x=-471, y=-87, scale=1 },
         bars = { x = 420, y = 120, scale = 1.0 },
         emph = { x = 530, y = 300, scale = 1.0 },
         text = { x = 0, y = 260, scale = 1.0 },
@@ -206,6 +208,7 @@ end
 
 -- Joint coordinates are unrounded design offsets from UIParent centre (positive up).
 local grid={
+    raidlist={-471,-87,1},
     bars={323,223,1}, emph={-219,136,1}, cast={-9,178,1}, aura={141,182,1},
     cotank={-428,80,236/302}, advice={-206,64,240/322}, text={0,316,.8}, brief={-416,340,.8},
 }
@@ -247,7 +250,20 @@ function ns.JointPreset(on)
         end
         for _,key in ipairs(frameFields) do d.bossFrames[key]=(old.frames and old.frames[key]) or ns.defaults.bossFrames[key] end
         d.independent=nil;d.joint=false
+        fill(d.anchors,ns.defaults.anchors)
+        ns.CheckListSettings(d)
     end
+end
+function ns.CheckListSettings(d)
+    local a=d.anchors.raidlist
+    if type(a)~="table" then a={};d.anchors.raidlist=a end
+    for k,v in pairs(ns.defaults.anchors.raidlist) do
+        if type(a[k])~="number" or not (math.abs(a[k])<100000) then a[k]=v end
+    end
+    a.scale=math.max(.6,math.min(2,a.scale))
+    if type(d.raidGap)~="number" or not (d.raidGap>=1 and d.raidGap<=5) then d.raidGap=3 end
+    if type(d.raidCandidates)~="boolean" then d.raidCandidates=false end
+    if type(d.raidList)~="boolean" then d.raidList=true end
 end
 function ns.InitDB()
     if type(FRA2DB) ~= "table" then FRA2DB = {} end
@@ -265,6 +281,7 @@ function ns.InitDB()
     end
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
+    ns.CheckListSettings(ns.db)
     if fresh or ns.db.applyJoint190==true then ns.db.jointPending=true end
     ns.db.applyJoint190=nil
     if pending then
@@ -490,6 +507,7 @@ local function stop(reason, success)
     ns.Try("signals-end", nil, ns.ResetPattern)
     ns.Try("schedule-end", nil, ns.TimelineEnd)
     closing, ns.enc = e, nil
+    if ns.RaidListRefresh then ns.RaidListRefresh("end") end
     ns.Try("bars-end", e.id, ns.BarsClear, "end")
     ns.Try("text-end", e.id, ns.TextClear)
     ns.Try("brief-end", e.id, ns.BriefOnEnd, e.boss, reason, success)

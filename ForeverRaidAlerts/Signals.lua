@@ -398,6 +398,10 @@ local function castStart(mode, unit, spellID, channel, guid)
         if present(v) then
             b:SetTimerDuration(v, nil, Enum.StatusBarTimerDirection[channel and "RemainingTime" or "ElapsedTime"])
             flags[3] = "1"
+            local rule=channel and mode=="raid" and ns.enc.boss and ns.enc.boss.ticks
+            if rule and ns.pub(spellID)==rule.spell and ns.PublicCreature(unit)==rule.npc then
+                ns.ChannelTicks(rule.remaining)
+            end
         end
     end)
     pcall(function()
@@ -489,13 +493,61 @@ local function slotEndEvent(mode, short, guid)
     end
 end
 
+-- No inference from cast length. A protected identifier is not a match.
+-- Event and roster observations share the encounter clock and one key per rule.
+local function observe(e,u,spell,started)
+    local b=e.boss
+    local r=b and b.observe
+    if not r or spell~=r.spell or not u or ns.pub(UnitCanAttack("player",u))~=true
+        or ns.pub(UnitIsPlayer(u))~=false or ns.PublicCreature(u)~=r.npc then return end
+    local now=ns.Now()
+    local at=started and started-e.t0 or now
+    if not (at>=0 and at<=now+.05 and now-at<(r.span or 1)) then return end
+    if e.observedAt and at-e.observedAt<r.lock then return end
+    e.observedAt=at
+    if not ns.TrialOn("recast") or not ns.db.enabled then ns.Rec("shadow","public",r.key);return end
+    ns.Rec("rule","public",r.key,"confirmed")
+    ns.ObservedTime(b,r,at)
+end
+local function scan(e,r)
+    if ns.enc~=e or not ns.pub(IsInRaid()) then return end
+    local n=ns.pub(GetNumGroupMembers())
+    if type(n)=="number" and n>0 and (not e.observedAt or ns.Now()-e.observedAt>=r.lock) then
+        for _=1,math.min(8,n) do
+            e.scanIndex=(e.scanIndex or 0)%math.min(n,40)+1
+            local u="raid"..e.scanIndex.."target"
+            if ns.pub(UnitExists(u))==true then
+                local _,_,_,startMS,_,_,_,_,id=UnitCastingInfo(u)
+                local t=ns.pub(startMS)
+                if type(t)=="number" and ns.pub(id)==r.spell then observe(e,u,r.spell,t/1000) end
+            end
+        end
+    end
+end
+ns.On("ENCOUNTER_START",function()
+    local e=ns.enc
+    local r=e and e.boss and e.boss.observe
+    if not r or r.instant or not UnitCastingInfo then return end
+    local function tick()
+        if ns.enc~=e then return end
+        if pcall(scan,e,r) then ns.After(.2,tick,"raid-target") end
+    end
+    ns.After(.2,tick,"raid-target")
+end)
+
 local function onCast(event, unit, castGUID, spellID)
     local e = ns.enc
     if not e then return end
     if e.boss and e.boss.pattern then patternExpire(GetTime(), e.boss.pattern) end      -- before any filter, so an expiry is recorded promptly
     pcall(function() ns.Count(event:sub(16) .. ":" .. tokenClass(unit)) end)      -- before any filter
     unit = ns.pub(unit)
-    if type(unit) ~= "string" or friendlyToken(unit) then return end
+    if type(unit) ~= "string" then return end
+    local rule=e.boss and e.boss.observe
+    if rule and (not friendlyToken(unit) or unit:match("^raid%d+target$"))
+        and event==(rule.instant and "UNIT_SPELLCAST_SUCCEEDED" or "UNIT_SPELLCAST_START") then
+        pcall(observe,e,unit,ns.pub(spellID))
+    end
+    if friendlyToken(unit) then return end
     local short = event:sub(16)   -- strip "UNIT_SPELLCAST_"
     local guid = ns.pub(castGUID)
     if type(guid) ~= "string" then guid = nil end

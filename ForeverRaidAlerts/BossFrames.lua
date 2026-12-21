@@ -191,6 +191,7 @@ end
 local function title(r)
     r.name:SetText((UnitName(r.unit)))
 end
+ns.DisplayUnitTitle=title
 local function paint(r)
     if not pcall(title,r) then r.name:SetText("") end
     local ok,state=pcall(health,r)
@@ -288,6 +289,7 @@ local function creature(u)
     end
     return nil,state.."/"..why
 end
+ns.PublicCreature=creature
 local function tri(v) return v==true and "yes" or v==false and "no" or "?" end
 local lang=locale=="zhCN" and "zh" or "en"
 local function eligible(u)

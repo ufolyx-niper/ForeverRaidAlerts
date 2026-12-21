@@ -1,8 +1,24 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.9.1，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.9.1 尚待实战验证。
+版本 1.10.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.10.0 尚待实战验证。
 
 ## 本版内容
+
+### 团队点名列表（试用）
+
+海加尔山首领战中，名单默认对所有职责开启。支持班达拉尔的苍穹之怒、腐朽古树的真菌感染、阿娜拉的月光之火和黯影之火、卡斯里斯的夺魂。游戏允许精确筛选整组减益时，按团队顺序最多显示六人，每人一项，包含自己。每行显示队员、图标、技能和游戏提供的剩余时间。名单不发声，不能点击选人。
+
+脱战后输入 `/fra`，进入「外观与位置」的「团队点名列表」。选择「预览名单」后拖动示例行，完成或取消位置调整。缩放在同页的位置列表中调整。名单行距、显隐、候选开关和「恢复名单默认设置」在名单区调整。关闭名单不影响本人或副坦减益。要点卡打开时暂停显示名单。
+
+若游戏限制精确筛选，可手动开启「允许显示候选减益」。此项默认关闭。候选行显示实际减益并标注「候选」，可能包含其他技能。阿娜拉的候选仅检查已确认的坦克，夺魂只支持精确筛选。建议进本后、开战前完成设置。战中换人、重载、接口受限或队伍信息不全时，可能要等到脱战后才能恢复。空白或未列出不代表没有中招，请同时核对团队框架。
+
+### 其他海加尔山提醒
+
+- 黑棘游侠的箭雨新增本人脚下警报，可在「声音」页关闭。
+- 「记录与试用功能」中的读条识别增加野蛮猛击、宁静、祈求迷雾和碾压荆棘。仅在游戏提供可读的技能和来源信息时识别。无法确认时保留原预计，不根据读条长度判断猛击或宁静。
+- 首领读条直通在确认月神瀑流和鬼影缠身的引导时显示分段刻度。刻度不发声。名单、刻度和施法识别均待副本实测。
+
+### 1.9.1
 
 进入任何 PvE 副本后，本人减益栏自动启用。单人进本、五人本、团本、小怪和未收录的地图都适用，无需开打首领。野外、主城、战场和竞技场不显示。副坦减益、换坦和首领提醒的范围不变。
 
@@ -321,8 +337,8 @@
 | 3345 | 深渊者加拉里斯 Gharalis the Abyssal | 有 yes | Rotting Spit [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: watchstep]、Boiling Scream [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK defensive / 内置音 built-in sound，HEALER aesoon；其余职责无声 the other roles are silent]、Reeking Miasma [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)]、Vicious Bite [预计 3 次 3 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Kathris appears [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Gharalis revives [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK swapsoon，DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent]、Piercing Wail [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: HEALER aesoon，ALL stunsoon] |
 | 3346 | 鬼影缠身的卡斯里斯 Kathris the Haunted | 有 yes | Shrouding Bolt [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Shriek [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: kickcast / interruptsoon]、Haunt [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Tortured Mind [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Haunt [仅在认出时提示 Shown only when recognised] [语音 voice: aesoon]、Next Soul Tether [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] |
 | 3347 | 荆棘议会 Council of Thorns | 有 yes | Tranquility [前 15 次后循环 / repeats after 15] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [前 7 次后循环 / repeats after 7] [语音 voice: aesoon]、Force of Nature [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Tiger's Fury [循环 repeating] [仅猎人语音和大字，坦克与治疗只看条 / hunter call and message, bars only for tanks and healers]、Cheetah Form [循环 repeating] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Ferocious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [循环 repeating]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [循环 repeating]、Barkskin [前 16 次后循环 / repeats after 16]、Stun [循环 repeating] [提前预告为提示音 / early warning tone · DAMAGER] |
-| 3348 | 缚梦者尼苏斯 Nythus the Dreambound | 有 yes | Emerald Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Breath of Decay [预计 19 次 19 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon]、Crushing Brambles [预计 7 次 7 times] [语音 voice: TANK killmob / mobsoon，HEALER aesoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent]、Unstable Dream [预计 1 次 1 times] [语音 voice: phasechange]、Unstable Dream [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Dreamless Waking [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
-| 3349 | 荒野之王 The Wild King | 有 yes | Shape Shift [预计 6 次 6 times] [语音 voice: phasechange]、Form ability [随 follows: Shape Shift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
+| 3348 | 缚梦者尼苏斯 Nythus the Dreambound | 有 yes | Emerald Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Breath of Decay [预计 19 次 19 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon]、Crushing Brambles [前 7 次后循环 / repeats after 7] [语音 voice: TANK killmob / mobsoon，HEALER aesoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent]、Unstable Dream [预计 1 次 1 times] [语音 voice: phasechange]、Unstable Dream [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Dreamless Waking [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
+| 3349 | 荒野之王 The Wild King | 有 yes | Savage Slam [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Shape Shift [预计 6 次 6 times] [语音 voice: phasechange]、Form ability [随 follows: Shape Shift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
 
 ### 深穴首领 The Barrow Deeps encounters
 
@@ -400,7 +416,7 @@ The settings page can use voice pack clips (on by default) for debuffs on you an
 | 团本 Raid | 条数 Entries | 技能编号 Spell IDs |
 |---|---|---|
 | 奥妮克希亚的巢穴 Onyxia's Lair | 1 | 22686 |
-| 海加尔山 Hyjal Summit | 65 | 1250381, 1250387, 1258572, 1258753, 1258971, 1263129, 1263738, 1269404, 1269532, 1269546, 1269555, 1269585, 1269603, 1269624, 1269877, 1270427, 1270650, 1270651, 1271000, 1271351, 1271352, 1271414, 1272606, 1272962, 1272973, 1272982, 1280468, 1286298, 1286299, 1287735, 1287976, 1288558, 1288559, 1288560, 1288561, 1288908, 1289126, 1289130, 1289131, 1289133, 1289140, 1289141, 1289433, 1289435, 1289941, 1290729, 1290793, 1291147, 1291383, 1293991, 1294208, 1294273, 1294353, 1294444, 1294620, 1294914, 1298627, 1300821, 1313148, 1313152, 1313153, 1313330, 1315237, 1327369, 1331079 |
+| 海加尔山 Hyjal Summit | 66 | 1250381, 1250387, 1258572, 1258753, 1258971, 1263129, 1263738, 1269404, 1269532, 1269546, 1269555, 1269585, 1269603, 1269624, 1269877, 1270427, 1270650, 1270651, 1271000, 1271351, 1271352, 1271414, 1272606, 1272962, 1272973, 1272982, 1280468, 1286298, 1286299, 1287735, 1287976, 1288558, 1288559, 1288560, 1288561, 1288908, 1289126, 1289130, 1289131, 1289133, 1289140, 1289141, 1289433, 1289435, 1289941, 1290729, 1290793, 1291147, 1291383, 1293991, 1294208, 1294273, 1294353, 1294444, 1294620, 1294914, 1298627, 1300821, 1313148, 1313152, 1313153, 1313330, 1315237, 1323243, 1327369, 1331079 |
 | 深穴 The Barrow Deeps | 20 | 1292387, 1292397, 1292407, 1292412, 1293537, 1295651, 1295687, 1295704, 1295722, 1295767, 1295809, 1297904, 1301177, 1305338, 1305343, 1305350, 1306262, 1308207, 1310753, 1311628 |
 
 ### 换坦提示音 Tank swap sounds
@@ -487,7 +503,7 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.9.1-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.10.0-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -534,6 +550,18 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 1.2.0 起是重写的版本，不再依赖 DBM。0.6.x 的设置不迁移。0.6.x 中的奥妮克希亚提醒、图腾标记和点名通报在本版没有。深穴九个首领（3483 至 3491）都有要点卡和预计条。
 
 ## English
+
+Version 1.10.0 for the Forever client.
+
+Forever Raid Alerts v1.10.0 adds a trial list of raid members affected by selected Hyjal debuffs. It also adds a personal warning for Rain of Arrows from Blackthorne Rangers and trial improvements to several existing alerts. In game verification is still pending.
+
+The team debuff target list is on by default for all roles. It covers Heaven's Wrath, Mycosis, Lunar Fire and Umbral Fire, and Soul Rip when the game allows exact filtering. It shows up to six rows in raid order with one aura per member. Each row shows a name, an aura icon and the time left when available. The list does not respond to clicks and plays no sound. To change it, leave combat, type /fra and open Appearance. You can preview and unlock the list there to move it, change its scale, adjust row spacing or reset it.
+
+Possible matches are off by default. When turned on, they add less certain rows for Heaven's Wrath, Mycosis, and Lunar Fire and Umbral Fire only. These rows are marked as possible and may show unrelated effects. A blank or incomplete list does not prove that nobody is affected. Roster changes made during combat may not appear until combat ends.
+
+A new personal warning covers Rain of Arrows from Blackthorne Rangers. This version also includes trial improvements for Savage Slam, Tranquility, Beseech the Mists and Crushing Brambles, along with trial tick marks for Lunar Cascade and Haunt. These trial features work only when the game provides the signals they need.
+
+### 1.9.1
 
 Version 1.9.1 for the Forever client. Menus and alerts follow the client language (Chinese or English). Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. General Drakkisath and The Beast in Upper Blackrock Spire were fought once each with 1.6.1. Timing for all nine Barrow Deeps encounters is based on public logs and local combat records, and version 1.9.1 has not yet been tested in game.
 
