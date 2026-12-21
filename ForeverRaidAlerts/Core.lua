@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.10.0"
+ns.version = "1.10.1"
 ns.bosses = {}
 ns.zones = {}
 
@@ -89,7 +89,7 @@ ns.defaults = {
     channel = "Master",
     lead = 0,
     anchors = {
-        raidlist = { x=-471, y=-87, scale=1 },
+        raidlist = { x=-471, y=-47, scale=1 },
         bars = { x = 420, y = 120, scale = 1.0 },
         emph = { x = 530, y = 300, scale = 1.0 },
         text = { x = 0, y = 260, scale = 1.0 },
@@ -208,7 +208,7 @@ end
 
 -- Joint coordinates are unrounded design offsets from UIParent centre (positive up).
 local grid={
-    raidlist={-471,-87,1},
+    raidlist={-471,-47,1},
     bars={323,223,1}, emph={-219,136,1}, cast={-9,178,1}, aura={141,182,1},
     cotank={-428,80,236/302}, advice={-206,64,240/322}, text={0,316,.8}, brief={-416,340,.8},
 }
