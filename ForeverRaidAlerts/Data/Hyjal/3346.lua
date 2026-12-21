@@ -10,7 +10,7 @@ ns.DefineBoss(3346, function(lib)
     -- recognised from the shape of its events (pattern), not predicted: the "tether" event shows text, voice and a 30 s bar, followed by souls and plague.
     -- shadow: what is only written to the recording (the first Haunt after the channel, 0.6 to 9.6 s after it ends).
     local boss = {
-        raidList={ids={1269555,1286298,1286299}},
+        raidList={ids={1269555,1286298,1286299}, possible={isFromPlayerOrPlayerPet=false,maxDuration=5.1}},
         -- Local casts and sources, 2026-12-11 to 17. Public signals only.
         ticks={spell=1269872,npc=250077,remaining={4/5,3/5,2/5,1/5}},
         id = 3346, map = MAP, zh = "鬼影缠身的卡斯里斯", en = "Kathris the Haunted",

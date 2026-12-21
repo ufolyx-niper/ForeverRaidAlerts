@@ -1,8 +1,20 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.10.2，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.10.2 尚待实战验证。
+版本 1.11.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.11.0 尚待实战验证。
 
 ## 本版内容
+
+脱战后输入 `/fra`，在「外观与位置」的「团队点名列表」中设置。名单最多六行，保留职业色和原位置。游戏能提供完整信息时显示确认目标。只能由游戏按编号筛选时按队序显示真实图标、层数和时间，无法按层数排名。层数大于一时显示数字。
+
+**海加尔山。** 苍穹之怒、月光之火与黯影之火、真菌感染、夺魂均可显示候选。首次使用此设置时默认开启，已保存的关闭选择继续生效。升级后看不到名单时请核对「允许显示海加尔山候选减益」。候选只按来源、类型或持续时间初筛，可能包含其他技能。两种火的候选限已确认的坦克。请以实际图标和技能名为准，空白不代表无人中招。
+
+**悲伤之井。** 「团队最低层数」默认为 0，关闭本场团队监控。设置 1 至 60 的整数后，只有能完整确认全员减益和层数时，才按层数从高到低列出达到门槛的前六人，同层按队序。原生精确筛选只能按队序，可能包括低于门槛的目标。门槛与行距请在脱战时调整。插件不估算层数，不建议何时清层。
+
+**本人保底。** 井的本人保底默认开启。需要同时开启名单、本人减益栏，且本人筛选为常规。无法可靠列出团队时，在名单位置显示本人效果。标有「候选」时可能包含其他玩家或宠物来源的减益，亮条只对应所在行的实际效果。严格和全部来源模式仍使用原有本人栏。本人保底与团队名单不重叠。
+
+**验证。** 输入 `/fra listtest` 预览示例行，完成或取消后退出。输入 `/fra list` 在本地查看当前显示路径和设置，不会列出姓名。状态不代表实际命中。构建 71542 上已查询的相关编号均按情境受限，预计主要使用海山候选和井的本人保底，实际战斗可见性待验证。
+
+### 1.10.2
 
 团队点名列表中的队员名字按职业着色。无法取得职业或颜色时，名字显示为白色。名单和预览不再逐行显示「试用」，设置页保留试用说明。非精确匹配的行仍标注「候选」。名单位置和已有设置保持不变。
 
@@ -12,13 +24,12 @@
 
 ### 1.10.0
 
-### 团队点名列表（试用）
+#### 团队点名列表（试用）
 
 海加尔山首领战中，名单默认对所有职责开启。支持班达拉尔的苍穹之怒、腐朽古树的真菌感染、阿娜拉的月光之火和黯影之火、卡斯里斯的夺魂。游戏允许精确筛选整组减益时，按团队顺序最多显示六人，每人一项，包含自己。每行显示队员、图标、技能和游戏提供的剩余时间。名单不发声，不能点击选人。
 
 脱战后输入 `/fra`，进入「外观与位置」的「团队点名列表」。选择「预览名单」后拖动示例行，完成或取消位置调整。缩放在同页的位置列表中调整。名单行距、显隐、候选开关和「恢复名单默认设置」在名单区调整。关闭名单不影响本人或副坦减益。要点卡打开时暂停显示名单。
 
-若游戏限制精确筛选，可手动开启「允许显示候选减益」。此项默认关闭。候选行显示实际减益并标注「候选」，可能包含其他技能。阿娜拉的候选仅检查已确认的坦克，夺魂只支持精确筛选。建议进本后、开战前完成设置。战中换人、重载、接口受限或队伍信息不全时，可能要等到脱战后才能恢复。空白或未列出不代表没有中招，请同时核对团队框架。
 
 ### 其他海加尔山提醒
 
@@ -511,7 +522,7 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.10.2-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.11.0-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -559,7 +570,19 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## English
 
-Version 1.10.2 for the Forever client.
+Version 1.11.0 for the Forever client.
+
+Forever Raid Alerts 1.11.0 covers team debuff targets for the four existing Hyjal groups and for Power Overwhelming in the Well of Sorrow. What each list can show depends on the data the game makes readable during an encounter. Outside combat, open /fra > Appearance > Team debuff targets to change these settings.
+
+The Hyjal groups are Heaven's Wrath, Lunar Fire and Umbral Fire, Mycosis, and Soul Rip. When all the required data is readable, the list uses confirmed matches. When only the game can filter by exact spell ID, the list follows raid order and the game displays the real stacks. When exact filtering is unavailable, the list can show possible matches based on effect type or duration, and these are clearly marked. Possible matches are on for new settings only. If the option was already off, it stays off. The list shows up to six rows and may not include every affected player.
+
+Team tracking for Power Overwhelming is off when the minimum is 0. Set a minimum above 0 to turn it on. The list places the highest stacks first only when all the required stacks and player identities are readable. Otherwise, no ranking is shown. The personal fallback has its own switch and is on by default. It needs both the team list and the personal bar turned on, and it uses the normal personal filter. It may include other effects on your character, so check the actual spell name. The addon does not estimate stacks or advise when to clear them.
+
+The base classifications tested on Forever build 71542 are conditional, so expect possible matches on Hyjal and a personal fallback at Well of Sorrow. Exact native rows can still include stacks below the chosen minimum and are never a ranking. A native bar can accent any matching personal effect, not only Power Overwhelming. The separate personal fallback is hidden in strict and all sources modes. The personal bar itself remains unchanged. Adjust spacing and the minimum outside combat. A blank list does not prove that nobody was targeted. The slash command reports the active display path, not whether an icon has actually appeared.
+
+Type /fra listtest to preview the list with example rows. Type /fra list for a local diagnostic that contains no player names. The preview does not confirm how the list behaves in a real encounter. Native filtering and live encounters still need to be verified in game.
+
+### 1.10.2
 
 Player names in the team debuff target list now use class colours, or white when the class or colour is unavailable. The Trial label no longer appears on individual rows, including in the preview, though the setting itself is still marked as a trial. Possible matches still show Possible. The list's location and your settings have not changed.
 
@@ -573,7 +596,6 @@ Forever Raid Alerts v1.10.0 adds a trial list of raid members affected by select
 
 The team debuff target list is on by default for all roles. It covers Heaven's Wrath, Mycosis, Lunar Fire and Umbral Fire, and Soul Rip when the game allows exact filtering. It shows up to six rows in raid order with one aura per member. Each row shows a name, an aura icon and the time left when available. The list does not respond to clicks and plays no sound. To change it, leave combat, type /fra and open Appearance. You can preview and unlock the list there to move it, change its scale, adjust row spacing or reset it.
 
-Possible matches are off by default. When turned on, they add less certain rows for Heaven's Wrath, Mycosis, and Lunar Fire and Umbral Fire only. These rows are marked as possible and may show unrelated effects. A blank or incomplete list does not prove that nobody is affected. Roster changes made during combat may not appear until combat ends.
 
 A new personal warning covers Rain of Arrows from Blackthorne Rangers. This version also includes trial improvements for Savage Slam, Tranquility, Beseech the Mists and Crushing Brambles, along with trial tick marks for Lunar Cascade and Haunt. These trial features work only when the game provides the signals they need.
 

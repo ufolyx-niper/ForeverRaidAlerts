@@ -128,10 +128,19 @@ function ns.SetFrameOption(k,v)
 end
 
 function ns.SetRaidList(key,value)
+    -- Rebinding native ranges is an out-of-combat operation. Keep both
+    -- the saved value and the slider on the currently bound threshold.
+    if (key=="raidWellMin" or key=="raidGap" or key=="reset")
+        and (ns.enc or (InCombatLockdown and ns.pub(InCombatLockdown())~=false)) then
+        ns.OptionsRefresh()
+        return false
+    end
     if key=="reset" then
-        ns.db.raidList,ns.db.raidCandidates,ns.db.raidGap=true,false,3
+        local d=ns.defaults
+        ns.db.raidList,ns.db.raidCandidates,ns.db.raidGap=d.raidList,d.raidCandidates,d.raidGap
+        ns.db.raidWellSelf,ns.db.raidWellMin=d.raidWellSelf,d.raidWellMin
         ns.ResetAnchor("raidlist")
-    elseif key=="raidList" or key=="raidCandidates" or key=="raidGap" then
+    elseif key=="raidList" or key=="raidCandidates" or key=="raidGap" or key=="raidWellSelf" or key=="raidWellMin" then
         ns.db[key]=value
         ns.CheckListSettings(ns.db)
     end
@@ -188,6 +197,7 @@ function ns.ResetLook()
     for _,k in ipairs({"personalMode","personalExtra","personalBridge","entryFlash","castSolid","personalSize","personalGap","personalRed"}) do ns.db[k]=d[k] end
     if ns.db.joint then ns.JointPreset(true) end
     ns.db.raidList,ns.db.raidCandidates,ns.db.raidGap=d.raidList,d.raidCandidates,d.raidGap
+    ns.db.raidWellSelf,ns.db.raidWellMin=d.raidWellSelf,d.raidWellMin
     ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
     ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.FrameRefresh(true); ns.OptionsRefresh()
 end

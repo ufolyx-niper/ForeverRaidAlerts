@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.10.2"
+ns.version = "1.11.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -82,7 +82,7 @@ ns.defaults = {
         tankRows=false, roster=true, stages=true, stageLead=3, click=true, rightFocus=true, mine=true, flip=false, reverse=false, width=260, height=44,
         icon=22, gap=6, font=15, x=335, y=170 },
     enabled = true,
-    raidList=true, raidCandidates=false, raidGap=3,
+    raidList=true, raidCandidates=true, raidGap=3, raidWellSelf=true, raidWellMin=0,
     joint=false, entryFlash=false, castSolid=false, personalSize=43, personalGap=3, personalRed=3,
     personalFilterVersion=1, personalMode="standard", personalExtra=true, personalBridge=true,
     emphasize = 5,
@@ -263,6 +263,9 @@ function ns.CheckListSettings(d)
     a.scale=math.max(.6,math.min(2,a.scale))
     if type(d.raidGap)~="number" or not (d.raidGap>=1 and d.raidGap<=5) then d.raidGap=3 end
     if type(d.raidCandidates)~="boolean" then d.raidCandidates=false end
+    if type(d.raidWellSelf)~="boolean" then d.raidWellSelf=true end
+    local minimum=d.raidWellMin
+    if type(minimum)~="number" or not (minimum>=0 and minimum<=60 and minimum==math.floor(minimum)) then d.raidWellMin=0 end
     if type(d.raidList)~="boolean" then d.raidList=true end
 end
 function ns.InitDB()

@@ -846,6 +846,10 @@ local function buildLook(W, pg)
     end
     raidToggle("raidList",ns.L.rl_enable)
     raidToggle("raidCandidates",ns.L.rl_candidates)
+    raidToggle("raidWellSelf",ns.L.rl_personal)
+    W.raidWellMin=addSlider(cd,ns.L.rl_well.." · "..ns.L.rl_threshold,{lo=0,hi=60,step=1,w=200,fmt="%d",scroll=pg.scroll,
+        get=function() return ns.db.raidWellMin end,set=function(v) ns.SetRaidList("raidWellMin",v) end})
+    addNote(cd,ns.L.rl_wellNote,12)
     W.raidGap=addSlider(cd,ns.L.rl_spacing,{lo=1,hi=5,step=1,w=200,fmt="%d",scroll=pg.scroll,
         get=function() return ns.db.raidGap end,set=function(v) ns.SetRaidList("raidGap",v) end})
     local actions=cd.row(44)
@@ -1235,7 +1239,11 @@ function ns.OptionsInit()
     SlashCmdList.FRA = function(msg)
         local rest
         msg, rest = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
-        if msg == "test" then ns.Preview()
+        if msg=="list" then ns.RaidListReport()
+        elseif msg=="listtest" then
+            if not ns.db.raidList then ns.RaidListReport()
+            elseif ns.unlocked or ns.SetUnlocked(true) then ns.RaidListPreview(true) end
+        elseif msg == "test" then ns.Preview()
         elseif msg == "log" then showLog()
         elseif msg == "brief" then ns.BriefManual()
         elseif msg == "collect" then ns.SetCollectOnly(not (rest == "off"))

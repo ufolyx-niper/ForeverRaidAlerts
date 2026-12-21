@@ -7,7 +7,7 @@ ns.DefineBoss(3341, function()
 
     -- 3341 Anara Chillwind. Windows come from the coverage file (tools/cover_windows.py); the marks and fires have one window per public round.
     return {
-        raidList={ids={1270650,1270651}, tankCandidate=true, possible={isFromPlayerOrPlayerPet=false,includeDispelTypes={Magic=true}}},
+        raidList={ids={1270650,1270651}, tankCandidate=true, possible={includeDispelTypes={Magic=true},isFromPlayerOrPlayerPet=false}},
         -- Local casts and sources, 2026-12-11 to 17. Public signals only.
         ticks={spell=1288388,npc=249787,remaining={2/3,1/3}},
         id = 3341, map = MAP, zh = "阿娜拉·寒风", en = "Anara Chillwind",
