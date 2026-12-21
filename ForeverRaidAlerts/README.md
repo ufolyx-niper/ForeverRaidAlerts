@@ -1,8 +1,17 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.12.0，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.12.0 尚待实战验证。
+版本 1.12.1，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.12.1 尚待实战验证。
 
 ## 本版内容
+
+**海加尔山 · 荒野之王**
+
+- **变形。** 预计条使用通用名称。看到雷霆蜥蜴就分散防闪电链，别等野蛮猛击。坦克把首领带离人群。猛击只有在能确认施法编号和首领时才有单独提示。
+- **梦境陨落和万灵之召。** 默认开启读条识别。确认首领且血量可读时，约 88% 提醒准备团减，约 68% 提醒留意灵魂。85% 和 65% 是预计施法血线。灵魂出现后再转火。血量受限或关闭识别时，开战约 23 秒、59 秒各给一次准备提示，慢团可能较早。只按当前血量和现场目标行动。
+- **野性形态和同化。** 45% 左右留意长读条。识别到野性形态后撤销后续预计变形和形态技能，提前提示避开绿池。坦克准备把首领拉出去。仅有可靠低血量时可停掉过期预报，无法据此确定绿池时间。
+- **设置与限制。** 输入 `/fra`，在「首领」里按机制调节大字和声音。建议保留大字，它也控制对应的血量刻度。若只想减少预报声，可单独关掉该机制的声音。试用识别沿用「记录与试用功能」里的读条识别开关。战中关闭会撤销已接管的预计项。缺失起止事件、匿名读条重叠或信号受限时，可能漏判或误判。进入野性形态后忽略残留的预计变形，继续躲避实际技能。新版仅做过离线回放，实战表现待确认。
+
+### 1.12.0
 
 **团队点名。** 每条按「技能 > 玩家」显示，左侧是图标，名字用职业色，右侧显示可用的剩余秒数。能直接读取时间时，最后两秒的数字变红。同一人中了不同减益时可以占多行。名单总共六行，可能少于六人。按队序显示时，排在前面的队员不一定层数最高。
 
@@ -367,7 +376,7 @@
 | 3346 | 鬼影缠身的卡斯里斯 Kathris the Haunted | 有 yes | Shrouding Bolt [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Shriek [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: kickcast / interruptsoon]、Haunt [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Tortured Mind [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Haunt [仅在认出时提示 Shown only when recognised] [语音 voice: aesoon]、Next Soul Tether [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] |
 | 3347 | 荆棘议会 Council of Thorns | 有 yes | Tranquility [前 15 次后循环 / repeats after 15] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [前 7 次后循环 / repeats after 7] [语音 voice: aesoon]、Force of Nature [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Tiger's Fury [循环 repeating] [仅猎人语音和大字，坦克与治疗只看条 / hunter call and message, bars only for tanks and healers]、Cheetah Form [循环 repeating] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Ferocious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [循环 repeating]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [循环 repeating]、Barkskin [前 16 次后循环 / repeats after 16]、Stun [循环 repeating] [提前预告为提示音 / early warning tone · DAMAGER] |
 | 3348 | 缚梦者尼苏斯 Nythus the Dreambound | 有 yes | Emerald Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Breath of Decay [预计 19 次 19 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon]、Crushing Brambles [前 7 次后循环 / repeats after 7] [语音 voice: TANK killmob / mobsoon，HEALER aesoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent]、Unstable Dream [预计 1 次 1 times] [语音 voice: phasechange]、Unstable Dream [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Dreamless Waking [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
-| 3349 | 荒野之王 The Wild King | 有 yes | Savage Slam [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Shape Shift [预计 6 次 6 times] [语音 voice: phasechange]、Form ability [随 follows: Shape Shift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
+| 3349 | 荒野之王 The Wild King | 有 yes | Savage Slam [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Shapeshift [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: phasechange]、Form ability [随 follows: Shapeshift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
 
 ### 深穴首领 The Barrow Deeps encounters
 
@@ -532,7 +541,7 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.12.0-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.12.1-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -580,7 +589,11 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## English
 
-Version 1.12.0 for the Forever client.
+Version 1.12.1 for the Forever client.
+
+Forever Raid Alerts 1.12.1 updates The Wild King. Shapeshift alerts now share one general title because the form is random. Spread when you see the lizard. Health based prep alerts need cast detection turned on and confirmed readable boss health. When access is restricted, alerts use cautious conditional wording. Dreamfall at 85% and Convoke the Spirits at 65% are reference points. Swap only once spirits appear. Detecting Wild Form clears outdated shapeshift forecasts. A prepare to move alert comes before Assimilation. If signals are limited, some estimates may remain. Ignore animal form forecasts after Wild Form. This update has been checked in offline replay only and still needs live raid testing.
+
+### 1.12.0
 
 Each Team debuff targets row shows the ability name, direction marker, player in class colour and time left when available. Different debuffs on one player can take separate rows, within six rows overall. Rows marked Possible remain candidates. A complete readable Well of Sorrow ranking shares one Power Overwhelming heading. +N counts others at the set threshold or higher, and bars scale to the top stack count, not a danger threshold. Out of combat, /fra listtest shows a mixed demo. Live visibility awaits confirmation.
 
