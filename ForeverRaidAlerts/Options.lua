@@ -176,7 +176,7 @@ end
 
 local PAGES = { "home", "boss", "frames", "look", "sound", "data" }
 local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
-local ANCHORS = { "text", "bars", "cast", "brief", "aura", "cotank", "advice", "raidlist" }     -- "emph" follows "bars" while it has its own group
+local ANCHORS = { "text", "bars", "cast", "aura", "cotank", "advice", "raidlist" }     -- "emph" follows "bars" while it has its own group
 
 -- Text of the audition result from the three return values of ns.Voice. ns.Voice only knows whether the client accepted a play
 -- request, not whether anything was heard; trace is "<voice attempt>/<built-in attempt>" and "missing" covers both a pack that
@@ -455,13 +455,14 @@ end
 -- the result of an audition. Selecting an encounter scrolls only the right one back to the top.
 local function buildBoss(W, pg)
     local page = pg.frame
-    local LEFT_W, LIST_TOP = 188, 92
+    local TOP = 10
+    local LEFT_W, LIST_TOP = 188, TOP + 32
     local VIEW_H = PAGE_H - LIST_TOP - 12            -- visible height of the list
     local BTN_W, BTN_H, STEP = 176, 22, 24
     local RX = PX + LEFT_W + 14
     local RIGHT_W = PAGE_W - RX - PX
     local RES_H = 74
-    local RIGHT_H = PAGE_H - 60 - (12 + RES_H + 8)
+    local RIGHT_H = PAGE_H - TOP - (12 + RES_H + 8)
     local ROW_H = 56
     local personal = {}
     for _, a in ipairs(ns.auraList) do
@@ -473,25 +474,17 @@ local function buildBoss(W, pg)
     local CX = { 168, 214, 260, 306 }                -- left edge of the switches of a row (44 wide each); the fourth, "voice when recognised", only on rows with a liveVoice
     local sel
 
-    local strip = S.Panel(page, nil, "card")
-    strip:SetSize(PAGE_W - 2 * PX, 40)
-    strip:SetPoint("TOPLEFT", page, "TOPLEFT", PX, -10)
-    W.briefWipe = S.Toggle(strip, ns.L.briefWipe, function() return ns.db.briefWipe == true end,
-        function(v) ns.Set("briefWipe", v) end, PAGE_W - 2 * PX, 40, { labelW = PAGE_W - 2 * PX - 24 - SWITCH_W - 12 })
-    W.briefWipe:SetPoint("TOPLEFT", strip, "TOPLEFT", 0, 0)
-    table.insert(refreshers, W.briefWipe.Update)
-
     -- left: search box and list
     local filterText = ""
     local setFilter
     W.search = S.Input(page, LEFT_W, 26, ns.L.searchHint, function(t) setFilter(t) end)
-    W.search:SetPoint("TOPLEFT", page, "TOPLEFT", PX, -60)
+    W.search:SetPoint("TOPLEFT", page, "TOPLEFT", PX, -TOP)
     local left = S.ScrollArea(page, LEFT_W, VIEW_H, LEFT_W - 10)
     left:SetPoint("TOPLEFT", page, "TOPLEFT", PX, -LIST_TOP)
     local lc = left.content
     -- right: rows
     local right = S.ScrollArea(page, RIGHT_W, RIGHT_H, RIGHT_W - 10)
-    right:SetPoint("TOPLEFT", page, "TOPLEFT", RX, -60)
+    right:SetPoint("TOPLEFT", page, "TOPLEFT", RX, -TOP)
     local rc = right.content
     W.bossLeft, W.bossRight, W.bossLeftContent, W.bossRightContent = left, right, lc, rc
     W.bossViewHeight = VIEW_H
@@ -569,7 +562,7 @@ local function buildBoss(W, pg)
     W.clearSearch = function() W.search.eb:SetText("") end
     relayout()
 
-    -- right column: encounter name, briefing card button, column heads, mechanism rows (a pool, bound on selection)
+    -- right column: encounter name, column heads, mechanism rows (a pool, bound on selection)
     -- The card behind the rows is drawn with textures of rc itself (fill in BACKGROUND, edge in BORDER), not as a child frame:
     -- the row texts are font strings of rc, and a child frame would be drawn over them.
     local rowsCard = { edge = {} }
@@ -589,12 +582,10 @@ local function buildBoss(W, pg)
     function rowsCard:Show() self.bg:Show(); for _, t in ipairs(self.edge) do t:Show() end end
     function rowsCard:Hide() self.bg:Hide(); for _, t in ipairs(self.edge) do t:Hide() end end
     function rowsCard:SetHeight(h) self.bg:SetHeight(h) end
-    W.bossTitle = S.Text(rc, "", 270, "GameFontNormal")
+    W.bossTitle = S.Text(rc, "", RIGHT_W - 24, "GameFontNormal")
     W.bossTitle:SetPoint("TOPLEFT", rc, "TOPLEFT", 6, -13)
     S.Paint(W.bossTitle, C.text)
     S.OneLine(W.bossTitle)
-    W.showBrief = button(rc, ns.L.showBrief, 130, function() if sel and sel.brief then ns.BriefManual(sel) end end)
-    W.showBrief:SetPoint("TOPRIGHT", rc, "TOPRIGHT", -2, -8)
     W.colHeads = {}
     for i, key in ipairs({ "colBar", "colText", "colSound" }) do
         local h = S.Text(rc, ns.L[key], 44, "GameFontDisableSmall", "CENTER")
@@ -677,7 +668,6 @@ local function buildBoss(W, pg)
         ns.db.ui.boss = id
         for bid, btn in pairs(W.bossButtons) do btn:SetSelected(bid == id) end
         W.bossTitle:SetText(ns.BossName(b))
-        if b.brief then W.showBrief:Show() else W.showBrief:Hide() end
         W.mechResult:SetText(ns.L.auditionNone)
         local list = ns.MechList(b)
         local anyLive, height, total = false, 0, 0
@@ -1245,7 +1235,6 @@ function ns.OptionsInit()
             elseif ns.unlocked or ns.SetUnlocked(true) then ns.RaidListPreview(true) end
         elseif msg == "test" then ns.Preview()
         elseif msg == "log" then showLog()
-        elseif msg == "brief" then ns.BriefManual()
         elseif msg == "collect" then ns.SetCollectOnly(not (rest == "off"))
         elseif msg == "unlock" then ns.SetUnlocked(not ns.unlocked)
         else ns.OpenOptions() end

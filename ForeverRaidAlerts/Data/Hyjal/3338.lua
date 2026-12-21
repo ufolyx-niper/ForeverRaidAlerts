@@ -19,23 +19,6 @@ ns.DefineBoss(3338, function()
             drives = { "gruesome" },
             hit = { school = 1, need = 7, dedupe = 10.0, key = "gruesome", gap = { 13.7, 25.0 } },
         },
-        brief = {
-            TANK = {
-                T("留在水面范围内拉首领，离开水面会重置战斗。", "Hold the boss inside the water area. Leaving the water resets the fight."),
-                T("悲哀之击之后是否换坦，按团队约定。", "Whether to swap tanks after Mournful Blow follows your raid's plan."),
-                T("首领周围出现小怪时，把首领拉离小怪。", "When adds appear around the boss, pull the boss away from them."),
-            },
-            HEALER = {
-                T("迷雾小怪存活时全团持续掉血，开群疗。", "While the mist adds live, the whole raid takes steady damage. Use group healing."),
-                T("阴森哀嚎每约 19 秒一次，站位按团队约定。", "Gruesome Wail comes about every 19 seconds. Stand where your raid agreed."),
-                T("哀嚎之后先补近战。", "After each wail, heal the melee players first."),
-            },
-            DAMAGER = {
-                T("召唤读条后立刻找到并集火迷雾小怪。", "After the summon cast, find the mist adds at once and focus them."),
-                T("迷雾小怪活着，全团每两秒受伤。", "While the mist adds live, the raid takes damage every two seconds."),
-                T("不要离开水面。", "Do not leave the water."),
-            },
-        },
         mechs = {
             { key = "beseech", spell = 1315307, zh = "祈求迷雾", en = "Beseech the Mists", kind = "cycle", first = { 29.2, 31.3 }, gap = { 43.6, 43.7 },
               bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon", HEALER = "aesoon" }, src = FIT, n = 17,

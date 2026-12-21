@@ -24,23 +24,6 @@ ns.DefineBoss(3486, function(lib)
             resNeed = 3, resSecond = 10.0, resFrom = 65,                   -- Resurgence: this many plates at once, or a second group this soon after a group (the shortest Summon Totem gap is 42.4 s)
             maxWidth = 6.0,
         },
-        brief = {
-            TANK = {
-                T("狂暴突袭让首领每次近战命中叠一层攻击速度，层数高时开减伤。", "Furious Assault adds attack speed on each melee hit. Use a defensive when the stacks are high."),
-                T("暴怒奔岩者由大地图腾召唤，坦克负责拉住。", "Raging Rumblers come from the Earth Totem. The tank holds them."),
-                T("约 30% 血量时图腾复苏补齐四种图腾，留最大减伤到这一刻。", "Around 30% health Totemic Resurgence restores all four totems. Save your strongest defensive for it."),
-            },
-            HEALER = {
-                T("火图腾每次脉冲叠烈焰层，使烈焰新星更痛，期间把全团抬满。", "Each Fire Totem pulse stacks Kindling Flame and makes Flame Nova hit harder. Keep the raid topped off during that time."),
-                T("风之图腾在场时盯住坦克。", "Watch the tank while the Wind Totem is up."),
-                T("图腾复苏时留团队冷却；被怒涛碾压困住的治疗，队友先打破水泡。", "Save raid cooldowns for Totemic Resurgence. If a healer is trapped by Crushing Waters, teammates break the bubble first."),
-            },
-            DAMAGER = {
-                T("图腾一出现就转火，图腾只受单体技能伤害。", "Switch to totems as they appear. Totems only take single-target damage."),
-                T("击杀顺序：火图腾，风之图腾，水之图腾，大地图腾，最后首领。", "Kill order: Fire Totem, Wind Totem, Water Totem, Earth Totem, then the boss."),
-                T("指定一名远程立刻打破怒涛碾压水泡，水泡里是治疗或近战时优先。", "One assigned ranged player breaks Crushing Waters bubbles at once, first when a healer or melee player is inside."),
-            },
-        },
         mechs = {
             { key = "totem", spell = 1298801, zh = "召唤图腾", en = "Summon Totem", textSlot = "totem", caution = 0, prepare = T("等图腾出现再打", "Wait for the totems to appear"), kind = "list",
               times = { { 12.9, 15.3 }, { 55.9, 69.0, true }, { 100.7, 181.5, true }, { 147.1, 223.7, true }, { 191.8, 268.7, true }, { 246.0, 305.3, true }, { 306.0, 359.0, true }, { 359.0, 415.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "attacktotem",

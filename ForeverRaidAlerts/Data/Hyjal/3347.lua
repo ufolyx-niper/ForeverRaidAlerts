@@ -17,23 +17,6 @@ ns.DefineBoss(3347, function()
             T("贝林·灰叶", "Baelin Ashleaf", 250084), T("梅芙·语风", "Mave Whisperwind", 250085),
         },
         targets = { identity = { 1289136, 1289137, 1289238 }, guard = { "bark", 1289128 }, burst = { "stun", 1289143, voice = "dpshard" } },
-        brief = {
-            TANK = {
-                T("四个德鲁伊的坦克分配和站位按团队约定，首领之间分开站；森达瑞尔的坦克带他远离团队。", "Tank assignments and positions for the four druids follow your raid's plan, and the bosses stand apart. The tank on Sendariel takes him away from the raid."),
-                T("贝林变豹后连续撕咬三次，变熊后约每 6 秒重殴一次。注意奥术虚弱，轮流开减伤。", "Baelin bites three times in cat form and mauls every 6 seconds in bear form. Watch Arcane Weakness and rotate defensives."),
-                T("飓风开始读条就出圈。贝林获得猛虎之怒时，让猎人用宁神射击。", "Move out as Hurricane starts. Have a hunter remove Tiger's Fury from Baelin."),
-            },
-            HEALER = {
-                T("吃重殴的坦克要留直接治疗，团队跑飓风时也不要离开坦克的治疗范围。", "Keep direct heals on the tank taking Maul. Even while the raid runs from Hurricane, stay within healing range of the tank."),
-                T("群体虫群约每 47 秒一次，优先解毒。", "Prioritize curing Mass Insect Swarm about every 47 seconds."),
-                T("飓风约每 48.5 秒一次，团队要跑出圈，提前把全团抬满。", "Hurricane comes about every 48.5 seconds. The raid runs out of the circle. Raise the whole raid to full health in advance."),
-            },
-            DAMAGER = {
-                T("梅芙·语风的宁静每约 22 秒一次，每次都必须打断，不断则议会回血。", "Mave Whisperwind casts Tranquility about every 22 seconds. Every cast must be interrupted or the council heals."),
-                T("飓风读条开始就跑出圈，先出圈再输出。", "Run out of the Hurricane circle as the cast starts, and deal damage only after leaving it."),
-                T("树人出现就集火。猎人看到贝林·灰叶的猛虎之怒时，用宁神射击。", "Focus the Treants. Hunters, use Tranquilizing Shot when Tiger's Fury appears on Baelin Ashleaf."),
-            },
-        },
         mechs = {
             { key = "tranq", spell = 1280634, zh = "宁静", en = "Tranquility", kind = "list", repeatEvery = 21.8, times = { { 20.2, 20.9 }, { 40.9, 43.8 }, { 61.6, 65.9 }, { 82.3, 88.6 }, { 103.0, 111.6 }, { 124.6, 133.4 }, { 145.2, 155.2 }, { 165.8, 177.1 }, { 186.4, 199.5 }, { 207.0, 221.3 }, { 227.9, 243.2 }, { 248.6, 265.0 }, { 274.1, 286.8 }, { 294.7, 307.5 }, { 315.3, 325.2 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "kickcast", src = FIELD, n = 22,

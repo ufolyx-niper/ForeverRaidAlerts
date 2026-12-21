@@ -568,7 +568,7 @@ local function present()
     local e=ns.enc
     local rule=e and e.boss and e.boss.raidList
     if not rule or not ns.db.enabled or not ns.db.raidList or ns.unlocked
-        or ns.CurrentMap()~=e.map or ns.BriefState().shown then return end
+        or ns.CurrentMap()~=e.map then return end
     local minimum=rule.stackControl and ns.db.raidWellMin or 0
     if (not rule.stackControl or minimum>0) and ns.pub(IsInRaid())==true then
         local ok,done=pcall(tryDirect,rule,minimum)
@@ -606,8 +606,7 @@ local function refresh(why)
     if ns.enc or not ns.db.enabled or not ns.db.raidList or why=="PLAYER_REGEN_DISABLED" then
         if preview then preview:Hide() end
     end
-    if why=="brief" and preview and ns.BriefState().shown then preview:Hide() end
-    if why=="brief" or ns.enc then return present() end
+    if ns.enc then return present() end
     if why=="settings" then ns.RaidListPosition() end
     dim()
     if locked() or ns.unlocked then return end
@@ -705,8 +704,6 @@ end
 function ns.RaidListPreview(on)
     if preview then preview:Hide() end
     if not on or ns.enc or not ns.db.enabled or not ns.db.raidList or ns.pub(InCombatLockdown())~=false then return end
-    ns.BriefPreview(false)
-    if ns.BriefState().shown then ns.BriefClose() end
     if not preview then
         local samples,rankID={}
         for _,b in pairs(ns.bosses) do

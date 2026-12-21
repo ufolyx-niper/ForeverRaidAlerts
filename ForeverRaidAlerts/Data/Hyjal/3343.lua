@@ -12,23 +12,6 @@ ns.DefineBoss(3343, function()
         milestones = {
             [1] = { npc = 250074, solo = true, { 15, "enrage", T("狂怒", "Enrage soon"), TANK = T("准备减伤", "Prep defence"), HEALER = T("准备群疗", "Prep healing") } },
         },
-        brief = {
-            TANK = {
-                T("Pierce Armor 后是否换坦按团队约定，不要让首领朝向团队。", "Whether to swap tanks after Pierce Armor follows your raid's plan. Do not let the boss face the raid."),
-                T("首领放在平台中间，坦克不要把他拉到陷阱上。", "Keep the boss in the middle of the platform and do not pull him over traps."),
-                T("Howling Wind 前回到场地中间，不要站在边缘或入口。", "Return to the middle before Howling Wind. Do not stand at the edge or the entrance."),
-            },
-            HEALER = {
-                T("Serrated Barb 点名后立刻抬血并顶住流血。", "After Serrated Barb marks a player, raise their health at once and cover the bleed."),
-                T("多重射击后，优先补满被击中的队友。", "After Multi-Shot, top up everyone who was hit."),
-                T("被 Freezing Trap 冻住的人，在下一次 Multi-Shot 前抬满。", "Raise anyone frozen by a Freezing Trap to full health before the next Multi-Shot."),
-            },
-            DAMAGER = {
-                T("Multi-Shot 锥形里的人横向走出，远程站得靠近首领。", "Players inside the Multi-Shot cone step out sideways. Ranged players stand close to the boss."),
-                T("Freezing Arrow 点名后，把落点丢到场边，不要丢在中间。", "After Freezing Arrow marks you, drop the landing spot at the edge and not in the middle."),
-                T("狂风读条时回到中间，别被吹下平台。", "Howling Wind: return to the middle and stay on the platform."),
-            },
-        },
         mechs = {
             { key = "barb", spell = 1287976, zh = "锯齿倒刺", en = "Serrated Barb", kind = "list", times = { { 5.6, 16.4 }, { 36.4, 62.2 }, { 67.6, 82.8 }, { 89.5, 108.5 }, { 110.5, 154.3 }, { 153.1, 174.9 }, { 173.7, 200.7 }, { 198.8, 246.3 }, { 244.6, 258.4 } },
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = TAIL, n = 14,

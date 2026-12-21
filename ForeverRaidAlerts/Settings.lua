@@ -12,12 +12,11 @@ ns.limits = {
     lead = { 0, 60, 5 },
 }
 
--- Everything on screen goes: cast display, bars (previews included), large text, briefing cards, unlock samples.
+-- Everything on screen goes: cast display, bars (previews included), large text, unlock samples.
 function ns.MasterOff()
     if ns.CastEnd then ns.CastEnd("disabled") end
     ns.BarsClear("disabled"); ns.TextClear()
     if ns.unlocked then ns.SetUnlocked(false) end
-    if ns.BriefMasterOff then ns.BriefMasterOff() end
     if ns.OptionsRefresh then ns.OptionsRefresh() end
 end
 
@@ -49,10 +48,9 @@ setters.enabled = function(v)
     ns.FrameRefresh(true)
 end
 setters.role = function(v)
-    ns.RecCfg("roleSet", v); ns.db.role = v; if ns.BriefRefresh then ns.BriefRefresh() end; ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
+    ns.RecCfg("roleSet", v); ns.db.role = v; ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
 end
 setters.dbmNotice = function(v) ns.db.dbmNotice = v end
-setters.briefWipe = function(v) ns.db.briefWipe = v end
 setters.snap = function(v) ns.db.snap = v end
 setters.emphSeparate = function(v) ns.db.emphSeparate = v; ns.ApplyLayout() end
 setters.font = function(v) ns.db.font = v; ns.ApplyStyle() end

@@ -33,23 +33,6 @@ ns.DefineBoss(3340, function()
                 append = { { key = "ruin", phase = "twin", adopt = true, offs = { { 10.9, 17.1 }, { 35.1, 42.6 }, { 58.2, 70.5 }, { 83.7, 96.0 }, { 106.8, 122.3 }, { 131.0, 146.5 }, { 157.7, 171.2 }, { 181.1, 195.8 }, { 204.2, 220.9 }, { 227.7, 245.1 }, { 254.1, 269.3 } } },
                            { key = "leap", phase = "twin", adopt = true, offs = { { 9.6, 15.8 }, { 25.5, 32.8 }, { 41.2, 49.7 }, { 55.8, 66.8 }, { 72.8, 82.6 }, { 88.6, 100.8 }, { 104.4, 117.8 }, { 120.2, 133.5 }, { 134.7, 149.3 }, { 149.7, 165.1 }, { 165.1, 182.0 }, { 182.1, 196.8 }, { 197.9, 213.8 }, { 213.7, 229.6 }, { 229.5, 245.3 }, { 245.2, 261.0 }, { 261.0, 275.4 }, { 276.8, 291.6 } } } } },
         },
-        brief = {
-            TANK = {
-                T("Charged Shot 读条四秒，一开始就开减伤。", "Charged Shot is a four second cast. Use a defensive cooldown from the start."),
-                T("Stormwraith 落地时，副坦立刻接住并贴近她。", "When Stormwraith lands, the off-tank picks her up at once and stays close to her."),
-                T("被 Charged Shot 击退后，另一个坦克接手首领。", "After a Charged Shot knockback, the other tank takes the boss."),
-            },
-            HEALER = {
-                T("指定解诅咒的人，Ruination 到期有延迟大伤害。", "Assign who removes curses. Ruination deals heavy delayed damage when it expires."),
-                T("Charged Shot 读条前给坦克套盾。", "Shield the tank before Charged Shot is cast."),
-                T("Ricochet 每次都打团队，读条后补血。", "Ricochet hits the raid every time. Heal after the cast."),
-            },
-            DAMAGER = {
-                T("Rain of Arrows 落在脚下，立刻走出。", "Move out of Rain of Arrows at once when it lands at your feet."),
-                T("Ricochet 读条前拉开间距，躲完不要重新叠在一起。", "Spread out before Ricochet is cast and do not stack up again afterwards."),
-                T("双首领开场带护盾，Elune's Grace 出现后也一样，打没有护盾的一个，持续伤害两边都挂。", "Both bosses start with a shield, and again after Elune's Grace. Attack the one without a shield and apply damage over time to both."),
-            },
-        },
         mechs = {
             { key = "charged", spell = 1272771, zh = "Charged Shot", en = "Charged Shot", textSlot = "charged", kind = "list", times = { { 10.5, 14.8 }, { 27.6, 33.0 }, { 43.7, 48.8 }, { 60.5, 60.6 } },
               bar = true, text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = TAIL, n = 14,

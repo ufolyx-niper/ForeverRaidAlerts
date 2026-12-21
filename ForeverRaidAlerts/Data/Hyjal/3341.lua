@@ -40,23 +40,6 @@ ns.DefineBoss(3341, function()
                     { key = "starfall", phase = "lunar", reset = true, offs = { { 19.6, 21.7 }, { 37.9, 39.9 }, { 56.1, 58.1 }, { 161.0, 164.5 }, { 179.3, 182.7 }, { 197.5, 200.9 } } } } },
             },
         },
-        brief = {
-            TANK = {
-                T("带月光之火或黯影之火的坦克跑到远离人群处，另一个坦克立刻嘲讽接手。", "The tank with Lunar Fire or Umbral Fire runs away from the group and the other tank taunts the boss at once."),
-                T("两个坦克按月光之火或黯影之火来回换，每次都换。", "The two tanks swap on every Fire."),
-                T("首领不要拉回旧的幽影虚空。", "Do not pull the boss back into an old Umbral Void."),
-            },
-            HEALER = {
-                T("月光印记与晦暗印记不要立刻驱散，等被点名者到外圈再驱。", "Do not dispel Lunar Mark or Umbral Mark at once. Wait until the marked player reaches the outer edge."),
-                T("星辰坠落与月神瀑流读条前把全团抬满。", "Raise the whole raid to full health before Starfall and Lunar Cascade."),
-                T("奇点读条时跟随全团向外跑，不要留在中央。", "During the Singularity cast run outward with the raid and do not stay in the middle."),
-            },
-            DAMAGER = {
-                T("被点名者走到外圈，其他人离开地面效果。", "A marked player goes to the outer edge. Everyone else leaves the ground effects."),
-                T("星辰坠落读条结束的一刻立刻移开三码，远程保持三码间隔。", "Move three yards away the moment the Starfall cast ends. Ranged players keep three yards apart."),
-                T("奇点读条开始就远离中央，持续向外跑。", "Move away from the middle as the Singularity cast starts and keep running outward."),
-            },
-        },
         mechs = {
             -- keep
             { key = "bulwark", spell = 1271632, zh = "星界壁垒", en = "Astral Bulwark", kind = "cycle", first = { 60.1, 61.9 }, gap = { 141.2, 142.4 },

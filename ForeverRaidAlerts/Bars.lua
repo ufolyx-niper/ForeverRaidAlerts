@@ -190,7 +190,6 @@ function ns.ApplyLayout()
         makeAnchor("bars", 280, BAR_H)
         makeAnchor("emph", 280, BAR_H)
         makeAnchor("text", 600, 60)
-        makeAnchor("brief", 300, 40)       -- fixed width, never follows barWidth
         makeAnchor("cast", 280, BAR_H)
         makeAnchor("advice", 322, 100)
         makeAnchor("aura", 302, 36)        -- debuff icon bars: fixed size, 8 icons of 36 with gaps of 2
@@ -740,7 +739,6 @@ function ns.SetUnlocked(on)
     if not on and ns.RaidListPreview then ns.RaidListPreview(false) end
     ns.unlocked = on
     paintAnchors()
-    if ns.BriefPreview then ns.BriefPreview(on) end
     if on then
         layout()
     else

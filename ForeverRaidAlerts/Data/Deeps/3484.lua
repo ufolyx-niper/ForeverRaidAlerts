@@ -21,23 +21,6 @@ ns.DefineBoss(3484, function(lib)
             slack = 1.0, minDur = 0.5, periods = 4,
             breakerPad = 0.6,                  -- a Breaker that cannot start this long before the next Expulsion is not planned
         },
-        brief = {
-            TANK = {
-                T("水晶破坏者每轮两到三次，每次命中后另一名坦克立刻嘲讽。", "Crystal Breaker comes two or three times in a row. The other tank taunts right after each hit."),
-                T("背靠墙站，水晶破坏者会强力击退，提前开减伤。", "Stand against a wall because Crystal Breaker knocks back hard, and use a defensive before it."),
-                T("锯齿创伤每层使水晶破坏者伤害增加 50%，靠换坦避免叠层。", "Each Jagged Wounds stack adds 50% to Crystal Breaker damage. Swap tanks to avoid stacking."),
-            },
-            HEALER = {
-                T("晶簇脉冲连续两次，两次之间把全团抬满。", "Geode Pulse comes twice in a row. Top the raid off between the two."),
-                T("水晶破坏者每次之前给坦克套盾，命中后抬血。", "Shield the tank before every Crystal Breaker and heal after it lands."),
-                T("紫水晶爆发后全团顺时针移动，移动期间保持治疗。", "After Amethyst Expulsion the raid moves clockwise. Keep healing while moving."),
-            },
-            DAMAGER = {
-                T("始终站在首领背后或侧面，水晶破坏者是前方锥形。", "Stay behind or beside the boss because Crystal Breaker hits a frontal cone."),
-                T("紫晶调和与紫水晶爆发约 7 秒后，地面出现不稳定的紫水晶，踩到会受伤，提前看好空地。", "About 7 seconds after Amethyst Attunement and Amethyst Expulsion, Unstable Amethyst appears on the ground and hurts anyone in it. Pick a clear spot early."),
-                T("紫水晶爆发形成水晶后立刻离开，沿房间顺时针移动，之后再回来输出。", "When Amethyst Expulsion forms crystals, leave at once and move clockwise around the room, then return to deal damage."),
-            },
-        },
         mechs = {
             { key = "geode", spell = 1305867, zh = "晶簇脉冲", en = "Geode Pulse", kind = "list",
               times = { { 5.0, 6.1 }, { 17.1, 18.3 }, { 69.9, 70.8 }, { 82.1, 82.9 }, { 130.1, 131.4 }, { 142.8, 143.8 }, { 190.9, 192.1 }, { 203.5, 204.3 }, { 252.1, 252.7 }, { 264.2, 264.9 } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",

@@ -26,23 +26,6 @@ ns.DefineBoss(3348, function()
                        reset = { { key = "lightning", phase = "dream", offs = { { 8.4, 13.4 }, { 21.8, 29.2 }, { 45.0, 49.8 }, { 58.6, 67.6 }, { 75.3, 87.4 }, { 89.7, 106.9 }, { 105.5, 119.9 } } },
                                  { key = "decay", phase = "dream", offs = { { 13.3, 16.2 }, { 31.5, 48.6 }, { 45.0, 66.0 }, { 63.0, 84.2 }, { 80.9, 103.6 }, { 98.2, 110.3 }, { 116.1, 119.5 } } } } } },
         },
-        brief = {
-            TANK = {
-                T("凋零吐息会叠层，换坦层数按团队约定。", "Breath of Decay stacks. Swap tanks at the stack count your raid agreed on."),
-                T("把首领拉到房间一侧，背对团队。", "Pull the boss to one side of the room, facing away from the raid."),
-                T("与分散的两三人小组保持距离。", "Keep your distance from the spread out groups of two or three players."),
-            },
-            HEALER = {
-                T("缠根痛楚是持续的全团伤害，用持续群疗，不要单补。", "Rootbound Agony is steady damage on the whole raid. Use group healing over time and do not single target."),
-                T("翡翠闪电读条前把全团抬满，残血的人会死在后面的跳跃里。", "Raise the whole raid to full health before Emerald Lightning is cast. Players at low health die to the later jumps."),
-                T("约 50 秒时不稳定的梦境开始，放开大治疗，不用省蓝。", "Unstable Dream starts at about 50 seconds. Use big heals and do not save mana."),
-            },
-            DAMAGER = {
-                T("两三人一组，组与组之间拉开，近战不要站在两组之间。", "Stay in groups of two or three and keep the groups apart. Melee players do not stand between two groups."),
-                T("荆棘无法被击晕，出现后马上打掉，救出队友。", "Brambles cannot be stunned. Kill them immediately to free trapped players."),
-                T("梦结束后的爆发时机按团队约定。", "Use burst cooldowns after the dream ends as your raid agreed."),
-            },
-        },
         mechs = {
             { key = "lightning", spell = 1296416, zh = "翡翠闪电", en = "Emerald Lightning", kind = "list", times = { { 8.3, 10.6 }, { 21.6, 26.6 }, { 36.3, 43.6 }, { 58.1, 64.1 }, { 71.6, 79.8 }, { 94.4, 103.2 }, { 108.1, 121.4 }, { 125.0, 138.4 }, { 139.1, 157.4 }, { 152.7, 174.4 }, { 169.7, 193.1 }, { 186.6, 210.8 }, { 200.0, 227.3 }, { 214.5, 244.3 }, { 230.3, 262.5 }, { 244.8, 279.4 }, { 261.8, 280.9 }, { 277.5, 292.2 }, { 294.5, 306.7 }, { 311.9, 324.1 }, { 330.5, 335.9 }, { 345.8, 345.9 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = TAIL, n = 14, guess = true,

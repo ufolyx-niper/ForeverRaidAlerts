@@ -25,23 +25,6 @@ ns.DefineBoss(3491, function(lib)
             visWindow = 15.0,                  -- engineering: the boss must have been seen casting this recently to trust a first squall start
             dedupe = 20, kMax = 3, slack = 1.0, maxWidth = 6.0,
         },
-        brief = {
-            TANK = {
-                T("白霜猛击每次叠一层刺骨寒意，整场不消失，两名坦克保持层数接近。", "Each Rime Slam adds a Bitter Cold stack that never fades. Keep both tanks' stacks close."),
-                T("寒冷风暴引导期间向外跑，结束时离首领 20 码以上。", "Run outward during Frigid Squall and be at least 20 yards from the boss when it ends."),
-                T("暴怒打击之后把首领拉到干净地面，沿房间边缘按约定方向移动。", "After Furious Smash, move the boss to clean ground and along the room edge in the agreed direction."),
-            },
-            HEALER = {
-                T("白霜猛击命中后重点治疗当前坦克。", "Focus the current tank after each Rime Slam."),
-                T("石笋隆起占承伤约 25%，保持全团高血量。", "Stalagmite Upheaval is about 25% of damage taken. Keep the raid's health high."),
-                T("寒冷风暴伴随的暴风雪每 2 秒伤害首领周围约 35 码，占承伤约 32%，准备群疗。", "The Blizzard from Frigid Squall hits everyone within about 35 yards of the boss every 2 seconds, about 32% of damage taken. Prepare group healing."),
-            },
-            DAMAGER = {
-                T("始终与其他人保持 5 码以上间距，远程 8 码。", "Keep at least 5 yards from others, 8 yards for ranged."),
-                T("雪球投掷的目标离开原位 5 码以上，其他人离开地上的阴影。", "The Snowlder Toss target moves at least 5 yards away and everyone else leaves the shadow on the ground."),
-                T("暴怒打击打 20 码内并留下积雪，所有人在 20 码外，不站在积雪上。", "Furious Smash hits within 20 yards and leaves Snowdrift. Stay outside 20 yards and off Snowdrift."),
-            },
-        },
         mechs = {
             { key = "rime", spell = 1302623, zh = "白霜猛击", en = "Rime Slam", kind = "list",
               times = { { 8.1, 9.3 }, { 17.8, 20.3 }, { 27.1, 30.0 }, { 36.4, 52.4, true }, { 50.4, 62.1 }, { 60.1, 71.9 }, { 70.4, 82.8, true }, { 80.2, 102.3, true }, { 101.3, 112.9 }, { 111.0, 122.6 }, { 120.6, 134.8, true }, { 131.5, 153.0, true }, { 151.3, 162.8 }, { 160.5, 171.6 }, { 169.7, 179.5 }, { 179.9, 189.1, true }, { 207.2, 207.3, true }, { 216.9, 217.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "slamincoming",

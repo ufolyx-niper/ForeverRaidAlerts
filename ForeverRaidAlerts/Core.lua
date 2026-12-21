@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.13.0"
+ns.version = "1.14.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -93,7 +93,6 @@ ns.defaults = {
         bars = { x = 420, y = 120, scale = 1.0 },
         emph = { x = 530, y = 300, scale = 1.0 },
         text = { x = 0, y = 260, scale = 1.0 },
-        brief = { x = -470, y = 60, scale = 1.0 },
         cast = { x = 0, y = 138, scale = 1.0 },     -- where the cast bar sat in 1.2.0: 122 below the centre of the text block
         advice = { x = -164, y = 60, scale = 0.9 },
         aura = { x = -470, y = 240, scale = 1.0 },      -- debuff icons on you (-300, -60 up to 1.4.0)
@@ -112,7 +111,6 @@ ns.defaults = {
     castSound = "builtin",   -- sound at a target cast start: "builtin" or "off" (anything else counts as "builtin")
     castText = true,
     role = "auto",           -- "auto" (group role), "TANK", "HEALER" or "DAMAGER"
-    briefWipe = true,        -- show the briefing card after a clear wipe
     dbmNotice = true,        -- one chat notice per login when the DBM-Raids-Forever module is loaded
     auraBar = { enemy = true, self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
@@ -185,15 +183,12 @@ local function upgrade3(db)
     db.schema = 3
 end
 
--- 1.3.6: the dungeon target cast sound has no "kick" value any more, the three dungeon trial items are off again (they were
--- switched on during the 1.0.1 tests), and a player who had turned the automatic briefing card off keeps it off after a wipe.
--- Runs once, before the defaults are filled in. No key is removed or renamed; briefSeconds stays in the save and is not read.
+-- 1.3.6: retire the kick option and turn the three dungeon trials back off.
 local function upgrade4(db)
     if db.schema ~= 3 then return end
     if db.castSound == "kick" then db.castSound = "builtin" end
     if type(db.trial) ~= "table" then db.trial = {} end
     db.trial.dgid, db.trial.dgcast, db.trial.dgaura = false, false, false
-    if db.briefSeconds == 0 then db.briefWipe = false end
     db.schema = 4
 end
 
@@ -210,7 +205,7 @@ end
 local grid={
     raidlist={-471,-47,1},
     bars={323,223,1}, emph={-219,136,1}, cast={-9,178,1}, aura={141,182,1},
-    cotank={-428,80,236/302}, advice={-206,64,240/322}, text={0,316,.8}, brief={-416,340,.8},
+    cotank={-428,80,236/302}, advice={-206,64,240/322}, text={0,316,.8},
 }
 local appearance={"entryFlash","anchors","emphSeparate","barWidth","barHeight","emphWidth","emphHeight","barStyle","emphStyle","castSolid","personalSize","personalGap"}
 local frameFields={"width","height","icon","gap","font","x","y"}
@@ -275,6 +270,11 @@ function ns.InitDB()
     upgrade3(FRA2DB)
     upgrade4(FRA2DB)
     upgrade5(FRA2DB)
+    -- Retire only these keys. The independent layout can be restored later.
+    FRA2DB.briefSeconds, FRA2DB.briefWipe = nil, nil
+    if type(FRA2DB.anchors) == "table" then FRA2DB.anchors.brief = nil end
+    local saved = FRA2DB.independent
+    if type(saved) == "table" and type(saved.anchors) == "table" then saved.anchors.brief = nil end
     if fresh then FRA2DB.emphSeparate=ns.defaults.emphSeparate end
     -- Check before fill. A reset uses defaults directly and must also count
     -- as migrated, so later manual filter choices survive the next login.
@@ -322,7 +322,6 @@ function ns.ResetAll()
     if ns.AuraRefresh then ns.AuraRefresh("reset") end
     if ns.AuraBarRefresh then ns.AuraBarRefresh("reset") end
     if ns.FrameRefresh then ns.FrameRefresh(true) end
-    if ns.BriefRefresh then ns.BriefRefresh() end
     if ns.OptionsRefresh then ns.OptionsRefresh() end
 end
 
@@ -513,7 +512,6 @@ local function stop(reason, success)
     if ns.RaidListRefresh then ns.RaidListRefresh("end") end
     ns.Try("bars-end", e.id, ns.BarsClear, "end")
     ns.Try("text-end", e.id, ns.TextClear)
-    ns.Try("brief-end", e.id, ns.BriefOnEnd, e.boss, reason, success)
     closing = nil
     if ns.PerfDisplay then pcall(ns.PerfDisplay) end
 end
@@ -535,7 +533,6 @@ ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     ns.Try("signals-start", nil, ns.SignalsReset)
     ns.Try("diagnostics", nil, ns.DiagStart)
     if boss then ns.Try("schedule-start", nil, ns.TimelineStart, boss) end
-    ns.Try("brief-start", nil, ns.BriefOnStart, boss)
     ns.Try("probe", nil, ns.TargetProbeStart)
     if boss and boss.targets then ns.Try("targets", nil, ns.TargetStart, boss) end
     if ns.PerfDisplay then pcall(ns.PerfDisplay) end

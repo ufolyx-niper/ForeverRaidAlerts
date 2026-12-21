@@ -7,7 +7,6 @@ ns.DefineBoss(3490, function(lib)
     -- 3490 Sonya Darkhallow. Enveloping Shadows (3.0 s, at about 75, 50 and 25 percent health) starts every clock again. Shadow Barrage has the same cast time: the
     -- module below tells them apart (方案 1.6.6 sections 9 to 13). Forceful Kick is always followed by Shadow Strike 1.2 s later, Blink by Fan of Knives 0.5 s
     -- later: one alert for each pair.
-    local beam = T("渡鸦印记：激光追你就持续跑，别穿过人群。其他人避开光束。", "Mark of the Raven. Keep moving if pursued and keep the beam away from allies. Others move out.")
     local intermission = T("准备转阶段", "Intermission")
     local boss = {
         id = 3490, map = MAP, zh = "索尼娅·暗影之谷", en = "Sonya Darkhallow",
@@ -37,23 +36,6 @@ ns.DefineBoss(3490, function(lib)
             shroudNext = { 56.9, 127.6 }, phases = 3,
             kickGap0 = { 15.6, 16.7 }, kickGap = { 20.4, 22.7 },      -- measured: Kick to the next Kick before the first and after any Enveloping Shadows
             avatarAfter = { 30.1, 31.3 }, avatarEarly = { 22.4, 31.3 },        -- measured after the third one; the early window holds while the anchor is not confirmed
-        },
-        brief = {
-            TANK = {
-                beam,
-                T("强力踢击会击退，背靠墙站；紧接着暗影打击破甲 95%，另一名坦克立刻嘲讽。", "Forceful Kick knocks back, so stand against a wall. Shadow Strike follows at once and removes 95% of armour, so the other tank taunts immediately."),
-                T("隐身约 22 秒，现身后接住首领。第三次过场结束后，等化身出现再分坦，注意换坦。", "After the third intermission, one tank keeps Sonya and one takes Avatar when it arrives, ready to swap."),
-            },
-            HEALER = {
-                beam,
-                T("笼罩之影期间全团每秒受伤约 22 秒，占承伤约三分之一，留团队冷却。", "Enveloping Shadows hurts the whole raid every second for about 22 seconds, about a third of all damage taken. Save raid cooldowns for it."),
-                T("刀扇后注意 15 秒流血。第三次过场结束、化身出现后，治疗被暗影法球击中的队员。", "Fan of Knives leaves a 15 sec bleed. When Avatar arrives after intermission three, heal through orb hits."),
-            },
-            DAMAGER = {
-                beam,
-                T("笼罩之影期间躲开三次暗影弹幕和地上的暗影之池，避开会定身的黑夜陷阱。", "During Enveloping Shadows avoid the three Shadow Barrages, the pools they leave and the traps that root you."),
-                T("闪现后躲开刀扇。第三次过场后等化身出现再转火，此时首领减伤 99%。", "Dodge Fan of Knives after Blink. Switch to Avatar when it arrives, as Sonya takes 99% less damage."),
-            },
         },
         mechs = {
             { key = "shroud", spell = 1292989, zh = "笼罩之影", en = "Enveloping Shadows", kind = "list",

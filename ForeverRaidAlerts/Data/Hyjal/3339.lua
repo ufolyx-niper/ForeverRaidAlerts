@@ -34,23 +34,6 @@ ns.DefineBoss(3339, function(lib)
             -- 1.6.5: cast start to the next Mountain's Curse (public: 50 of 61 and 26 of 33 inside); the first curse after the second and later Fel Kindling
             curseAfterBoulder = { 4.2, 13.4 }, curseAfterAvalanche = { 5.1, 14.7 }, curseAfterKindling = { 31.5, 63.1 },
         },
-        brief = {
-            TANK = {
-                T("新首领上场时，没拉首领的坦克立刻接住它。", "When a new boss steps in, the tank not holding a boss picks it up at once."),
-                T("瓦洛里安变回人形与回场时仇恨清零，立刻嘲讽。", "Vaelorian's threat resets when he turns back to human form and when he returns. Taunt at once."),
-                T("让巴萨图斯背对团队，投掷巨石只打正面。", "Face Basaltus away from the raid. Boulder Toss only hits the front."),
-            },
-            HEALER = {
-                T("恶魔变形期间全团持续受伤，开群疗。", "During Metamorphosis the whole raid takes steady damage. Use group healing."),
-                T("邪能薪火每轮点四至五人，驱散魔法；奥术绽放先让人跑出人群再驱散。", "Fel Kindling marks four to five players each round. Dispel magic. For Arcane Bloom, the player runs out of the group first, then dispel."),
-                T("阿斯特蕾亚在场时留意全团血量，提前抬血。", "While Astraea is active, watch raid health and raise it in advance."),
-            },
-            DAMAGER = {
-                T("新首领上场时，转火顺序按团队约定。", "When a new boss steps in, follow your raid's target order."),
-                T("阿斯特蕾亚开盾时，全力打破棱彩神盾。", "When Astraea shields, break Prismatic Aegis with everything you have."),
-                T("永远不站巴萨图斯正面，被点名的人离开人群。", "Never stand in front of Basaltus. A marked player leaves the group."),
-            },
-        },
         mechs = {
             -- first 19.9 to 20.5 s; recorded yells are 59.64 to 60.36 s apart (7 recorder fights)
             { key = "bear", spell = 1294092, ownName = true, zh = "小怪波次", en = "Add wave", kind = "cycle", first = { 19.9, 20.5 }, gap = { 60.0, 60.0 },

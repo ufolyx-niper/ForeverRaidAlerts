@@ -31,23 +31,6 @@ ns.DefineBoss(3342, function(lib)
             cycloneNext = { 22.1, 26.7 },
             crystal = { { 30.4, 31.4 }, { 75.4, 76.4 }, { 120.4, 121.4 }, { 165.4, 166.4 }, { 210.4, 211.4 } },
         },
-        brief = {
-            TANK = {
-                T("两名坦克分别拉住一个女猎手，保持距离。第三名坦克把其余小怪拉到一起。", "Two tanks each pick up one Huntress and keep them apart. The third gathers the other adds for cleave."),
-                T("不要把小怪拉进边缘的水里，会重置。", "Do not pull adds into the water at the edge. It resets them."),
-                T("精灵之火降低当前坦克护甲，落到身上时开减伤。", "Faerie Fire reduces the armor of the current tank. Use a defensive when it lands on you."),
-            },
-            HEALER = {
-                T("第一阶段要把阿拉罗的生命值加满，才能进入第二阶段。", "In phase 1 heal the friendly Ala'ro to full health. Only then does phase 2 start."),
-                T("月火术会让全团持续掉血，旋风前先补满血。", "Moonfire damages the whole raid over time. Raise raid health before Cyclone."),
-                T("棱彩苦痛会带来诅咒、中毒和疾病，提前分好谁来驱散。中了辉光射线的人需要治疗。", "Prismatic Affliction is a curse, a poison or a disease. Assign who removes each before the pull. Heal through Lucent Beam."),
-            },
-            DAMAGER = {
-                T("第一阶段分散站位躲飞刃，先打小怪，不打首领。", "In phase 1 do not attack Minderel. Kill the adds. The glaives keep coming in phase 1, so stay spread out."),
-                T("利爪德鲁伊出现后，立即控制并集火，别让它靠近治疗。小怪也会施放精灵之火和增益。", "Focus and control Druid of the Claw as soon as it appears. Keep it away from healers. The adds also cast Faerie Fire and a strength buff."),
-                T("旋风会从首领正面飞出再返回。往侧面躲，等它回来再归位。", "Cyclone flies in the direction the boss faces. Watch the facing and step sideways out of the line."),
-            },
-        },
         mechs = {
             { key = "glaive", spell = 1288471, zh = "飞刃", en = "Glaive", kind = "list", times = { { 5.2, 6.4 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = TAIL, n = 14,

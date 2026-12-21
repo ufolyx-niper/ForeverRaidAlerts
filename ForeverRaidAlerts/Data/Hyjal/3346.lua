@@ -45,23 +45,6 @@ ns.DefineBoss(3346, function(lib)
             boltAfterHaunt = { 6.8, 20.6 },
             maxWidth = 9.0,
         },
-        brief = {
-            TANK = {
-                T("开战前把首领拉到房间边缘，她传送到中央时离团队远。", "Before the pull, drag the boss to the edge of the room so that she is far from the raid when she teleports to the middle."),
-                T("笼罩之箭读条 1.5 秒，读条时开减伤；叠层后换坦与否按团队约定。", "Shrouding Bolt is a 1.5 second cast. Use a defensive cooldown during it. Whether to swap tanks on stacks follows the raid's agreement."),
-                T("被恐惧时首领会冲进人群，主坦先找牧师套防恐惧结界。", "When feared the boss runs into the group. The main tank first asks a priest for Fear Ward."),
-            },
-            HEALER = {
-                T("尖啸必须有人打断，不断则全团沉默 6 秒，治疗也无法施法。", "Someone must interrupt Shriek. Otherwise the whole raid is silenced for 6 seconds and healers cannot cast."),
-                T("每次灵魂束缚结束前准备团队冷却，灵魂到达首领会叠疾病，最多 10 层。", "Prepare raid cooldowns before each Soul Tether ends. Souls that reach the boss stack Malady, up to 10 stacks."),
-                T("鬼影缠身与疾病重叠时最危险，提前开群疗。", "Haunt overlapping with Malady is the most dangerous. Use group healing in advance."),
-            },
-            DAMAGER = {
-                T("灵魂出现后立刻转火，优先打最靠近首领的灵魂。", "Switch to the souls as soon as they appear. Hit the ones closest to the boss first."),
-                T("点到夺魂，朝同一方向分开跑出去，不要叠水池。", "If marked by Soul Rip, run out in the same direction as the others, spread apart, and do not stack the pools."),
-                T("可打断的人排好轮次，每次尖啸都打断；可解诅咒的人解受折磨的心智。", "Interrupters set a rotation and interrupt every Shriek. Players who can remove curses remove Tortured Mind."),
-            },
-        },
         mechs = {
             { key = "bolt", spell = 1269404, zh = "笼罩之箭", en = "Shrouding Bolt", kind = "list", times = { { 4.4, 5.8 }, { 27.7, 37.6 } },
               bar = true, text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = FIT, n = 20,

@@ -18,23 +18,6 @@ ns.DefineBoss(3489, function(lib)
             gallowsDur = { 3.7, 4.4 }, gallowsDedupe = 6.0,                -- measured 3.99 to 4.02: Coiled Gallows
             minDur = 0.5,
         },
-        brief = {
-            TANK = {
-                T("一名坦克只拉 Broodweaver Arrax，卡利斯追人不用坦。", "One tank holds Broodweaver Arrax only. Khalith chases players and is not tanked."),
-                T("恐怖穿刺约每 15 秒一次，每次开减伤或药水。", "Dreadful Pierce comes about every 15 seconds. Use a defensive or potion each time."),
-                T("先死的一方会让另一方狂暴，两个首领要同时击杀。", "Whichever boss dies first enrages the other. Kill both at the same time."),
-            },
-            HEALER = {
-                T("恐怖穿刺读条前给坦克套盾，命中后重点治疗。", "Shield the tank before Dreadful Pierce finishes and focus the tank after it lands."),
-                T("毁灭凋零全团自然伤害并中毒，占承伤约 60%，留一名治疗专门盯坦克，不要所有人去解毒。", "Ruinous Blight deals raid-wide nature damage and poison, about 60% of damage taken. Keep one healer on the tank and do not send every healer to cleanse."),
-                T("解毒职业优先解血量最低的人。", "Cleansers target the lowest players first."),
-            },
-            DAMAGER = {
-                T("被凝视锁定时绕着 Arrax 跑圈，不被追上；近战在凝视结束时离开卡利斯。", "When fixated, run circles around Arrax and do not get caught. Melee players leave Khalith when the fixate ends."),
-                T("单体打 Arrax，顺劈带卡利斯，让两者血量同步。", "Single-target Arrax and cleave Khalith to keep their health even."),
-                T("队友被盘绕的绞架裹住时立刻打破蛛网，避开地上的网。", "When Coiled Gallows webs a teammate, break the web or cocoon at once. Do not step on webs on the ground."),
-            },
-        },
         mechs = {
             { key = "blight", spell = 1292328, zh = "毁灭凋零", en = "Ruinous Blight", kind = "list",
               times = { { 20.2, 21.1 }, { 45.8, 47.2 }, { 71.3, 73.4 }, { 96.4, 99.8 }, { 121.8, 126.6 }, { 147.2, 152.2 }, { 172.6, 177.8 }, { 198.9, 204.6 }, { 224.8, 230.2 }, { 250.5, 255.7 }, { 276.0, 282.5, true }, { 301.0, 308.0, true }, { 326.0, 334.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",

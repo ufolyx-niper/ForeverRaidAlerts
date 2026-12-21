@@ -18,23 +18,6 @@ ns.DefineBoss(3483, function(lib)
             floodDedupe = 20, floodEarliest = 15,
             frostSchool = 16,                  -- damage type of frost in UNIT_COMBAT
         },
-        brief = {
-            TANK = {
-                T("腐化之泪出现后立刻拉住，保护治疗。", "Pick up the Corrupted Tears as soon as they appear and protect the healers."),
-                T("水流重压是瞬发的坦克重击，危险时用治疗药水。", "Hydraulic Press is an instant tank hit. Use a health potion when health is low."),
-                T("任何时候不要离开首领近战范围，范围内无人时狂暴巨浪会持续打全团。", "Never leave the boss's melee range. With nobody in range, Violent Swell hits the whole raid repeatedly."),
-            },
-            HEALER = {
-                T("无情洪水无法躲避，读条前把全团抬满。", "Merciless Flood cannot be avoided. Top the raid off before the cast ends."),
-                T("势不可挡点三名随机玩家，叠层持续伤害并对 8 码内其他人造成脉冲，指定一人喊谁该清层。", "Power Overwhelming marks three players. It stacks damage and pulses on anyone within 8 yards. Assign one healer to call who should clear stacks."),
-                T("腐化之泪刚出现时坦克最危险，保持坦克血量。", "The tank is most at risk when the Corrupted Tears first appear. Keep the tank's health high."),
-            },
-            DAMAGER = {
-                T("势不可挡的目标尽量多叠层、多输出，离其他人 8 码以上，层数危险时踩绿色水池清层。", "Marked players build up stacks and deal damage but stay 8 yards from others, then use a green pool to clear the stacks when they get dangerous."),
-                T("顺劈击杀腐化之泪，但不要让它们死在同一个位置，水池不能重叠。", "Cleave the Corrupted Tears down but do not let them die in one spot. Pools cannot overlap."),
-                T("预计约 5 分钟后狂暴，尽快击败首领。", "Beat the expected enrage at about 5 minutes."),
-            },
-        },
         mechs = {
             { key = "power", spell = 1311134, zh = "势不可挡", en = "Power Overwhelming", kind = "list",
               times = { { 9.9, 11.3 }, { 39.9, 42.5 }, { 70.3, 72.8 }, { 100.7, 104.2 }, { 131.3, 133.6 }, { 161.5, 164.2 }, { 191.7, 194.6 }, { 222.8, 224.6, true }, { 252.0, 256.0, true }, { 282.0, 287.0, true }, { 312.0, 318.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "scatter",

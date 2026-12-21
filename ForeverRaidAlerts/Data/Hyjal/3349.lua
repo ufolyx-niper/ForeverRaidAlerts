@@ -24,23 +24,6 @@ ns.DefineBoss(3349, function(lib)
             earliest=85, longAfter=9, quiet=4.5, cut=41, untilTime=225,
             pool={13.4,16.5},
         },
-        brief = {
-            TANK = {
-                T("重度撕裂会流血，按团队安排换坦。遇到渡鸦防恐惧。", "Swap as assigned for Dire Laceration. Prepare for fear in raven form."),
-                T("不要让首领站在绿色水池里，池子会给首领回血。", "Do not let the boss stand in the green pools. They heal the boss."),
-                T("变雷霆蜥蜴就拉离人群，防闪电链，躲野蛮猛击。", "When the boss turns lizard, pull it away from the group at once to avoid Chain Lightning. Dodge Savage Slam"),
-            },
-            HEALER = {
-                T("85% 前抬满全团。变雷霆蜥蜴就分散，别等猛击。", "Top up the raid before about 85%. When the boss turns lizard, spread at once. Do not wait for Savage Slam"),
-                T("留蓝，约 44% 进入第三阶段，治疗压力最大。", "Save mana. At about 44% the third phase starts and healing pressure is highest."),
-                T("恶毒侵染要立刻解毒，不要硬奶。", "Remove Malignancy with a poison dispel at once and do not heal through it."),
-            },
-            DAMAGER = {
-                T("野性之灵到达目标会爆炸，在靠近前击杀。", "A Wild Spirit explodes when it reaches its target. Kill it before it gets close."),
-                T("变雷霆蜥蜴就分散防闪电链，别等猛击。蜘蛛打茧，渡鸦防恐惧。", "When the boss turns lizard, spread at once for Chain Lightning. Do not wait for Savage Slam. Break cocoons on spider and prepare for fear on raven"),
-                T("看到绿色水池立刻走出，哪怕还能打到首领。", "Leave a green pool at once, even if you could still reach the boss."),
-            },
-        },
         mechs = {
             { key="slam", spell=1269868, zh="野蛮猛击", en="Savage Slam", kind="live",
               text=true, sound=true, sev=3, voice="watchstep", src=FIELD, n=1,

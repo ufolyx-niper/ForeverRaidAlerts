@@ -18,23 +18,6 @@ ns.DefineBoss(3485, function(lib)
             slotMin = { nova = 15.0, ravish = 9.0 },     -- engineering: the same boss does not cast it again sooner
             horizon = 120,                     -- engineering: long tables planned again often: only the rounds of the next two minutes are handed over, the rest follows by itself
         },
-        brief = {
-            TANK = {
-                T("两名首领分开拉，相距 30 码以上，避免队友同时受到两次激情新星。", "Hold the two bosses at least 30 yards apart so that nobody takes two Passion Novas at once."),
-                T("每名首领约每 14 秒对当前坦克放一次迷醉，重击，提前开减伤。", "Each boss hits its tank with Ravish about every 14 seconds. Use a defensive before it."),
-                T("队友被魅惑走向首领时，带首领远离，碰到首领的队友会被处死。", "Move the boss away from charmed players who walk towards it. A charmed player who reaches the boss is killed."),
-            },
-            HEALER = {
-                T("激情新星打首领 30 码内的人，两名首领各约 20 秒一次，提前抬满。", "Passion Nova hits everyone within 30 yards of its boss, about every 20 seconds for each boss. Top the raid off before it."),
-                T("爆炸谢幕每 30 秒点两人，约 6 秒后爆炸，爆炸后先抬点名者附近的人。", "Out With a Bang marks two players every 30 seconds and explodes about 6 seconds later. Heal the players near them first."),
-                T("被魅惑的队友会被打，盯住血量，不要让人倒下。", "Charmed teammates are being attacked to free them. Watch their health and keep them alive."),
-            },
-            DAMAGER = {
-                T("爆炸谢幕点到自己时跑到空地，离其他人 15 码以上，爆炸后离开地上的池子。", "When Out With a Bang marks you, run to open ground at least 15 yards from others and leave the pool after it explodes."),
-                T("原始吸引每 40 秒魅惑两人走向首领，立刻攻击被魅惑的队友直到解除（按记录推断）。", "Primal Attraction charms two players every 40 seconds. Attack a charmed teammate at once until the charm ends (inferred from the records)."),
-                T("远程站在两名首领 30 码外。", "Ranged players stand more than 30 yards from both bosses."),
-            },
-        },
         mechs = {
             { key = "curtain", spell = 1292397, zh = "爆炸谢幕", en = "Out With a Bang", kind = "list",
               times = { { 15.3, 16.2 }, { 45.5, 46.6 }, { 75.7, 77.3 }, { 106.0, 107.7 }, { 136.2, 138.4 }, { 166.4, 169.3 }, { 196.6, 199.7 }, { 227.7, 230.2 }, { 258.0, 260.6 }, { 288.2, 291.0 }, { 318.5, 321.5 }, { 348.8, 352.2 }, { 379.0, 382.3 }, { 409.3, 412.8 }, { 439.4, 443.2 }, { 471.7, 473.6 }, { 504.0, 504.1, true }, { 534.4, 534.5, true }, { 564.9, 565.0, true }, { 595.3, 595.4, true } }, bar = true, text = true, sound = true, sev = 2, voice = "scattersoon",

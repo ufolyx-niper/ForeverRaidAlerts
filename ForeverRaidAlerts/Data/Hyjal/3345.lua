@@ -30,23 +30,6 @@ ns.DefineBoss(3345, function(lib)
             -- is planned; second exit: Piercing Wail is planned.
             exitGap = 10.0, possessAfter = { 33.0, 37.0 }, wailAfter = { 17.0, 26.0 },
         },
-        brief = {
-            TANK = {
-                T("凶猛撕咬留下 20 秒流血，换坦时机按团队约定。", "Vicious Bite leaves a 20 second bleed. Swap tanks as your raid agreed."),
-                T("加拉里斯倒下后，空闲的坦克接住卡斯里斯。", "After Gharalis falls, the free tank picks up Kathris."),
-                T("首领背对团队，沿圈慢走，避开地上的酸液池。", "Face the boss away from the raid, walk slowly in a circle and avoid the acid pools on the ground."),
-            },
-            HEALER = {
-                T("每次沸腾尖啸后全团有 30 秒流血，按次序排好团队减伤。", "After each Boiling Scream the raid bleeds for 30 seconds. Line up raid cooldowns in order."),
-                T("恶臭瘴气不可驱散，不要浪费驱散。", "Reeking Miasma cannot be dispelled. Do not waste dispels on it."),
-                T("刺耳哀嚎会晕全团，晕之前把流血和坦克抬满。", "Piercing Wail stuns the whole raid. Before it, raise the bleeds and the tank to full health."),
-            },
-            DAMAGER = {
-                T("点到恶臭瘴气，立刻离开人群。", "If marked by Reeking Miasma, leave the group at once."),
-                T("加拉里斯到 0% 后转火卡斯里斯，约 35 秒后加拉里斯复活。", "When Gharalis reaches 0%, switch to Kathris. Gharalis revives about 35 seconds later."),
-                T("加拉里斯倒下后约 35 秒复活，爆发时机按团队约定；深渊护盾未证实，先打破再输出。", "Gharalis revives about 35 seconds after falling. Use burst cooldowns as your raid agreed. The Abyssal shield is not confirmed: break it first if it appears."),
-            },
-        },
         mechs = {
             -- keep
             { key = "spit", spell = 1263726, zh = "腐烂喷吐", en = "Rotting Spit", kind = "list", times = { { 8.0, 8.9 }, { 24.2, 28.3 }, { 41.1, 48.4 }, { 59.1, 61.9 } },

@@ -51,23 +51,6 @@ ns.DefineBoss(3488, function(lib)
                 { key = "cave", dur = { 3.7, 4.3 }, between = { { 394, 600 } }, live = "cavenow" },
             },
         },
-        brief = {
-            TANK = {
-                T("狱火挥砍由正面的人分摊，朝向保持固定，让分摊的队友站得进来。", "Infernal Slash is split between the players in front. Keep the boss facing one way so that they can stand in it."),
-                T("每次挥砍给中招者叠易伤 20 秒，层数高时开减伤。", "Each slash leaves a 20 second vulnerability that stacks. Use a defensive at high stacks."),
-                T("首领拉离地狱火、地面火焰和传送门小怪。", "Keep the boss away from infernals, fire on the ground and the rift adds."),
-            },
-            HEALER = {
-                T("末日印记会在驱散时爆炸，等点名者离开人群，在印记生效后 10 秒内驱散。", "Mark of Doom explodes when dispelled. Let the marked player leave the group first, but dispel no later than 10 seconds after it is applied."),
-                T("混乱之雨持续 6 秒，占承伤约一半，提前开团队减伤。", "Rain of Chaos lasts 6 seconds and is about half of the damage taken. Use raid cooldowns before it."),
-                T("第一道门后约 10 秒出小鬼，后期多门齐开时还会再出两波。", "Imps arrive about 10 seconds after the first rift. Watch for two more waves when multiple rifts open together."),
-            },
-            DAMAGER = {
-                T("狱火挥砍前分组站到首领正面分摊，有易伤的人换下（分组方式按技能说明推断）。", "Groups stand in front of the boss to split Infernal Slash. Players with the vulnerability rotate out (the rotation is inferred from the spell text)."),
-                T("末日印记和混沌标记点到自己时离开人群；混沌标记会一路留火并召来地狱火，沿边缘走。", "Leave the group when Mark of Doom or Mark of Chaos is on you. Mark of Chaos leaves fire behind and calls an infernal, so walk along the edge."),
-                T("首门约 83 到 133 秒开启。多门齐开后约 7 秒、12 秒出小鬼，打断相位爆炸。", "First rift around 83 to 133 seconds. Watch for imps 7 and 12 seconds after multiple rifts open. Interrupt Phase Explosion."),
-            },
-        },
         mechs = {
             { key = "slash", spell = 1295903, zh = "狱火挥砍", en = "Infernal Slash", kind = "list", guess = true,
               caution = 8, prepare = T("留意正面挥砍，点名或有易伤者避开", "Timing uncertain. Watch for the frontal cast. Marked and vulnerable players stay out."),
