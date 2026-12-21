@@ -45,9 +45,10 @@ ns.DefineBoss(3349, function(lib)
             { key="slam", spell=1269868, zh="野蛮猛击", en="Savage Slam", kind="live",
               text=true, sound=true, sev=3, voice="watchstep", src=FIELD, n=1,
               act={ ALL=T("躲开野蛮猛击","Dodge Savage Slam") } },
-            { key = "shift", spell = 1268815, ownName = true, zh = "变形", en = "Shapeshift", kind = "list", times = { { 20.1, 22.2 }, { 55.5, 60.5 }, { 100.5, 106.0 }, { 136.4, 142.0 }, { 173.3, 186.4 }, { 217.5, 221.2 } },
+            { key = "shift", spell = 1268815, ownName = true, zh = "变形", en = "Shapeshift", kind = "list", warnBefore = 5,
+              times = { { 20.1, 22.2 }, { 55.5, 60.5 }, { 100.5, 106.0 }, { 136.4, 142.0 }, { 173.3, 186.4 }, { 217.5, 221.2 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = FIELD, n = 15,
-              act = { TANK = T("变蜥蜴就拉离人群", "If lizard, pull boss away from group"), HEALER = T("变蜥蜴就分散", "If lizard, spread out"), ALL = T("看形态，变蜥蜴就分散防闪电链", "If lizard, spread for Chain Lightning") },
+              act = { TANK = T("准备变形，若是蜥蜴就拉离人群", "Prepare for Shapeshift. If Lizard, pull it away from the group"), HEALER = T("准备变形，若是蜥蜴就分散", "Prepare for Shapeshift. If Lizard, spread out"), ALL = T("准备变形，若是蜥蜴就分散防闪电链", "Prepare for Shapeshift. If Lizard, spread out for Chain Lightning") },
               follow = {
                   { key = "formskill", spell = 1269904, ownName = true, zh = "形态技能", en = "Form ability", off = { 8.0, 18.2 },
                     bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "specialsoon", src = FIELD, n = 15, guess = true,

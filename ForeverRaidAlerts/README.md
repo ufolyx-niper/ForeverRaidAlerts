@@ -1,8 +1,18 @@
 # 永恒团本警报 Forever Raid Alerts
 
-版本 1.12.1，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.12.1 尚待实战验证。
+版本 1.12.2，适用于 Forever 客户端（Interface 16001）。菜单和提示按客户端语言显示中文或英文。海加尔山的 8 名首领和奥妮克希亚已用 1.6.4 实测。黑石塔上层的达基萨斯将军和比斯巨兽已用 1.6.1 各实测 1 场。深穴九个首领的技能时间根据公开和本机战斗记录调整，1.12.2 尚待实战验证。
 
 ## 本版内容
+
+**海加尔山 · 荒野之王**
+
+普通变形的语音和大字在预计变形窗口开始前 5 秒提醒一次。首轮约在开战后 15.1 秒提醒。计时条和后续形态技能的时间不变，原时刻不会再喊一次。实际读条时间会有偏差，预警后请看计时条和首领形态。
+
+沿用语音包的转阶段提示。若与野蛮猛击等紧急提醒相撞，变形语音可能让位，大字仍按原开关显示。看到雷霆蜥蜴再分散，坦克把首领拉离人群。若首领已在读野性形态，忽略普通变形预报。
+
+脱战输入 /fra，在「首领」里选择荒野之王，核对「变形」的声音和大字。新版已做离线回放，尚待实战确认。
+
+### 1.12.1
 
 **海加尔山 · 荒野之王**
 
@@ -541,7 +551,7 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## 安装
 
-在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.12.1-forever.zip`，解压到 `Interface\AddOns`。
+在 WowUp 选择 Forever，通过"从 URL 安装"输入本仓库地址。也可以下载发布页的 `ForeverRaidAlerts-1.12.2-forever.zip`，解压到 `Interface\AddOns`。
 
 本插件不依赖其他插件。登录时如果检测到 DBM-Raids-Forever 团本模块，会在聊天框提示一次：两者可能重复显示，建议停用该团本模块，核心与语音包可以保留。此提示可在设置窗口关闭。
 
@@ -589,7 +599,11 @@ In version 1.9.1, personal debuff icons appear in all PvE instances, including t
 
 ## English
 
-Version 1.12.1 for the Forever client.
+Version 1.12.2 for the Forever client.
+
+Forever Raid Alerts 1.12.2 updates The Wild King. Voice and large text alerts for regular Shapeshifts now trigger 5 seconds before the predicted Shapeshift window opens. The actual cast start varies. The voice alert uses the existing phase change callout and its wording depends on your voice pack. Timer bars and ability alerts for the next form keep their original timing. These changes have not yet been confirmed in a live raid.
+
+### 1.12.1
 
 Forever Raid Alerts 1.12.1 updates The Wild King. Shapeshift alerts now share one general title because the form is random. Spread when you see the lizard. Health based prep alerts need cast detection turned on and confirmed readable boss health. When access is restricted, alerts use cautious conditional wording. Dreamfall at 85% and Convoke the Spirits at 65% are reference points. Swap only once spirits appear. Detecting Wild Form clears outdated shapeshift forecasts. A prepare to move alert comes before Assimilation. If signals are limited, some estimates may remain. Ignore animal form forecasts after Wild Form. This update has been checked in offline replay only and still needs live raid testing.
 
