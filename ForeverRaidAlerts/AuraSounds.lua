@@ -141,7 +141,7 @@ local function refreshSelf(a, k, s, add)
     -- A replacement may not be registered during lockdown. Keep the
     -- working handle, but never defer an explicit off or a map change.
     if s.handle and want and s.want ~= sig and locked() then
-        s.status = "waiting"
+        if s.status ~= "stuck" then s.status = "waiting" end
         return
     end
     if s.handle and (not want or s.want ~= sig) then stuck = not remove(s) end
@@ -192,7 +192,14 @@ local function refreshCoTank(a, k, s, add)
     local expected = {}
     if want then      -- before anything else: while restricted the list is not read and live handles stay
         local restrictedNow, reason = restricted()
-        if restrictedNow then s.pending = true; s.status = reason; return end
+        if restrictedNow then
+            s.pending=true
+            s.status=reason
+            for _,hd in pairs(hs) do
+                if hd.stuck then s.status="stuck";break end
+            end
+            return
+        end
     end
     s.pending = nil
     if want then expected = ns.CoTanks() end

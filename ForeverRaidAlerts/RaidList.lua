@@ -3,6 +3,18 @@ local _,ns=...
 -- visibility, positions or sizes. Native layers and the plain list are exclusive.
 local groups,personal,preview,plain,mode={},{},nil,nil,nil
 local rankHeight,headHeight=20,22
+local dirty,idle=true,0
+local listener=CreateFrame("Frame")
+listener:SetScript("OnEvent",function(_,_,unit)
+    if not ns.enc or not ns.enc.listListening then return end
+    local token=ns.pub(unit)
+    if type(token)~="string" or token=="player" or token:match("^raid%d+$") then dirty=true end
+end)
+local function listen(enable)
+    if listener.UnregisterEvent then pcall(listener.UnregisterEvent,listener,"UNIT_AURA") end
+    dirty,idle=false,0
+    if enable and ns.enc then ns.enc.listListening=pcall(listener.RegisterEvent,listener,"UNIT_AURA") end
+end
 local function fontHeight(size)
     if GetPhysicalScreenSize then
         local w,h=GetPhysicalScreenSize()
@@ -307,7 +319,11 @@ local function configure(b,selfOnly)
 end
 local function dim()
     mode=nil
-    if plain then plain:Hide() end
+    if plain then
+        plain:Hide()
+        plain.ranks:Hide()
+        for _,c in ipairs(plain.items) do c.frame:Hide();c.unit=nil;c.name:SetText("") end
+    end
     for _,g in pairs(groups) do g.panel:SetAlpha(0) end
     for _,g in pairs(personal) do g.panel:SetAlpha(0) end
 end
@@ -439,6 +455,7 @@ local function matches(rule,id)
     return false
 end
 local function inspect(u,rule,seat)
+    if ns.db.perfEnabled and ns.enc then ns.Count("list:member") end
     if ns.pub(UnitExists(u))~=true or ns.pub(UnitIsConnected(u))~=true
         or ns.pub(UnitIsVisible(u))~=true then return false end
     local list=accessible(C_UnitAuras.GetUnitAuras(u,"HARMFUL"))
@@ -541,13 +558,15 @@ end
 local function tryDirect(rule,minimum)
     if not publicAllowed(rule) then return false end
     local rows=collect(rule,minimum)
-    return rows and drawPublic(rows,rule.stackControl and "ranked" or "public")
+    if not rows then return false end
+    if #rows==0 then mode="empty";return true end
+    return drawPublic(rows,rule.stackControl and "ranked" or "public")
 end
 local function trySelf(rule)
     if not publicAllowed(rule) then return false end
     local ok,item=inspect("player",rule,0)
     if not ok then return false end
-    if not item then mode="self";return true end
+    if not item then mode="selfEmpty";return true end
     return drawPublic({item},"self")
 end
 local function showGroup(g)
@@ -603,6 +622,7 @@ end
 local function refresh(why)
     if not ns.db then return end
     if why=="PLAYER_REGEN_DISABLED" and ns.unlocked and preview and preview:IsShown() then ns.SetUnlocked(false) end
+    if why=="end" then listen(false) end
     if ns.enc or not ns.db.enabled or not ns.db.raidList or why=="PLAYER_REGEN_DISABLED" then
         if preview then preview:Hide() end
     end
@@ -623,8 +643,24 @@ local function refresh(why)
     end
 end
 function ns.RaidListRefresh(why)
+    local before=mode
+    idle,dirty=0,false
+    local e=ns.enc
+    local measuring=ns.db and ns.db.perfEnabled and ns.db.raidList and ns.db.enabled
+        and e and e.boss and e.boss.raidList and ns.RecSession()
+    local start=measuring and ns.PerfClock()
+    local counts=measuring and measuring.counts
+    local members=counts and (counts["list:member"] or 0)
     if not pcall(refresh,why) then ns.raidConfiguring=nil;pcall(dim) end
-    if why~="sample" and ns.OptionsShown then
+    if counts and (counts["list:member"] or 0)>members then
+        ns.Count("list:batch")
+        local finish=start and ns.PerfClock()
+        if finish and finish>=start then
+            local us=math.floor((finish-start)*1000000+.5)
+            counts["list:peakUs"]=math.max(counts["list:peakUs"] or 0,us)
+        end
+    end
+    if (why~="sample" or before~=mode) and ns.OptionsShown then
         local ok,visible=pcall(ns.OptionsShown)
         if ok and visible then pcall(ns.OptionsRefresh) end
     end
@@ -633,6 +669,8 @@ local function modeText()
     local L=ns.L
     if mode=="personalCandidate" then return L.rl_self.." · "..L.rl_candidate end
     if mode=="candidate" then return L.rl_candidate.." · "..L.rl_ordered end
+    if mode=="empty" then return L.rl_empty end
+    if mode=="selfEmpty" then return L.rl_selfEmpty end
     if mode=="self" then return L.rl_self end
     if mode=="ordered" then return L.rl_ordered end
     if mode=="public" then return L.rl_public end
@@ -640,7 +678,7 @@ local function modeText()
 end
 function ns.RaidListStatus()
     if not ns.db.enabled or not ns.db.raidList then return ns.L.ab_off end
-    if ns.enc then return modeText() or ns.L.rl_noMatch end
+    if ns.enc then return modeText() or ns.L.rl_unavailable end
     if locked() then return ns.L.rl_waiting end
     local m=ns.CurrentMap()
     for _,b in pairs(ns.bosses) do
@@ -656,6 +694,11 @@ end
 function ns.RaidListReport()
     local L=ns.L
     print(L.rl_roster.." "..ns.version.." · "..ns.RaidListStatus())
+    local session=ns.db.perfEnabled and ns.RecSession()
+    local counts=session and session.counts
+    if counts and counts["list:peakUs"] then
+        print(L.rl_cost:format(counts["list:batch"],counts["list:member"],counts["list:peakUs"]/1000))
+    end
     local rule=ns.enc and ns.enc.boss and ns.enc.boss.raidList
     if rule then
         for _,id in ipairs(rule.ids) do
@@ -770,13 +813,17 @@ for _,event in ipairs({"ENCOUNTER_START","PLAYER_REGEN_DISABLED","PLAYER_REGEN_E
             local encounter=ns.enc
             if not (encounter and encounter.boss and encounter.boss.raidList
                 and C_UnitAuras and C_UnitAuras.GetUnitAuras) then return end
+            listen(true)
             local function poll()
                 if ns.enc~=encounter then return end
                 -- The game already refreshes native rows. Revisit the public
                 -- path when readable, or when leaving a previous public result.
                 if ns.db.enabled and ns.db.raidList then
                     local ok,allowed=pcall(publicAllowed,encounter.boss.raidList)
-                    if (ok and allowed) or mode=="ranked" or mode=="public" or mode=="self" then
+                    if mode=="empty" and ok and allowed and not dirty and idle<2 and encounter.listListening then
+                        idle=idle+1
+                    elseif (ok and allowed) or mode=="ranked" or mode=="public" or mode=="self"
+                        or mode=="empty" or mode=="selfEmpty" then
                         ns.RaidListRefresh("sample")
                     end
                 end

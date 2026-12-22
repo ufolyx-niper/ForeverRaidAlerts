@@ -127,6 +127,11 @@ function ns.SetJointOption(k,v)
     return true
 end
 function ns.SetFrameOption(k,v)
+    if k=="reset" and ns.LayoutLocked() then
+        if ns.OptionsRefresh then ns.OptionsRefresh() end
+        print(ns.L.title..": "..ns.L.rl_waiting)
+        return false
+    end
     if k=="reset" then ns.db.bossFrames=ns.copy(ns.defaults.bossFrames);ns.FrameDefaults(ns.db.bossFrames)
     else ns.db.bossFrames[k]=v end
     if type(v)=="number" then

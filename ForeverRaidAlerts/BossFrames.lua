@@ -246,6 +246,7 @@ end
 local locale=GetLocale()
 local tw=locale=="zhTW"
 ns.RosterLocale=ns.chinese or locale=="enUS" or locale=="enGB"
+local retryAt,failures,denied=nil,0,false
 local function clearView(r)
     clearStages(r)
     r.unit=nil; r.slot=nil; r.plate=nil; r.hidden=nil
@@ -262,8 +263,11 @@ local function stopView()
 end
 function ns.WatchActive() return viewing~=nil end
 function ns.WatchDenied()
+    denied=true
+    retryAt=nil
     if viewing then flag("frames:denied") end
     for _,r in ipairs(watch) do for _,icon in ipairs(r) do ns.HideEnemyIcons(icon) end end
+    pcall(stopView)
     pending=true; note("watch","denied")
 end
 local function invalidate(u)
@@ -532,6 +536,8 @@ local function observe()
                     if icon.enabled then
                         icon.visible=true
                         if not ns.RequestIcons(icon,u) then pending=true end
+                        -- A native binding can synchronously revoke the entire view.
+                        if denied or viewing~=e then return stopView() end
                     end
                 end
             end
@@ -569,6 +575,7 @@ local function prepareWatch(anchor,offset,capacity)
         r[1].enabled=ns.db.auraBar.enemy and read(ns.FrameIcons,r[1],"target","HELPFUL")==true
     end
     board.map=ns.CurrentMap()
+    denied=false
     board.ready=true
 end
 local function releaseWatch()
@@ -608,7 +615,21 @@ local function tick(f,dt)
     if f.elapsed<0.25 then return end
     f.elapsed=0
     if board and board.ready and (viewing or rosterFor(ns.enc)) then
-        if not pcall(observe) then stopView(); board.ready=false; pending=true; note("watch","failed") end
+        if not denied and (not retryAt or GetTime()>=retryAt) then
+            if not pcall(observe) then
+                pcall(stopView)
+                failures=failures+1
+                note("watch","failed")
+                if failures<=3 and not denied then
+                    retryAt=GetTime()+.5*2^(failures-1)
+                else
+                    board.ready=false; pending=true; retryAt=nil
+                end
+            elseif retryAt then
+                retryAt=nil
+                note("watch","resumed")
+            end
+        end
     end
     for _,r in ipairs(rows) do
         if r.unit and read(r.button.IsVisible,r.button) then pcall(paint,r) end
@@ -778,6 +799,7 @@ ns.On("NAME_PLATE_UNIT_REMOVED",function(_,u) invalidate(ns.pub(u)) end)
 ns.On("NAME_PLATE_UNIT_ADDED",function(_,u) invalidate(ns.pub(u)) end)
 ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function() for i=1,4 do swap(nil,"boss"..i) end end)
 local function clearPull()
+    retryAt,failures=nil,0
     for _,list in ipairs({rows,watch}) do
         for _,r in ipairs(list) do clearStages(r) end
     end

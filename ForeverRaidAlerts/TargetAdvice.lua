@@ -19,8 +19,24 @@ function ns.TargetClear()
     pcall(say, nil)
     pcall(ns.TargetIcons, "target", false); pcall(ns.TargetIcons, "focus", false)
 end
-ns.On("PLAYER_TARGET_CHANGED", ns.TargetClear)
-ns.On("PLAYER_FOCUS_CHANGED", ns.TargetClear)
+-- Advice combines two units. A token change invalidates the decision
+-- immediately, but only that token's independent icon strip and probes.
+local function changed(unit)
+    local st=ns.enc and ns.enc.targets
+    if not st then return end
+    st.last,st.retry,st.notice,st.spoken=nil,nil,nil,nil
+    if unit then
+        st.paths[unit]={}
+        pcall(ns.TargetIcons,unit,false)
+    else
+        st.paths={target={},focus={}}
+        ns.TargetClear()
+    end
+    pcall(say,nil)
+end
+ns.On("PLAYER_TARGET_CHANGED",function() changed("target") end)
+ns.On("PLAYER_FOCUS_CHANGED",function() changed("focus") end)
+pcall(ns.On,"ADDON_RESTRICTION_STATE_CHANGED",function() changed() end)
 
 local function value(fn, ...)
     if type(fn) ~= "function" then return nil end
