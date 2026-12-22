@@ -15,7 +15,8 @@ function ns.Aura(map, spell, trig, sound, src, trial, unit, voice)
 end
 
 local function locked()
-    if InCombatLockdown() then return true end
+    local okLock, inCombat = pcall(InCombatLockdown)
+    if not okLock or ns.pub(inCombat) ~= false then return true end
     local fn = C_ChatInfo and C_ChatInfo.InChatMessagingLockdown
     if fn then
         local ok, r = pcall(fn)
@@ -137,6 +138,12 @@ local function refreshSelf(a, k, s, add)
     local want = wanted(a)
     local stuck = false
     local sig = wantSig(a)
+    -- A replacement may not be registered during lockdown. Keep the
+    -- working handle, but never defer an explicit off or a map change.
+    if s.handle and want and s.want ~= sig and locked() then
+        s.status = "waiting"
+        return
+    end
     if s.handle and (not want or s.want ~= sig) then stuck = not remove(s) end
     if stuck then
         s.status = "stuck"
@@ -261,7 +268,7 @@ function ns.AuraModes()
     local voice, builtin = 0, 0
     for _, a in ipairs(ns.auraList) do
         local s = state[key(a)]
-        if a.map == map and not a.unit and s and s.status == "registered" and s.handle then
+        if a.map == map and not a.unit and s and s.handle and (s.status == "registered" or s.status == "waiting") then
             if s.mode == "voice" then voice = voice + 1 else builtin = builtin + 1 end
         end
     end

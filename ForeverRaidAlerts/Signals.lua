@@ -498,8 +498,11 @@ end
 local function observe(e,u,spell,started)
     local b=e.boss
     local r=b and b.observe
-    if not r or spell~=r.spell or not u or ns.pub(UnitCanAttack("player",u))~=true
-        or ns.pub(UnitIsPlayer(u))~=false or ns.PublicCreature(u)~=r.npc then return end
+    if not r or not u then return end
+    if not spell then ns.Count("observe:unreadable"); return end
+    if spell~=r.spell then return end
+    if ns.pub(UnitCanAttack("player",u))~=true or ns.pub(UnitIsPlayer(u))~=false
+        or ns.PublicCreature(u)~=r.npc then ns.Count("observe:identity"); return end
     local now=ns.Now()
     local at=started and started-e.t0 or now
     if not (at>=0 and at<=now+.05 and now-at<(r.span or 1)) then return end
@@ -509,28 +512,48 @@ local function observe(e,u,spell,started)
     ns.Rec("rule","public",r.key,"confirmed")
     ns.ObservedTime(b,r,at)
 end
+local function inspectTarget(e,r,u)
+    if ns.pub(UnitExists(u))~=true then return end
+    local _,_,_,startMS,_,_,_,_,id=UnitCastingInfo(u)
+    local t,spell=ns.pub(startMS),ns.pub(id)
+    if type(t)=="number" then
+        if not spell then ns.Count("scan:unreadable")
+        elseif spell==r.spell then observe(e,u,spell,t/1000) end
+    elseif spell==r.spell then ns.Count("scan:no-time") end
+end
 local function scan(e,r)
     if ns.enc~=e or not ns.pub(IsInRaid()) then return end
     local n=ns.pub(GetNumGroupMembers())
     if type(n)=="number" and n>0 and (not e.observedAt or ns.Now()-e.observedAt>=r.lock) then
+        local failed=0
         for _=1,math.min(8,n) do
             e.scanIndex=(e.scanIndex or 0)%math.min(n,40)+1
             local u="raid"..e.scanIndex.."target"
-            if ns.pub(UnitExists(u))==true then
-                local _,_,_,startMS,_,_,_,_,id=UnitCastingInfo(u)
-                local t=ns.pub(startMS)
-                if type(t)=="number" and ns.pub(id)==r.spell then observe(e,u,r.spell,t/1000) end
+            if not pcall(inspectTarget,e,r,u) then
+                ns.Count("scan:member-error")
+                ns.Fault("raid-target",r.key)
+                failed=failed+1
             end
         end
+        return failed==math.min(8,n)
     end
 end
 ns.On("ENCOUNTER_START",function()
     local e=ns.enc
     local r=e and e.boss and e.boss.observe
     if not r or r.instant or not UnitCastingInfo then return end
+    local failures=0
     local function tick()
         if ns.enc~=e then return end
-        if pcall(scan,e,r) then ns.After(.2,tick,"raid-target") end
+        local ok,allFailed=pcall(scan,e,r)
+        if not ok then ns.Count("scan:group-error"); ns.Fault("raid-scan",r.key) end
+        if ok and not allFailed then
+            if failures>0 then ns.Count("scan:resumed") end
+            failures=0
+        else
+            failures=math.min(4,failures+1)
+        end
+        ns.After(.2*2^failures,tick,"raid-target")
     end
     ns.After(.2,tick,"raid-target")
 end)
@@ -545,7 +568,7 @@ local function onCast(event, unit, castGUID, spellID)
     local rule=e.boss and e.boss.observe
     if rule and (not friendlyToken(unit) or unit:match("^raid%d+target$"))
         and event==(rule.instant and "UNIT_SPELLCAST_SUCCEEDED" or "UNIT_SPELLCAST_START") then
-        pcall(observe,e,unit,ns.pub(spellID))
+        ns.Try("observe",rule.key,observe,e,unit,ns.pub(spellID))
     end
     if friendlyToken(unit) then return end
     local short = event:sub(16)   -- strip "UNIT_SPELLCAST_"

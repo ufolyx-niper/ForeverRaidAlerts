@@ -92,13 +92,25 @@ function ns.Set(key, v)
     return true
 end
 
+-- Player-facing layout edits must not reset protected bindings while locked.
+function ns.LayoutLocked()
+    if ns.enc then return true end
+    if not InCombatLockdown then return false end
+    local ok, locked = pcall(InCombatLockdown)
+    return not ok or ns.pub(locked) ~= false
+end
+
 function ns.SetAnchorScale(name, v)
+    if (name=="aura" or name=="cotank" or name=="advice" or name=="raidlist") and ns.LayoutLocked() then
+        ns.OptionsRefresh()
+        return false
+    end
     ns.db.anchors[name].scale = v; ns.ApplyLayout()
 end
 
 local resizing
 function ns.SetJointOption(k,v)
-    if ns.enc or (InCombatLockdown and InCombatLockdown()) then
+    if ns.LayoutLocked() then
         if ns.OptionsRefresh then ns.OptionsRefresh() end
         return false
     end
@@ -129,7 +141,7 @@ function ns.SetRaidList(key,value)
     -- Rebinding native ranges is an out-of-combat operation. Keep both
     -- the saved value and the slider on the currently bound threshold.
     if (key=="raidWellMin" or key=="raidGap" or key=="reset")
-        and (ns.enc or (InCombatLockdown and ns.pub(InCombatLockdown())~=false)) then
+        and ns.LayoutLocked() then
         ns.OptionsRefresh()
         return false
     end
@@ -174,13 +186,17 @@ end
 function ns.SetMechSwitch(b, m, chan, v)
     if not b then return end
     ns.SetMech(b, m, chan, v)
-    if ns.enc and ns.enc.targets then ns.Try("target-switch", nil, ns.TargetClear) end
+    for _, other in pairs(ns.bosses) do
+        if other.shared == b.id then ns.SetMech(other, m, chan, v) end
+    end
+    local active = ns.enc and ns.enc.boss
+    if not active or (active ~= b and active.shared ~= b.id) then return end
+    if ns.enc.targets then ns.Try("target-switch", nil, ns.TargetClear) end
     if chan == "bar" and not v then
         if ns.BarStop(m.key, "switched_off") then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
         if ns.BarsStopPrefix("cast:" .. m.key .. ":", "switched_off") > 0 then ns.Out(m.key, 0, "bar", "cancel", "-", "switched_off") end
-    end
-    for _, other in pairs(ns.bosses) do
-        if other.shared == b.id then ns.SetMech(other, m, chan, v) end
+    elseif chan == "bar" and v and not active.dungeon then
+        ns.TimelineResume(m.key)
     end
 end
 

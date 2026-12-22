@@ -195,13 +195,25 @@ function ns.TargetStart(boss)
             for i = 2, #row do st.names[row[i]] = value(C_Spell and C_Spell.GetSpellName, row[i]) end
         end
     end
+    local errors, retrying = 0, false
+    local function note(reason)
+        ns.Count("targets:"..reason)
+        if ns.db.targetProbe ~= false and st.left > 0 then
+            st.left = st.left - 1
+            pcall(ns.Rec, "probe", "targets", reason)
+        end
+    end
     local function update()
         if not pcall(tick, st) then
             ns.TargetClear()
-            if ns.db.targetProbe ~= false then pcall(ns.Rec, "probe", "targets", "failed") end
+            errors, retrying = errors + 1, true
+            note("failed")
+            if errors <= 4 then ns.After(0.5 * 2^(errors-1), update, "targets")
+            else note("stopped") end
             return
         end
-        ns.After(0.5, update)
+        if retrying then note("resumed"); retrying = false end
+        ns.After(0.5, update, "targets")
     end
     ns.After(0.25, update)
 end

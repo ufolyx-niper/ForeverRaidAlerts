@@ -43,7 +43,13 @@ end
 
 -- 1.4.0: the button asks for a confirmation; nothing is reset until the dialog is accepted. When the client cannot show the
 -- dialog nothing is reset either and one line says so.
+local function layoutAllowed()
+    if not ns.LayoutLocked() then return true end
+    print(ns.L.title .. ": " .. ns.L.rl_waiting)
+    return false
+end
 local function resetAllClick()
+    if not layoutAllowed() then return end
     local shown = false
     if type(StaticPopupDialogs) == "table" and StaticPopupDialogs.FRA2_RESET_ALL and type(StaticPopup_Show) == "function" then
         local ok, r = pcall(StaticPopup_Show, "FRA2_RESET_ALL")
@@ -794,7 +800,7 @@ local function buildLook(W, pg)
     end)
     W.unlock:SetPoint("LEFT", brow, "LEFT", 12, 0)
     table.insert(refreshers, function() W.unlock:SetText(ns.unlocked and ns.L.lock or ns.L.unlock) end)
-    W.resetPage = button(brow, ns.L.resetPage, 220, function() ns.ResetLook() end)
+    W.resetPage = button(brow, ns.L.resetPage, 220, function() if layoutAllowed() then ns.ResetLook() end end)
     W.resetPage:SetPoint("LEFT", W.unlock, "RIGHT", 10, 0)
 
     local function jointToggle(key,label)
@@ -814,9 +820,9 @@ local function buildLook(W, pg)
         row.scaler:SetPoint("LEFT", row, "LEFT", 172, 0)
         row.slider, row.value = row.scaler.slider, row.scaler.valueText
         table.insert(refreshers, row.scaler.Update)
-        row.center = button(row, ns.L.center, 130, function() ns.CenterAnchor(name); ns.OptionsRefresh() end)
+        row.center = button(row, ns.L.center, 130, function() if layoutAllowed() then ns.CenterAnchor(name); ns.OptionsRefresh() end end)
         row.center:SetPoint("LEFT", row, "LEFT", 372, 0)
-        row.reset = button(row, ns.L.reset, 84, function() ns.ResetAnchor(name); ns.OptionsRefresh() end)
+        row.reset = button(row, ns.L.reset, 84, function() if layoutAllowed() then ns.ResetAnchor(name); ns.OptionsRefresh() end end)
         row.reset:SetPoint("LEFT", row.center, "RIGHT", 8, 0)
         W.anchorRows[name] = row
     end
@@ -1124,7 +1130,7 @@ local function build()
             text = ns.L.resetAllConfirm,
             button1 = ns.L.resetAllDo,
             button2 = ns.L.resetAllCancel,
-            OnAccept = function() ns.ResetAll() end,
+            OnAccept = function() if layoutAllowed() then ns.ResetAll() end end,
             timeout = 0,
             whileDead = true,
             hideOnEscape = true,

@@ -197,7 +197,12 @@ function ns.ApplyLayout()
         makeAnchor("cotank", 302, 74)      -- two rows
         ns.TextInit(anchors.text, anchors.cast)
     end
-    for name, f in pairs(anchors) do
+    local locked = ns.LayoutLocked()
+    local function placeAnchor(name, f)
+        if locked and (name=="raidlist" or name=="aura" or name=="cotank" or name=="advice") then
+            ns.resizeDue=true
+            return
+        end
         local a = ns.db.anchors[name]
         local k=ns.DesignScale()
         if name=="raidlist" then k=ns.designK or 1 end
@@ -230,13 +235,10 @@ function ns.ApplyLayout()
             end
         end
         local scale=k*mult
-        if name=="raidlist" and InCombatLockdown and ns.pub(InCombatLockdown())~=false then
-            ns.resizeDue=true
-        else
-            f:SetScale(scale);f:ClearAllPoints()
-            f:SetPoint("CENTER",UIParent,"CENTER",x/scale,y/scale)
-        end
+        f:SetScale(scale);f:ClearAllPoints()
+        f:SetPoint("CENTER",UIParent,"CENTER",x/scale,y/scale)
     end
+    for name, f in pairs(anchors) do placeAnchor(name, f) end
     if ns.RaidListPosition then ns.Try("raid-list-layout",nil,ns.RaidListPosition) end
     if castBar then castGeometry(castBar);ns.ChannelTicks(castBar.fractions) end
     if castSample then castGeometry(castSample) end
@@ -799,4 +801,8 @@ end
 ns.On("PLAYER_ENTERING_WORLD",function() if ns.db and ns.db.jointPending then reflow() end end)
 ns.On("DISPLAY_SIZE_CHANGED",reflow)
 ns.On("UI_SCALE_CHANGED",reflow)
-ns.On("PLAYER_REGEN_ENABLED",function() if ns.resizeDue then reflow() end end)
+local function deferredLayout()
+    if ns.resizeDue and not ns.LayoutLocked() then reflow() end
+end
+ns.On("PLAYER_REGEN_ENABLED", deferredLayout)
+ns.On("ENCOUNTER_END", deferredLayout)

@@ -7,7 +7,7 @@
 **魔兽世界 Forever 团本提醒插件。** 支持海加尔山、深穴和奥妮克希亚的巢穴。按职责显示技能计时、个人减益和换坦提示。
 
 - **开始使用**　输入 `/fra` 打开设置，`/fra test` 预览，`/fra unlock` 调整位置。
-- **可选语音**　单独安装 FRA 就有提示音。需要人声时，安装兼容 Forever 的 [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods)。普通话选 [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) 或 [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia)，英语选 DBM 自带的 VEM。在 `/fra` 的「声音」里选择「语音包」并试听。装了多个包时自动优先选 VV。
+- **可选语音**　单独安装 FRA 就有提示音。需要人声时，安装兼容 Forever 的 [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods)。普通话选 [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) 或 [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia)，英语选 DBM 自带的 VEM。在 `/fra` 的「声音」里选择「语音包」并试听。装了多个包时自动优先选 VV。战斗中更换语音包或声道，已注册的本人减益音会在脱战后更新。
 - **避免重复**　若同一技能提醒两次，停用 DBM 对应的团本模块，保留 DBM-Core 和语音包。
 
 文字跟随客户端语言。预计时间可能有偏差，战斗限制可能影响点名和首领识别。
@@ -19,7 +19,7 @@
 **《魔獸世界》Forever 團隊副本提醒。** 支援海加爾山、深穴與奧妮克希亞的巢穴。依職責顯示首領技能計時、自身減益與換坦提醒。
 
 - **開始使用**　輸入 `/fra` 開啟設定，`/fra test` 預覽，`/fra unlock` 調整位置。
-- **選用語音**　單獨安裝 FRA 即有提示音。若需語音，請安裝支援 Forever 的 [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods)。國語可選 [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) 或 [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia)，英文可選 DBM 內附的 VEM。在 `/fra` 的「聲音」選擇「語音包」並試聽。安裝多個語音包時，預設優先使用 VV。
+- **選用語音**　單獨安裝 FRA 即有提示音。若需語音，請安裝支援 Forever 的 [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods)。國語可選 [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) 或 [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia)，英文可選 DBM 內附的 VEM。在 `/fra` 的「聲音」選擇「語音包」並試聽。安裝多個語音包時，預設優先使用 VV。戰鬥中更換語音包或聲道，已註冊的自身減益音效會在脫戰後更新。
 - **避免重複**　若同一個技能提醒兩次，請停用 DBM 對應的團隊副本模組，保留 DBM-Core 和語音包。
 
 遊戲語言選繁體中文即可。預估時間可能有誤差。戰鬥中若無法確認首領身分，追蹤列可能不會顯示。繁中名稱仍待實戰核對。
@@ -32,7 +32,7 @@ Forever Raid Alerts (FRA) shows who needs to do what in Hyjal Summit, The Barrow
 
 Install the version for WoW Forever. Type `/fra` to open settings, `/fra test` to preview alerts and `/fra unlock` to move them.
 
-**Optional voice packs**　The three optional voice packs need a compatible [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods). Choose [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) or [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia) for Mandarin, or VEM for English, which comes with DBM. With several installed, VV is picked automatically, so English players should select VEM under `/fra` > Sounds > Voice pack. If alerts repeat, disable the matching DBM raid modules and keep DBM-Core and voice packs.
+**Optional voice packs**　The three optional voice packs need a compatible [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods). Choose [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) or [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia) for Mandarin, or VEM for English, which comes with DBM. With several installed, VV is picked automatically, so English players should select VEM under `/fra` > Sounds > Voice pack. If alerts repeat, disable the matching DBM raid modules and keep DBM-Core and voice packs. If the voice or sound channel is changed during combat, existing personal debuff sounds are replaced after combat ends.
 
 Addon text automatically matches English, Simplified Chinese or Traditional Chinese clients, while the spoken language depends on the voice pack. Timers are estimates and may be off. Name recognition may be limited in combat, and some boss names on Traditional Chinese clients still need testing in live fights. Records are not uploaded automatically.
 

@@ -273,7 +273,7 @@ local function bar(boss, m, round, from, e, l, basis, mark)
     addPending(s, it)
     local function show()
         if st[m.key] ~= s or s.gen ~= gen then return end
-        it.fired = true
+        it.fired = not (mark and mark.quiet and mark.quiet.bar)
         report(boss, m, mark, "bar")
         if mark and mark.quiet and mark.quiet.bar then return end
         -- switches are read when the bar is due, so turning something off mid-fight holds
@@ -288,16 +288,17 @@ end
 -- The master switch came back on in the middle of a fight: every planned bar that is due, still running and not on screen is
 -- shown again with its original range. Large texts and sounds that are past are not repeated, and a bar that is not due yet is
 -- left to its own scheduled call. Per key only the item with the earliest e (list mechanisms can have several).
-function ns.TimelineResume()
+function ns.TimelineResume(onlyKey)
     local boss = ns.enc and ns.enc.boss
     if not st or not boss then return end
     local now = ns.Now()
     local function resumeOf(m)
+        if onlyKey and onlyKey ~= m.key then return end
         local s = st[m.key]
         if not s or not s.pending or ns.BarActive(m.key) then return end
         local best
         for _, it in ipairs(s.pending) do
-            if it.gen == s.gen and it.fired and now < it.l and (not best or it.e < best.e) then best = it end
+            if it.gen == s.gen and it.fired and not it.ended and now < it.l and (not best or it.e < best.e) then best = it end
         end
         if not best then return end
         if not ns.db.enabled or not ns.RoleOK(m, true) or not ns.MechOn(boss, m, "bar") then return end
