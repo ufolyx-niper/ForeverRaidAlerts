@@ -136,9 +136,7 @@ ns.DefineBoss(3349, function(lib)
         local unknown=false
         for unit in pairs(c.units) do
             local ok,name,_,_,startMS,endMS,_,_,_,spell=pcall(UnitCastingInfo,unit)
-            if not ok then
-                unknown=true
-            else
+            if ok then
                 local id=ns.pub(spell)
                 local first,last=ns.pub(startMS),ns.pub(endMS)
                 if id==nil or id==1269150 then
@@ -168,11 +166,12 @@ ns.DefineBoss(3349, function(lib)
         if t-start>=15 then r.s.c=nil;return end
         r.s.wild=true
         endForms(r,"long",start)
-        lib.emit(r,rule,"wildformnow","long",nil,"live",start)
         local cue=math.max(start+r.rc.pool[1],t+.1)
+        local planned
         if cue<start+15.38 then
-            lib.emit(r,rule,"pool","long",{{cue,start+r.rc.pool[2]}},"plan",start)
+            planned=lib.emit(r,rule,"pool","long",{{cue,start+r.rc.pool[2]}},"plan",start)
         end
+        lib.emit(r,rule,"wildformnow","long",nil,"live",start,planned and "pool" or nil)
     end
     function mod.cast(r,short,unit,guid,hostile,level)
         local st=r.s

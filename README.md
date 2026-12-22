@@ -10,7 +10,7 @@
 - **可选语音**　单独安装 FRA 就有提示音。需要人声时，安装兼容 Forever 的 [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods)。普通话选 [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) 或 [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia)，英语选 DBM 自带的 VEM。在 `/fra` 的「声音」里选择「语音包」并试听。装了多个包时自动优先选 VV。战斗中更换语音包或声道，已注册的本人减益音会在脱战后更新。
 - **避免重复**　若同一技能提醒两次，停用 DBM 对应的团本模块，保留 DBM-Core 和语音包。
 
-文字跟随客户端语言。预计时间可能有偏差，战斗限制可能影响点名和首领识别。
+紧急提醒优先显示。转阶段时会撤下已失效的预计提醒。文字跟随客户端语言。预计时间可能有偏差，战斗限制可能影响点名和首领识别。
 
 在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请从[最新发布页](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)下载文件名以 `-forever.zip` 结尾的安装包，解压到 `Interface/AddOns`。
 
@@ -22,7 +22,7 @@
 - **選用語音**　單獨安裝 FRA 即有提示音。若需語音，請安裝支援 Forever 的 [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods)。國語可選 [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) 或 [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia)，英文可選 DBM 內附的 VEM。在 `/fra` 的「聲音」選擇「語音包」並試聽。安裝多個語音包時，預設優先使用 VV。戰鬥中更換語音包或聲道，已註冊的自身減益音效會在脫戰後更新。
 - **避免重複**　若同一個技能提醒兩次，請停用 DBM 對應的團隊副本模組，保留 DBM-Core 和語音包。
 
-遊戲語言選繁體中文即可。預估時間可能有誤差。戰鬥中若無法確認首領身分，追蹤列可能不會顯示。繁中名稱仍待實戰核對。
+緊急提醒優先顯示。階段轉換時會清除已失效的預估提醒。遊戲語言選繁體中文即可。預估時間可能有誤差。戰鬥中若無法確認首領身分，追蹤列可能不會顯示。繁中名稱仍待實戰核對。
 
 在 WowUp 選擇 Forever，用下方網址安裝，或將 ZIP 解壓縮到 `Interface/AddOns`。
 
@@ -34,7 +34,7 @@ Install the version for WoW Forever. Type `/fra` to open settings, `/fra test` t
 
 **Optional voice packs**　The three optional voice packs need a compatible [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods). Choose [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) or [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia) for Mandarin, or VEM for English, which comes with DBM. With several installed, VV is picked automatically, so English players should select VEM under `/fra` > Sounds > Voice pack. If alerts repeat, disable the matching DBM raid modules and keep DBM-Core and voice packs. If the voice or sound channel is changed during combat, existing personal debuff sounds are replaced after combat ends.
 
-Addon text automatically matches English, Simplified Chinese or Traditional Chinese clients, while the spoken language depends on the voice pack. Timers are estimates and may be off. Name recognition may be limited in combat, and some boss names on Traditional Chinese clients still need testing in live fights. Records are not uploaded automatically.
+When urgent cues compete, they can replace less important voice cues, and only warnings that have not expired are shown. Addon text automatically matches English, Simplified Chinese or Traditional Chinese clients, while the spoken language depends on the voice pack. Timers are estimates and may be off. Name recognition may be limited in combat, and some boss names on Traditional Chinese clients still need testing in live fights. Records are not uploaded automatically.
 
 In WowUp, select Forever and use Install from URL with the repository address, or extract the zip into Interface/AddOns.
 

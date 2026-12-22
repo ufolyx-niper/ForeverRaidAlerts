@@ -62,7 +62,7 @@ ns.DefineBoss(3491, function(lib)
     -- 3491 Chillhowl. Frigid Squall is the only channel of the boss: it is recognised at once (a prompt), and when its start can be trusted as an anchor every other
     -- table is counted from it. A cast that still runs after snowAt seconds is Snowlder Toss (a prompt).
 
-    local R3491 = { name = "3491", trial = "recast" }
+    local R3491 = { name = "3491", trial = "recast", resumeAnchor = "squall" }
     local mod3491 = {}
 
     function mod3491.init(r)

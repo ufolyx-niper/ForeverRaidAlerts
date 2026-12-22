@@ -169,23 +169,23 @@ end
 -- Row: rule|recog|<rule>|<key>|<verdict>|<time of the event>|<windows>|<disposition>, written before the timeline is called, so that
 -- the outputs it causes come after it. Disposition: applied (the switch is on and the timeline was called), shadow (the switch is
 -- off, nothing was called), record (a rule that only records, or a result that asks for no action).
-local function emit(r, rule, key, verdict, windows, action, at)
+local function emit(r, rule, key, verdict, windows, action, at, detail)
     local disp
     if action == nil or action == "none" or rule.trial == nil then disp = "record"
     elseif ns.TrialOn(rule.trial) then disp = "applied"
     else disp = "shadow" end
-    -- what a switch took over and that was then voided (the switch turned off or reset) stays voided until the fight ends
+    -- Revoked queues stay suppressed until a new trusted anchor or the next pull.
     if disp == "applied" and (action == "plan" or action == "void") and r.suppressed[key] then disp = "suppressed" end
     row(r, rule.name, key, verdict, at and string.format("%.3f", at) or "-", windowText(windows), disp)
     if disp ~= "applied" then return end
     if action == "plan" then
         r.taken[rule.trial][key] = true          -- registered before the call: an error after the engine did its work still finds it
-        ns.TimelinePlan(r.boss, key, windows)
+        return ns.TimelinePlan(r.boss, key, windows)
     elseif action == "void" then
         r.taken[rule.trial][key] = true
-        ns.TimelineVoid(r.boss, key)
+        ns.TimelineVoid(r.boss, key, detail)
     elseif action == "live" then
-        ns.TimelineLive(r.boss, key)
+        ns.TimelineLive(r.boss, key, detail)
     end
 end
 
@@ -302,17 +302,21 @@ end
 local MORE_CHUNK = 4
 -- The row of a submission, and the continuation rows when more than four windows go to the timeline (they stay inside the row budget).
 -- 1.6.6 rc.horizon: an encounter with long tables that are planned again often hands over only what starts within that many seconds; the rest follows by itself
--- 60 s before it is needed, unless the key was planned again meanwhile.
+-- refresh with a minimum five-second gap, unless the key was planned again meanwhile.
 local function qSubmit(r, rule, key, verdict, at)
     local list = qWindows(r, key)
     local hz = r.rc.horizon
+    if hz~=nil and not (type(hz)=="number" and hz>60 and hz<math.huge) then
+        ns.Count("recog:invalid-horizon")
+        hz=nil
+    end
     if hz then
         local q, now, keep = r.q[key], ns.Now(), {}
         q.hgen = (q.hgen or 0) + 1
         local gen = q.hgen
         for _, w in ipairs(list) do if w[1] <= now + hz then keep[#keep + 1] = w end end
         if #keep < #list then
-            ns.RecogLib.later(r, hz - 60, function(rr)
+            ns.RecogLib.later(r, math.max(5,hz - 60), function(rr)
                 if rr.q[key] == q and q.hgen == gen then qSubmit(rr, rule, key, "later", at) end
             end)
         end
@@ -335,6 +339,11 @@ local function mid(g) return (g[1] + g[2]) / 2 end
 -- it is round 1 whatever the table says), rounds (how many rounds after the next one are projected, default 2), maxW.
 -- Returns the round (number) or nil when the round cannot be told (then only the time is recorded and the table is kept as it is).
 local function qAdvance(r, rule, key, verdict, s, gap, opt)
+    if not (type(gap)=="table" and type(gap[1])=="number" and type(gap[2])=="number"
+        and gap[1]>0 and gap[2]>=gap[1] and gap[2]<math.huge and s+gap[1]>s) then
+        ns.Count("recog:invalid-gap")
+        return nil
+    end
     opt = opt or {}
     local q = qGet(r, key)
     local cur
@@ -446,6 +455,17 @@ local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
     opt = opt or {}
     local q = qGet(r, key)
     local now = ns.Now()
+    -- A fresh full-phase anchor must be explicitly declared by the rule.
+    -- Do not inherit a shadow queue, its delivery flags or its tail.
+    local enabledAt=r.reopened and r.reopened[rule.trial]
+    if enabledAt and rule.resumeAnchor and verdict==rule.resumeAnchor
+        and r.suppressed[key]==rule.trial and ns.TrialOn(rule.trial)
+        and opt.adopt==true and #offs>0 and start>enabledAt and start<=now+EPS then
+        q={items={},ph=ph}
+        r.q[key]=q
+        r.suppressed[key]=nil
+        row(r,"resume",rule.trial,key)
+    end
     local function win(o)
         local e, l = start + o[1], start + o[2]
         if o[3] then e, l = e - GUESS_PAD, l + GUESS_PAD end
@@ -553,10 +573,10 @@ local function qConsume(r, rule, key, verdict, s)
 end
 
 -- The phase of the key is over: table, timeline and callbacks are void.
-local function qClear(r, rule, key, verdict, at)
+local function qClear(r, rule, key, verdict, at, keepNotice)
     local q = qGet(r, key)
     q.items, q.rec, q.last, q.ph = {}, nil, nil, "0"
-    emit(r, rule, key, verdict, nil, "void", at)
+    emit(r, rule, key, verdict, nil, "void", at, keepNotice)
 end
 
 -- The timeline reports that a round was shown / alerted / voiced (Timeline.lua: ns.RecogMark).
@@ -872,7 +892,14 @@ local function genAppend(r, rule, A, verdict, s, reset)
         for _, it in ipairs(qSorted(qGet(r, A.key))) do
             if it.l > now and (it.done.text or it.done.sound) then carry[#carry + 1] = it end
         end
-        qClear(r, rule, A.key, verdict, s)
+        local keepNotice=false
+        for _,it in ipairs(carry) do
+            for _,o in ipairs(A.offs) do
+                local pad=o[3] and GUESS_PAD or 0
+                if it.l>=s+o[1]-pad and it.e<=s+o[2]+pad then keepNotice=true end
+            end
+        end
+        qClear(r, rule, A.key, verdict, s, keepNotice)
     end
     qAppend(r, rule, A.key, verdict, A.phase or "g", s, A.offs, { adopt = A.adopt, drop = A.drop, carry = carry })
 end
@@ -1144,17 +1171,24 @@ end
 
 -- A trial switch was turned off or reset to its default during the encounter: what that switch took over is voided now, so no
 -- prediction of recognition stays on screen or fires later. The other switch is not touched.
+function ns.RecogTrialOn(trial)
+    if not R or R.dead or not ns.enc or ns.enc.boss~=R.boss then return end
+    R.reopened=R.reopened or {}
+    R.reopened[trial]=ns.Now()
+end
+
 function ns.RecogTrialOff(trial)
     local b=ns.enc and ns.enc.boss
     if trial=="recast" and b and b.observe then ns.ObservedTime(b,b.observe,nil) end
     local r = R
     if not r or not r.taken[trial] then return end
+    if r.reopened then r.reopened[trial]=nil end
     pcall(function()
         local n = 0
         for key in pairs(r.taken[trial]) do
             n = n + 1
             pcall(ns.TimelineVoid, r.boss, key)
-            r.suppressed[key] = true
+            r.suppressed[key] = trial
             r.taken[trial][key] = nil
         end
         if n > 0 then row(r, "trial_off", trial, n) end

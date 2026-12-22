@@ -85,9 +85,10 @@ end
 
 -- msg: the text, sev: 1 to 3 (colour and priority), key: optional mechanism key. A new message with the key of one on screen
 -- replaces it. Otherwise it is added; when three are on screen already, the one with the lowest sev (the earliest of those)
--- goes first. Every request is shown, none is dropped.
-function ns.Text(msg, sev, key)
-    if not lines then return end
+-- goes first only if the incoming line is at least as urgent.
+-- The forecast owner is independent of the shared display slot.
+function ns.Text(msg, sev, key, owner)
+    if not lines then return false end
     if not colors[sev] then sev = 2 end
     local now = GetTime()
     for i = #present, 1, -1 do        -- messages that are due go before the new one is placed, whether or not their timer has run
@@ -108,15 +109,17 @@ function ns.Text(msg, sev, key)
             for i, e in ipairs(present) do
                 if not worst or e.sev < worst.sev or (e.sev == worst.sev and e.seq < worst.seq) then worst, at = e, i end
             end
+            if sev < worst.sev then return false end
             table.remove(present, at)
         end
         entry = { msg = msg, sev = sev, key = key }
         present[#present + 1] = entry
     end
-    entry.stamp, entry.seq = now, textSeq
+    entry.stamp, entry.seq, entry.owner = now, textSeq, owner
     render()
     local seq = textSeq
     C_Timer.After(TEXT_LIFE, function() expire(seq) end)
+    return true
 end
 
 function ns.TextClear()
@@ -227,6 +230,28 @@ end
 -- does not occupy the gap. The stamp is cleared at the start of an encounter; previews neither read nor write it.
 local VOICE_GAP = 2.0
 local lastVoice
+-- Only an explicit revocation can withdraw delivered forecasts. A real
+-- cast or a different mechanism reusing the slot has a different owner.
+function ns.WithdrawForecast(owner)
+    if not owner then return end
+    local removed, stopped = false, false
+    for i=#present,1,-1 do
+        if present[i].owner==owner then table.remove(present,i); removed=true end
+    end
+    if lastVoice and lastVoice.owner==owner then
+        local previous=lastVoice
+        previous.owner=nil
+        if previous.handle and StopSound and GetTime()-previous.t<VOICE_GAP then
+            local ok,result=pcall(StopSound,previous.handle,0)
+            stopped=ok and ns.pub(result)~=false
+        end
+        -- With no usable stop API or handle the old sound may still be
+        -- playing. Keep its priority until the ordinary voice gap expires.
+        if stopped then lastVoice=nil end
+    end
+    if removed then render() end
+    return removed,stopped
+end
 function ns.VoiceReset() lastVoice = nil end
 function ns.VoicePriority(key, sev) return classOf(key) * 10 + (sev or 2) end
 function ns.Tone(key, sev, wide)
@@ -241,7 +266,7 @@ function ns.HasClip(pack, key)
     return pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][key]
 end
 
-function ns.Voice(key, sev, preview, prio, tone, personal)
+function ns.Voice(key, sev, preview, prio, tone, personal, owner)
     prio = prio or ns.VoicePriority(key, sev)
     local now = GetTime()
     if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap", "none/none" end
@@ -282,7 +307,7 @@ function ns.Voice(key, sev, preview, prio, tone, personal)
         if handle and lastVoice and lastVoice.handle and lastVoice.handle ~= handle and now - lastVoice.t < VOICE_GAP and StopSound then
             pcall(StopSound, lastVoice.handle, 0)
         end
-        lastVoice = { t = now, prio = prio, handle = handle }
+        lastVoice = { t = now, prio = prio, handle = handle, owner = owner }
     end
     return res, why, vt .. "/" .. bt
 end

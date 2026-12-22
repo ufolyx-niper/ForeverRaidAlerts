@@ -103,7 +103,7 @@ local function emitSound(boss, m, round, basis, e, l)
     end
     local wide = e and l - e > ns.VOICE_WIDE + 1e-6
     local early = prepare(m, e, l)
-    local res, why, trace = ns.Voice(key, m.sev or 2, false, early and 0 or m.voicePriority, early and "info" or ns.Tone(key, m.sev or 2, wide))
+    local res, why, trace = ns.Voice(key, m.sev or 2, false, early and 0 or m.voicePriority, early and "info" or ns.Tone(key, m.sev or 2, wide), false, e and st[m.key] or nil)
     if early then why = res == "play" and "prepare" or why
     elseif raw == nil then why = "nokey"
     elseif ns.db.timerVoice == false or ns.db.voice == "none" then why = "muted"
@@ -133,6 +133,25 @@ end
 
 -- Sound plus the large-text fallback. shown: the large text was already shown for this alert.
 -- text(key, noSentence, raw) gives the text of the fallback.
+-- "blocked" is a completed attempt, not an on-screen confirmation. It
+-- prevents retrying the very same rejected line as a sound fallback.
+local function showText(m, round, basis, msg, slot, action, rng)
+    local visible=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or nil)
+    if visible==false then
+        ns.Out(m.key, round, "text", "skipped", basis, "priority")
+        return "blocked"
+    end
+    ns.Out(m.key, round, "text", action, basis, rng)
+    return true
+end
+
+local function withdraw(key)
+    local state=st[key]
+    if not state then return end
+    local removed,stopped=ns.WithdrawForecast(state)
+    if removed or stopped then ns.Rec("rule","withdraw",key,removed and 1 or 0,stopped and 1 or 0) end
+end
+
 local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
     -- Only explicitly paired forecast/live rows share a stamp. A rejected or skipped request cannot mute its partner.
     local pair = m.merge and st[m.merge]
@@ -150,8 +169,8 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
     end
     if shown or raw == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
-    ns.Text(prepare(m, e, l) and ns.L.expectedAct:format(name(m), LT(m.prepare)) or text(key, noSentence, raw), m.sev or 2, textKey(m))
-    ns.Out(m.key, round, "text", "fallback", basis, e and string.format("%.1f-%.1f", e, l) or nil)
+    local msg=prepare(m, e, l) and ns.L.expectedAct:format(name(m), LT(m.prepare)) or text(key, noSentence, raw)
+    return showText(m,round,basis,msg,textKey(m),"fallback",e and string.format("%.1f-%.1f",e,l) or nil)
 end
 
 -- Range of round n for a cycle mechanism, in seconds since pull.
@@ -197,9 +216,7 @@ local function present(boss, m, round, basis, e, l, mark)
         local txt = name(m)
         if prepare(m, e, l) then txt = ns.L.expectedAct:format(name(m), LT(m.prepare))
         elseif rng then txt = expectedText(m, selectKey(m, e, l)) end
-        ns.Text(txt, m.sev or 2, textKey(m))
-        ns.Out(m.key, round, "text", "show", basis, rng)
-        shown = true
+        shown=showText(m,round,basis,txt,textKey(m),"show",rng)
     end
     if not (quiet and quiet.sound) and ns.MechOn(boss, m, "sound") then
         soundAndFallback(boss, m, round, basis, e, l, shown, function(key, noSentence, raw)
@@ -472,22 +489,28 @@ local function scheduleList(boss, m, afterTime, observed, interval)
     for i, t in ipairs(full) do src[i] = { e = t[1], l = t[2] or t[1] } end
     local BAR_ONLY = { quiet = { text = true, sound = true } }       -- 1.6.5: a third entry `true` in a window: this round shows its bar only (a guess)
     local cut = ns.CutOverlaps(src)
+    local gap=m.repeatEvery
+    if gap~=nil and not (type(gap)=="number" and gap>=1 and gap<math.huge) then
+        ns.Count("schedule:invalid-repeat")
+        gap=nil
+    end
     local function enqueue(e, l, i)
         local item = bar(boss, m, i, from, e, l, "clock")
         listCue(boss, m, i, "clock", e, l, full[i] and full[i][3] == true and BAR_ONLY or nil)
         later(m, l, function() expire(m, item) end)
         from = l
         -- Only the last observed window continues, one estimate at a time, under the same encounter and generation.
-        local gap = m.repeatEvery
-        if i >= #full and type(gap) == "number" and gap > l - e and gap >= 1 then
+        if i >= #full and gap and gap > l-e and l+gap>l and l+gap<math.huge then
             later(m, l, function() enqueue(e + gap, l + gap, i + 1) end)
         end
     end
-    if afterTime and #cut>0 and m.repeatEvery then
+    if afterTime and #cut>0 and gap then
         local w=cut[#cut]
-        while w[1]<=afterTime do
-            w={w[1]+m.repeatEvery,w[2]+m.repeatEvery,src=w.src+1}
-            cut[#cut+1]=w
+        if w[1]<=afterTime and gap>w[2]-w[1] then
+            local n=math.floor((afterTime-w[1])/gap)+1
+            local e,l=w[1]+n*gap,w[2]+n*gap
+            if e>afterTime and l<math.huge then cut[#cut+1]={e,l,src=w.src+n}
+            else ns.Count("schedule:no-progress") end
         end
     end
     for _,w in ipairs(cut) do
@@ -545,7 +568,10 @@ function ns.ObservedTime(boss,rule,at)
     end
 end
 
-function ns.TimelineEnd() st = nil end
+function ns.TimelineEnd()
+    if st then for _,state in pairs(st) do ns.WithdrawForecast(state) end end
+    st = nil
+end
 
 function ns.TimelineStart(boss)
     st = {}
@@ -561,18 +587,31 @@ end
 
 -- A recognised event (kind "event", see the pattern of the boss in Signals.lua). Nothing is predicted: when the shape
 -- of the cast has been seen, the mechanism shows its large text, plays its voice and runs a bar of m.dur seconds.
+-- Only retire the selected mechanism and its own follow-ups.
+local function invalidate(m, reason, basis, keepNotice)
+    local s=st[m.key]
+    if not s then return end
+    s.gen=s.gen+1
+    s.pending=nil
+    if not keepNotice then withdraw(m.key) end
+    if ns.BarStop(m.key,reason) then ns.Out(m.key,s.n or 0,"bar","cancel",basis,reason) end
+end
+local function retire(m,reason,basis,keepNotice)
+    invalidate(m,reason,basis,keepNotice)
+    for _,child in ipairs(m.follow or {}) do invalidate(child,reason,basis,keepNotice) end
+end
+
 -- The opening lists of the boss are over from this moment. Returns whether it fired.
 function ns.TimelineEvent(boss, key)
     local s = st and st[key]
     local m = boss and boss.byKey and boss.byKey[key]
-    if not s or not m or m.kind ~= "event" then return false end
+    if not ns.enc or ns.enc.boss~=boss or not s or not m or m.kind ~= "event" then return false end
     s.n = (s.n or 0) + 1
     local round = s.n
     s.gen = s.gen + 1          -- the end of an earlier bar of this mechanism is dropped
     for _, o in ipairs(boss.mechs or {}) do
         if o.kind == "list" and st[o.key] then
-            st[o.key].gen = st[o.key].gen + 1
-            if ns.BarStop(o.key, "event") then ns.Out(o.key, 0, "bar", "cancel", "pattern", "event") end
+            retire(o,"event","pattern")
         end
     end
     -- 1.6.5: the recognition keeps its own table of the remaining windows of these lists: the old ones are void there too
@@ -586,9 +625,7 @@ function ns.TimelineEvent(boss, key)
     if ns.db.enabled then
         local shown = false
         if ns.MechOn(boss, m, "text") then
-            ns.Text(eventText(m, selectKey(m)), m.sev or 2, m.key)
-            ns.Out(m.key, round, "text", "show", "pattern")
-            shown = true
+            shown=showText(m,round,"pattern",eventText(m,selectKey(m)),m.key,"show")
         end
         if ns.MechOn(boss, m, "sound") then
             soundAndFallback(boss, m, round, "pattern", nil, nil, shown, function(key, noSentence, raw) return eventText(m, key, noSentence, raw) end)
@@ -616,15 +653,7 @@ function ns.TimelineCancelEvents()
     if not st or not boss then return end
     for _, m in ipairs(boss.mechs or {}) do
         if m.kind == "event" then
-            local list = { m }
-            for _, f in ipairs(m.follow or {}) do list[#list + 1] = f end
-            for _, o in ipairs(list) do
-                local s = st[o.key]
-                if s then
-                    s.gen = s.gen + 1
-                    if ns.BarStop(o.key, "switched_off") then ns.Out(o.key, 0, "bar", "cancel", "pattern", "switched_off") end
-                end
-            end
+            retire(m,"switched_off","pattern")
         end
     end
 end
@@ -660,9 +689,7 @@ function ns.TimelineSignal(m, dry)
     if verdict == "round" then
         local shown = false
         if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "text") then
-            ns.Text(eventText(m, selectKey(m)), m.sev or 2, m.key)     -- with the action, like a recognised event
-            ns.Out(m.key, round, "text", "show", "signal")
-            shown = true
+            shown=showText(m,round,"signal",eventText(m,selectKey(m)),m.key,"show")
         end
         if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "sound") then
             soundAndFallback(boss, m, round, "signal", nil, nil, shown, function(key, noSentence, raw) return eventText(m, key, noSentence, raw) end)
@@ -706,6 +733,7 @@ local function plan(boss, key, windows)
         local nofollow = w.nofollow
         -- one bar at a time: the next item may show only when the one before it is over
         local item = bar(boss, m, round, from, e, l, "recog", mark)
+        item.audible=not (mark and mark.quiet and mark.quiet.sound)
         listCue(boss, m, round, "recog", e, l, mark, nofollow)
         later(m, l, function() expire(m, item) end)
         from = l
@@ -715,14 +743,41 @@ end
 ns.TimelinePlan = plan
 
 -- Same as a plan with no window: the bar goes, nothing later shows, the mechanism counts as driven.
-function ns.TimelineVoid(boss, key)
-    return plan(boss, key, {})
+function ns.TimelineVoid(boss, key, keepNotice)
+    if not ns.enc or ns.enc.boss~=boss or not st or not st[key] then return false end
+    local m=boss.byKey[key]
+    if not m or m.kind=="live" then return false end
+    st[key].driven=true
+    retire(m,"recog","recog",keepNotice)
+    return true
+end
+
+-- Only an already scheduled, unmuted, higher priority cue can take the
+-- place of a visible announcement. Never delay an urgent cue for this.
+local function yieldVoice(boss, current, nextKey)
+    local m=boss.byKey[nextKey]
+    local s=st[nextKey]
+    if not m or not s or not s.pending or m.warnBefore or m.merge or m.stage or m.textSlot or m.onSignal
+        or not ns.MechOn(boss,m,"sound") or not ns.RoleOK(m) then return false end
+    local first,_,_,silent=selectKey(current)
+    if not first or silent then return false end
+    local p=current.voicePriority or ns.VoicePriority(first,current.sev)
+    local now=ns.Now()
+    for _,it in ipairs(s.pending) do
+        local dt=it.e-now
+        if it.gen==s.gen and not it.ended and it.audible and it.basis=="recog"
+            and dt>0 and dt<=.6 and not prepare(m,it.e,it.l) then
+            local key,_,_,quiet=selectKey(m,it.e,it.l)
+            if key and not quiet and (m.voicePriority or ns.VoicePriority(key,m.sev))>p then return true end
+        end
+    end
+    return false
 end
 
 -- A mechanism that was just recognised (any kind): large text and voice now, nothing predicted. m.liveText is the sentence of the
 -- large text when the mechanism has one of its own. With m.liveVoice the voice is that key, played when the "live" switch is not off
 -- and the player has not switched the sound of the mechanism off explicitly; without it the voice follows the sound switch.
-function ns.TimelineLive(boss, key)
+function ns.TimelineLive(boss, key, nextKey)
     local s = st and st[key]
     local m = boss and boss.byKey and boss.byKey[key]
     if not ns.enc or ns.enc.boss ~= boss or not s or not m then return false end
@@ -739,11 +794,9 @@ function ns.TimelineLive(boss, key)
     end
     local shown = false
     if ns.MechOn(boss, m, "text") then
-        if m.liveVoice then ns.Text(text(m.liveVoice, false, m.liveVoice), m.sev or 2, m.key)
-        else ns.Text(text(selectKey(m)), m.sev or 2, textKey(m)) end
-        if m.merge or m.textSlot or m.onSignal then st[textKey(m)].confirmed = ns.Now() end
-        ns.Out(m.key, round, "text", "show", "recog")
-        shown = true
+        local msg=m.liveVoice and text(m.liveVoice,false,m.liveVoice) or text(selectKey(m))
+        shown=showText(m,round,"recog",msg,m.liveVoice and m.key or textKey(m),"show")
+        if shown==true and (m.merge or m.textSlot or m.onSignal) then st[textKey(m)].confirmed=ns.Now() end
     end
     local playSound, view
     if m.liveVoice then
@@ -756,7 +809,12 @@ function ns.TimelineLive(boss, key)
         view = m
     end
     if playSound then
-        soundAndFallback(boss, view, round, "recog", nil, nil, shown, text)
+        if nextKey and shown==true and yieldVoice(boss,view,nextKey) then
+            ns.Out(key,round,"sound","skipped","recog","next")
+            ns.Rec("snd",key,round,"recog","-","skipped","next","none/none")
+        else
+            soundAndFallback(boss, view, round, "recog", nil, nil, shown, text)
+        end
     end
     return true
 end
@@ -774,8 +832,7 @@ function ns.FireSpell(boss, m, unit, dur, barOnly)
     end
     if barOnly then return barId end
     if ns.MechOn(boss, m, "text") then
-        ns.Text(m.kick and ns.L.kick:format(label) or label, m.sev or 2, m.key)
-        ns.Out(m.key, 0, "text", "show", "id")
+        showText(m,0,"id",m.kick and ns.L.kick:format(label) or label,m.key,"show")
     end
     if ns.MechOn(boss, m, "sound") then
         -- ID-based casts have their own deduplication. Do not consume the raid timer voice gap.
