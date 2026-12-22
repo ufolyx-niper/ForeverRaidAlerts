@@ -20,9 +20,14 @@ ns.DefineBoss(3349, function(lib)
         -- Wild Form lasts 15 s. A missing end before the last phase left
         -- up to 8.48 s of silence, so the old 3.3 s test fired prematurely.
         recog = {
-            drives = { "pool", "shift", "formskill", "dreamfall", "convoke" },
+            drives = { "chain", "pool", "shift", "formskill", "dreamfall", "convoke" },
             earliest=85, longAfter=9, quiet=4.5, cut=41, untilTime=225,
-            pool={13.4,16.5},
+            pool={13.4,16.5}, chain={26.5,32}, yellGap={5.9,6.25}, yellLag=.5,
+            forms={
+                [1268815]={ALL=T("打茧","Break cocoons")},
+                [1268774]={ALL=T("准备防恐惧","Prepare for fear")},
+                [1268826]={TANK=T("拉离人群","Move boss away from raid"),ALL=T("分散防闪电链","Spread for Chain Lightning")},
+            },
         },
         mechs = {
             { key="slam", spell=1269868, zh="野蛮猛击", en="Savage Slam", kind="live",
@@ -48,10 +53,15 @@ ns.DefineBoss(3349, function(lib)
             { key = "wildformnow", spell = 1269150, zh = "野性形态", en = "Wild Form", kind = "live",
               text = true, sound = true, sev = 3, voice = "phasechange", src = COV, n = 14,
               act = { TANK = T("准备连续换坦", "Get ready to swap repeatedly"), HEALER = T("抬满全团", "Top up the raid"), DAMAGER = T("准备爆发", "Get ready to burst") } },
+            -- 75 public pulls, 17-21 Dec. No repeat without another anchor.
+            { key="chain", spell=1269904, ownName=true, zh="首次闪电链", en="First Chain Lightning soon",
+              kind="list", times={}, warnBefore=3, bar=true, text=true, sound=true, sev=2,
+              voice="scatter", lead=25, src="2026-12-21", n=75, guess=true,
+              act={ALL=T("分散防闪电链，留意灵魂","Spread for Chain Lightning, watch for spirits")} },
             -- Pool preparation from the Wild Form start, not its recognition.
             { key = "pool", spell = 1269048, zh = "同化", en = "Assimilation", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "moveboss", DAMAGER = "watchstep", HEALER = "watchstep" }, src = COV, n = 14,
-              act = { TANK = T("准备拉首领离开绿池", "Green pool soon. Get ready to move boss"), ALL = T("准备避开绿池", "Green pool soon. Get ready to avoid it") } },
+              act = { TANK = T("拉首领离开绿池，准备防恐惧", "Move boss out of green pool and prepare for fear"), ALL = T("准备避开绿池，防恐惧", "Prepare for green pool and fear") } },
         },
     }
     -- Keep the clock until a verified public sample can improve it. A lost
@@ -74,6 +84,7 @@ ns.DefineBoss(3349, function(lib)
         for _,key in ipairs({"shift","formskill","dreamfall","convoke"}) do
             lib.emit(r,rule,key,why,nil,"void",t)
         end
+        ns.enc.formAction=nil;ns.enc.pendingForm=nil
         r.s.ended=true
     end
     local function prepare(r,key,hp,t)
@@ -151,6 +162,20 @@ ns.DefineBoss(3349, function(lib)
         end
         if unknown then return c.s end
     end
+    local function confirm(r,start,t,why)
+        if r.s.wild or not ns.TrialOn(rule.trial) then return end
+        if r.reopened and r.reopened.recast and start<=r.reopened.recast then return end
+        r.s.wild=true
+        endForms(r,why,start)
+        local cue=math.max(start+r.rc.pool[1],t+.1)
+        local planned
+        if cue<start+15.38 then
+            planned=lib.emit(r,rule,"pool",why,{{cue,start+r.rc.pool[2]}},"plan",start)
+        end
+        local chain=r.rc.chain
+        lib.emit(r,rule,"chain",why,{{start+chain[1],start+chain[2]}},"plan",start)
+        lib.emit(r,rule,"wildformnow",why,nil,"live",start,planned and "pool" or nil)
+    end
     local function checkLong(r,c)
         if r.s.wild then return end
         local t=ns.Now()
@@ -164,26 +189,67 @@ ns.DefineBoss(3349, function(lib)
             if remain>lib.EPS then lib.after(r,c,remain,checkLong);return end
         end
         if t-start>=15 then r.s.c=nil;return end
-        r.s.wild=true
-        endForms(r,"long",start)
-        local cue=math.max(start+r.rc.pool[1],t+.1)
-        local planned
-        if cue<start+15.38 then
-            planned=lib.emit(r,rule,"pool","long",{{cue,start+r.rc.pool[2]}},"plan",start)
-        end
-        lib.emit(r,rule,"wildformnow","long",nil,"live",start,planned and "pool" or nil)
+        confirm(r,start,t,"long")
     end
-    function mod.cast(r,short,unit,guid,hostile,level)
+
+    local function early(r,c,why)
+        if r.s.wild or r.s.c~=c or not ns.TrialOn(rule.trial) then return end
+        local id=lib.query(ns.PublicCreature,c.origin)
+        if id and id~=boss.observe.npc then r.s.c=nil;return end
+        if why=="public" and id~=boss.observe.npc then return end
+        if not c.units[c.origin] or c.repeated then return end
+        local start=currentStart({units={[c.origin]=true},s=c.s,t=c.t})
+        if not start or math.abs(start-c.s)>.5 then r.s.c=nil;return end
+        confirm(r,start,ns.Now(),why)
+    end
+    function mod.yell(r,now)
+        local st=r.s
+        if st.wild or not ns.TrialOn(rule.trial) then return end
+        local prev=st.yell
+        st.yell=now
+        local gap=r.rc.yellGap
+        local c=st.c
+        if r.reopened and r.reopened.recast and c and c.s<=r.reopened.recast then return end
+        if not prev or not c or now-prev<gap[1] or now-prev>gap[2] then return end
+        if c.middle==prev then
+            early(r,c,"yells")
+        elseif now>=c.t and now-c.t<=r.rc.yellLag then
+            c.middle=now
+            -- Let a pending third yell settle inside the existing follow window.
+            ns.enc.pendingForm={mech=boss.byKey.formskill,untilTime=ns.Now()+gap[2]+.1}
+        end
+    end
+    local function form(r,spell,unit,hostile,level)
+        local act=spell and r.rc.forms[spell]
+        if not act or r.s.ended or hostile~=true or level~=-1 or not ns.TrialOn(rule.trial)
+            or lib.query(ns.PublicCreature,unit)~=boss.observe.npc then return end
+        local t=ns.Now()
+        for i,w in ipairs(ns.ListTimes(boss.byKey.shift)) do
+            if t>=w[1] and t<w[1]+8 and r.s.formRound~=i then
+                r.s.formRound=i
+                ns.enc.formAction={mech=boss.byKey.formskill,act=act,expires=t+12,round=i}
+                lib.note(r,rule,"formskill","form"..spell,t)
+                return
+            end
+        end
+    end
+    function mod.cast(r,short,unit,guid,hostile,level,spell)
         local st=r.s
         if st.wild or not lib.isCastEvent(short) then return end
+        if st.c and r.reopened and r.reopened.recast and st.c.s<=r.reopened.recast then st.c=nil end
         local now=GetTime()
         if short~="START" then
+            if short=="SUCCEEDED" then form(r,spell,unit,hostile,level) end
             lib.candEnd(st,short,guid,unit,now,false)
             return
         end
-        if ns.Now()<r.rc.earliest or not lib.bossLevel(r,short,hostile,level) then return end
+        if not ns.TrialOn(rule.trial) or ns.Now()<r.rc.earliest or not lib.bossLevel(r,short,hostile,level) then return end
         local id=lib.query(ns.PublicCreature,unit)
         if id and id~=boss.observe.npc then return end
+        if spell and spell~=1269150 then
+            if st.c and st.c.units[unit] then st.c=nil end
+            return
+        end
         -- Anonymous duplicate starts on target, boss or a plate can be more
         -- than 4.3 s apart during this 15 s cast. Never move the first start.
         local c=st.c
@@ -193,7 +259,13 @@ ns.DefineBoss(3349, function(lib)
             return
         end
         local candidate,new=lib.candStart(r,st,guid,unit,now)
-        if new then lib.after(r,candidate,r.rc.longAfter,checkLong) end
+        if new then
+            candidate.origin=unit
+            if spell==1269150 and id==boss.observe.npc then
+                lib.after(r,candidate,3,function(rr,cc) early(rr,cc,"public") end)
+            end
+            lib.after(r,candidate,r.rc.longAfter,checkLong)
+        end
     end
     return boss,mod
 end)

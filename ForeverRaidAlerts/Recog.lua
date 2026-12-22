@@ -1105,12 +1105,12 @@ MODS.generic = GEN
 
 -- Called by Signals.lua after the raw row of a cast event is written; independent of the master switch. The arguments have been
 -- through ns.pub already: unit is a string, guid a string or nil, hostile and level a value or nil (unreadable).
-function ns.RecogCast(boss, short, unit, guid, hostile, level)
+function ns.RecogCast(boss, short, unit, guid, hostile, level, spell)
     local r = R
     if not r or r.dead or r.boss ~= boss then return end
     local fn = r.mod.cast
     if not fn then return end
-    guarded(r, "cast", fn, short, unit, guid, hostile, level)
+    guarded(r, "cast", fn, short, unit, guid, hostile, level, spell)
 end
 
 -- Called by Signals.lua when a monster yell arrives: the arrival time only, the text and the name are never passed. 1.6.4.
@@ -1178,6 +1178,7 @@ function ns.RecogTrialOn(trial)
 end
 
 function ns.RecogTrialOff(trial)
+    if trial=="recast" and ns.enc then ns.enc.formAction=nil; ns.enc.pendingForm=nil end
     local b=ns.enc and ns.enc.boss
     if trial=="recast" and b and b.observe then ns.ObservedTime(b,b.observe,nil) end
     local r = R

@@ -12,6 +12,8 @@
 
 紧急提醒优先显示。转阶段时会撤下已失效的预计提醒。战斗中输入 `/fra list` 查看点名状态，战斗结束后用 `/fra log` 查看记录。文字跟随客户端语言。预计时间可能有偏差，战斗限制可能影响点名和首领识别。
 
+荒野之王仍提前 5 秒提醒变形。若能及时确认形态，下一次技能提醒只显示对应动作。形态未知时保留条件提示。持续读条与连续喊话的时间吻合时，可提前识别野性形态。末阶段首次闪电链为预计时间，战斗限制可能影响识别。
+
 在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请从[最新发布页](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)下载文件名以 `-forever.zip` 结尾的安装包，解压到 `Interface/AddOns`。
 
 ## 繁體中文
@@ -24,6 +26,8 @@
 
 緊急提醒優先顯示。階段轉換時會清除已失效的預估提醒。戰鬥中輸入 `/fra list` 查看點名狀態，戰鬥結束後用 `/fra log` 查看記錄。遊戲語言選繁體中文即可。預估時間可能有誤差。戰鬥中若無法確認首領身分，追蹤列可能不會顯示。繁中名稱仍待實戰核對。
 
+荒野之王仍提前 5 秒提醒變形。若能及時確認形態，下一次技能提醒只顯示對應動作。形態未知時保留條件提示。持續施法與連續喊話的時間吻合時，可提前辨識野性形態。最後階段首次閃電鏈為預估時間，戰鬥限制可能影響辨識。
+
 在 WowUp 選擇 Forever，用下方網址安裝，或將 ZIP 解壓縮到 `Interface/AddOns`。
 
 ## English
@@ -35,6 +39,8 @@ Install the version for WoW Forever. Type `/fra` to open settings, `/fra test` t
 **Optional voice packs**　The three optional voice packs need a compatible [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods). Choose [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) or [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia) for Mandarin, or VEM for English, which comes with DBM. With several installed, VV is picked automatically, so English players should select VEM under `/fra` > Sounds > Voice pack. If alerts repeat, disable the matching DBM raid modules and keep DBM-Core and voice packs. If the voice or sound channel is changed during combat, existing personal debuff sounds are replaced after combat ends.
 
 When urgent cues compete, they can replace less important voice cues, and only warnings that have not expired are shown. Use /fra list during combat and /fra log after combat ends, as some data may not be available until then. Addon text automatically matches English, Simplified Chinese or Traditional Chinese clients, while the spoken language depends on the voice pack. Timers are estimates and may be off. Name recognition may be limited in combat, and some boss names on Traditional Chinese clients still need testing in live fights. Records are not uploaded automatically.
+
+The Wild King has a five-second Shapeshift warning. The next form ability warning gives a specific action if the form is publicly confirmed in time. Otherwise, hints remain conditional and tell you what to do for each possible form. Matching yell timing during a sustained cast may help detect Wild Form earlier, but combat restrictions may limit identification. The first Chain Lightning timer in the final phase is an estimate, so the actual cast may come earlier or later.
 
 In WowUp, select Forever and use Install from URL with the repository address, or extract the zip into Interface/AddOns.
 
@@ -75,7 +81,7 @@ Use /fra collect to disable alerts and record only. Use /fra collect off to rest
 | 3346 | 鬼影缠身的卡斯里斯 Kathris the Haunted | Shrouding Bolt [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Shriek [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: kickcast / interruptsoon]、Haunt [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Tortured Mind [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Haunt [仅在认出时提示 Shown only when recognised] [语音 voice: aesoon]、Next Soul Tether [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] |
 | 3347 | 荆棘议会 Council of Thorns | Tranquility [前 15 次后循环 / repeats after 15] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [前 7 次后循环 / repeats after 7] [语音 voice: aesoon]、Force of Nature [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Tiger's Fury [循环 repeating] [仅猎人语音和大字，坦克与治疗只看条 / hunter call and message, bars only for tanks and healers]、Cheetah Form [循环 repeating] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Ferocious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [循环 repeating]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [循环 repeating]、Barkskin [前 16 次后循环 / repeats after 16]、Stun [循环 repeating] [提前预告为提示音 / early warning tone · DAMAGER] |
 | 3348 | 缚梦者尼苏斯 Nythus the Dreambound | Emerald Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Breath of Decay [预计 19 次 19 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon]、Crushing Brambles [前 7 次后循环 / repeats after 7] [语音 voice: TANK killmob / mobsoon，HEALER aesoon，DAMAGER killmob / mobsoon；其余职责无声 the other roles are silent]、Unstable Dream [预计 1 次 1 times] [语音 voice: phasechange]、Unstable Dream [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Dreamless Waking [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
-| 3349 | 荒野之王 The Wild King | Savage Slam [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Shapeshift [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: phasechange]、Form ability [随 follows: Shapeshift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
+| 3349 | 荒野之王 The Wild King | Savage Slam [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Shapeshift [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: phasechange]、Form ability [随 follows: Shapeshift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、First Chain Lightning soon [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
 
 ### 深穴首领 The Barrow Deeps encounters
 

@@ -591,7 +591,7 @@ local function onCast(event, unit, castGUID, spellID)
     -- 1.6.0: in-fight recognition (Recog.lua) sees every cast event once the raw row is written; it isolates its own errors
     -- A module may need to re-plan only after the shape rule voids its pending reminders.
     local lateRecog = e.boss and e.boss.lateRecog
-    if ns.RecogCast and not lateRecog then pcall(ns.RecogCast, e.boss, short, unit, guid, hostile, level) end      -- nothing of the recognition may reach this handler
+    if ns.RecogCast and not lateRecog then pcall(ns.RecogCast, e.boss, short, unit, guid, hostile, level, spell) end      -- nothing of the recognition may reach this handler
 
     -- 1.3.8: with the master switch off only the two parts that keep the timeline state (shape recognition and the resync
     -- below) run; everything that shows or plays something waits for the switch. With it on the order is the one of 1.3.7.
@@ -603,7 +603,7 @@ local function onCast(event, unit, castGUID, spellID)
     local boss = e.boss
     if not boss then return end
     if boss.pattern then patternEvent(boss, short, hostile, level) end
-    if lateRecog and ns.RecogCast then pcall(ns.RecogCast, boss, short, unit, guid, hostile, level) end
+    if lateRecog and ns.RecogCast then pcall(ns.RecogCast, boss, short, unit, guid, hostile, level, spell) end
 
     if on then
         local handled = false

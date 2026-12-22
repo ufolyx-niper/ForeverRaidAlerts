@@ -13,8 +13,11 @@ local function LT(t)
 end
 
 -- Action sentence for the player's role (else the one for everyone), if the mechanism has any.
-local function actSentence(m)
+local function actSentence(m, round)
     local act = m.act
+    local choice = ns.enc and ns.enc.formAction
+    if choice and choice.mech == m and choice.round == round and ns.Now() <= choice.expires
+        and ns.TrialOn("recast") then act = choice.act end
     if not act then return nil end
     local sentence = LT(act[ns.ActionRole(m)])
     if sentence == nil then sentence = LT(act.ALL) end
@@ -32,9 +35,9 @@ end
 -- Large text of a predicted alert: the action sentence of the mechanism, else the generic action of the selected
 -- voice key, else only the name. A small tilde distinguishes this from a confirmed event. raw: the key of the player's role before the
 -- wide range replaced it (see selectKey).
-local function expectedText(m, key, noSentence, raw)
+local function expectedText(m, round, key, noSentence, raw)
     local nm = name(m)
-    local sentence = actSentence(m) or keyAction(noSentence and raw or key, noSentence)
+    local sentence = actSentence(m, round) or keyAction(noSentence and raw or key, noSentence)
     if sentence ~= nil and ns.L.expectedAct then return ns.L.expectedAct:format(nm, sentence) end
     return ns.L.expected:format(nm)
 end
@@ -215,12 +218,12 @@ local function present(boss, m, round, basis, e, l, mark)
     if not shown and ns.MechOn(boss, m, "text") then
         local txt = name(m)
         if prepare(m, e, l) then txt = ns.L.expectedAct:format(name(m), LT(m.prepare))
-        elseif rng then txt = expectedText(m, selectKey(m, e, l)) end
+        elseif rng then txt = expectedText(m, round, selectKey(m, e, l)) end
         shown=showText(m,round,basis,txt,textKey(m),"show",rng)
     end
     if not (quiet and quiet.sound) and ns.MechOn(boss, m, "sound") then
         soundAndFallback(boss, m, round, basis, e, l, shown, function(key, noSentence, raw)
-            return expectedText(m, key, noSentence, raw)
+            return expectedText(m, round, key, noSentence, raw)
         end)
     end
 end
@@ -345,7 +348,18 @@ local function follow(boss, f, round, from, e, l, basis)
     if ns.BarStop(f.key, "reschedule") then ns.Out(f.key, round, "bar", "cancel", basis, "reschedule") end
     local fe, fl = e + f.off[1], l + f.off[2]
     local item = bar(boss, f, round, from, fe, fl, basis)
-    later(f, fe, function() alert(boss, f, round, basis, fe, fl) end)
+    later(f, fe, function()
+        local pending=ns.enc and ns.enc.pendingForm
+        if pending and pending.mech==f and pending.untilTime>ns.Now() and pending.untilTime<fl
+            and ns.TrialOn("recast") and ns.db.enabled then
+            -- A confirmed transition voids this generation. Otherwise keep the cue.
+            later(f, pending.untilTime, function()
+                if ns.Now()<fl then alert(boss,f,round,basis,fe,fl) end
+            end)
+        else
+            alert(boss,f,round,basis,fe,fl)
+        end
+    end)
     later(f, fl, function() expire(f, item) end)
 end
 
