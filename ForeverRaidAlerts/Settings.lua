@@ -66,6 +66,7 @@ setters.emphasize = function(v) ns.db.emphasize = v; ns.ApplyLayout() end
 setters.lead = function(v) ns.RecCfg("lead", v); ns.db.lead = v end
 setters.channel = function(v) ns.RecCfg("channel", v); ns.db.channel = v; ns.AuraRefresh("channel") end
 setters.voice = function(v)
+    v = ns.NormalizeVoice(v)
     ns.db.voice = v
     if ns.Recording() then ns.RecCfg("voice", v, ns.VoiceCurrent() or 0) end    -- the pack in use after the change
     ns.AuraRefresh("voice")
@@ -254,23 +255,24 @@ function ns.MechSample(m,b)
     local sel = sampleVoice(m)
     if sel.silent then return ns.LT(m.audience) or ns.L.audRes_silent end
     local voice = ns.db.timerVoice ~= false
-    local label = ns.L.sample:format(sampleName(voice and sel.key, sel.tone or ns.Tone(sel.key, m.sev or 2),b,m))
+    local label = ns.L.sample:format(sampleName(voice and sel.key, sel.tone or ns.Tone(sel.key,m.sev or 2,false,b,m),b,m))
     if m.caution and not sel.tone then label = label .. ns.L.earlyTone end
     if m.liveVoice then
-        label = label .. ns.L.recognisedSample:format(sampleName(voice and m.liveVoice, ns.Tone(m.liveVoice, m.sev or 2),b,m))
+        label = label .. ns.L.recognisedSample:format(sampleName(voice and m.liveVoice, ns.Tone(m.liveVoice,m.sev or 2,false,b,m),b,m))
     end
     return label
 end
 
 function ns.PersonalSample(a, play)
     if play and not ns.db.enabled then return ns.L.collectBlocked end
+    local tone = ns.Tone(a.voice,2,false,nil,nil,a)
     local key = ns.db.auraVoice ~= false and ns.AuraMode(a) ~= "builtin" and a.voice or nil
     if play then
-        local result = ns.Voice(key, 2, true, nil, a.sound, true, nil,nil,nil,a)
+        local result = ns.Voice(key, 2, true, nil, tone, true, nil,nil,nil,a)
         if result == "failed" then return ns.L.sampleFail end
         if result ~= "voice" then key = nil end
     end
-    local label = ns.L.personal:format(sampleName(key, a.sound,nil,nil,a))
+    local label = ns.L.personal:format(sampleName(key,tone,nil,nil,a))
     if not play then return label end
     local off = ns.db.aura[ns.AuraKey(a)] == false or (a.trial and not ns.TrialOn("dgaura"))
     return (off and ns.L.sampleOff or ns.L.sampleOnly) .. ns.L.auditionSep .. label
@@ -289,7 +291,7 @@ function ns.AuditionMech(b, m)
     local res, why, trace = ns.Voice(sel.key, m.sev or 2, true, nil, sel.tone,nil,nil,b,m)
     local result = ns.AuditionResult(res, why, trace)
     if res ~= "failed" then
-        local name = res == "voice" and ns.ClipLabel(sel.key,b,m) or ns.L.tones[sel.tone or ns.Tone(sel.key, m.sev or 2)]
+        local name = res == "voice" and ns.ClipLabel(sel.key,b,m) or ns.L.tones[sel.tone or ns.Tone(sel.key,m.sev or 2,false,b,m)]
         result = ns.L.sample:format(name) .. ns.L.auditionSep .. result
     end
     local text = ns.SpellName(m) .. ns.L.auditionSep .. result
@@ -297,11 +299,10 @@ function ns.AuditionMech(b, m)
     return text
 end
 
--- Values of the voice selector: automatic, none, then the installed voice packs.
 function ns.VoiceChoices()
-    local list = { "auto", "none" }
+    local list = {}
     for _, v in ipairs(ns.internalVoices) do list[#list + 1] = v end
-    for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
+    list[#list+1]="none"
     return list
 end
 

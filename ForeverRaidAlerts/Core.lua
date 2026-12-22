@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.19.0"
+ns.version = "1.20.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -107,7 +107,7 @@ ns.defaults = {
     barStyle = "solid",      -- timer bar drawing: "solid" or "line" (anything else counts as "solid")
     ui = { page = "home" },  -- settings window: last page, last encounter
     barWidth = 280,           -- 220 up to 1.3.3
-    voice = "auto",          -- "auto", "none" or the id of an installed voice pack
+    voice = "none",          -- Alerts.lua sets the locale default before InitDB
     castSound = "builtin",   -- sound at a target cast start: "builtin" or "off" (anything else counts as "builtin")
     castText = true,
     role = "auto",           -- "auto" (group role), "TANK", "HEALER" or "DAMAGER"
@@ -118,7 +118,7 @@ ns.defaults = {
     perfEnabled = true,
     targetProbe = true,      -- 1.5.0: record whether the debuffs of an attackable target are readable (recording only)
     xcap = true,             -- 1.5.1: research capture in raid encounters (Capture.lua); a save without the key counts as on
-    auraVoice = true,        -- debuff sounds use the voice pack clip when the pack has it
+    auraVoice = true,        -- use bundled voice for personal and tank alerts
     timerVoice = true,       -- the two timer sounds that have a clip use it
     aura = {},
     sessions = {},
@@ -282,7 +282,7 @@ function ns.InitDB()
         FRA2DB.personalMode="standard"
         FRA2DB.personalFilterVersion=1
     end
-    if not fresh and FRA2DB.voice == nil then FRA2DB.voice = "auto" end
+    FRA2DB.voice = ns.NormalizeVoice(FRA2DB.voice)
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
     ns.CheckListSettings(ns.db)

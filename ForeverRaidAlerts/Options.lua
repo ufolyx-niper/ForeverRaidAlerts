@@ -406,7 +406,7 @@ local function buildHome(W, pg)
         local pack = ns.VoiceCurrent()
         if pack then
             v.value:SetText(ns.PackLabel(pack))
-            v.note:SetText(ns.db.voice == "auto" and ns.L.cardVoiceAuto or "")
+            v.note:SetText("")
             S.Paint(v.value, C.text)
         else
             v.value:SetText(ns.db.voice == "none" and ns.L.voice_none or ns.L.voice_nonefound)
@@ -939,7 +939,6 @@ local function buildSound(W, pg)
         values = function() return ns.VoiceChoices() end,
         get = function() return ns.db.voice end, set = function(v) ns.Set("voice", v) end,
         show = function(v)
-            if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent("auto") or ns.L.voice_nonefound) end
             if v == "none" then return ns.L.voice_none end
             return ns.PackLabel(v)
         end })
@@ -983,6 +982,14 @@ local function buildSound(W, pg)
     W.audition:SetPoint("TOPLEFT", arow, "TOPLEFT", 12, -12)
     W.auditionLabel = S.Text(arow, ns.L.auditionNone, 470)
     W.auditionLabel:SetPoint("TOPLEFT", arow, "TOPLEFT", 112, -16)
+
+    local swapRow = cd.row(44)
+    W.swapPreview = button(swapRow, ns.L.swapPreview, 202, function()
+        if not ns.db.enabled then W.auditionLabel:SetText(ns.L.collectBlocked); return end
+        local played,_,tone = ns.Sound(3,"swap")
+        W.auditionLabel:SetText(played and ns.L.tones[tone] or ns.L.sampleFail)
+    end)
+    W.swapPreview:SetPoint("TOPLEFT",swapRow,"TOPLEFT",12,-5)
 
     W.auraChecks = {}
     local function auraRow(card, a)

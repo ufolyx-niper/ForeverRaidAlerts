@@ -71,7 +71,7 @@ local zh = {
     castSoundNote = "插件无法判断这次读条能否打断，所以只播提示音。",
     packHelp = "内置语音由 AI 合成。未分配职责时，请手动选择职责以收听专属提醒。",
     packRole = "请先选择职责，当前使用提示音",
-    voice = "语音包", voice_auto = "外置自动（%s）", voice_none = "仅提示音", voice_nonefound = "未安装",
+    voice = "语音包", voice_none = "仅提示音", voice_nonefound = "未安装",
     noKick = "不可打断",
     trial_dgaura = "五人本（通灵学院、斯坦索姆）：本人减益声音",
     colBar = "条", colText = "大字", colSound = "声音",
@@ -106,7 +106,8 @@ local zh = {
     coverSpell = "按技能编号识别到时", coverList = "预计 %d 次", coverLoop = "开场 %d 次，之后按周期续排至约 %d 秒", coverCycle = "循环", coverEvent = "识别到时", coverFollow = "随 %s 之后",
     earlyTone = "（提前预告用提示音）",
     sample = "技能提醒 · %s", recognisedSample = "    识别后 · %s", personal = "本人中招 · %s", sampleOff = "已关，仅试听", sampleOnly = "仅试听", sampleFail = "试听失败",
-    tones = { info = "普通提示音", warn = "提示铃声", raid = "全团伤害提示音", aura = "走位提示音", danger = "个人提示音", urgent = "紧急提示音" },
+    swapPreview = "试听换坦提示音",
+    tones = { swap = "换坦双音", info = "普通提示音", warn = "提示铃声", raid = "全团伤害提示音", aura = "走位提示音", danger = "个人提示音", urgent = "紧急提示音" },
     audition = "试听", auditionPick = "试听语音", auditionNone = "未试听", auditionSep = "：",
     audRes_voice = "客户端已接受语音播放请求",
     audRes_missing = "当前语音包缺少这句或未核实，已请求提示音",
@@ -179,7 +180,6 @@ local zh = {
     secNotes = "说明", secAlerts = "提醒", secActions = "操作", secAudition = "语音试听",
     cardOn = "已启用", cardOff = "只采集数据",
     cardRole = "生效职责", cardRoleNone = "未识别", cardRoleManual = "手动选择", cardRoleGroup = "团队职责",
-    cardVoiceAuto = "自动选择",
     searchHint = "搜索首领", searchNone = "没有匹配的首领",
 }
 local en = {
@@ -253,7 +253,7 @@ local en = {
     castSoundNote = "The addon cannot tell whether this cast can be interrupted, so it plays only a notification sound.",
     packHelp = "Bundled voices are AI synthesized. If you have no assigned role, choose one manually.",
     packRole = "Your role is unavailable, so a tone was requested instead. You can choose a role manually.",
-    voice = "Voice pack", voice_auto = "Auto external (%s)", voice_none = "Tones only", voice_nonefound = "none installed",
+    voice = "Voice pack", voice_none = "Tones only", voice_nonefound = "none installed",
     noKick = "Cannot interrupt",
     trial_dgaura = "Five-man dungeons (Scholomance, Stratholme): sounds for debuffs on you",
     colBar = "Bar", colText = "Text", colSound = "Sound",
@@ -288,7 +288,8 @@ local en = {
     coverSpell = "When recognised by spell ID", coverList = "%d times expected", coverLoop = "Opening %d times, then repeats on the cycle to about %d s", coverCycle = "Repeats", coverEvent = "When recognised", coverFollow = "After %s",
     earlyTone = " (early warning tone)",
     sample = "Ability · %s", recognisedSample = "    On detection · %s", personal = "On you · %s", sampleOff = "Off, preview only", sampleOnly = "Sample", sampleFail = "Failed",
-    tones = { info = "General tone", warn = "Ability tone", raid = "Raid damage tone", aura = "Movement tone", danger = "Personal tone", urgent = "Urgent tone" },
+    swapPreview = "Play swap chime",
+    tones = { swap = "Tank swap chime", info = "General tone", warn = "Ability tone", raid = "Raid damage tone", aura = "Movement tone", danger = "Personal tone", urgent = "Urgent tone" },
     audition = "Play", auditionPick = "Voice clip to play", auditionNone = "Not played yet", auditionSep = ": ",
     audRes_voice = "The client accepted the voice clip request",
     audRes_missing = "Clip missing or unverified. Requested a tone.",
@@ -361,7 +362,6 @@ local en = {
     secNotes = "Notes", secAlerts = "Alerts", secActions = "Actions", secAudition = "Voice clip audition",
     cardOn = "On", cardOff = "Collect only",
     cardRole = "Role in effect", cardRoleNone = "Not found", cardRoleManual = "Set manually", cardRoleGroup = "Group role",
-    cardVoiceAuto = "Automatic",
     searchHint = "Search bosses", searchNone = "No matching boss",
 }
 zh.frames = {
@@ -628,9 +628,10 @@ if locale == "zhTW" then
         return twText(text)
     end
     ns.locales.zhTW = translate(zh)
+    ns.locales.zhTW.swapPreview = "試聽換坦提示音"
+    ns.locales.zhTW.tones.swap = "換坦雙音"
     ns.locales.zhTW.packHelp = "內建語音由 AI 合成。未分配職責時，請手動選擇職責以收聽專屬提醒。"
     ns.locales.zhTW.packRole = "請先選擇職責，目前使用提示音"
-    ns.locales.zhTW.voice_auto = "外置自動（%s）"
     ns.locales.zhTW.voice_none = "僅提示音"
     -- Additional public IDs for TW roster slots lacking a nameplate ID or
     -- milestone in the boss data. Keys are stable authored names only.

@@ -1,7 +1,8 @@
 local _, ns = ...
 
--- Game files only. Keep the aura keys and avoid ready checks and the two boss sounds muted by DBM.
-ns.sounds = { info = 567458, warn = 566076, raid = 566558, aura = 567416, danger = 569200, urgent = 568975, taunt = 568975 }
+-- Only confirmed co-tank swap calls may use the two-note chime.
+ns.swapFile = "Interface\\AddOns\\ForeverRaidAlerts\\Sounds\\tank-swap.ogg"
+ns.sounds = { info = 567458, warn = 566076, raid = 566558, aura = 567416, danger = 569200, urgent = 568975, taunt = 568975, swap = ns.swapFile }
 local bySev = { "info", "warn", "urgent" }
 local colors = { { 1, 0.82, 0.2 }, { 1, 0.5, 0.1 }, { 1, 0.15, 0.15 } }
 
@@ -142,7 +143,11 @@ function ns.Sound(sev, tone)
     local ok, played, handle = pcall(PlaySoundFile, id, ns.db.channel)
     local accepted = ok and ns.pub(played) and true or false
     ns.Rec("probe", "sound", id, accepted)
-    return accepted, ok and ns.pub(handle)
+    if not accepted and tone=="swap" then
+        local good, h = ns.Sound(sev,"urgent")
+        return good,h,"urgent"
+    end
+    return accepted, ok and ns.pub(handle),tone
 end
 
 -- IDs contain a colon (not a valid Windows addon folder name).
@@ -151,11 +156,16 @@ local internal = {}
 for _, id in ipairs(ns.internalVoices) do internal[id] = id:sub(5) end
 ns.defaults.voice = ns.chinese and ns.internalVoices[1] or ns.internalVoices[4]
 local labels = ns.chinese and (GetLocale()=="zhTW"
-    and {LongAnhuan="龍安歡",LongQiang="龍嬙",LongLaotie="龍老鐵",David="David"}
-    or {LongAnhuan="龙安欢",LongQiang="龙嫱",LongLaotie="龙老铁",David="David"})
-    or {LongAnhuan="Long Anhuan",LongQiang="Long Qiang",LongLaotie="Long Laotie",David="David"}
+    and {"中文女聲 A · 幹練","中文女聲 B · 柔和","中文男聲 · 沉穩","英文"}
+    or {"中文女声 A · 干练","中文女声 B · 柔和","中文男声 · 沉稳","英文"})
+    or {"Mandarin Female A (firm)","Mandarin Female B (calm)","Mandarin Male (steady)","English"}
+function ns.NormalizeVoice(id)
+    if id=="none" or internal[id] then return id end
+    return ns.defaults.voice
+end
 function ns.PackLabel(id)
-    return labels[internal[id]] or id
+    for i,v in ipairs(ns.internalVoices) do if id==v then return labels[i] end end
+    return ns.L.voice_none
 end
 
 -- The caller has already selected the role and timing, including any wide-window replacement.
@@ -173,6 +183,7 @@ local function intent(key,b,m,a)
     else
         return base
     end
+    if not ns.callSpecial then return end
     return ns.callSpecial[prefix..":"..role..":"..key] or ns.callSpecial[prefix..":*:"..key] or base
 end
 
@@ -183,55 +194,20 @@ function ns.ClipPath(pack,key,b,m,a)
         if not id then return nil,nil,reason end
         return "Interface\\AddOns\\ForeverRaidAlerts\\Voices\\"..internal[pack].."\\"..id..".ogg",id
     end
-    if ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][key] then
-        return "Interface\\AddOns\\DBM-VP"..pack.."\\"..key..".ogg"
-    end
 end
 
 function ns.ClipLabel(key,b,m,a)
-    local _,id = ns.ClipPath(ns.VoiceCurrent(),key,b,m,a)
-    if id then
+    local id = intent(key,b,m,a)
+    if id and ns.callText and ns.callText[id] then
         local word = ns.callText[id][ns.chinese and 1 or 2]
         return ns.twCallout and ns.twCallout(word) or word
     end
     return ns.L.voiceText[key] or ns.L.mode_voice
 end
 
--- External packs remain optional.
-local packs
-function ns.VoicePacks()
-    if packs then return packs end
-    packs = {}
-    if not (C_AddOns and C_AddOns.GetNumAddOns and C_AddOns.GetAddOnInfo and C_AddOns.GetAddOnMetadata) then return packs end
-    local okN, n = pcall(C_AddOns.GetNumAddOns)
-    n = okN and ns.pub(n) or 0
-    if type(n) ~= "number" then n = 0 end
-    for i = 1, n do
-        local okI, name = pcall(C_AddOns.GetAddOnInfo, i)
-        name = okI and ns.pub(name) or nil
-        if type(name) == "string" and #name > 6 and name:sub(1, 6) == "DBM-VP" then
-            local okM, flag = pcall(C_AddOns.GetAddOnMetadata, i, "X-DBM-Voice")
-            if okM and ns.pub(flag) == "1" then packs[#packs + 1] = name:sub(7) end
-        end
-    end
-    table.sort(packs)
-    return packs
-end
-
--- The pack in use, or nil.
-function ns.VoiceCurrent(choice)
-    local want = choice or ns.db.voice
-    if want == "none" then return nil end
-    if internal[want] then return want end
-    local list = ns.VoicePacks()
-    if want ~= "auto" then
-        for _, v in ipairs(list) do if v == want then return v end end
-        return nil
-    end
-    for _, pref in ipairs({ "VV", "Rurutia" }) do
-        for _, v in ipairs(list) do if v == pref then return v end end
-    end
-    return list[1]
+function ns.VoiceCurrent()
+    local id = ns.db.voice
+    if internal[id] then return id end
 end
 
 -- Voice classes and wide-range replacements (plan 3.1). class: 1 announcement, 2 movement, 3 exact timing.
@@ -306,11 +282,23 @@ function ns.WithdrawForecast(owner)
 end
 function ns.VoiceReset() lastVoice = nil end
 function ns.VoicePriority(key, sev) return classOf(key) * 10 + (sev or 2) end
-function ns.Tone(key, sev, wide)
+-- One fallback for opt-out, unavailable speech and refused playback.
+-- A mechanism override applies to its normal key only, never a separate liveVoice.
+function ns.Tone(key,sev,wide,b,m,a,early)
+    if a then
+        if a.unit=="cotank" then return a.voice=="tauntboss" and "swap" or "warn" end
+        return a.sound
+    end
+    if early then return "info" end
     if wide then return "warn" end
-    if key == "aesoon" then return "raid" end
-    if classOf(key) == 2 then return "aura" end
-    if classOf(key) == 3 then return "urgent" end
+    local id,why = intent(key,b,m)
+    if why=="role" then return "warn" end
+    if m and m.tone and m.tone~="swap" and ns.sounds[m.tone] and not (m.liveVoice and key==m.liveVoice) then return m.tone end
+    if id and ns.callTone and ns.callTone[id] then return ns.callTone[id] end
+    -- Keep the original safe fallback even if a mapping was lost in an incomplete install.
+    if key=="aesoon" then return "raid" end
+    if classOf(key)==2 then return "aura" end
+    if classOf(key)==3 then return "urgent" end
     return bySev[sev] or "warn"
 end
 
@@ -326,7 +314,7 @@ function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, au
     local vt, bt = "none", "none"
     local function builtin()
         local accepted
-        accepted, handle = ns.Sound(sev, tone or ns.Tone(key, sev))
+        accepted, handle = ns.Sound(sev, tone or ns.Tone(key,sev,false,boss,mech,aura))
         bt = accepted and "ok" or "failed"
         return accepted
     end

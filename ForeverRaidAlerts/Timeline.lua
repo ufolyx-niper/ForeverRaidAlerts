@@ -106,7 +106,7 @@ local function emitSound(boss, m, round, basis, e, l)
     end
     local wide = e and l - e > ns.VOICE_WIDE + 1e-6
     local early = prepare(m, e, l)
-    local res, why, trace = ns.Voice(key, m.sev or 2, false, early and 0 or m.voicePriority, early and "info" or ns.Tone(key, m.sev or 2, wide), false, e and st[m.key] or nil, boss, m)
+    local res, why, trace = ns.Voice(key, m.sev or 2, false, early and 0 or m.voicePriority, ns.Tone(key,m.sev or 2,wide,boss,m,nil,early), false, e and st[m.key] or nil, boss, m)
     if early then why = res == "play" and "prepare" or why
     elseif raw == nil then why = "nokey"
     elseif ns.db.timerVoice == false or ns.db.voice == "none" then why = "muted"
@@ -852,7 +852,7 @@ function ns.FireSpell(boss, m, unit, dur, barOnly)
         -- ID-based casts have their own deduplication. Do not consume the raid timer voice gap.
         local key, result = roleKey(m)
         if key then result = ns.Voice(key, m.sev or 2, true, nil, nil, nil, nil, boss, m)
-        else result = ns.Sound(m.sev or 2) and "play" or "failed" end
+        else result = ns.Sound(m.sev or 2,ns.Tone(nil,m.sev or 2,false,boss,m)) and "play" or "failed" end
         ns.Out(m.key, 0, "sound", result, "id")
     end
     return barId

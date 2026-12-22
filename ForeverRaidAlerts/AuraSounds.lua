@@ -234,9 +234,18 @@ local function refreshCoTank(a, k, s, add)
                 })
                 if ok and handle then mode = "voice" end
             end
+            local tone = ns.Tone(a.voice,2,false,nil,nil,a)
+            if not (ok and handle) and tone=="swap" then
+                ok, handle = pcall(add,a.trig,{
+                    spellID = a.spell, unitToken = u, soundFileName = ns.swapFile,
+                    outputChannel = ns.db.channel, throttleSeconds = 3,
+                })
+                mode = "builtin"
+                tone = "urgent"
+            end
             if not (ok and handle) then
                 ok, handle = pcall(add, a.trig, {
-                    spellID = a.spell, unitToken = u, soundFileID = ns.sounds[a.sound],
+                    spellID = a.spell, unitToken = u, soundFileID = ns.sounds[tone],
                     outputChannel = ns.db.channel, throttleSeconds = 3,
                 })
                 mode = "builtin"
