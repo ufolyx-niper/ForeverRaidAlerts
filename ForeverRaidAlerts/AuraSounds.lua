@@ -124,7 +124,7 @@ end
 local function voicePack(a)
     if not a.voice or ns.db.auraVoice == false then return nil end
     local pack = ns.VoiceCurrent()
-    if ns.HasClip(pack, a.voice) then return pack end
+    if ns.ClipPath(pack, a.voice, nil, nil, a) then return pack end
     return nil
 end
 
@@ -163,7 +163,7 @@ local function refreshSelf(a, k, s, add)
         if pack then
             ok, handle = pcall(add, a.trig, {
                 spellID = a.spell, unitToken = "player",
-                soundFileName = "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. a.voice .. ".ogg",
+                soundFileName = ns.ClipPath(pack, a.voice, nil, nil, a),
                 outputChannel = ns.db.channel, throttleSeconds = 3,
             })
             if ok and handle then mode = "voice" end
@@ -229,7 +229,7 @@ local function refreshCoTank(a, k, s, add)
             if pack then
                 ok, handle = pcall(add, a.trig, {
                     spellID = a.spell, unitToken = u,
-                    soundFileName = "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. a.voice .. ".ogg",
+                    soundFileName = ns.ClipPath(pack, a.voice, nil, nil, a),
                     outputChannel = ns.db.channel, throttleSeconds = 3,
                 })
                 if ok and handle then mode = "voice" end

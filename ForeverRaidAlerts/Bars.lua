@@ -779,7 +779,7 @@ function ns.Preview()
     -- voice sample: the clip of a timer sound, only when timer voice is on and the pack in use has it
     local function voiceReady()
         local pack = ns.VoiceCurrent()
-        return ns.db.timerVoice ~= false and pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack].mobsoon
+        return ns.db.timerVoice ~= false and ns.HasClip(pack, "mobsoon")
     end
     if voiceReady() then
         C_Timer.After(1.5, function()

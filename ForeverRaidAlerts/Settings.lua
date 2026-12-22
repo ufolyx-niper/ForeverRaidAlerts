@@ -231,12 +231,12 @@ function ns.Audition(key)
     end
     if ns.VoiceRule[key] and ns.VoiceRule[key].mechOnly then return ns.L.audRes_silent end
     local res, why, trace = ns.Voice(key, 2, true)
-    return (ns.L.voiceText[key] or key) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace)
+    return (ns.ClipLabel(key)) .. ns.L.auditionSep .. ns.AuditionResult(res, why, trace)
 end
 
 -- Previews never change the switches. The game handles personal sounds separately from timers.
-local function sampleName(key, tone)
-    if key and ns.HasClip(ns.VoiceCurrent(), key) then return ns.L.voiceText[key] or ns.L.mode_voice end
+local function sampleName(key, tone,b,m,a)
+    if key and ns.ClipPath(ns.VoiceCurrent(),key,b,m,a) then return ns.ClipLabel(key,b,m,a) end
     return ns.L.tones[tone] or ns.L.st_nosound
 end
 
@@ -250,14 +250,14 @@ local function sampleVoice(m)
     return sel
 end
 
-function ns.MechSample(m)
+function ns.MechSample(m,b)
     local sel = sampleVoice(m)
     if sel.silent then return ns.LT(m.audience) or ns.L.audRes_silent end
     local voice = ns.db.timerVoice ~= false
-    local label = ns.L.sample:format(sampleName(voice and sel.key, sel.tone or ns.Tone(sel.key, m.sev or 2)))
+    local label = ns.L.sample:format(sampleName(voice and sel.key, sel.tone or ns.Tone(sel.key, m.sev or 2),b,m))
     if m.caution and not sel.tone then label = label .. ns.L.earlyTone end
     if m.liveVoice then
-        label = label .. ns.L.recognisedSample:format(sampleName(voice and m.liveVoice, ns.Tone(m.liveVoice, m.sev or 2)))
+        label = label .. ns.L.recognisedSample:format(sampleName(voice and m.liveVoice, ns.Tone(m.liveVoice, m.sev or 2),b,m))
     end
     return label
 end
@@ -266,11 +266,11 @@ function ns.PersonalSample(a, play)
     if play and not ns.db.enabled then return ns.L.collectBlocked end
     local key = ns.db.auraVoice ~= false and ns.AuraMode(a) ~= "builtin" and a.voice or nil
     if play then
-        local result = ns.Voice(key, 2, true, nil, a.sound, true)
+        local result = ns.Voice(key, 2, true, nil, a.sound, true, nil,nil,nil,a)
         if result == "failed" then return ns.L.sampleFail end
         if result ~= "voice" then key = nil end
     end
-    local label = ns.L.personal:format(sampleName(key, a.sound))
+    local label = ns.L.personal:format(sampleName(key, a.sound,nil,nil,a))
     if not play then return label end
     local off = ns.db.aura[ns.AuraKey(a)] == false or (a.trial and not ns.TrialOn("dgaura"))
     return (off and ns.L.sampleOff or ns.L.sampleOnly) .. ns.L.auditionSep .. label
@@ -286,10 +286,10 @@ function ns.AuditionMech(b, m)
     end
     local sel = sampleVoice(m)
     if sel.silent then return ns.SpellName(m) .. ns.L.auditionSep .. (ns.LT(m.audience) or ns.L.audRes_silent) end      -- silent in an encounter, silent here
-    local res, why, trace = ns.Voice(sel.key, m.sev or 2, true, nil, sel.tone)
+    local res, why, trace = ns.Voice(sel.key, m.sev or 2, true, nil, sel.tone,nil,nil,b,m)
     local result = ns.AuditionResult(res, why, trace)
     if res ~= "failed" then
-        local name = res == "voice" and ns.L.voiceText[sel.key] or ns.L.tones[sel.tone or ns.Tone(sel.key, m.sev or 2)]
+        local name = res == "voice" and ns.ClipLabel(sel.key,b,m) or ns.L.tones[sel.tone or ns.Tone(sel.key, m.sev or 2)]
         result = ns.L.sample:format(name) .. ns.L.auditionSep .. result
     end
     local text = ns.SpellName(m) .. ns.L.auditionSep .. result
@@ -300,6 +300,7 @@ end
 -- Values of the voice selector: automatic, none, then the installed voice packs.
 function ns.VoiceChoices()
     local list = { "auto", "none" }
+    for _, v in ipairs(ns.internalVoices) do list[#list + 1] = v end
     for _, v in ipairs(ns.VoicePacks()) do list[#list + 1] = v end
     return list
 end

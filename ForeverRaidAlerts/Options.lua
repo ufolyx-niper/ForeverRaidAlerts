@@ -190,6 +190,7 @@ local ANCHORS = { "text", "bars", "cast", "aura", "cotank", "advice", "raidlist"
 function ns.AuditionResult(res, why, trace)
     local voiceTrace = type(trace) == "string" and trace:match("^([^/]*)/") or nil
     local k
+    if why == "role" then return ns.L.packRole end
     if res == "voice" then k = "voice"
     elseif res == "voice_fallback" and voiceTrace == "missing" then k = "missing"
     elseif res == "voice_fallback" and voiceTrace == "refused" then k = "refused"
@@ -404,7 +405,7 @@ local function buildHome(W, pg)
         end
         local pack = ns.VoiceCurrent()
         if pack then
-            v.value:SetText(pack)
+            v.value:SetText(ns.PackLabel(pack))
             v.note:SetText(ns.db.voice == "auto" and ns.L.cardVoiceAuto or "")
             S.Paint(v.value, C.text)
         else
@@ -661,7 +662,7 @@ local function buildBoss(W, pg)
         row.listen:SetPoint("TOPLEFT", holder, "TOPLEFT", 352, -57)
         table.insert(refreshers, function()
             if not win:IsShown() then return end
-            if row.m then row.sample:SetText(ns.MechSample(row.m)) end
+            if row.m then row.sample:SetText(ns.MechSample(row.m,row.b)) end
             if row.a then own.Update(); row.personal:SetText(ns.PersonalSample(row.a)) end
         end)
         W.mechRows[i] = row
@@ -938,11 +939,12 @@ local function buildSound(W, pg)
         values = function() return ns.VoiceChoices() end,
         get = function() return ns.db.voice end, set = function(v) ns.Set("voice", v) end,
         show = function(v)
-            if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent() or ns.L.voice_nonefound) end
+            if v == "auto" then return ns.L.voice_auto:format(ns.VoiceCurrent("auto") or ns.L.voice_nonefound) end
             if v == "none" then return ns.L.voice_none end
-            return v
+            return ns.PackLabel(v)
         end })
     ns.optVoice = W.voice
+    addNote(cd, ns.L.packHelp, 12)
     W.auraVoice = addToggle(cd, ns.L.auraVoice, function() return ns.db.auraVoice ~= false end, function(v) ns.Set("auraVoice", v) end)
     W.timerVoice = addToggle(cd, ns.L.timerVoice, function() return ns.db.timerVoice ~= false end, function(v) ns.Set("timerVoice", v) end)
     W.voiceCount = addNote(cd, ns.L.voiceCount:format(99, 99), 12)
@@ -966,7 +968,7 @@ local function buildSound(W, pg)
     W.auditionKey = auditionKeys()[1]
     W.auditionPick = addDropdown(cd, ns.L.auditionPick, { w = 240, maxRows = 10,
         values = auditionKeys, get = function() return W.auditionKey end,
-        set = function(v) W.auditionKey = v end, show = function(v) return ns.L.voiceText[v] or v end })
+        set = function(v) W.auditionKey = v end, show = function(v) return ns.ClipLabel(v) end })
     -- the result line wraps: its row is as high as the longest result of this language needs
     local longest, longestKey = 0, 0
     for _, k in ipairs({ "voice", "missing", "refused", "nopack", "muted", "nokey", "failed" }) do longest = math.max(longest, nchars(ns.L["audRes_" .. k])) end

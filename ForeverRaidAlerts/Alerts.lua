@@ -145,8 +145,59 @@ function ns.Sound(sev, tone)
     return accepted, ok and ns.pub(handle)
 end
 
--- Voice packs are other addons installed on this machine. Their files are referenced by path only;
--- nothing is copied or shipped with this addon.
+-- IDs contain a colon (not a valid Windows addon folder name).
+ns.internalVoices = { "fra:LongAnhuan", "fra:LongQiang", "fra:LongLaotie", "fra:David" }
+local internal = {}
+for _, id in ipairs(ns.internalVoices) do internal[id] = id:sub(5) end
+ns.defaults.voice = ns.chinese and ns.internalVoices[1] or ns.internalVoices[4]
+local labels = ns.chinese and (GetLocale()=="zhTW"
+    and {LongAnhuan="龍安歡",LongQiang="龍嬙",LongLaotie="龍老鐵",David="David"}
+    or {LongAnhuan="龙安欢",LongQiang="龙嫱",LongLaotie="龙老铁",David="David"})
+    or {LongAnhuan="Long Anhuan",LongQiang="Long Qiang",LongLaotie="Long Laotie",David="David"}
+function ns.PackLabel(id)
+    return labels[internal[id]] or id
+end
+
+-- The caller has already selected the role and timing, including any wide-window replacement.
+local function intent(key,b,m,a)
+    local base = ns.callBase and ns.callBase[key]
+    if not base then return end
+    local prefix,role
+    if a then
+        prefix = table.concat({a.map,0,a.unit or "player",a.spell,a.trig},":")
+        role = a.unit=="cotank" and "TANK" or "*"
+    elseif m and b then
+        role = ns.ActionRole(m)
+        if not role or (role=="NONE" and m.role and not m.actionClass) then return nil,"role" end
+        prefix = table.concat({b.map,b.id,m.key},":")
+    else
+        return base
+    end
+    return ns.callSpecial[prefix..":"..role..":"..key] or ns.callSpecial[prefix..":*:"..key] or base
+end
+
+function ns.ClipPath(pack,key,b,m,a)
+    if not pack or not key then return end
+    if internal[pack] then
+        local id,reason = intent(key,b,m,a)
+        if not id then return nil,nil,reason end
+        return "Interface\\AddOns\\ForeverRaidAlerts\\Voices\\"..internal[pack].."\\"..id..".ogg",id
+    end
+    if ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][key] then
+        return "Interface\\AddOns\\DBM-VP"..pack.."\\"..key..".ogg"
+    end
+end
+
+function ns.ClipLabel(key,b,m,a)
+    local _,id = ns.ClipPath(ns.VoiceCurrent(),key,b,m,a)
+    if id then
+        local word = ns.callText[id][ns.chinese and 1 or 2]
+        return ns.twCallout and ns.twCallout(word) or word
+    end
+    return ns.L.voiceText[key] or ns.L.mode_voice
+end
+
+-- External packs remain optional.
 local packs
 function ns.VoicePacks()
     if packs then return packs end
@@ -168,9 +219,10 @@ function ns.VoicePacks()
 end
 
 -- The pack in use, or nil.
-function ns.VoiceCurrent()
-    local want = ns.db.voice
+function ns.VoiceCurrent(choice)
+    local want = choice or ns.db.voice
     if want == "none" then return nil end
+    if internal[want] then return want end
     local list = ns.VoicePacks()
     if want ~= "auto" then
         for _, v in ipairs(list) do if v == want then return v end end
@@ -263,10 +315,10 @@ function ns.Tone(key, sev, wide)
 end
 
 function ns.HasClip(pack, key)
-    return pack and ns.voiceOK and ns.voiceOK[pack] and ns.voiceOK[pack][key]
+    return ns.ClipPath(pack,key) ~= nil
 end
 
-function ns.Voice(key, sev, preview, prio, tone, personal, owner)
+function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, aura)
     prio = prio or ns.VoicePriority(key, sev)
     local now = GetTime()
     if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap", "none/none" end
@@ -284,8 +336,11 @@ function ns.Voice(key, sev, preview, prio, tone, personal, owner)
         res, why = builtin() and "play" or "failed", "muted"
     else
         local pack = ns.VoiceCurrent()
-        if ns.HasClip(pack, key) then
-            local ok, played, clip = pcall(PlaySoundFile, "Interface\\AddOns\\DBM-VP" .. pack .. "\\" .. key .. ".ogg", ns.db.channel)
+        local path,_,reason = ns.ClipPath(pack,key,boss,mech,aura)
+        if reason=="role" then
+            res,why = builtin() and "play" or "failed","role"
+        elseif path then
+            local ok, played, clip = pcall(PlaySoundFile, path, ns.db.channel)
             if ok and ns.pub(played) then
                 handle = ns.pub(clip)
                 res, vt = "voice", "ok"

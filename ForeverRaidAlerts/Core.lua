@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.18.0"
+ns.version = "1.19.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -282,6 +282,7 @@ function ns.InitDB()
         FRA2DB.personalMode="standard"
         FRA2DB.personalFilterVersion=1
     end
+    if not fresh and FRA2DB.voice == nil then FRA2DB.voice = "auto" end
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
     ns.CheckListSettings(ns.db)

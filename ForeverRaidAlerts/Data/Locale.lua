@@ -69,7 +69,9 @@ local zh = {
     castSound = "五人本目标读条提示音",
     castSound_builtin = "内置提示音", castSound_off = "不播",
     castSoundNote = "插件无法判断这次读条能否打断，所以只播提示音。",
-    voice = "语音包", voice_auto = "自动（%s）", voice_none = "不使用", voice_nonefound = "未安装",
+    packHelp = "内置语音由 AI 合成。未分配职责时，请手动选择职责以收听专属提醒。",
+    packRole = "请先选择职责，当前使用提示音",
+    voice = "语音包", voice_auto = "外置自动（%s）", voice_none = "仅提示音", voice_nonefound = "未安装",
     noKick = "不可打断",
     trial_dgaura = "五人本（通灵学院、斯坦索姆）：本人减益声音",
     colBar = "条", colText = "大字", colSound = "声音",
@@ -249,7 +251,9 @@ local en = {
     castSound = "Dungeon target cast sound",
     castSound_builtin = "Built-in sound", castSound_off = "None",
     castSoundNote = "The addon cannot tell whether this cast can be interrupted, so it plays only a notification sound.",
-    voice = "Voice pack", voice_auto = "Automatic (%s)", voice_none = "Not used", voice_nonefound = "none installed",
+    packHelp = "Bundled voices are AI synthesized. If you have no assigned role, choose one manually.",
+    packRole = "Your role is unavailable, so a tone was requested instead. You can choose a role manually.",
+    voice = "Voice pack", voice_auto = "Auto external (%s)", voice_none = "Tones only", voice_nonefound = "none installed",
     noKick = "Cannot interrupt",
     trial_dgaura = "Five-man dungeons (Scholomance, Stratholme): sounds for debuffs on you",
     colBar = "Bar", colText = "Text", colSound = "Sound",
@@ -618,7 +622,16 @@ if locale == "zhTW" then
         end
         return copy
     end
+    -- The interface term for refreshing a list is not the arrival of a portal.
+    ns.twCallout = function(text)
+        if text == "传送门刷新" then return "傳送門出現" end
+        return twText(text)
+    end
     ns.locales.zhTW = translate(zh)
+    ns.locales.zhTW.packHelp = "內建語音由 AI 合成。未分配職責時，請手動選擇職責以收聽專屬提醒。"
+    ns.locales.zhTW.packRole = "請先選擇職責，目前使用提示音"
+    ns.locales.zhTW.voice_auto = "外置自動（%s）"
+    ns.locales.zhTW.voice_none = "僅提示音"
     -- Additional public IDs for TW roster slots lacking a nameplate ID or
     -- milestone in the boss data. Keys are stable authored names only.
     ns.twRosterNPC = {

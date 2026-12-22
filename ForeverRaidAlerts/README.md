@@ -7,7 +7,7 @@
 **魔兽世界 Forever 团本提醒插件。** 支持海加尔山、深穴和奥妮克希亚的巢穴。按职责显示技能计时、个人减益和换坦提示。
 
 - **开始使用**　输入 `/fra` 打开设置，`/fra test` 预览，`/fra unlock` 调整位置。
-- **可选语音**　单独安装 FRA 就有提示音。需要人声时，安装兼容 Forever 的 [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods)。普通话选 [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) 或 [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia)，英语选 DBM 自带的 VEM。在 `/fra` 的「声音」里选择「语音包」并试听。装了多个包时自动优先选 VV。战斗中更换语音包或声道，已注册的本人减益音会在脱战后更新。
+- **内置语音**　输入 `/fra`，在「声音」的「语音包」中选择龙安欢、龙嫱、龙老铁或英文 David，点击「试听」。内置语音由阿里云百炼合成，无需另装插件。新安装的中文客户端默认龙安欢，其他语言默认 David。升级保留原选择，全部恢复默认后按客户端语言选择。外置自动依次选择 VV、Rurutia、首个可用外置包，没有可用包时使用提示音。「仅提示音」仍会出声。战斗中切换语音，已登记的本人减益和换坦声音在脱战后更新。未分配职责时可手动选择职责。
 - **避免重复**　若同一技能提醒两次，停用 DBM 对应的团本模块，保留 DBM-Core 和语音包。
 
 紧急提醒优先显示。转阶段时会撤下已失效的预计提醒。战斗中输入 `/fra list` 查看点名状态，战斗结束后用 `/fra log` 查看记录。文字跟随客户端语言。预计时间可能有偏差，战斗限制可能影响点名和首领识别。
@@ -21,7 +21,7 @@
 **《魔獸世界》Forever 團隊副本提醒。** 支援海加爾山、深穴與奧妮克希亞的巢穴。依職責顯示首領技能計時、自身減益與換坦提醒。
 
 - **開始使用**　輸入 `/fra` 開啟設定，`/fra test` 預覽，`/fra unlock` 調整位置。
-- **選用語音**　單獨安裝 FRA 即有提示音。若需語音，請安裝支援 Forever 的 [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods)。國語可選 [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) 或 [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia)，英文可選 DBM 內附的 VEM。在 `/fra` 的「聲音」選擇「語音包」並試聽。安裝多個語音包時，預設優先使用 VV。戰鬥中更換語音包或聲道，已註冊的自身減益音效會在脫戰後更新。
+- **內建語音**　輸入 `/fra`，在「聲音」的「語音包」選擇龍安歡、龍嬙、龍老鐵或英文 David，按「試聽」。內建語音由阿里雲百鍊合成，無須另裝插件。新安裝的中文用戶端預設為龍安歡，其他語言為 David。更新保留原選擇，全部恢復預設後依用戶端語言選擇。外置自動依序選擇 VV、Rurutia、首個可用外置包，沒有可用包時播放提示音。「僅提示音」仍會發聲。戰鬥中切換語音，已登記的自身減益和換坦提示音在脫離戰鬥後更新。未分配職責時可手動選擇。
 - **避免重複**　若同一個技能提醒兩次，請停用 DBM 對應的團隊副本模組，保留 DBM-Core 和語音包。
 
 緊急提醒優先顯示。階段轉換時會清除已失效的預估提醒。戰鬥中輸入 `/fra list` 查看點名狀態，戰鬥結束後用 `/fra log` 查看記錄。遊戲語言選繁體中文即可。預估時間可能有誤差。戰鬥中若無法確認首領身分，追蹤列可能不會顯示。繁中名稱仍待實戰核對。
@@ -36,7 +36,7 @@ Forever Raid Alerts (FRA) shows who needs to do what in Hyjal Summit, The Barrow
 
 Install the version for WoW Forever. Type `/fra` to open settings, `/fra test` to preview alerts and `/fra unlock` to move them.
 
-**Optional voice packs**　The three optional voice packs need a compatible [DBM-Core](https://www.curseforge.com/wow/addons/deadly-boss-mods). Choose [VV](https://www.curseforge.com/wow/addons/dbm-voicepack-vv) or [Rurutia](https://www.curseforge.com/wow/addons/dbm-voicepack-rurutia) for Mandarin, or VEM for English, which comes with DBM. With several installed, VV is picked automatically, so English players should select VEM under `/fra` > Sounds > Voice pack. If alerts repeat, disable the matching DBM raid modules and keep DBM-Core and voice packs. If the voice or sound channel is changed during combat, existing personal debuff sounds are replaced after combat ends.
+**Voice packs**　Type /fra to open the options, then go to Sounds to choose a Voice pack and press Play to preview it. Chinese clients default to the Mandarin voice Long Anhuan and all other clients default to the English voice David, with the Mandarin voices Long Qiang and Long Laotie also included. All bundled voices are AI synthesized. Existing users keep their current selection, while Reset everything restores the default for your client language. Auto external prefers VV, then Rurutia, then the first installed external pack, and falls back to tones if none is found. Tones only replaces spoken alerts with tones and does not mute the addon. Changes to personal and tank audio registration made during combat are applied after combat ends. If you have no assigned role, you can choose one manually. If you hear duplicate alerts, disable only the DBM raid module that matches the current raid and leave DBM-Core and your DBM voice packs enabled. Voices are AI-generated with Alibaba Cloud Model Studio Qwen Audio 3.1 Flash and Plus. No DBM recordings are used.
 
 When urgent cues compete, they can replace less important voice cues, and only warnings that have not expired are shown. Use /fra list during combat and /fra log after combat ends, as some data may not be available until then. Addon text automatically matches English, Simplified Chinese or Traditional Chinese clients, while the spoken language depends on the voice pack. Timers are estimates and may be off. Name recognition may be limited in combat, and some boss names on Traditional Chinese clients still need testing in live fights. Records are not uploaded automatically.
 
