@@ -4,55 +4,51 @@
 
 ## 简体中文
 
-**魔兽世界 Forever 团本提醒插件。** 支持海加尔山、深穴和奥妮克希亚的巢穴。按职责显示技能计时、个人减益和换坦提示。
+**永恒团本警报（FRA）** 适用于《魔兽世界》无限服，支持海加尔山、深穴和奥妮克希亚的巢穴。插件按职责显示技能计时条、醒目的行动提示、个人减益和换坦提醒。**无需安装 DBM 或额外语音包。**
 
-- **开始使用**　输入 `/fra` 打开设置，`/fra test` 预览，`/fra unlock` 调整位置。
-- **声音**　输入 /fra，在「声音」选择中文女声 A（干练）、女声 B（柔和）、男声（沉稳）、英文或仅提示音。四套人声均为 AI 合成。中文客户端默认女声 A，其他客户端默认英文。原外置和自动选择改用语言默认值，保留已选内置语音和仅提示音。全部恢复默认会恢复语言默认值。
-- **换坦双音**　可在声音页试听。仅提示音仍会出声。另一坦克实际中招、需要嘲讽时优先播人声，关闭人声或登记失败时改用双音，双音登记失败再用游戏紧急音。预计换坦不播双音。战斗中修改光环声音在脱战后生效。关闭对应技能声音后不再为该项发声。
-- **避免重复**　若同一技能提醒两次，停用 DBM 对应的团本模块，保留 DBM-Core 和语音包。
+例如，同一个打断机制，预计时间范围较宽时提示“准备打断”，时间较明确时提示“快打断”。
 
-紧急提醒优先显示。转阶段时会撤下已失效的预计提醒。战斗中输入 `/fra list` 查看点名状态，战斗结束后用 `/fra log` 查看记录。文字跟随客户端语言。预计时间可能有偏差，战斗限制可能影响点名和首领识别。
+- **设置与预览**　输入 `/fra` 打开设置，`/fra test` 预览提醒，`/fra unlock` 调整位置。
+- **语音与提示音**　在「声音」中选择中文女声 A（干练）、中文女声 B（柔和）、中文男声（沉稳）或英文。四套 AI 合成语音均已内置。「仅提示音」关闭人声，保留音效。
+- **换坦提醒**　另一名坦克中招且需要嘲讽时，若关闭人声或游戏无法登记语音，插件使用换坦双音。双音登记失败时使用游戏紧急音。换坦预告不播双音。在「声音」中可点「试听换坦提示音」。
+- **升级设置**　原来选择「自动」或外置语音包的玩家，中文客户端改用女声 A，其他语言改用英文。已选内置语音或「仅提示音」的设置保持不变。
 
-荒野之王仍提前 5 秒提醒变形。若能及时确认形态，下一次技能提醒只显示对应动作。形态未知时保留条件提示。持续读条与连续喊话的时间吻合时，可提前识别野性形态。末阶段首次闪电链为预计时间，战斗限制可能影响识别。
+计时为预估值，战斗限制可能影响识别。战斗中更改减益声音，脱战后生效。若提醒重复，可停用 DBM 对应的团本模块。战斗中用 `/fra list` 查看点名状态，战斗后用 `/fra log` 查看记录。记录不会自动上传。
 
-在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请从[最新发布页](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)下载文件名以 `-forever.zip` 结尾的安装包，解压到 `Interface/AddOns`。
+**安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
 
-**《魔獸世界》Forever 團隊副本提醒。** 支援海加爾山、深穴與奧妮克希亞的巢穴。依職責顯示首領技能計時、自身減益與換坦提醒。
 
-- **開始使用**　輸入 `/fra` 開啟設定，`/fra test` 預覽，`/fra unlock` 調整位置。
-- **聲音**　輸入 /fra，在「聲音」選擇中文女聲 A（幹練）、女聲 B（柔和）、男聲（沉穩）、英文或僅提示音。四套語音均由 AI 合成。中文用戶端預設為女聲 A，其他語言為英文。原先選用外部語音包或自動選擇者改用語言預設值，保留已選的內建語音或僅提示音。全部重設後恢復語言預設值。
-- **換坦雙音**　可在聲音頁試聽。僅提示音仍會發聲。另一名坦克中招且需要嘲諷時優先播放語音，關閉語音或登記失敗時改用雙音，雙音登記失敗則用遊戲緊急音。換坦預告不播放雙音。戰鬥中變更的光環音效在脫離戰鬥後生效。關閉對應技能的聲音後，該項不再發聲。
-- **避免重複**　若同一個技能提醒兩次，請停用 DBM 對應的團隊副本模組，保留 DBM-Core 和語音包。
 
-緊急提醒優先顯示。階段轉換時會清除已失效的預估提醒。戰鬥中輸入 `/fra list` 查看點名狀態，戰鬥結束後用 `/fra log` 查看記錄。遊戲語言選繁體中文即可。預估時間可能有誤差。戰鬥中若無法確認首領身分，追蹤列可能不會顯示。繁中名稱仍待實戰核對。
+**永恆團隊警報（FRA）** 適用於《魔獸世界》無限服，支援海加爾山、深穴與奧妮克希亞的巢穴。依照團隊職責顯示技能計時條、醒目的行動提示、自身減益與換坦提醒。**無須安裝 DBM 或額外語音包。**
 
-荒野之王仍提前 5 秒提醒變形。若能及時確認形態，下一次技能提醒只顯示對應動作。形態未知時保留條件提示。持續施法與連續喊話的時間吻合時，可提前辨識野性形態。最後階段首次閃電鏈為預估時間，戰鬥限制可能影響辨識。
+例如，同一個需要中斷的技能，預估時間範圍較寬時會先提醒準備，時間較明確時則提示立即中斷。
 
-在 WowUp 選擇 Forever，用下方網址安裝，或將 ZIP 解壓縮到 `Interface/AddOns`。
+- **設定與預覽**　輸入 `/fra` 開啟設定，`/fra test` 預覽提醒，`/fra unlock` 調整位置。
+- **語音與提示音**　在「聲音」選擇中文女聲 A（幹練）、中文女聲 B（柔和）、中文男聲（沉穩）或英文。四套 AI 合成語音均已內建。「僅提示音」會關閉人聲，保留音效。
+- **換坦提醒**　另一名坦克中招且需要嘲諷時，若已關閉人聲或遊戲無法登記語音，插件會播放換坦雙音。雙音登記失敗時改用遊戲緊急音。換坦預告不播雙音。在「聲音」中可點選「試聽換坦提示音」。
+- **更新設定**　原先選用「自動」或外部語音包的玩家，中文用戶端改用女聲 A，其他語言改用英文。已選用內建語音或「僅提示音」的設定維持不變。
+
+計時為預估值，戰鬥限制可能影響辨識。戰鬥中變更減益音效，脫離戰鬥後生效。若重複收到提醒，可停用 DBM 對應的團隊副本模組。戰鬥中用 `/fra list` 查看點名狀態，戰鬥後用 `/fra log` 查看記錄。記錄不會自動上傳。
+
+**安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
 
-Forever Raid Alerts (FRA) shows who needs to do what in Hyjal Summit, The Barrow Deeps and Onyxia's Lair. It uses timer bars, large text, sounds, personal debuff alerts and tank swap prompts.
+Forever Raid Alerts (FRA) gives you role-specific timers, large on-screen instructions, personal debuff alerts and tank swap warnings in Hyjal Summit, The Barrow Deeps and Onyxia's Lair. No DBM or voice pack is required.
 
-Install the version for WoW Forever. Type `/fra` to open settings, `/fra test` to preview alerts and `/fra unlock` to move them.
+Use /fra for settings, /fra test to preview and /fra unlock to move. The interface supports English, Simplified and Traditional Chinese.
 
-**Voice packs**　Voice alerts now use four bundled AI-generated voices: Mandarin Female A (firm), Mandarin Female B (calm), Mandarin Male (steady) and English. Choose one in /fra > Sounds > Voice pack, or pick Tones only.
+In /fra > Sounds > Voice pack, pick Mandarin Female A (firm), Mandarin Female B (calm), Mandarin Male (steady) or English. All are bundled and AI-generated. Tones only is not mute.
 
-If you used an external or automatic voice before, you now get the default for your client: Mandarin Female A on Chinese clients, English on all others. If you had already picked a built-in voice or Tones only, your choice is kept. Reset everything restores the default.
+On confirmed taunt calls, a double chime replaces speech when speech is disabled or the game won't register the voice file. If the double chime can't be registered either, FRA plays the game's built-in emergency tone. Estimated tank swaps never use the double chime. To hear it in advance, click Play swap chime in Sounds.
 
-Turn off both voice toggles to hear tones instead. Turn off an individual alert to silence it completely.
+External and Auto become Mandarin Female A on Chinese clients, English elsewhere. Built-in and Tones only choices stay.
 
-There is one tone set. Tones are native game sounds, except for a distinct double chime when a tank swap is actually called on another tank. Your chosen voice plays first when available. If the game refuses to register an alert sound, a game sound plays instead.
+Timers are estimates. Recognition can be restricted. Debuff sound changes in combat apply afterward. If alerts duplicate, disable the matching DBM raid module. Use /fra list in combat, /fra log afterward. No records upload automatically.
 
-Sound changes for aura alerts made during combat apply after combat ends.
-
-When urgent cues compete, they can replace less important voice cues, and only warnings that have not expired are shown. Use /fra list during combat and /fra log after combat ends, as some data may not be available until then. Addon text automatically matches English, Simplified Chinese or Traditional Chinese clients, while the spoken language depends on the voice pack. Timers are estimates and may be off. Name recognition may be limited in combat, and some boss names on Traditional Chinese clients still need testing in live fights. Records are not uploaded automatically.
-
-The Wild King has a five-second Shapeshift warning. The next form ability warning gives a specific action if the form is publicly confirmed in time. Otherwise, hints remain conditional and tell you what to do for each possible form. Matching yell timing during a sustained cast may help detect Wild Form earlier, but combat restrictions may limit identification. The first Chain Lightning timer in the final phase is an estimate, so the actual cast may come earlier or later.
-
-In WowUp, select Forever and use Install from URL with the repository address, or extract the zip into Interface/AddOns.
+In WowUp Forever, choose Install from URL and paste this repository's URL. You can also download the latest zip ending in -forever.zip and extract it to Interface/AddOns.
 
 **WowUp**　`https://github.com/ufolyx-niper/ForeverRaidAlerts`
 
@@ -115,8 +111,8 @@ All nine Barrow Deeps encounters (map 3052) have estimated timers. Version 1.7.7
 |---|---|---|
 | 1084 | 奥妮克希亚 Onyxia | Deep Breath [仅在认出时提示 Shown only when recognised] [语音 voice: breathsoon]、Guards ignite weapons [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)]、Guards Shock Nova [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] |
 
-奥妮克希亚（1084）有本人恐惧语音（低沉咆哮 22686，减益语音开启且所选语音包与 fearyou 的组合在已核对清单内时优先注册它，否则用内置提示音），首领战已用 1.6.4 实测 1 场。1.6.5 起，战斗中认出深呼吸时显示大字并播放语音；认出开场后的第一次火球术后，预计巢穴守卫点燃武器和冲击新星的时刻；认出落地后的 1.5 秒读条后停止预计。
-Onyxia (1084) has a voice for the fear on you (Bellowing Roar, 22686, which registers fearyou first when debuff voice is on and the selected pack and that clip are on the checked list, and the built-in sound otherwise). The encounter has been fought once with 1.6.4. From 1.6.5 on, a Deep Breath that is recognised shows large text and plays a voice clip. The first Fireball that is recognised plans when the lair guards ignite their weapons and cast Shock Nova, and the 1.5 second cast after she lands ends that plan.
+奥妮克希亚（1084）有本人恐惧语音（低沉咆哮 22686，开启该提醒时优先使用内置语音 fearyou，选择仅提示音或关闭减益人声时使用个人危险音），首领战已用 1.6.4 实测 1 场。1.6.5 起，战斗中认出深呼吸时显示大字并播放语音；认出开场后的第一次火球术后，预计巢穴守卫点燃武器和冲击新星的时刻；认出落地后的 1.5 秒读条后停止预计。
+When Bellowing Roar (spell ID 22686) from Onyxia (1084) lands on you, FRA plays the fearyou voice cue if voice is enabled, or your personal warning tone otherwise, as long as sound is enabled. The encounter has been fought once with 1.6.4. From 1.6.5 on, a Deep Breath that is recognised shows large text and plays a voice clip. The first Fireball that is recognised plans when the lair guards ignite their weapons and cast Shock Nova, and the 1.5 second cast after she lands ends that plan.
 
 ### 黑石塔上层首领 Upper Blackrock Spire encounters
 
@@ -163,8 +159,8 @@ Only one cast is shown at a time. When the game does not provide the name the ba
 
 ### 本人减益音效 Sounds for debuffs on you
 
-设置页可选用语音包音频（默认开），本人减益与换坦提示都适用。语音包没有对应音频时用内置音。预计条的到点提示按各机制的语音键播放，方括号内为"窄时键 / 宽时键"：预计范围宽于 3.0 秒时改用宽时键，只有一个键的表示宽窄相同。两次语音请求间隔不足 2.0 秒时，后一次优先级不高于前一次的请求不播放（优先级先看类别：掐点类高于移动类，移动类高于预告类，同类再看严重度）；被压掉或没有语音句子的提醒，大字未显示时补显示大字。玩家关闭语音，或明确关掉该机制的大字时不补。
-The settings page can use voice pack clips (on by default) for debuffs on you and for tank swaps. The built-in sound plays when the pack has no matching clip. Timer sounds play the voice key shown in brackets as "narrow range key / wide range key": a predicted range wider than 3.0 seconds uses the wide key, and a single key means both are the same. A voice request less than 2.0 seconds after the previous one, with a priority not higher than the previous one, is not played (priority is decided by class first: exact-timing above movement above announcement, then by severity). When a sound is skipped, or has no sentence for a wide range, the large text is added if it was not shown. It is not added when the player has turned the voice off or has switched off the large text of that mechanism.
+四套语音均已内置。选择「仅提示音」后保留对应音效。实际换坦指令的提示音为双音，准备换坦使用普通预警音。预计条的到点提示按各机制的语音键播放，方括号内为"窄时键 / 宽时键"：预计范围宽于 3.0 秒时改用宽时键，只有一个键的表示宽窄相同。两次语音请求间隔不足 2.0 秒时，后一次优先级不高于前一次的请求不播放（优先级先看类别：掐点类高于移动类，移动类高于预告类，同类再看严重度）；被压掉或没有语音句子的提醒，大字未显示时补显示大字。玩家关闭语音，或明确关掉该机制的大字时不补。
+All four voices are bundled with FRA, so no separate voice pack is needed. Tones only turns speech off but still plays alert tones. Timer sounds play the voice key shown in brackets as "narrow range key / wide range key": a predicted range wider than 3.0 seconds uses the wide key, and a single key means both are the same. A voice request less than 2.0 seconds after the previous one, with a priority not higher than the previous one, is not played (priority is decided by class first: exact-timing above movement above announcement, then by severity). When a sound is skipped, or has no sentence for a wide range, the large text is added if it was not shown. It is not added when the player has turned the voice off or has switched off the large text of that mechanism.
 
 | 团本 Raid | 条数 Entries | 技能编号 Spell IDs |
 |---|---|---|
