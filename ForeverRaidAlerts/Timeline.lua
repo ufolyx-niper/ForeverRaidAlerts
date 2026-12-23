@@ -6,48 +6,10 @@ local function name(m)
     return ns.SpellName(m)
 end
 
--- Locale helpers are provided by Locale.lua; resolved when used, so load order does not matter.
-local function LT(t)
-    if ns.LT then return ns.LT(t) end
-    return t and t.zh
-end
-
--- Action sentence for the player's role (else the one for everyone), if the mechanism has any.
-local function actSentence(m, round)
-    local act = m.act
-    local choice = ns.enc and ns.enc.formAction
-    if choice and choice.mech == m and choice.round == round and ns.Now() <= choice.expires
-        and ns.TrialOn("recast") then act = choice.act end
-    if not act then return nil end
-    local sentence = LT(act[ns.ActionRole(m)])
-    if sentence == nil then sentence = LT(act.ALL) end
-    return sentence
-end
-
--- Generic action of a voice key (Locale voiceText). With noSentence the key had no sentence for a wide range
--- (wideText of the original key, which is the role's own key `raw` when the mechanism has a say table).
-local function keyAction(key, noSentence)
-    if not key then return nil end
-    local tbl = noSentence and ns.L.wideText or ns.L.voiceText
-    return tbl and tbl[key] or nil
-end
-
--- Large text of a predicted alert: the action sentence of the mechanism, else the generic action of the selected
--- voice key, else only the name. A small tilde distinguishes this from a confirmed event. raw: the key of the player's role before the
--- wide range replaced it (see selectKey).
-local function expectedText(m, round, key, noSentence, raw)
-    local nm = name(m)
-    local sentence = actSentence(m, round) or keyAction(noSentence and raw or key, noSentence)
-    if sentence ~= nil and ns.L.expectedAct then return ns.L.expectedAct:format(nm, sentence) end
-    return ns.L.expected:format(nm)
-end
-
--- Large text of a recognised event: the action sentence with the mechanism name, no "expected" in front.
-local function eventText(m, key, noSentence, raw)
-    local nm = name(m)
-    local sentence = actSentence(m) or keyAction(noSentence and raw or key, noSentence)
-    if sentence ~= nil and ns.L.eventAct then return ns.L.eventAct:format(nm, sentence) end
-    return nm
+-- The marker distinguishes a forecast from a confirmed name. Role-specific
+-- instructions belong to the sound channel, even when a sound is declined.
+local function title(m, predicted)
+    return (predicted and "~" or "") .. name(m)
 end
 
 -- 1.6.4: the voice key of a mechanism for the player's role. A mechanism with a say table uses say[role], else say.ALL, else no
@@ -135,11 +97,10 @@ local function textKey(m)
 end
 
 -- Sound plus the large-text fallback. shown: the large text was already shown for this alert.
--- text(key, noSentence, raw) gives the text of the fallback.
 -- "blocked" is a completed attempt, not an on-screen confirmation. It
 -- prevents retrying the very same rejected line as a sound fallback.
 local function showText(m, round, basis, msg, slot, action, rng)
-    local visible=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or nil)
+    local visible=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or nil, not m.noAlertIcon and m.spell or nil)
     if visible==false then
         ns.Out(m.key, round, "text", "skipped", basis, "priority")
         return "blocked"
@@ -155,7 +116,7 @@ local function withdraw(key)
     if removed or stopped then ns.Rec("rule","withdraw",key,removed and 1 or 0,stopped and 1 or 0) end
 end
 
-local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
+local function soundAndFallback(boss, m, round, basis, e, l, shown)
     -- Only explicitly paired forecast/live rows share a stamp. A rejected or skipped request cannot mute its partner.
     local own = m.oncePerRound and st[m.key]
     if own and own.heardRound == round then
@@ -170,7 +131,7 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
         ns.Rec("snd", m.key, round, basis, "-", "skipped", "paired", "none/none")
         return
     end
-    local res, why, key, noSentence, raw = emitSound(boss, m, round, basis, e, l)
+    local res, why, _, _, raw = emitSound(boss, m, round, basis, e, l)
     if own and (res=="voice" or res=="play" or res=="voice_fallback") then own.heardRound=round end
     if pair and (res == "voice" or res == "play" or res == "voice_fallback") then
         pair.played = ns.Now()
@@ -179,7 +140,7 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
     end
     if shown or raw == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
-    local msg=prepare(m, e, l) and ns.L.expectedAct:format(name(m), LT(m.prepare)) or text(key, noSentence, raw)
+    local msg=title(m,e)
     return showText(m,round,basis,msg,textKey(m),"fallback",e and string.format("%.1f-%.1f",e,l) or nil)
 end
 
@@ -223,15 +184,11 @@ local function present(boss, m, round, basis, e, l, mark)
     if pair and pair.confirmed and ns.Now() - pair.confirmed <= 5 then shown = true end
     if quiet and quiet.text then shown = true end          -- the large text of this round was shown before: no text now, and none as a fallback of the voice
     if not shown and ns.MechOn(boss, m, "text") then
-        local txt = name(m)
-        if prepare(m, e, l) then txt = ns.L.expectedAct:format(name(m), LT(m.prepare))
-        elseif rng then txt = expectedText(m, round, selectKey(m, e, l)) end
+        local txt = title(m,rng)
         shown=showText(m,round,basis,txt,textKey(m),"show",rng)
     end
     if not (quiet and quiet.sound) and ns.MechOn(boss, m, "sound") then
-        soundAndFallback(boss, m, round, basis, e, l, shown, function(key, noSentence, raw)
-            return expectedText(m, round, key, noSentence, raw)
-        end)
+        soundAndFallback(boss, m, round, basis, e, l, shown)
     end
 end
 
@@ -653,11 +610,11 @@ function ns.TimelineEvent(boss, key, originTrial)
     if ns.db.enabled then
         local shown = false
         if ns.MechOn(boss, m, "text") then
-            shown=showText(m,round,"pattern",eventText(m,selectKey(m)),m.key,"show")
+            shown=showText(m,round,"pattern",name(m),m.key,"show")
         end
         if ns.MechOn(boss, m, "sound") then
             local function play()
-                soundAndFallback(boss, m, round, "pattern", nil, nil, shown, function(key, noSentence, raw) return eventText(m, key, noSentence, raw) end)
+                soundAndFallback(boss, m, round, "pattern", nil, nil, shown)
             end
             if m.voiceDelay then
                 -- Give the native personal cue the first slot without reading the aura.
@@ -732,10 +689,10 @@ function ns.TimelineSignal(m, dry)
     if verdict == "round" then
         local shown = false
         if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "text") then
-            shown=showText(m,round,"signal",eventText(m,selectKey(m)),m.key,"show")
+            shown=showText(m,round,"signal",name(m),m.key,"show")
         end
         if ns.db.enabled and ns.RoleOK(m) and ns.MechOn(boss, m, "sound") then
-            soundAndFallback(boss, m, round, "signal", nil, nil, shown, function(key, noSentence, raw) return eventText(m, key, noSentence, raw) end)
+            soundAndFallback(boss, m, round, "signal", nil, nil, shown)
         end
     end
     followers(boss, m, round, t, t, t, "signal")
@@ -817,8 +774,8 @@ local function yieldVoice(boss, current, nextKey)
     return false
 end
 
--- A mechanism that was just recognised (any kind): large text and voice now, nothing predicted. m.liveText is the sentence of the
--- large text when the mechanism has one of its own. With m.liveVoice the voice is that key, played when the "live" switch is not off
+-- A mechanism that was just recognised (any kind): large text and voice now, nothing predicted.
+-- With m.liveVoice the voice is that key, played when the "live" switch is not off
 -- and the player has not switched the sound of the mechanism off explicitly; without it the voice follows the sound switch.
 function ns.TimelineLive(boss, key, nextKey)
     local s = st and st[key]
@@ -832,12 +789,9 @@ function ns.TimelineLive(boss, key, nextKey)
         s.n = math.max(s.n or 0, #ns.ListTimes(m)) + 1
         round = s.n
     end
-    local function text(k, noSentence, raw)
-        return LT(m.liveText) or eventText(m, k, noSentence, raw)
-    end
     local shown = false
     if ns.MechOn(boss, m, "text") then
-        local msg=m.liveVoice and text(m.liveVoice,false,m.liveVoice) or text(selectKey(m))
+        local msg=name(m)
         shown=showText(m,round,"recog",msg,m.liveVoice and m.key or textKey(m),"show")
         if shown==true and (m.merge or m.textSlot or m.onSignal) then st[textKey(m)].confirmed=ns.Now() end
     end
@@ -856,7 +810,7 @@ function ns.TimelineLive(boss, key, nextKey)
             ns.Out(key,round,"sound","skipped","recog","next")
             ns.Rec("snd",key,round,"recog","-","skipped","next","none/none")
         else
-            soundAndFallback(boss, view, round, "recog", nil, nil, shown, text)
+            soundAndFallback(boss, view, round, "recog", nil, nil, shown)
         end
     end
     return true
@@ -875,7 +829,7 @@ function ns.FireSpell(boss, m, unit, dur, barOnly)
     end
     if barOnly then return barId end
     if ns.MechOn(boss, m, "text") then
-        showText(m,0,"id",m.kick and ns.L.kick:format(label) or label,m.key,"show")
+        showText(m,0,"id",label,m.key,"show")
     end
     if ns.MechOn(boss, m, "sound") then
         -- ID-based casts have their own deduplication. Do not consume the raid timer voice gap.

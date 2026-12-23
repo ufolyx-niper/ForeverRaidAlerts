@@ -189,7 +189,7 @@ function ns.ApplyLayout()
     if not anchors.bars then
         makeAnchor("bars", 280, BAR_H)
         makeAnchor("emph", 280, BAR_H)
-        makeAnchor("text", 600, 60)
+        makeAnchor("text", 600, 110)
         makeAnchor("cast", 280, BAR_H)
         makeAnchor("advice", 322, 100)
         makeAnchor("aura", 302, 36)        -- debuff icon bars: fixed size, 8 icons of 36 with gaps of 2
@@ -226,8 +226,7 @@ function ns.ApplyLayout()
                     b=b+2*math.max(0,ns.db.emphHeight+5-ns.db.barHeight-2)
                 end
             elseif name=="emph" then l=l+ns.db.emphHeight*1.12+2;t=t+ns.db.emphHeight+8
-            elseif name=="cast" then l=l+t*2+2
-            elseif name=="text" then b=b+46 end
+            elseif name=="cast" then l=l+t*2+2 end
             if w>0 and h>0 then
                 mult=math.min(mult,2*w/(k*(l+r)),2*h/(k*(t+b)))
                 x=math.max(l*k*mult-w,math.min(w-r*k*mult,x))
@@ -774,7 +773,7 @@ function ns.Preview()
     ns.BarStart({ id = "pv2", label = ns.L.pvBar2, e = now + 12, l = now + 17, preview = true })
     ns.BarStart({ id = "pv3", label = ns.L.pvBar3, e = now + 25, l = now + 25, preview = true })
     ns.BarStart({ id = "cast:pv", label = ns.L.pvCast, e = now + 3, l = now + 3, cast = true, preview = true })
-    ns.Text(ns.L.pvText, 2)
+    ns.Text(ns.L.pvText, 2, nil, nil, 1297517)
     if ns.CastSound() == "off" then ns.Sound(2) end     -- the cast sound as configured; the plain sound when that is off
     -- voice sample: the clip of a timer sound, only when timer voice is on and the pack in use has it
     local function voiceReady()

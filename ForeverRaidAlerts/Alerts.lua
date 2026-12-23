@@ -6,7 +6,7 @@ ns.sounds = { info = 567458, warn = 566076, raid = 566558, aura = 567416, danger
 local bySev = { "info", "warn", "urgent" }
 local colors = { { 1, 0.82, 0.2 }, { 1, 0.5, 0.1 }, { 1, 0.15, 0.15 } }
 
-local frame, lines, castLine
+local frame, lines, castLine, render, textFont
 local present, textSeq = {}, 0      -- the messages on screen (see ns.Text)
 
 -- anchor: the central alert block; castAnchor: the boss cast block, where the cast text line sits above the bar.
@@ -15,10 +15,15 @@ function ns.TextInit(anchor, castAnchor)
     lines = {}
     present = {}
     local font = ns.FontPath and ns.FontPath() or STANDARD_TEXT_FONT
+    textFont = font
     for i = 1, 3 do
         local fs = anchor:CreateFontString(nil, "OVERLAY")
         fs:SetFont(font, 30, "OUTLINE")
-        fs:SetPoint("TOP", anchor, "TOP", 0, -(i - 1) * 34)
+        ns.Skin.OneLine(fs)
+        fs.icon = anchor:CreateTexture(nil, "ARTWORK")
+        fs.icon:SetSize(28,28)
+        fs.icon:SetPoint("RIGHT",fs,"LEFT",-6,0)
+        fs.icon:Hide()
         fs:Hide()
         lines[i] = fs
     end
@@ -34,7 +39,9 @@ end
 -- Sets the font of the three large lines (30) and the cast text line (26). Nothing is read back.
 function ns.TextStyle(fontPath)
     if not lines then return end
-    for i = 1, 3 do lines[i]:SetFont(fontPath, 30, "OUTLINE") end
+    textFont = fontPath
+    for i=1,3 do lines[i]:SetFont(fontPath,30,"OUTLINE") end
+    render()
     castLine:SetFont(fontPath, 26, "OUTLINE")
 end
 
@@ -56,20 +63,56 @@ function ns.CastTextShown() return castLine and castLine:IsShown() or false end
 local TEXT_LIFE = 3.5
 local TEXT_ROWS = 3
 
-local function render()
+-- Only static catalogue IDs enter this path. Missing textures never suppress text.
+local function iconFor(spell)
+    if type(spell) ~= "number" then return end
+    local fetch = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
+    if not fetch then return end
+    local ok, id = pcall(fetch, spell)
+    if ok then
+        id = ns.pub(id)
+        if type(id) == "number" and id > 0 then return id end
+    end
+end
+
+-- Keep the original saved centre and fit the complete group in 600 x 110.
+local function drawLine(fs, e, i)
+    local icon = fs.icon
+    icon:Hide()
+    if not e then fs:Hide(); fs.msg=nil; return end
+    local c = colors[e.sev]
+    fs.msg = e.msg
+    fs:SetWidth(0)
+    fs:SetText(e.msg)
+    fs:SetTextColor(c[1],c[2],c[3])
+    fs:SetFont(textFont,30,"OUTLINE")
+    local width = fs:GetStringWidth()
+    local inset = e.icon and 34 or 0
+    if width > 594 - inset then
+        local size = math.max(12,math.floor(30 * (594 - inset) / width))
+        fs:SetFont(textFont,size,"OUTLINE")
+        while size>12 and fs:GetStringWidth()>594-inset do
+            size=size-1
+            fs:SetFont(textFont,size,"OUTLINE")
+        end
+        if fs:GetStringWidth() > 594 - inset then
+            inset=0
+            if fs:GetStringWidth() > 594 then fs:SetWidth(594) end
+        end
+    end
+    fs:ClearAllPoints()
+    fs:SetPoint("CENTER",frame,"CENTER",inset/2,(2-i)*36)
+    if inset > 0 then icon:SetTexture(e.icon); icon:Show() end
+    fs:Show()
+end
+
+render = function()
     table.sort(present, function(a, b)
         if a.sev ~= b.sev then return a.sev > b.sev end
         return a.seq > b.seq
     end)
     for i = 1, TEXT_ROWS do
-        local fs, e = lines[i], present[i]
-        if e then
-            local c = colors[e.sev]
-            fs.msg = e.msg
-            fs:SetText(e.msg); fs:SetTextColor(c[1], c[2], c[3]); fs:Show()
-        else
-            fs:Hide(); fs.msg = nil
-        end
+        drawLine(lines[i],present[i],i)
     end
 end
 
@@ -88,7 +131,7 @@ end
 -- replaces it. Otherwise it is added; when three are on screen already, the one with the lowest sev (the earliest of those)
 -- goes first only if the incoming line is at least as urgent.
 -- The forecast owner is independent of the shared display slot.
-function ns.Text(msg, sev, key, owner)
+function ns.Text(msg, sev, key, owner, spell)
     if not lines then return false end
     if not colors[sev] then sev = 2 end
     local now = GetTime()
@@ -116,6 +159,7 @@ function ns.Text(msg, sev, key, owner)
         entry = { msg = msg, sev = sev, key = key }
         present[#present + 1] = entry
     end
+    entry.icon = iconFor(spell)
     entry.stamp, entry.seq, entry.owner = now, textSeq, owner
     render()
     local seq = textSeq
@@ -126,7 +170,7 @@ end
 function ns.TextClear()
     if not lines then return end
     present = {}
-    for i = 1, TEXT_ROWS do lines[i]:Hide(); lines[i].msg = nil end
+    render()
 end
 function ns.TextShown()
     return lines and lines[1].msg

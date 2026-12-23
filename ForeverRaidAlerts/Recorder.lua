@@ -68,6 +68,8 @@ function ns.RecorderStart()
     local ok, aura = ns.Try("aura-header", nil, ns.AuraStates)
     if ok then cur.aura = aura end
     cur.secrets = secretState()
+    if ns.PersonalDiagnostics then ns.Try("personal-state",nil,ns.PersonalDiagnostics,true) end
+    if ns.RaidListDiagnostics then ns.Try("list-state",nil,ns.RaidListDiagnostics) end
     -- Switch states at the pull, so the offline check knows which channels were supposed to fire.
     if e.boss then
         for key, m in pairs(e.boss.byKey) do

@@ -877,7 +877,11 @@ local function buildLook(W, pg)
     W.personalMode=addDropdown(cd,ns.L.layout_personal,{w=244,values=function() return {"standard","strict","all"} end,
         get=function() return ns.PersonalMode() end,show=function(v) return ns.L["layout_"..v] end,
         set=function(v) ns.SetJointOption("personalMode",v) end})
-    jointToggle("personalExtra","extra")
+    W.personalExtra=addToggle(cd,ns.L.layout_extra,function() return ns.db.personalExtra end,
+        function(v) ns.SetJointOption("personalExtra",v) end,{status=true,statusW=170})
+    table.insert(refreshers,function()
+        W.personalExtra.status:SetText(ns.PersonalInclusive() and ns.L.layout_inclusive or "")
+    end)
     jointToggle("personalBridge","bridge")
     local function personalSlider(key,label,lo,hi)
         W[key]=addSlider(cd,ns.L["layout_"..label],{lo=lo,hi=hi,step=1,w=200,fmt="%d",scroll=pg.scroll,

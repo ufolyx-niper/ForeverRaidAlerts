@@ -24,10 +24,11 @@ local rows = {}
 for _, name in ipairs(ORDER) do rows[name] = { name = name, state = "off", dirty = true, fails = 0, redo = 0 } end
 local buttons = setmetatable({}, { __mode = "k" })     -- button -> { row, icon, cooldown, iconBound, cdBound, ... }
 local errors, apiDead, apiChecked, timerPending, lastRole = 0, false, false, false, nil
-local enums
+local enums, lastError, lastDiag
 
 -- Only the step name is recorded, never a value; at most MAX_ERRORS rows per login.
 local function noteError(step)
+    lastError=step
     if errors >= MAX_ERRORS then return end
     errors = errors + 1
     if ns.Rec then pcall(ns.Rec, "aurabar", "error", step) end
@@ -81,13 +82,30 @@ local function allowedIDs(map)
     end
     if next(result) then return result end
 end
+-- Decide once before binding either row. On these two maps a player-sourced
+-- encounter debuff can be rejected by an ID allow-list. When any entry
+-- cannot be filtered exactly, keep HARMFUL and the noise exclusions, and
+-- leave the source unrestricted. Never run a second row in that mode.
+local function selectPersonal(map)
+    local mode=ns.PersonalMode()
+    local ids
+    if mode=="standard" and ns.db.personalExtra and extraIDs[map] then
+        ids=allowedIDs(map)
+        if map==2981 or map==3052 then
+            for _,id in ipairs(extraIDs[map]) do
+                if not ids or not ids[id] then return "inclusive",nil end
+            end
+        end
+    end
+    return mode,ids
+end
 local function filtersFor(r)
     if not personal(r.name) then
         if opt("bossOnly")~=false then return {isBossOrRoleAura=true} end
         return {isFromPlayerOrPlayerPet=false}
     end
     if r.name=="extra" then return {isFromPlayerOrPlayerPet=true,includeSpellIDs=r.ids} end
-    local mode=ns.PersonalMode()
+    local mode=r.selection or ns.PersonalMode()
     if mode=="strict" then return {isBossOrRoleAura=true} end
     local filters={excludeSpellIDs={}}
     for _,id in ipairs(excludes) do filters.excludeSpellIDs[id]=true end
@@ -124,7 +142,8 @@ local function wanted(r)
         if not ns.db.personalExtra or ns.PersonalMode()~="standard" then return false,"off" end
         local map=knownMap()
         if not map or not extraIDs[map] then return false,"away" end
-        if not r.ids or r.map~=map then r.map=map;r.ids=allowedIDs(map) end
+        if rows.self.selection=="inclusive" then return false,"off" end
+        if r.map~=map then return false,"waiting" end
         if not r.ids then return false,"noapi" end
     elseif not MAPS[knownMap()] then return false,"away" end
     return true
@@ -350,6 +369,8 @@ local function configure(r, unit)
     local extra=r.name=="extra"
     local gap=joint and ns.db.personalGap*36/ns.db.personalSize or SPACING
     local profile=joint and table.concat({ns.db.personalSize,ns.db.personalGap,ns.db.personalRed},"/") or "legacy"
+    local capacity=extra and 1 or joint and (r.selection=="inclusive" and 6 or 5) or 8
+    if joint then profile=profile.."/"..capacity end
     local changed=r.profile and r.profile~=profile
     local function step(name, fn)
         if pcall(fn) then return true end
@@ -361,7 +382,7 @@ local function configure(r, unit)
     local method, direction = sortValues()
     local name = r.name
     local options = {
-        maxFrameCount = extra and 1 or joint and 5 or 8, sortMethod = method, sortDirection = direction,
+        maxFrameCount = capacity, sortMethod = method, sortDirection = direction,
         initializeFrame = function(button) pcall(initButton, name, button) end,
         candidateFilters = filters,
         layout = { elementWidth = SIZE, elementHeight = SIZE, elementSpacing = gap, lineSpacing = gap },
@@ -401,6 +422,7 @@ local function configure(r, unit)
                 c:SetAuraGroupCandidateFilters(key, filters)
             else c:AddAuraGroup(key, "HARMFUL", options) end
             r.profile=profile
+            r.applied,r.capacity=r.selection,capacity
         end)
         and step("show", function() cm(r, "Show"); cm(r, "SetEnabled", true) end)
         and step("preview", function() if ns.unlocked then cm(r, "Hide") end end)
@@ -483,6 +505,11 @@ refresh = function(why)
     local ok = pcall(function()
         if not ns.db then return end
         local role = ns.db.role
+        if not selfRestricted() then
+            local map=knownMap()
+            rows.self.selection,rows.extra.ids=selectPersonal(map)
+            rows.extra.map=map
+        end
         if role ~= lastRole then lastRole = role; markDirty() end     -- any change of the effective role, whoever made it
         for _, name in ipairs(ORDER) do
             if rows[name].cleanup then guard("cleanup", deactivate, rows[name], true) end
@@ -494,10 +521,37 @@ refresh = function(why)
     end)
     if not ok then noteError("refresh") end
     if ns.SyncBridge then pcall(ns.SyncBridge,not ok) end
+    if ns.Recording() then ns.PersonalDiagnostics() end
 end
 function ns.AuraBarRefresh(why)
     refresh(why)
     if ns.RaidListRefresh then ns.RaidListRefresh(why) end
+end
+-- Log the configured route, never the contents or visibility of a button.
+function ns.PersonalDiagnostics(start)
+    local r=rows.self
+    local status=ns.AuraBarStatus("self")
+    local applied=r.enabled and r.shown and r.applied or "inactive"
+    local bridge=ns.HasBridge() and "held" or "free"
+    local extra=ns.AuraBarStatus("extra")
+    local signature=table.concat({status,applied,extra,bridge,lastError or "-"},"/")
+    if start or signature~=lastDiag then
+        ns.Count("personal:state:"..status)
+        ns.Count("personal:filter:"..applied)
+        ns.Count("personal:extra:"..extra)
+        ns.Count("personal:bridge:"..bridge)
+        if lastError then ns.Count("personal:lastError:"..lastError) end
+        lastDiag=signature
+    end
+end
+function ns.PersonalInclusive()
+    local r=rows.self
+    return r.state=="ready" and r.enabled and r.applied=="inclusive" and not r.cleanup
+end
+function ns.PersonalBridgeLimit()
+    local r=rows.self
+    -- Leave a spare slot for additional player effects on the broader route.
+    return (r.capacity or 0)-(r.applied=="inclusive" and 1 or 0)
 end
 function ns.PreviewBonus()
     return ns.db.personalExtra and ns.PersonalMode()=="standard" and rows.extra.state=="ready"

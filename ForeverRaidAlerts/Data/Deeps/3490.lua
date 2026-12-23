@@ -289,7 +289,7 @@ ns.DefineBoss(3490, function(lib)
     end
     -- Contact can affect bystanders. It never proves the beam is tracking you.
     -- Let the game handle the independent personal sound, including in combat.
-    local contact = T("快跑，离开激光", "Move out of the beam now")
+    local contact = { spell=1310753, zh="渡鸦印记", en="Mark of the Raven" }
     local function checkBeam(e)
         local data = C_UnitAuras.GetPlayerAuraBySpellID(1310753)
         if issecretvalue and issecretvalue(data) then return end
@@ -310,7 +310,7 @@ ns.DefineBoss(3490, function(lib)
         local now = ns.Now()
         if now < (e.beamNext or 0) then return end
         e.beamNext = now + 3
-        ns.Text(ns.LT(contact), 3, "raven")
+        ns.Text(ns.SpellName(contact), 3, "raven", nil, contact.spell)
         ns.Out("raven", 0, "text", "show", "contact")
     end
     ns.On("UNIT_AURA", function(_, unit)

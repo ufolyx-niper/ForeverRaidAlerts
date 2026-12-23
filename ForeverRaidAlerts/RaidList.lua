@@ -4,6 +4,24 @@ local _,ns=...
 local groups,personal,preview,plain,mode={},{},nil,nil,nil
 local rankHeight,headHeight=20,22
 local dirty,idle=true,0
+local publicEmpty
+-- Fixed diagnostic labels refer to setup or route selection, never visible auras.
+local function record(g,reason)
+    g.issue=reason
+    if ns.enc and ns.enc.boss and ns.enc.boss.raidList==g.rule then ns.Count("list:"..reason) end
+end
+function ns.RaidListDiagnostics()
+    local e=ns.enc
+    if not (e and e.boss and e.boss.raidList) then return end
+    local function report(g,prefix)
+        if not g then ns.Count(prefix.."absent");return end
+        ns.Count(prefix..(g.failed and "failed" or not g.ready and "inactive" or g.possible and "candidate" or "exact"))
+        if g.rebuilt then ns.Count(prefix.."rebuilt") end
+        if g.issue then ns.Count(prefix..g.issue) end
+    end
+    report(groups[e.id],"list:setup:")
+    if e.boss.raidList.personalFallback then report(personal[e.id],"list:well:") end
+end
 local listener=CreateFrame("Frame")
 listener:SetScript("OnEvent",function(_,_,unit)
     if not ns.enc or not ns.enc.listListening then return end
@@ -141,6 +159,14 @@ local function accent(row,minimum)
     end
 end
 
+local function bindTime(b,time)
+    local binding=C_DurationUtil.CreateDurationTextBinding()
+    binding:SetFontString(time)
+    local fmt=C_StringUtil.CreateNumericRuleFormatter()
+    fmt:SetBreakpoints({{threshold=.01,format=""},{threshold=.011,format="%d"}})
+    binding:SetFormatter(fmt)
+    b:SetDurationText(time,{binding=binding})
+end
 local function bind(g,r,b)
     b:SetMouseClickEnabled(false)
     b:SetMouseMotionEnabled(false)
@@ -150,19 +176,14 @@ local function bind(g,r,b)
     local time=row.time
     b:SetIcon(row.icon)
     b:SetSpellName(row.spell)
-    local binding=C_DurationUtil.CreateDurationTextBinding()
-    binding:SetFontString(time)
-    local fmt=C_StringUtil.CreateNumericRuleFormatter()
-    fmt:SetBreakpoints({{threshold=.01,format=""},{threshold=.011,format="%d"}})
-    binding:SetFormatter(fmt)
-    b:SetDurationText(time,{binding=binding})
+    if not pcall(bindTime,b,time) then record(g,"timerFailed") end
     row.count=numberLabel(b)
     pcall(function() b:SetApplicationCount(row.count,{}) end)
     if g.rule.stackControl then pcall(accent,row,ns.db.raidWellMin) end
     if g.personal then
         row.name:SetText(ns.L.rl_self)
     else
-        displayMember(row)
+        if not pcall(displayMember,row) then record(g,"nameFailed") end
     end
     r.faces[#r.faces+1]=row
 end
@@ -206,6 +227,7 @@ local function makeHost(g,r)
     r.host=c
     c:SetEnabled(false)
     c:EnableMouse(false)
+    c:SetSize(W,1) -- empty stride until native flow takes over
     c:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
     c:SetUnit(r.unit)
     c:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Vertical)
@@ -271,8 +293,10 @@ local function setup(g,filters,possible)
                     if not pcall(bind,g,r,b) then
                         g.failed=true
                         pcall(g.panel.SetAlpha,g.panel,0)
+                        record(g,"bindFailed")
                     end
                 end})
+            if g.failed then error("native bind failed") end
             r.added=true
         else
             if r.capacity~=capacity then c:SetAuraGroupMaxFrameCount("Targets",capacity) end
@@ -297,24 +321,39 @@ end
 local function configure(b,selfOnly)
     local pool=selfOnly and personal or groups
     local g=pool[b.id]
-    if not g then
+    -- AddAuraGroup preallocates buttons. Updating filters cannot re-run
+    -- a failed initializer. Allow one fresh group per boss and pool per login.
+    if g and g.failed then
+        if g.rebuilt or not loadNative() then return end
+        ns.raidConfiguring=true
+        retire(g)
+        local denied=ns.raidConfiguring=="denied"
+        ns.raidConfiguring=nil
+        if denied then record(g,"denied");return end
+        g.rebuilt=true
+    end
+    if not g or g.failed then
         local panel=CreateFrame("Frame",nil,ns.Anchor("raidlist"))
         panel:SetAlpha(0)
         panel:EnableMouse(false)
         panel:SetPoint("TOPLEFT")
         panel:SetClipsChildren(true)
-        g={rule=b.raidList,panel=panel,rows={},personal=selfOnly}
+        g={rule=b.raidList,panel=panel,rows={},personal=selfOnly,rebuilt=g and g.rebuilt,issue=g and g.issue}
         pool[b.id]=g
     end
     ns.raidConfiguring=true
     local ok=pcall(function()
         if selfOnly then
-            -- The normal personal bar excludes this source. Let the client
+            -- The Well fallback may overlap an all-source personal bar. Let the client
             -- show actual names; never label a generic effect as the boss spell.
             setup(g,{isFromPlayerOrPlayerPet=true},true)
         else setup(g,selected(g.rule)) end
     end)
-    if not ok or ns.raidConfiguring=="denied" then g.failed=true;pcall(retire,g) end
+    if not ok or ns.raidConfiguring=="denied" then
+        if ns.raidConfiguring=="denied" then record(g,"denied")
+        elseif not g.failed then record(g,"setupFailed") end
+        g.failed=true;pcall(retire,g)
+    end
     ns.raidConfiguring=nil
 end
 local function dim()
@@ -556,10 +595,17 @@ local function drawPublic(rows,how)
     return true
 end
 local function tryDirect(rule,minimum)
-    if not publicAllowed(rule) then return false end
+    if not publicAllowed(rule) then ns.Count("list:restricted");return false end
     local rows=collect(rule,minimum)
-    if not rows then return false end
-    if #rows==0 then mode="empty";return true end
+    if not rows then ns.Count("list:incomplete");return false end
+    if #rows==0 then
+        publicEmpty=true
+        ns.Count("list:empty")
+        mode="empty"
+        -- A complete empty sample is authoritative for the Well threshold.
+        -- Else keep native updates visible between scans.
+        return rule.stackControl~=nil
+    end
     return drawPublic(rows,rule.stackControl and "ranked" or "public")
 end
 local function trySelf(rule)
@@ -574,8 +620,11 @@ local function showGroup(g)
     if g.rule.stackControl and g.minimum~=ns.db.raidWellMin then return false end
     for _,r in pairs(g.rows) do
         if r.active then
-            if not member(r.unit,g.tanks) then return false end
-            for _,f in ipairs(r.faces) do f.name:SetText("");displayMember(f) end
+            if not member(r.unit,g.tanks) then ns.Count("list:staleRoster");return false end
+            for _,f in ipairs(r.faces) do
+                f.name:SetText("")
+                if not pcall(displayMember,f) then record(g,"nameFailed");return false end
+            end
         end
     end
     g.panel:SetAlpha(1)
@@ -584,6 +633,7 @@ local function showGroup(g)
 end
 local function present()
     dim()
+    publicEmpty=false
     local e=ns.enc
     local rule=e and e.boss and e.boss.raidList
     if not rule or not ns.db.enabled or not ns.db.raidList or ns.unlocked
@@ -592,7 +642,9 @@ local function present()
     if (not rule.stackControl or minimum>0) and ns.pub(IsInRaid())==true then
         local ok,done=pcall(tryDirect,rule,minimum)
         if ok and done then return end
+        if not ok then ns.Count("list:scanFailed") end
         local ready,shown=pcall(showGroup,groups[e.id])
+        if not ready then ns.Count("list:panelFailed") end
         if ready and shown then return end
     end
     if rule.personalFallback and selfWanted() then
@@ -651,7 +703,10 @@ function ns.RaidListRefresh(why)
     local start=measuring and ns.PerfClock()
     local counts=measuring and measuring.counts
     local members=counts and (counts["list:member"] or 0)
-    if not pcall(refresh,why) then ns.raidConfiguring=nil;pcall(dim) end
+    if not pcall(refresh,why) then ns.raidConfiguring=nil;pcall(dim);ns.Count("list:refreshFailed") end
+    if e and e.boss and e.boss.raidList and (why=="ENCOUNTER_START" or before~=mode) then
+        ns.Count("list:route:"..(mode or (ns.db.enabled and ns.db.raidList and "unavailable" or "off")))
+    end
     if counts and (counts["list:member"] or 0)>members then
         ns.Count("list:batch")
         local finish=start and ns.PerfClock()
@@ -820,9 +875,9 @@ for _,event in ipairs({"ENCOUNTER_START","PLAYER_REGEN_DISABLED","PLAYER_REGEN_E
                 -- path when readable, or when leaving a previous public result.
                 if ns.db.enabled and ns.db.raidList then
                     local ok,allowed=pcall(publicAllowed,encounter.boss.raidList)
-                    if mode=="empty" and ok and allowed and not dirty and idle<2 and encounter.listListening then
+                    if publicEmpty and ok and allowed and not dirty and idle<2 and encounter.listListening then
                         idle=idle+1
-                    elseif (ok and allowed) or mode=="ranked" or mode=="public" or mode=="self"
+                    elseif publicEmpty or not mode or (ok and allowed) or mode=="ranked" or mode=="public" or mode=="self"
                         or mode=="empty" or mode=="selfEmpty" then
                         ns.RaidListRefresh("sample")
                     end

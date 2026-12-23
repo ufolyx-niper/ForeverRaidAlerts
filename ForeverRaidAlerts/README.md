@@ -4,9 +4,11 @@
 
 ## 简体中文
 
-**永恒团本警报（FRA）** 适用于《魔兽世界》无限服，支持海加尔山、深穴和奥妮克希亚的巢穴。插件按职责显示技能计时条、醒目的行动提示、个人减益和换坦提醒。**无需安装 DBM 或额外语音包。**
+**永恒团本警报（FRA）** 适用于《魔兽世界》无限服，支持海加尔山、深穴和奥妮克希亚的巢穴。插件按职责显示技能计时条、技能名称和图标、个人减益和换坦提醒。**无需安装 DBM 或额外语音包。**
 
-例如，同一个打断机制，预计时间范围较宽时提示“准备打断”，时间较明确时提示“快打断”。
+屏幕中央只显示技能名和可用的技能图标，~ 表示预计。处理方法由语音提示。选择「仅提示音」也不会在技能名后追加文字。
+
+在 `/fra` 的「外观与位置」中可开关「补充玩家来源减益」。常规模式开启补充时，海加尔山和深穴若无法按编号完整筛选，本人栏会显示全部来源，可能多出职业减益。关闭补充可排除玩家和宠物来源。团队点名列表中的候选可能包括其他效果。悲伤之井减益可能同时出现在本人栏和名单的本人保底行。
 
 - **设置与预览**　输入 `/fra` 打开设置，`/fra test` 预览提醒，`/fra unlock` 调整位置。
 - **语音与提示音**　在「声音」中选择中文女声 A（干练）、中文女声 B（柔和）、中文男声（沉稳）或英文。四套 AI 合成语音均已内置。「仅提示音」关闭人声，保留音效。
@@ -21,9 +23,11 @@
 
 
 
-**永恆團隊警報（FRA）** 適用於《魔獸世界》無限服，支援海加爾山、深穴與奧妮克希亞的巢穴。依照團隊職責顯示技能計時條、醒目的行動提示、自身減益與換坦提醒。**無須安裝 DBM 或額外語音包。**
+**永恆團隊警報（FRA）** 適用於《魔獸世界》無限服，支援海加爾山、深穴與奧妮克希亞的巢穴。依照團隊職責顯示技能計時條、技能名稱和圖示、自身減益與換坦提醒。**無須安裝 DBM 或額外語音包。**
 
-例如，同一個需要中斷的技能，預估時間範圍較寬時會先提醒準備，時間較明確時則提示立即中斷。
+畫面中央只顯示技能名稱和可用的技能圖示，~ 代表預估。應對方式由語音提示。選擇「僅提示音」時也不會追加應對文字。
+
+在 `/fra` 的「外觀與位置」中可切換「補充玩家來源減益」。常規模式開啟補充時，若海加爾山和深穴無法按編號完整篩選，自身減益欄會顯示全部來源，可能多出職業減益。關閉補充可排除玩家與寵物來源。團隊點名清單的候選可能包含其他效果。悲傷之井的減益可能同時顯示於自身減益欄與清單的個人備用列。
 
 - **設定與預覽**　輸入 `/fra` 開啟設定，`/fra test` 預覽提醒，`/fra unlock` 調整位置。
 - **語音與提示音**　在「聲音」選擇中文女聲 A（幹練）、中文女聲 B（柔和）、中文男聲（沉穩）或英文。四套 AI 合成語音均已內建。「僅提示音」會關閉人聲，保留音效。
@@ -36,7 +40,11 @@
 
 ## English
 
-Forever Raid Alerts (FRA) gives you role-specific timers, large on-screen instructions, personal debuff alerts and tank swap warnings in Hyjal Summit, The Barrow Deeps and Onyxia's Lair. No DBM or voice pack is required.
+Forever Raid Alerts (FRA) gives you role-specific timers, on-screen ability names and icons, personal debuff alerts and tank swap warnings in Hyjal Summit, The Barrow Deeps and Onyxia’s Lair. No DBM or voice pack is required.
+
+The centre shows only the ability name and its icon when available, a tilde (~) marks a forecast, and actions are spoken only if enabled.
+
+Use /fra and open Appearance to enable or disable additional player debuffs. Candidates in the team list may include other effects. In Standard with extra on, Hyjal Summit and The Barrow Deeps can show all sources, even class debuffs, if exact filtering is restricted. Extra off excludes player and pet effects. DBM icons hide only when FRA is ready. The Well debuff can appear in both the personal bar and the Well fallback.
 
 Use /fra for settings, /fra test to preview and /fra unlock to move. The interface supports English, Simplified and Traditional Chinese.
 
@@ -70,6 +78,9 @@ Use /fra collect to disable alerts and record only. Use /fra collect off to rest
 
 <!-- status:begin -->
 状态说明：黑石塔上层的达基萨斯将军和比斯巨兽各实测 1 场，海加尔山的 8 名首领（3337 至 3341、3344 至 3346）和奥妮克希亚已用 1.6.4 实测。1.6.5 的改动只经过记录回放，尚未实战。1.6.6 的深穴九个首领只按公开战斗记录和本机历史日志核对，尚未实战。其余各项尚未实战。General Drakkisath and The Beast in Upper Blackrock Spire have been tested in one fight each. Eight encounters of Hyjal Summit (3337 to 3341, 3344 to 3346) and Onyxia have been fought with 1.6.4. The changes of 1.6.5 have only been checked with replays of recorded fights. The nine Barrow Deeps encounters of 1.6.6 have only been checked against public combat logs and an earlier local log. All other items below are untested in real fights.
+
+下方早期版本的提示原文仅作历史记录。当前屏幕中央只显示技能名和可用图标，~ 表示预计。
+Examples in earlier release notes are kept as a historical record only and do not describe current behaviour. The centre of the screen now shows the ability name and any available icon, while the voice gives the action.
 
 ### 海加尔山首领 Hyjal Summit encounters
 
