@@ -104,7 +104,7 @@ ns.RecogChain = chain
 local function voidTaken(r)
     for _, set in pairs(r.taken) do
         for key in pairs(set) do
-            pcall(ns.TimelineVoid, r.boss, key)
+            ns.Checked("recogError","void",ns.TimelineVoid, r.boss, key)
             set[key] = nil
         end
     end
@@ -114,6 +114,7 @@ end
 -- the bars and the recorder are not touched.
 local function fail(r, where)
     r.dead = true
+    ns.Monitor("recog","stopped")
     voidTaken(r)                         -- first: it must not depend on the recording working
     if r.errs < ERR_CAP then
         r.errs = r.errs + 1
@@ -1134,14 +1135,14 @@ end
 -- Called when an encounter starts (after the recorder row of the session exists) and when it ends (before the recorder closes).
 function ns.RecogStart(boss)
     R = nil
-    if type(boss) ~= "table" or type(boss.recog) ~= "table" then return end
+    if type(boss) ~= "table" or type(boss.recog) ~= "table" then ns.Monitor("recog","noRule");return end
     local mod = MODS[boss.id]
     if not mod then       -- bosses with one of the generic rules and no module of their own
         for _, f in ipairs({ "long", "casts", "hit", "emote", "twin" }) do
             if type(boss.recog[f]) == "table" then mod = MODS.generic; break end
         end
     end
-    if not mod then return end
+    if not mod then ns.Monitor("recog","inactive");return end
     local r = { boss = boss, rc = boss.recog, mod = mod, taken = { recast = {}, reraid = {} }, suppressed = {}, rows = 0, errs = 0, unread = {},
         ms = 0, maxMs = 0, timed = 0, q = {}, qopt = {}, forbid = {} }
     R = r
@@ -1156,7 +1157,7 @@ function ns.RecogStart(boss)
         if type(rc.hit) == "table" and type(rc.hit.school) == "number" then schools[rc.hit.school] = true end
         r.schools = schools
     end)
-    if not ok then fail(r, "start") end
+    if not ok then fail(r, "start") else ns.Monitor("recog","ready") end
 end
 
 function ns.RecogEnd()
@@ -1188,7 +1189,7 @@ function ns.RecogTrialOff(trial)
         local n = 0
         for key in pairs(r.taken[trial]) do
             n = n + 1
-            pcall(ns.TimelineVoid, r.boss, key)
+            ns.Checked("recogError","void",ns.TimelineVoid, r.boss, key)
             r.suppressed[key] = trial
             r.taken[trial][key] = nil
         end

@@ -9,9 +9,23 @@ local function read(fn, ...)
 end
 
 -- Frame status only. Public aura samples are isolated in Probe.lua.
+local layoutFailed
+local function frameFault(step)
+    if ns.db and ns.db.targetProbe~=false then ns.Monitor("frameError",step) end
+end
+function ns.FrameDiagnostics()
+    local d=ns.db
+    ns.Monitor("frames",d.targetProbe==false and "disabled" or (not d.enabled or not d.bossFrames.on) and "off" or
+        not RegisterStateDriver and "noapi" or pending and "pending" or layoutFailed and "failed" or signature and "ready" or "inactive")
+end
 local function note(key,value)
-    if not ns.db.enabled or not ns.db.bossFrames.on or ns.db.targetProbe == false or last[key]==value then return end
+    if not ns.db.enabled or not ns.db.bossFrames.on or ns.db.targetProbe == false then return end
+    if key=="watch" and value=="failed" then frameFault("observation") end
+    if last[key]==value then return end
     last[key]=value
+    if key=="watch" and (value=="failed" or value=="resumed" or value=="denied") then
+        ns.Monitor("watch",value)
+    elseif key=="icons" and value=="denied" then frameFault("denied") end
     local s=ns.RecSession()
     if s then
         if value=="bar" or value=="requested" or value=="bound" then return end
@@ -193,17 +207,22 @@ local function title(r)
 end
 ns.DisplayUnitTitle=title
 local function paint(r)
-    if not pcall(title,r) then r.name:SetText("") end
+    local e=ns.enc
+    if e and not e.framePaint and ns.db.targetProbe~=false then
+        e.framePaint=true
+        ns.Monitor("framePaint","request")
+    end
+    if not pcall(title,r) then frameFault("title");r.name:SetText("") end
     local ok,state=pcall(health,r)
-    if not ok then r.bar:SetValue(0) end
-    if not ok or not pcall(percent,r) then r.pct:SetText("") end
+    if not ok then frameFault("health");r.bar:SetValue(0) end
+    if not ok or not pcall(percent,r) then if ok then frameFault("percent") end;r.pct:SetText("") end
     local mark=read(GetRaidTargetIndex,r.unit)
     if type(mark)=="number" and mark>=1 and mark<=8 and pcall(SetRaidTargetIconTexture,r.mark,mark) then
         r.mark:Show()
     else r.mark:Hide() end
     if ns.enc and ns.db.targetProbe~=false then healthFlag(r,ok and state or "failed") end
     if r.stageReady and not pcall(updateStages,r,ok) then
-        pcall(clearStages,r); healthFlag(r,"error")
+        frameFault("stages");pcall(clearStages,r); healthFlag(r,"error")
     end
     if r.slot then return end
     note(r.unit,ok and "bar" or "nohp")
@@ -624,6 +643,7 @@ local function tick(f,dt)
                     retryAt=GetTime()+.5*2^(failures-1)
                 else
                     board.ready=false; pending=true; retryAt=nil
+                    if ns.db.targetProbe~=false then ns.Monitor("watch","stopped") end
                 end
             elseif retryAt then
                 retryAt=nil
@@ -632,7 +652,7 @@ local function tick(f,dt)
         end
     end
     for _,r in ipairs(rows) do
-        if r.unit and read(r.button.IsVisible,r.button) then pcall(paint,r) end
+        if r.unit and read(r.button.IsVisible,r.button) and not pcall(paint,r) then frameFault("paint") end
     end
 end
 local function bind(r,u)
@@ -767,15 +787,19 @@ function ns.FrameRefresh(force)
     if locked() then
         if force==true and not pending then print(L.pending) end
         pending=true
+        ns.FrameDiagnostics()
         return
     end
     pending=false
-    if not pcall(configure,force) then
+    layoutFailed=not pcall(configure,force)
+    if layoutFailed then
+        frameFault("layout")
         if root then root:Hide(); pcall(release) end
         signature=nil
         note("layout","failed")
         print(L.failed)
     end
+    ns.FrameDiagnostics()
 end
 local function swap(_,unit)
     unit=ns.pub(unit)

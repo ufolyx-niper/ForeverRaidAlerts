@@ -90,11 +90,96 @@ end
 function ns.Diag(key,value,prior)
     pcall(trace,key,value,prior)
 end
+-- Independent from the 128 debuff changes and the ordinary combat rows.
+-- boss_report.py reads the vocabulary here. Never pass a payload or unit name.
+local moduleKeys = "bars framePaint frames watch frameError iconError advice targetError probe probeError castError timerError barError textError voiceError soundError delay recog recogError scheduleError capture captureError configError coreError textEvent barEvent teardownError sampling targetAid auraVoice timerVoice castText castSound"
+local moduleValues = "on off waiting active inactive enabled disabled noRule noapi ready failed pending stopped resumed restricted denied role preview prepare layout bind refresh limit overflow title health percent stages marker paint selection observation button rebind layer target focus targetText name icon texture absent narrow replaced priority cleared noFrame missing refused playback stop withdraw request fallback queued cancelled expired switched sent superseded closed init handler signal cast yell emote mark cancel void healthRead castRead beam tether recognition schedule start timer create release cleanup record bar text callback groupCut otherCut error registration flush capped partial stable checking unknown reset performance status blocked unsupported"
+local mkeys,mvalues=dictionary(moduleKeys),dictionary(moduleValues)
+local activeModules,previousModules,history
+history={}
+local function moduleTime()
+    return ns.enc and math.max(0,math.floor(ns.Now()*1000+.5)) or activeModules.ended or 0
+end
+local function monitor(k,v)
+    k,v=ns.pub(k),ns.pub(v)
+    if not k or not v or not mkeys[k] or not mvalues[v] then return end
+    local failure=k:sub(-5)=="Error"
+    local m=activeModules
+    if not m then
+        if failure then history[k.."."..v]=true end
+        return
+    end
+    local event=k:sub(-5)=="Event"
+    if not failure and not event then
+        -- A target change can alternate waiting and settled on each tick.
+        -- Keep the current state but budget the timeline for settled changes.
+        m.last[k]=v
+        if (k=="advice" and v=="checking") or previousModules[k]==v then return end
+    end
+    local code=k.."."..v
+    local ms=moduleTime()
+    if not failure and not event then
+        previousModules[k]=v
+        if #m.events<64 then m.events[#m.events+1]=ms.." "..k.." "..v
+        else m.cut=m.cut or ms;m.dropped=m.dropped+1 end
+        return
+    end
+    local point=m.stats[code]
+    if not point then
+        if m.used>=128 then m.overflow=m.overflow+1;return end
+        point={first=ms,n=0}
+        m.stats[code]=point
+        m.used=m.used+1
+    end
+    point.n=point.n+1
+    point.last=ms
+end
+function ns.Monitor(k,v)
+    pcall(monitor,k,v)
+end
+
+-- Only for formerly isolated calls. Preserve pcall's success flag, never store the error.
+function ns.Checked(k,v,fn,...)
+    local ok=pcall(fn,...)
+    if not ok then ns.Monitor(k,v) end
+    return ok
+end
+function ns.EndMonitoring()
+    activeModules,previousModules=nil,nil
+end
+function ns.MonitorSettings()
+    local db=ns.db
+    ns.Monitor("sampling",db.targetProbe==false and "off" or "on")
+    if db.targetProbe==false then
+        ns.Monitor("framePaint","disabled")
+        ns.Monitor("watch","disabled")
+        if ns.enc then ns.enc.framePaint=nil end
+    elseif activeModules and activeModules.last.framePaint=="disabled" then
+        ns.Monitor("framePaint","waiting")
+        ns.Monitor("watch","unknown")
+    end
+    ns.Monitor("targetAid",ns.TrialOn("targetAid") and "on" or "off")
+    ns.Monitor("auraVoice",db.auraVoice==false and "off" or "on")
+    ns.Monitor("timerVoice",db.timerVoice==false and "off" or "on")
+    ns.Monitor("castText",db.castText and "on" or "off")
+    ns.Monitor("castSound",db.castSound=="off" and "off" or "on")
+    if ns.FrameDiagnostics then ns.Checked("configError","status",ns.FrameDiagnostics) end
+end
+local function beginModules(e,d)
+    local m={v=1,prior=history,events={},stats={},last={},used=0,dropped=0,overflow=0,sounds={}}
+    history,activeModules,previousModules={},m,{}
+    d.modules=m
+    ns.Checked("configError","status",ns.MonitorSettings)
+    ns.Monitor("advice",e.boss and e.boss.targets and "waiting" or "noRule")
+    if ns.SoundDiagnostics then ns.Checked("soundError","registration",ns.SoundDiagnostics) end
+end
+
 local function startTrace(e)
     previous={}
     local d={v=1,events={},last={},faults={},faultLast={},prior=pending,dropped=0,ids={}}
     pending={}
     cur.diag=d
+    pcall(beginModules,e,d)
     local rule=e.boss and e.boss.raidList
     if rule then
         for _,id in ipairs(rule.ids) do d.ids[#d.ids+1]=id end
@@ -112,6 +197,7 @@ end
 
 function ns.RecorderStart()
     local e = ns.enc
+    ns.EndMonitoring()
     cur = {
         v = ns.version, map = e.map, enc = e.id or "?", diff = e.difficulty, size = e.size,
         wall = e.wall, role = ns.Role(), roleManual = (ns.db.role == "TANK" or ns.db.role == "HEALER" or ns.db.role == "DAMAGER"),
@@ -142,6 +228,7 @@ function ns.RecorderStart()
         local okC = pcall(ns.CaptureStart, cur)
         if not okC then
             cur.xcap = cur.xcap or { on = true, grp = 0, other = 0, events = 0, uSecret = 0, aSecret = 0, sSecret = 0 }
+            ns.Monitor("captureError","start")
             cur.xcap.stop = "error"
         end
     end
@@ -151,9 +238,12 @@ end
 function ns.ReleaseRecording(reason, success)
     local s = cur
     cur, lastRole = nil, nil
+    if activeModules then pcall(function() activeModules.ended=moduleTime() end) end
     ns.Try("capture-end", nil, ns.CaptureEnd)
     if s then
+        if activeModules and activeModules.last.delay=="queued" then ns.Monitor("delay","closed") end
         if s.diag then s.diag.closed=true end
+        if not (ns.enc and ns.enc.closing) then ns.EndMonitoring() end
         s.reason = reason
         s.result = success == nil and "-" or tostring(success)
         s.dur = math.floor(ns.Now() * 1000 + 0.5) / 1000
@@ -316,6 +406,24 @@ function ns.PerfEnd(e)
     cur.perf = { start=a, finish=b, avgReading=avg, over5=delta("over5"), over10=delta("over10"), cancelErrors=p.cancelErrors }
 end
 
+local function moduleText(lines,m)
+    if type(m)~="table" or m.v~=1 then return end
+    lines[#lines+1]="--- modules v1 (ms) ---"
+    for _,item in ipairs(m.events) do lines[#lines+1]=item end
+    local summary={}
+    for k in pairs(m.prior) do summary[#summary+1]="prior "..k end
+    for k,v in pairs(m.stats) do
+        summary[#summary+1]=k.." x"..v.n.." "..v.first.."-"..v.last
+    end
+    for k,v in pairs(m.last) do summary[#summary+1]="last "..k.." "..v end
+    for k,v in pairs(m.sounds) do
+        summary[#summary+1]="aura "..k.." "..v.initial.." -> "..v.route.." changes="..v.changes.." last="..v.ms..(v.problem and " issue="..v.problem.." at="..v.problemMs or "")
+    end
+    table.sort(summary)
+    for _,item in ipairs(summary) do lines[#lines+1]=item end
+    lines[#lines+1]="dropped="..m.dropped.." firstDroppedMs="..tostring(m.cut or "-").." overflow="..m.overflow
+end
+
 function ns.SessionText(s, includePerf)
     if not s then return "" end
     local head = {
@@ -369,6 +477,7 @@ function ns.SessionText(s, includePerf)
             end
         end)
         if not ok then lines[#lines+1]="diag unavailable" end
+        if not pcall(moduleText,lines,s.diag.modules) then lines[#lines+1]="modules unavailable" end
     end
     return table.concat(lines, "\n")
 end

@@ -178,6 +178,7 @@ local function refreshSelf(a, k, s, add)
         end
         if ok and handle then
             s.handle, s.channel, s.status, s.mode = handle, ns.db.channel, "registered", mode
+            s.route = pack and mode=="builtin" and "voiceFallback" or mode
             s.want = sig          -- also after a fallback: the same request is not repeated until a setting changes
         else
             s.status = "failed"
@@ -234,6 +235,7 @@ local function refreshCoTank(a, k, s, add)
                 })
                 if ok and handle then mode = "voice" end
             end
+            local route=mode=="voice" and "voice" or pack and "voiceFallback" or "builtin"
             local tone = ns.Tone(a.voice,2,false,nil,nil,a)
             if not (ok and handle) and tone=="swap" then
                 ok, handle = pcall(add,a.trig,{
@@ -241,6 +243,8 @@ local function refreshCoTank(a, k, s, add)
                     outputChannel = ns.db.channel, throttleSeconds = 3,
                 })
                 mode = "builtin"
+                if ok and handle then route=pack and "voiceToSwap" or "swap"
+                else route=pack and "voiceSwapToUrgent" or "swapToUrgent" end
                 tone = "urgent"
             end
             if not (ok and handle) then
@@ -251,7 +255,7 @@ local function refreshCoTank(a, k, s, add)
                 mode = "builtin"
             end
             if ok and handle then
-                hs[u] = { h = handle, channel = ns.db.channel, want = wantSig(a), mode = mode }
+                hs[u] = { h = handle, channel = ns.db.channel, want = wantSig(a), mode = mode, route = route }
                 live = live + 1
             else
                 failed = true
@@ -266,6 +270,39 @@ local function refreshCoTank(a, k, s, add)
     else s.status = "registered" end
 end
 
+-- Snapshot only catalogue keys and existing registration decisions. No unit
+-- tokens, handle values or new aura API calls. Mixed co-tank routes stay distinct.
+function ns.SoundDiagnostics()
+    local session=ns.RecSession()
+    local m=session and session.diag and session.diag.modules
+    if not m then return end
+    for _,a in ipairs(ns.auraList) do
+        if a.map==session.map then
+            local s=state[key(a)]
+            local id=a.spell.."/"..a.trig..(a.unit and "/cotank" or "")
+            local routes={}
+            if s and s.handle then routes[1]=s.route or "unknown" end
+            if s and s.handles then
+                for _,h in pairs(s.handles) do routes[#routes+1]=h.route or "unknown" end
+                table.sort(routes)
+            end
+            local value=(s and s.status or "idle").."/"..(#routes>0 and table.concat(routes,"+") or "none")
+            local prior=m.sounds[id]
+            if not prior then
+                m.sounds[id]={initial=value,route=value,changes=0,ms=0}
+            elseif prior.route~=value then
+                prior.route=value
+                prior.changes=prior.changes+1
+                prior.ms=math.max(0,math.floor(ns.Now()*1000+.5))
+            end
+            local current=m.sounds[id]
+            if s and (s.status=="failed" or s.status=="stuck" or s.status=="noapi" or s.status=="nosound") then
+                current.problem,current.problemMs=value,current.ms
+            end
+        end
+    end
+end
+
 function ns.AuraRefresh(why)
     if not ns.db then return end
     local add = C_UnitAuras and C_UnitAuras.AddAuraSound
@@ -275,6 +312,7 @@ function ns.AuraRefresh(why)
         if not s then s = {}; state[k] = s end
         if a.unit == "cotank" then refreshCoTank(a, k, s, add) else refreshSelf(a, k, s, add) end
     end
+    if ns.Recording() then ns.Checked("soundError","registration",ns.SoundDiagnostics) end
     if ns.OptionsRefresh then ns.OptionsRefresh() end
 end
 

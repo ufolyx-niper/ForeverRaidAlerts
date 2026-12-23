@@ -84,7 +84,7 @@ local function probeOnce(st)
     st.rows = st.rows + 1
     -- No useful samples when even the first query keeps raising. Retry in the next encounter.
     st.denied = (not callOk and first == "-") and ((st.denied or 0) + 1) or 0
-    if st.denied >= 3 then st.stop = true end
+    if st.denied >= 3 then st.stop = true;ns.Monitor("probe","denied") end
     local parts = {}
     for f = 1, #FIELDS do parts[f] = "r" .. cols[f].r .. "s" .. cols[f].s .. "n" .. cols[f].n .. "x" .. cols[f].x end
     ns.Rec("probe", "taura", st.rows, callOk and "ok" or "err", first, entries, parts[1], parts[2], parts[3], parts[4])
@@ -170,14 +170,15 @@ end
 local function makeTick(st)
     local tick
     tick = function()
-        if st.stop or ns.db.targetProbe == false then return end
+        if st.stop or ns.db.targetProbe == false then ns.Monitor("probe","stopped");return end
         if not pcall(probeOnce, st) then
+            ns.Monitor("probeError","handler")
             if st.fails < MAX_FAIL then
                 st.fails = st.fails + 1
                 pcall(ns.Rec, "probe", "taura", "fail")
             end
         end
-        if st.none or st.rows >= MAX_PROBE then st.stop = true end
+        if not st.stop and (st.none or st.rows >= MAX_PROBE) then st.stop = true;ns.Monitor("probe",st.none and "noapi" or "capped") end
         if not st.stop then ns.After(INTERVAL, tick) end       -- after the guarded part: an error above cannot stop the next tick
     end
     return tick
@@ -185,7 +186,8 @@ end
 
 -- Called at the start of every encounter (Core.lua). With the switch off nothing is scheduled.
 function ns.TargetProbeStart()
-    if not ns.db or ns.db.targetProbe == false then return end
+    if not ns.db or ns.db.targetProbe == false then ns.Monitor("probe","off");return end
+    ns.Monitor("probe","active")
     local st = { stop = false, none = false, rows = 0, skips = 0, fails = 0 }
     ns.After(INTERVAL, makeTick(st))
 end

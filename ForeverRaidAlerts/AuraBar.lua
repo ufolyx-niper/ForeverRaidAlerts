@@ -645,13 +645,14 @@ local function bind(row, unit, filter)
         maxFrameCount = filter and 4 or 6, sortMethod = method, sortDirection = direction,
         layout = { elementWidth = SIZE, elementHeight = SIZE, elementSpacing = SPACING, lineSpacing = SPACING },
         initializeFrame = function(button)
-            pcall(function()
+            local initialized=pcall(function()
                 local e = {}
                 stepSize(button, e); stepIcon(button, e); stepCooldown(button, e)
                 e.cooldown:SetHideCountdownNumbers(false)
                 button:SetMouseMotionEnabled(false)
                 if filter then button:SetMouseClickEnabled(false); e.cooldown:EnableMouse(false) end
             end)
+            if not initialized and ns.db and ns.db.targetProbe~=false then ns.Monitor("iconError","button") end
         end,
     })
     c:SetUnit(unit); c:Show()
@@ -686,6 +687,7 @@ function ns.FrameIcons(slot,unit,filter)
     local ok=pcall(setup,slot,unit,filter)
     calling=nil
     if ok and not slot.failed then return true end
+    if ns.db.targetProbe~=false then ns.Monitor("iconError","bind") end
     if slot.layer then slot.layer:Hide() end
     if slot.container then pcall(function() slot.container:SetEnabled(false) end) end
     slot.tries=(slot.tries or 0)+1
@@ -719,6 +721,7 @@ function ns.RequestIcons(slot,u)
     local ok,done=pcall(rebuild,slot,u)
     calling=nil
     if not ok or not done or blocked or slot.failed then
+        if ns.db.targetProbe~=false then ns.Monitor("iconError","rebind") end
         slot.failed=true
         if slot.watch then stopWatch() end
         return false
@@ -797,8 +800,11 @@ local function prepareIcons(unit, offset)
     end
     if row and want and not row.bound and (row.attempts or 0) < 2 then
         row.attempts = (row.attempts or 0) + 1
-        if not pcall(bind, row, unit) and row.container then
-            pcall(cm, row, "SetEnabled", false); pcall(cm, row, "Hide")
+        if not pcall(bind, row, unit) then
+            if ns.db.targetProbe~=false then ns.Monitor("iconError",unit=="target" and "target" or "focus") end
+            if row.container then
+                pcall(cm, row, "SetEnabled", false); pcall(cm, row, "Hide")
+            end
         end
     end
     if row and row.bound and row.enabled ~= (want == true) then
@@ -812,6 +818,6 @@ end
 function ns.TargetLayout()
     ns.TargetClear()
     if not UnitIsDeadOrGhost or not apiPresent() or selfRestricted() then return end
-    pcall(prepareIcons, "target", -2)
-    pcall(prepareIcons, "focus", -40)
+    if not pcall(prepareIcons, "target", -2) and ns.db.targetProbe~=false then ns.Monitor("iconError","target") end
+    if not pcall(prepareIcons, "focus", -40) and ns.db.targetProbe~=false then ns.Monitor("iconError","focus") end
 end

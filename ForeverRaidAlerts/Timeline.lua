@@ -164,7 +164,7 @@ end
 -- (ns.RecogMark) when they are due, so that a later re-plan of the same round (same id) can leave the large text and the voice out.
 -- mark = { id, quiet = { bar, text, sound } }; nil for everything planned without an id (the behaviour of 1.6.4).
 local function report(boss, m, mark, channel)
-    if mark and mark.id and ns.RecogMark then pcall(ns.RecogMark, boss, m.key, mark.id, channel) end
+    if mark and mark.id and ns.RecogMark then ns.Checked("recogError","mark",ns.RecogMark, boss, m.key, mark.id, channel) end
 end
 
 local function present(boss, m, round, basis, e, l, mark)
@@ -469,7 +469,7 @@ local function scheduleList(boss, m, afterTime, observed, interval)
     local cut = ns.CutOverlaps(src)
     local gap=m.repeatEvery
     if gap~=nil and not (type(gap)=="number" and gap>=1 and gap<math.huge) then
-        ns.Count("schedule:invalid-repeat")
+        ns.Monitor("scheduleError","schedule");ns.Count("schedule:invalid-repeat")
         gap=nil
     end
     local function enqueue(e, l, i)
@@ -488,7 +488,7 @@ local function scheduleList(boss, m, afterTime, observed, interval)
             local n=math.floor((afterTime-w[1])/gap)+1
             local e,l=w[1]+n*gap,w[2]+n*gap
             if e>afterTime and l<math.huge then cut[#cut+1]={e,l,src=w.src+n}
-            else ns.Count("schedule:no-progress") end
+            else ns.Monitor("scheduleError","blocked");ns.Count("schedule:no-progress") end
         end
     end
     for _,w in ipairs(cut) do
@@ -583,7 +583,10 @@ end
 function ns.CancelDelayedVoice(key, trial)
     if not st then return end
     for k,s in pairs(st) do
-        if (not key or k==key) and (not trial or s.delayedTrial==trial) then s.pendingVoice=nil end
+        if (not key or k==key) and (not trial or s.delayedTrial==trial) then
+            if s.pendingVoice then ns.Monitor("delay","cancelled") end
+            s.pendingVoice=nil
+        end
     end
 end
 
@@ -600,7 +603,7 @@ function ns.TimelineEvent(boss, key, originTrial)
         end
     end
     -- 1.6.5: the recognition keeps its own table of the remaining windows of these lists: the old ones are void there too
-    if ns.RecogListsCancelled then pcall(ns.RecogListsCancelled, boss) end
+    if ns.RecogListsCancelled then ns.Checked("recogError","cancel",ns.RecogListsCancelled, boss) end
     -- recorded only: what would come next (plan 9.1)
     for _, f in ipairs(m.shadow or {}) do
         ns.Rec("shadow", f.key, string.format("%.1f-%.1f", f.off[1], f.off[2]))
@@ -619,13 +622,17 @@ function ns.TimelineEvent(boss, key, originTrial)
             if m.voiceDelay then
                 -- Give the native personal cue the first slot without reading the aura.
                 local at=ns.Now()+m.voiceDelay
+                if s.pendingVoice then ns.Monitor("delay","superseded") end
+                ns.Monitor("delay","queued")
                 s.pendingVoice,s.delayedTrial=round,originTrial
                 later(m,at,function()
                     if s.pendingVoice~=round then return end
                     s.pendingVoice=nil
-                    if ns.Now()>at+0.5 or not ns.db.enabled or not ns.TrialOn("pattern")
+                    if ns.Now()>at+0.5 then ns.Monitor("delay","expired");return end
+                    if not ns.db.enabled or not ns.TrialOn("pattern")
                         or (originTrial and not ns.TrialOn(originTrial))
-                        or not ns.MechOn(boss,m,"sound") or not ns.RoleOK(m) then return end
+                        or not ns.MechOn(boss,m,"sound") or not ns.RoleOK(m) then ns.Monitor("delay","switched");return end
+                    ns.Monitor("delay","request")
                     play()
                 end)
             else play() end
@@ -653,6 +660,10 @@ function ns.TimelineCancelEvents()
     if not st or not boss then return end
     for _, m in ipairs(boss.mechs or {}) do
         if m.kind == "event" then
+            if st[m.key] and st[m.key].pendingVoice then
+                ns.Monitor("delay","cancelled")
+                st[m.key].pendingVoice=nil
+            end
             retire(m,"switched_off","pattern")
         end
     end

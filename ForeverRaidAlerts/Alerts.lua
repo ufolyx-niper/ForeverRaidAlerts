@@ -67,12 +67,13 @@ local TEXT_ROWS = 3
 local function iconFor(spell)
     if type(spell) ~= "number" then return end
     local fetch = C_Spell and C_Spell.GetSpellTexture or GetSpellTexture
-    if not fetch then return end
+    if not fetch then ns.Monitor("textError","noapi");return end
     local ok, id = pcall(fetch, spell)
     if ok then
         id = ns.pub(id)
         if type(id) == "number" and id > 0 then return id end
     end
+    ns.Monitor("textError",ok and "absent" or "texture")
 end
 
 -- Keep the original saved centre and fit the complete group in 600 x 110.
@@ -96,6 +97,7 @@ local function drawLine(fs, e, i)
             fs:SetFont(textFont,size,"OUTLINE")
         end
         if fs:GetStringWidth() > 594 - inset then
+            ns.Monitor("textEvent","narrow")
             inset=0
             if fs:GetStringWidth() > 594 then fs:SetWidth(594) end
         end
@@ -132,7 +134,7 @@ end
 -- goes first only if the incoming line is at least as urgent.
 -- The forecast owner is independent of the shared display slot.
 function ns.Text(msg, sev, key, owner, spell)
-    if not lines then return false end
+    if not lines then ns.Monitor("textError","noFrame");return false end
     if not colors[sev] then sev = 2 end
     local now = GetTime()
     for i = #present, 1, -1 do        -- messages that are due go before the new one is placed, whether or not their timer has run
@@ -153,7 +155,8 @@ function ns.Text(msg, sev, key, owner, spell)
             for i, e in ipairs(present) do
                 if not worst or e.sev < worst.sev or (e.sev == worst.sev and e.seq < worst.seq) then worst, at = e, i end
             end
-            if sev < worst.sev then return false end
+            if sev < worst.sev then ns.Monitor("textEvent","priority");return false end
+            ns.Monitor("textEvent","replaced")
             table.remove(present, at)
         end
         entry = { msg = msg, sev = sev, key = key }
@@ -186,6 +189,7 @@ function ns.Sound(sev, tone)
     local id = ns.sounds[tone or bySev[sev] or "warn"]
     local ok, played, handle = pcall(PlaySoundFile, id, ns.db.channel)
     local accepted = ok and ns.pub(played) and true or false
+    if not accepted then ns.Monitor("soundError",ok and "refused" or "playback") end
     ns.Rec("probe", "sound", id, accepted)
     if not accepted and tone=="swap" then
         local good, h = ns.Sound(sev,"urgent")
@@ -316,6 +320,7 @@ function ns.WithdrawForecast(owner)
         if previous.handle and StopSound and GetTime()-previous.t<VOICE_GAP then
             local ok,result=pcall(StopSound,previous.handle,0)
             stopped=ok and ns.pub(result)~=false
+            if not stopped then ns.Monitor("voiceError","withdraw") end
         end
         -- With no usable stop API or handle the old sound may still be
         -- playing. Keep its priority until the ordinary voice gap expires.
@@ -377,10 +382,12 @@ function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, au
                 handle = ns.pub(clip)
                 res, vt = "voice", "ok"
             else
+                if not preview then ns.Monitor("voiceError",ok and "refused" or "playback") end
                 vt = "refused"
                 res, why = builtin() and "voice_fallback" or "failed", "clip"
             end
         elseif pack then
+            if not preview then ns.Monitor("voiceError","missing") end
             vt = "missing"
             res, why = builtin() and "voice_fallback" or "failed", "clip"
         else
@@ -392,7 +399,8 @@ function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, au
         -- Only a successful pre-emption may interrupt our previous clip.
         if type(handle) ~= "number" or handle <= 0 then handle = nil end
         if handle and lastVoice and lastVoice.handle and lastVoice.handle ~= handle and now - lastVoice.t < VOICE_GAP and StopSound then
-            pcall(StopSound, lastVoice.handle, 0)
+            local ok,v=pcall(StopSound, lastVoice.handle, 0)
+            if not ok or ns.pub(v)==false then ns.Monitor("voiceError","stop") end
         end
         lastVoice = { t = now, prio = prio, handle = handle, owner = owner }
     end

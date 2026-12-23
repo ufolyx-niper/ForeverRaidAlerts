@@ -618,6 +618,11 @@ layout = function()
     local eh,bh=ns.db.emphHeight,ns.db.barHeight
     -- Keep room for the previous three near slots even if a broad estimate stays small.
     local normal=MAX.bars+math.min(3,near)-#emphList
+    local overflow=#barList>normal
+    if ns.enc and ns.enc.barOverflow~=overflow then
+        ns.enc.barOverflow=overflow
+        ns.Monitor("bars",overflow and "overflow" or "ready")
+    end
     local step=eh+((ns.db.joint or ns.db.entryFlash) and math.max(5,math.ceil(eh*.12)+1) or GAP)
     local shown = 0
     for i, b in ipairs(emphList) do
@@ -674,6 +679,7 @@ function ns.BarStart(info)
     b.slotWidth=nil -- refresh measurement when the same pooled object gets a different label
     b.name:SetText(info.label or "?")
     local tex = icon(info.spell)
+    if info.spell and not tex and not info.preview then ns.Monitor("barError","texture") end
     if tex then b.icon:SetTexture(tex); b.icon:Show() else b.icon:Hide() end
     ticker:Show()
     layout()

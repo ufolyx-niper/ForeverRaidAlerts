@@ -91,6 +91,7 @@ local function flush()
     if not (b.wound or b.nhp >= 3) then return end
     local x = S.x
     if x.grp + #b.segs > MAX_GRP then
+        ns.Monitor("captureError","groupCut")
         x.grpCut = b.segs[1].t
         S.grpStopped = true
         return
@@ -104,7 +105,8 @@ end
 
 local function die(reason)
     if not S or S.dead then return end
-    pcall(flush)
+    ns.Monitor("capture",reason)
+    ns.Checked("captureError","flush",flush)
     S.buf = nil
     S.dead = true
     if not S.x.stop then S.x.stop = reason end
@@ -214,7 +216,7 @@ local function other(kind, ...)
     end
     local x = S.x
     if x.other >= MAX_OTHER then
-        if not x.otherCut then x.otherCut = stamp() end
+        if not x.otherCut then ns.Monitor("captureError","otherCut");x.otherCut = stamp() end
         return
     end
     S.seq = S.seq + 1
@@ -286,6 +288,8 @@ function ns.CaptureStart(session)
     if type(map) == "number" and RAID_MAPS[map] then
         local x = { on = ns.db.xcap ~= false, grp = 0, other = 0, events = 0, uSecret = 0, aSecret = 0, sSecret = 0, raidUnknown = 0, regFail = regFail }
         session.xcap = x
+        ns.Monitor("capture",x.on and "active" or "off")
+        if x.on and regFail>0 then ns.Monitor("captureError","registration") end
         if x.on then
             session.xrows = {}
             S = { session = session, x = x, xrows = session.xrows, seq = 0 }
@@ -308,6 +312,8 @@ function ns.CaptureEnd()
     if not st then return end
     if not st.dead then
         local ok = pcall(flush)
+        if not ok then ns.Monitor("captureError","flush") end
+        ns.Monitor("capture",ok and "closed" or "error")
         if not ok and not st.x.stop then st.x.stop = "error" end
         if not st.x.stop then st.x.stop = "end" end
     end

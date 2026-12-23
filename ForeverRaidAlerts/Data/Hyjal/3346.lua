@@ -149,7 +149,7 @@ ns.DefineBoss(3346, function(lib)
                     -- this one on: with the shape off nothing is triggered from here, with this one off only the rows are written)
                     if ns.CastClaim(c.t) and ns.TrialOn("pattern") and ns.TrialOn("recast") then
                         row(r, "tether_event", "3346", string.format("%.3f", c.s))
-                        pcall(ns.TimelineEvent, r.boss, "tether", "recast")
+                        ns.Checked("recogError","tether",ns.TimelineEvent, r.boss, "tether", "recast")
                     end
                     local ph = "t" .. st.tethers
                     for _, k in ipairs(KEYS3346) do qClear(r, R3346, k, "tether", c.s) end

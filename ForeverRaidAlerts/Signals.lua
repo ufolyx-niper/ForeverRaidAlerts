@@ -285,7 +285,7 @@ local function snapshot(tag)
     end
     ns.Rec("units", tag, probeUnit("target"), probeUnit("boss1"), probeUnit("nameplate1"), plates)
 end
-local function safeSnapshot(tag) pcall(snapshot, tag) end
+local function safeSnapshot(tag) ns.Checked("probeError","status",snapshot, tag) end
 
 local castEvents = { "UNIT_SPELLCAST_START", "UNIT_SPELLCAST_CHANNEL_START", "UNIT_SPELLCAST_STOP",
     "UNIT_SPELLCAST_CHANNEL_STOP", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_INTERRUPTED" }
@@ -377,21 +377,21 @@ end
 local function castStart(mode, unit, spellID, channel, guid)
     local now = GetTime()
     local b = ns.CastBarShow()
-    if not b then return end
+    if not b then ns.Monitor("castError","noFrame");return end
     serialNo = serialNo + 1
     local serial = serialNo
     slot = { mode = mode, unit = unit, serial = serial, channel = channel, guid = guid, t = now }
     local flags = { "0", "0", "0", "0", "0" }
     local name, haveName
-    pcall(function()
+    ns.Checked("castError","name",function()
         local v = C_Spell.GetSpellName(spellID)
         if present(v) then b.name:SetText(v); name, haveName = v, true; flags[1] = "1" end
     end)
-    pcall(function()
+    ns.Checked("castError","icon",function()
         local v = C_Spell.GetSpellTexture(spellID)
         if present(v) then b.icon:SetTexture(v); b.icon:Show(); flags[2] = "1" end
     end)
-    pcall(function()
+    ns.Checked("castError","timer",function()
         if not b.SetTimerDuration then return end
         local v
         if channel then v = UnitChannelDuration(unit) else v = UnitCastingDuration(unit) end
@@ -404,7 +404,7 @@ local function castStart(mode, unit, spellID, channel, guid)
             end
         end
     end)
-    pcall(function()
+    ns.Checked("castError","marker",function()
         if not b.shield.SetAlphaFromBoolean then return end
         local v
         if channel then v = select(7, UnitChannelInfo(unit)) else v = select(8, UnitCastingInfo(unit)) end
@@ -414,7 +414,7 @@ local function castStart(mode, unit, spellID, channel, guid)
         -- The spell is already on the solid bar. Pass only the target to the
         -- separate line. Neither the value nor the rendered text is read back.
         ns.CastTextHide()
-        pcall(function()
+        ns.Checked("castError","target",function()
             if not UnitSpellTargetName then return end
             local target=UnitSpellTargetName(unit)
             if present(target) then
@@ -427,8 +427,8 @@ local function castStart(mode, unit, spellID, channel, guid)
         -- start from the unnamed text, then the name alone, then name and target; each step is isolated
         ns.CastTextShow(ns.L.genericCast)
         if haveName then
-            pcall(function() ns.CastTextShow(name) end)
-            pcall(function()
+            ns.Checked("castError","name",function() ns.CastTextShow(name) end)
+            ns.Checked("castError","target",function()
                 if not UnitSpellTargetName then return end
                 local t = UnitSpellTargetName(unit)
                 if present(t) then ns.CastTextShow(string.format("%s → %s", name, t)); flags[5] = "1" end
@@ -591,7 +591,7 @@ local function onCast(event, unit, castGUID, spellID)
     -- 1.6.0: in-fight recognition (Recog.lua) sees every cast event once the raw row is written; it isolates its own errors
     -- A module may need to re-plan only after the shape rule voids its pending reminders.
     local lateRecog = e.boss and e.boss.lateRecog
-    if ns.RecogCast and not lateRecog then pcall(ns.RecogCast, e.boss, short, unit, guid, hostile, level, spell) end      -- nothing of the recognition may reach this handler
+    if ns.RecogCast and not lateRecog then ns.Checked("recogError","cast",ns.RecogCast, e.boss, short, unit, guid, hostile, level, spell) end      -- nothing of the recognition may reach this handler
 
     -- 1.3.8: with the master switch off only the two parts that keep the timeline state (shape recognition and the resync
     -- below) run; everything that shows or plays something waits for the switch. With it on the order is the one of 1.3.7.
@@ -603,7 +603,7 @@ local function onCast(event, unit, castGUID, spellID)
     local boss = e.boss
     if not boss then return end
     if boss.pattern then patternEvent(boss, short, hostile, level) end
-    if lateRecog and ns.RecogCast then pcall(ns.RecogCast, boss, short, unit, guid, hostile, level, spell) end
+    if lateRecog and ns.RecogCast then ns.Checked("recogError","cast",ns.RecogCast, boss, short, unit, guid, hostile, level, spell) end
 
     if on then
         local handled = false
@@ -710,7 +710,7 @@ ns.On("CHAT_MSG_MONSTER_YELL", function(_, text, name)
     if not ns.enc then return end
     ns.Rec("YELL", ns.readable(text), ns.readable(name))
     -- 1.6.4: the recognition of the boss gets the arrival only (no text, no name), not through boss.pattern
-    if ns.RecogYell and ns.enc.boss then pcall(ns.RecogYell, ns.enc.boss) end
+    if ns.RecogYell and ns.enc.boss then ns.Checked("recogError","yell",ns.RecogYell, ns.enc.boss) end
 end)
 
 -- 1.3.7: the boss emote line (DBM-Raids-Vanilla reads its arrival as a Deep Breath in the restricted branch). Same rule as the yell
@@ -719,7 +719,7 @@ ns.On("CHAT_MSG_MONSTER_EMOTE", function(_, text, name)
     if not ns.enc then return end
     ns.Rec("EMOTE", ns.readable(text), ns.readable(name))
     -- 1.6.5: the recognition of the boss gets the arrival only (no text, no name), like the yell
-    if ns.RecogEmote and ns.enc.boss then pcall(ns.RecogEmote, ns.enc.boss) end
+    if ns.RecogEmote and ns.enc.boss then ns.Checked("recogError","emote",ns.RecogEmote, ns.enc.boss) end
 end)
 
 -- Probe: can the addon see the player's own listed debuffs during the encounter?

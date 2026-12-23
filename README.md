@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-FRA 每场自动记录个人减益、团队点名和 DBM 个人图标接管情况。战后输入 `/fra log` 可查看本地记录末尾的诊断时间线。记录不会自动上传，实际显示情况仍需对照录像。
+FRA 在本地自动记录首领框架、目标建议、读条、计时条、技能图标和声音登记的异常及回退情况。无需额外设置。战后输入 `/fra log` 查看，记录不会自动上传。实际画面和声音仍需对照录像。另有个人减益、团队点名与 DBM 个人图标接管的诊断时间线。
 
 **永恒团本警报（FRA）** 适用于《魔兽世界》无限服，支持海加尔山、深穴和奥妮克希亚的巢穴。插件按职责显示技能计时条、技能名称和图标、个人减益和换坦提醒。**无需安装 DBM 或额外语音包。**
 
@@ -23,7 +23,7 @@ FRA 每场自动记录个人减益、团队点名和 DBM 个人图标接管情�
 
 ## 繁體中文
 
-FRA 每場自動記錄自身減益、團隊點名與 DBM 個人圖示接管情況。戰鬥結束後輸入 `/fra log` 可查看本機紀錄末尾的診斷時間軸。紀錄不會自動上傳，實際顯示情況仍須比對錄影。
+FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條、技能圖示與音效註冊的異常和備用方式。無須額外設定。戰後輸入 `/fra log` 查看，紀錄不會自動上傳。實際畫面與聲音仍須比對錄影。另有自身減益、團隊點名與 DBM 個人圖示接管的診斷時間軸。
 
 
 
@@ -44,7 +44,7 @@ FRA 每場自動記錄自身減益、團隊點名與 DBM 個人圖示接管情�
 
 ## English
 
-FRA automatically records per-encounter diagnostics for personal debuff icons, the team target list and DBM personal icon handover, with no extra setup and no automatic upload. After a fight, use /fra log to view a local event timeline of the addon's decisions, which cannot confirm what was actually displayed on screen.
+WoW FRA records diagnostics automatically on your own computer, with no setup and no uploads. The log covers personal debuff icons, the team list, DBM handover, boss frames, target advice, cast bars, timers, skill icons and sound registration and fallback. Type /fra log after combat to review it. The log shows what the addon did, but it cannot prove that an alert was seen or heard.
 
 Forever Raid Alerts (FRA) gives you role-specific timers, on-screen ability names and icons, personal debuff alerts and tank swap warnings in Hyjal Summit, The Barrow Deeps and Onyxia’s Lair. No DBM or voice pack is required.
 

@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.23.0"
+ns.version = "1.24.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -39,6 +39,13 @@ end
 
 function ns.Fault(stage, key)
     local e = ns.enc or closing
+    if ns.Monitor then
+        if e and e.closing then ns.Monitor("teardownError","cleanup")
+        elseif stage=="new-timer" then ns.Monitor("timerError","create")
+        elseif stage=="timer" then ns.Monitor("timerError","callback")
+        elseif stage=="record" then ns.Monitor("coreError","record")
+        else ns.Monitor("coreError","handler") end
+    end
     local seen = e or startup
     local tag = "fault " .. (e and e.id or "-") .. " " .. stage .. " " .. (key or "-")
     if not seen.faults then seen.faults = {} end
@@ -310,6 +317,7 @@ function ns.ResetAll()
     if unified then ns.JointPreset(true) end
     ns.db.sessions, ns.db.frameProbes = sessions, probes
     pcall(ns.PerfToggle, true)
+    if ns.Recording() then ns.Checked("configError","reset",ns.MonitorSettings) end
     if ns.Recording() then ns.RecCfg("voice", ns.db.voice, ns.VoiceCurrent() or 0) end
     -- the defaults switch alerts on: bars that came due while they were off are shown again (after the cfg rows above)
     if not wasOn and ns.db.enabled and ns.enc and ns.enc.boss and ns.TimelineResume then ns.TimelineResume() end
@@ -515,6 +523,7 @@ local function stop(reason, success)
     if ns.RaidListRefresh then ns.RaidListRefresh("end") end
     ns.Try("bars-end", e.id, ns.BarsClear, "end")
     ns.Try("text-end", e.id, ns.TextClear)
+    ns.EndMonitoring()
     closing = nil
     if ns.PerfDisplay then pcall(ns.PerfDisplay) end
 end

@@ -317,7 +317,7 @@ ns.DefineBoss(3490, function(lib)
         local e = ns.enc
         if not e or e.boss ~= boss or ns.pub(unit) ~= "player" or not ns.db.enabled then return end
         if ns.MechOn(boss, boss.byKey.raven, "text") and ns.RoleOK(boss.byKey.raven)
-            and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then pcall(checkBeam, e) end
+            and C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID then ns.Checked("recogError","beam",checkBeam, e) end
     end)
     return boss, mod3490
 end)

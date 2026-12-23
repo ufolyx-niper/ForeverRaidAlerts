@@ -53,6 +53,7 @@ local function resetAllClick()
     local shown = false
     if type(StaticPopupDialogs) == "table" and StaticPopupDialogs.FRA2_RESET_ALL and type(StaticPopup_Show) == "function" then
         local ok, r = pcall(StaticPopup_Show, "FRA2_RESET_ALL")
+        if not ok then ns.Monitor("configError","reset") end
         shown = ok and r ~= nil
     end
     if not shown then print(ns.L.title .. ": " .. ns.L.resetAllNoDialog) end
@@ -1070,12 +1071,13 @@ local function buildData(W, pg)
         status:SetText(message or (ns.db.perfEnabled and a.manualKB and ns.L.perfManual:format(stamp,math.floor(a.manualKB+0.5)) or ""))
     end
     ns.PerfDisplay = function()
-        if win:IsShown() and pg.frame:IsShown() then pcall(render) end
+        if win:IsShown() and pg.frame:IsShown() then ns.Checked("configError","status",render) end
     end
     W.refreshMemory = button(line, ns.L.perfRefresh, 158, function()
         local ok, msg = pcall(ns.PerfRefresh)
+        if not ok then ns.Monitor("configError","performance") end
         if not ok then msg = ns.L.perfMissing end
-        pcall(render, msg)
+        ns.Checked("configError","status",render,msg)
     end)
     W.refreshMemory:SetPoint("RIGHT", -12, 0)
     addNote(cd, ns.L.perfHint)

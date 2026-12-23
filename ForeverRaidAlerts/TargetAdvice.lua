@@ -147,7 +147,7 @@ end
 local function tick(st)
     local active = ns.db.enabled and ns.TrialOn("targetAid") and ns.Role() == "DAMAGER"
     local record = ns.db.targetProbe ~= false and ns.Recording()
-    if not active and not record then ns.TargetClear(); return end
+    if not active and not record then ns.Monitor("advice","disabled"); ns.TargetClear(); return end
     local a, t, known, ti = inspect(st, "target", active)
     local b, f, other, fi = inspect(st, "focus", active)
     local choice = a
@@ -168,6 +168,11 @@ local function tick(st)
         return ns.MechOn(boss, m, channel) and (not rules.paired or ns.MechOn(boss, boss.byKey[rules.paired], channel))
     end
     local displayed = active and stable and m and allowed("text") and choice or nil
+    if not record then ns.Monitor("advice","disabled")
+    elseif not active then ns.Monitor("advice",not ns.db.enabled and "off" or not ns.TrialOn("targetAid") and "switched" or "role")
+    elseif not stable then ns.Monitor("advice","checking")
+    elseif not m then ns.Monitor("advice",(t=="clear" or t=="other") and "inactive" or "unknown")
+    else ns.Monitor("advice",displayed and "request" or "switched") end
     if record and st.left > 0 then
         local detail = table.concat({ key, st.target, st.focus, displayed or "-" }, ":")
         if detail ~= st.logged then
@@ -213,6 +218,10 @@ function ns.TargetStart(boss)
     end
     local errors, retrying = 0, false
     local function note(reason)
+        if ns.db.targetProbe~=false then
+            ns.Monitor("advice",reason)
+            if reason=="failed" then ns.Monitor("targetError","handler") end
+        end
         ns.Count("targets:"..reason)
         if ns.db.targetProbe ~= false and st.left > 0 then
             st.left = st.left - 1

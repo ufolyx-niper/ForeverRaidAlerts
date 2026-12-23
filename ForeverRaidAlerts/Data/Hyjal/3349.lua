@@ -127,7 +127,7 @@ ns.DefineBoss(3349, function(lib)
         local t=ns.Now()
         if r.s.ended or t>r.rc.untilTime then return end
         local ok,hp=pcall(health)
-        if not ok then hp=nil end
+        if not ok then ns.Monitor("recogError","healthRead");hp=nil end
         if hp and hp<=r.rc.cut and t>=r.rc.earliest and ns.TrialOn(rule.trial) then
             endForms(r,"low",t)
             return
@@ -147,6 +147,7 @@ ns.DefineBoss(3349, function(lib)
         local unknown=false
         for unit in pairs(c.units) do
             local ok,name,_,_,startMS,endMS,_,_,_,spell=pcall(UnitCastingInfo,unit)
+            if not ok then ns.Monitor("recogError","castRead") end
             if ok then
                 local id=ns.pub(spell)
                 local first,last=ns.pub(startMS),ns.pub(endMS)
