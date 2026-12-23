@@ -53,6 +53,63 @@ local function settingsHeader(e)
     }
 end
 
+-- Diagnostic v1: only fixed codes. boss_report.py reads these two lists.
+-- State repeats cost no rows. Faults keep per-step totals even after truncation.
+local diagKeys = "master requested selfSwitch bridgeSwitch personal extra co1 co2 filter supplement bridge bridgeAction ownership team candidates well wellSelf native fallback access scan route selfError extraError co1Error co2Error auraError listError wellError bridgeError"
+local diagValues = "on off away strict standard inclusive all inactive ready waiting failed suspended degraded noapi nounit held free none unknown missing disabled blocked unhooked unready preview foreignOff capacity ineligible combat protected hidden unsupported taken restored changed restorePending restoreFailed hideFailed syncFailed absent unavailable candidate exact ordered public ranked self personalCandidate empty selfEmpty incomplete matched restricted globalSecret spellSecret globalUnknown spellUnknown apiMissing noRule thresholdOff staleRoster scanFailed panelFailed refreshFailed setupFailed denied bindFailed nameFailed timerFailed countFailed iconFailed spellFailed unitFailed create deactivate timer disable place unit group show size icon cooldown layer count time fallback motion redo_icon redo_size redo_cooldown row cleanup targets options cotanks event refresh enabled notRaid mapMismatch nativeMissing rebuilt rejected"
+local function dictionary(words)
+    local t={}
+    for word in words:gmatch("%S+") do t[word]=true end
+    return t
+end
+local keys,values=dictionary(diagKeys),dictionary(diagValues)
+local previous,pending={},{}
+local function trace(key,value,prior)
+    key,value=ns.pub(key),ns.pub(value)
+    if not key or not value or not keys[key] or not values[value] then return end
+    local d=cur and cur.diag
+    local fault=key:sub(-5)=="Error"
+    if not d then
+        if fault and not cur then pending[key.."."..value]=true end
+        return
+    end
+    if ns.pub(prior)==true then d.prior[key.."."..value]=true;return end
+    if fault then
+        local code=key.."."..value
+        d.faults[code]=(d.faults[code] or 0)+1
+        d.faultLast[code]=math.max(0,math.floor(ns.Now()*1000+.5))
+    end
+    if previous[key]==value then return end
+    local ms=math.max(0,math.floor(ns.Now()*1000+.5))
+    local item=ms.."|"..key.."|"..value
+    previous[key]=value
+    if not fault then d.last[key]=item end
+    if #d.events<128 then d.events[#d.events+1]=item
+    else d.dropped=d.dropped+1;d.cut=d.cut or ms end
+end
+function ns.Diag(key,value,prior)
+    pcall(trace,key,value,prior)
+end
+local function startTrace(e)
+    previous={}
+    local d={v=1,events={},last={},faults={},faultLast={},prior=pending,dropped=0,ids={}}
+    pending={}
+    cur.diag=d
+    local rule=e.boss and e.boss.raidList
+    if rule then
+        for _,id in ipairs(rule.ids) do d.ids[#d.ids+1]=id end
+        if rule.stackControl then d.minimum=ns.db.raidWellMin end
+    end
+    ns.Diag("master",ns.db.enabled and "on" or "off")
+    ns.Diag("requested",ns.db.personalMode)
+    ns.Diag("selfSwitch",ns.db.auraBar and ns.db.auraBar.self==false and "off" or "on")
+    ns.Diag("bridgeSwitch",ns.db.personalBridge and "on" or "off")
+    ns.Diag("team",not rule and "noRule" or ns.db.raidList and "on" or "off")
+    ns.Diag("candidates",ns.db.raidCandidates and "on" or "off")
+    ns.Diag("wellSelf",ns.db.raidWellSelf and "on" or "off")
+    if ns.BridgeDiagnostics then ns.BridgeDiagnostics() end
+end
+
 function ns.RecorderStart()
     local e = ns.enc
     cur = {
@@ -68,6 +125,7 @@ function ns.RecorderStart()
     local ok, aura = ns.Try("aura-header", nil, ns.AuraStates)
     if ok then cur.aura = aura end
     cur.secrets = secretState()
+    pcall(startTrace,e)
     if ns.PersonalDiagnostics then ns.Try("personal-state",nil,ns.PersonalDiagnostics,true) end
     if ns.RaidListDiagnostics then ns.Try("list-state",nil,ns.RaidListDiagnostics) end
     -- Switch states at the pull, so the offline check knows which channels were supposed to fire.
@@ -95,6 +153,7 @@ function ns.ReleaseRecording(reason, success)
     cur, lastRole = nil, nil
     ns.Try("capture-end", nil, ns.CaptureEnd)
     if s then
+        if s.diag then s.diag.closed=true end
         s.reason = reason
         s.result = success == nil and "-" or tostring(success)
         s.dur = math.floor(ns.Now() * 1000 + 0.5) / 1000
@@ -295,6 +354,21 @@ function ns.SessionText(s, includePerf)
             "ms=" .. ms(x.ms), "maxms=" .. ms(x.maxMs),
         }, " ")
         for i = 1, #s.xrows do lines[#lines + 1] = s.xrows[i] end
+    end
+    if includePerf and type(s.diag)=="table" and s.diag.v==1 then
+        local ok=pcall(function()
+            local d=s.diag
+            lines[#lines+1]="--- diag v1 (ms) ---"
+            for _,item in ipairs(d.events or {}) do if type(item)=="string" then lines[#lines+1]=item:gsub("|"," ") end end
+            lines[#lines+1]="dropped="..tostring(d.dropped).." firstDroppedMs="..tostring(d.cut or "-").." closed="..tostring(d.closed==true)
+            for _,name in ipairs({"prior","faults","faultLast","last"}) do
+                local fields={}
+                for k,v in pairs(d[name] or {}) do fields[#fields+1]=k.."="..tostring(v):gsub("|"," ") end
+                table.sort(fields)
+                lines[#lines+1]=name.." "..table.concat(fields," ")
+            end
+        end)
+        if not ok then lines[#lines+1]="diag unavailable" end
     end
     return table.concat(lines, "\n")
 end

@@ -8,13 +8,21 @@ local publicEmpty
 -- Fixed diagnostic labels refer to setup or route selection, never visible auras.
 local function record(g,reason)
     g.issue=reason
+    g.issues=g.issues or {}
+    g.issues[reason]=true
+    if ns.enc and ns.enc.boss and ns.enc.boss.raidList==g.rule then
+        ns.Diag(g.personal and "wellError" or "listError",reason)
+    end
     if ns.enc and ns.enc.boss and ns.enc.boss.raidList==g.rule then ns.Count("list:"..reason) end
 end
 function ns.RaidListDiagnostics()
     local e=ns.enc
     if not (e and e.boss and e.boss.raidList) then return end
     local function report(g,prefix)
+        local key=prefix=="list:setup:" and "native" or "fallback"
+        ns.Diag(key,not g and "absent" or g.failed and "failed" or not g.ready and "inactive" or g.possible and "candidate" or "exact")
         if not g then ns.Count(prefix.."absent");return end
+        for issue in pairs(g.issues or {}) do ns.Diag(g.personal and "wellError" or "listError",issue,true) end
         ns.Count(prefix..(g.failed and "failed" or not g.ready and "inactive" or g.possible and "candidate" or "exact"))
         if g.rebuilt then ns.Count(prefix.."rebuilt") end
         if g.issue then ns.Count(prefix..g.issue) end
@@ -174,11 +182,11 @@ local function bind(g,r,b)
     local row=face(b,g.possible)
     row.unit=r.unit
     local time=row.time
-    b:SetIcon(row.icon)
-    b:SetSpellName(row.spell)
+    if not pcall(b.SetIcon,b,row.icon) then record(g,"iconFailed");error("icon") end
+    if not pcall(b.SetSpellName,b,row.spell) then record(g,"spellFailed");error("spell") end
     if not pcall(bindTime,b,time) then record(g,"timerFailed") end
     row.count=numberLabel(b)
-    pcall(function() b:SetApplicationCount(row.count,{}) end)
+    if not pcall(function() b:SetApplicationCount(row.count,{}) end) then record(g,"countFailed") end
     if g.rule.stackControl then pcall(accent,row,ns.db.raidWellMin) end
     if g.personal then
         row.name:SetText(ns.L.rl_self)
@@ -229,7 +237,7 @@ local function makeHost(g,r)
     c:EnableMouse(false)
     c:SetSize(W,1) -- empty stride until native flow takes over
     c:SetAuraProcessingPolicy(CustomAuraContainerAuraProcessingPolicy.None)
-    c:SetUnit(r.unit)
+    if not pcall(c.SetUnit,c,r.unit) then record(g,"unitFailed");error("unit") end
     c:SetFlowLayoutAxis(AnchorUtil.FlowLayoutAxis.Vertical)
     c:SetFlowLayoutAnchorPoint("TOPLEFT")
     c:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Right,AnchorUtil.FlowDirection.Down)
@@ -250,6 +258,7 @@ local function retire(g)
 end
 local function setup(g,filters,possible)
     if filters and not loadNative() then
+        record(g,"nativeMissing")
         g.panel:SetAlpha(0)
         g.ready=false
         return
@@ -338,7 +347,7 @@ local function configure(b,selfOnly)
         panel:EnableMouse(false)
         panel:SetPoint("TOPLEFT")
         panel:SetClipsChildren(true)
-        g={rule=b.raidList,panel=panel,rows={},personal=selfOnly,rebuilt=g and g.rebuilt,issue=g and g.issue}
+        g={rule=b.raidList,panel=panel,rows={},personal=selfOnly,rebuilt=g and g.rebuilt,issue=g and g.issue,issues=g and g.issues}
         pool[b.id]=g
     end
     ns.raidConfiguring=true
@@ -482,11 +491,16 @@ local function plainRows()
 end
 local function publicAllowed(rule)
     if not C_Secrets or not C_Secrets.ShouldSpellAuraBeSecret or not C_UnitAuras
-        or not C_UnitAuras.GetUnitAuras or not canaccesstable or not issecretvalue then return false end
-    if not C_Secrets.ShouldAurasBeSecret or ns.pub(C_Secrets.ShouldAurasBeSecret())~=false then return false end
-    for _,id in ipairs(rule.ids) do
-        if ns.pub(C_Secrets.ShouldSpellAuraBeSecret(id))~=false then return false end
+        or not C_UnitAuras.GetUnitAuras or not canaccesstable or not issecretvalue or not C_Secrets.ShouldAurasBeSecret then
+        ns.Diag("access","apiMissing");return false
     end
+    local all=ns.pub(C_Secrets.ShouldAurasBeSecret())
+    if all~=false then ns.Diag("access",all==true and "globalSecret" or "globalUnknown");return false end
+    for _,id in ipairs(rule.ids) do
+        local v=ns.pub(C_Secrets.ShouldSpellAuraBeSecret(id))
+        if v~=false then ns.Diag("access",v==true and "spellSecret" or "spellUnknown");return false end
+    end
+    ns.Diag("access","public")
     return true
 end
 local function matches(rule,id)
@@ -595,17 +609,18 @@ local function drawPublic(rows,how)
     return true
 end
 local function tryDirect(rule,minimum)
-    if not publicAllowed(rule) then ns.Count("list:restricted");return false end
+    if not publicAllowed(rule) then ns.Diag("scan","restricted");ns.Count("list:restricted");return false end
     local rows=collect(rule,minimum)
-    if not rows then ns.Count("list:incomplete");return false end
+    if not rows then ns.Diag("scan","incomplete");ns.Count("list:incomplete");return false end
     if #rows==0 then
         publicEmpty=true
-        ns.Count("list:empty")
+        ns.Diag("scan","empty");ns.Count("list:empty")
         mode="empty"
         -- A complete empty sample is authoritative for the Well threshold.
         -- Else keep native updates visible between scans.
         return rule.stackControl~=nil
     end
+    ns.Diag("scan","matched")
     return drawPublic(rows,rule.stackControl and "ranked" or "public")
 end
 local function trySelf(rule)
@@ -620,7 +635,7 @@ local function showGroup(g)
     if g.rule.stackControl and g.minimum~=ns.db.raidWellMin then return false end
     for _,r in pairs(g.rows) do
         if r.active then
-            if not member(r.unit,g.tanks) then ns.Count("list:staleRoster");return false end
+            if not member(r.unit,g.tanks) then ns.Diag("listError","staleRoster");ns.Count("list:staleRoster");return false end
             for _,f in ipairs(r.faces) do
                 f.name:SetText("")
                 if not pcall(displayMember,f) then record(g,"nameFailed");return false end
@@ -636,19 +651,23 @@ local function present()
     publicEmpty=false
     local e=ns.enc
     local rule=e and e.boss and e.boss.raidList
-    if not rule or not ns.db.enabled or not ns.db.raidList or ns.unlocked
-        or ns.CurrentMap()~=e.map then return end
+    if not rule then return end
+    if not ns.db.enabled or not ns.db.raidList or ns.unlocked then ns.Diag("scan","disabled");return end
+    if ns.CurrentMap()~=e.map then ns.Diag("scan","mapMismatch");return end
     local minimum=rule.stackControl and ns.db.raidWellMin or 0
     if (not rule.stackControl or minimum>0) and ns.pub(IsInRaid())==true then
         local ok,done=pcall(tryDirect,rule,minimum)
         if ok and done then return end
-        if not ok then ns.Count("list:scanFailed") end
+        if not ok then ns.Diag("listError","scanFailed");ns.Count("list:scanFailed") end
         local ready,shown=pcall(showGroup,groups[e.id])
-        if not ready then ns.Count("list:panelFailed") end
+        if not ready then ns.Diag("listError","panelFailed");ns.Count("list:panelFailed") end
         if ready and shown then return end
+    else
+        ns.Diag("scan",rule.stackControl and minimum<=0 and "thresholdOff" or "notRaid")
     end
     if rule.personalFallback and selfWanted() then
         local ok,done=pcall(trySelf,rule)
+        if not ok then ns.Diag("wellError","scanFailed") end
         if ok and done then return end
         local g=personal[e.id]
         if g and g.ready and not g.failed and g.minimum==ns.db.raidWellMin then
@@ -703,7 +722,13 @@ function ns.RaidListRefresh(why)
     local start=measuring and ns.PerfClock()
     local counts=measuring and measuring.counts
     local members=counts and (counts["list:member"] or 0)
-    if not pcall(refresh,why) then ns.raidConfiguring=nil;pcall(dim);ns.Count("list:refreshFailed") end
+    if not pcall(refresh,why) then ns.raidConfiguring=nil;pcall(dim);ns.Diag("listError","refreshFailed");ns.Count("list:refreshFailed") end
+    if e and e.boss and e.boss.raidList then
+        ns.Diag("team",ns.db.raidList and "on" or "off")
+        ns.Diag("candidates",ns.db.raidCandidates and "on" or "off")
+        ns.Diag("wellSelf",ns.db.raidWellSelf and "on" or "off")
+        ns.Diag("route",mode or (ns.db.enabled and ns.db.raidList and "unavailable" or "off"))
+    end
     if e and e.boss and e.boss.raidList and (why=="ENCOUNTER_START" or before~=mode) then
         ns.Count("list:route:"..(mode or (ns.db.enabled and ns.db.raidList and "unavailable" or "off")))
     end
@@ -875,6 +900,7 @@ for _,event in ipairs({"ENCOUNTER_START","PLAYER_REGEN_DISABLED","PLAYER_REGEN_E
                 -- path when readable, or when leaving a previous public result.
                 if ns.db.enabled and ns.db.raidList then
                     local ok,allowed=pcall(publicAllowed,encounter.boss.raidList)
+                    if not ok then ns.Diag("access","unknown") end
                     if publicEmpty and ok and allowed and not dirty and idle<2 and encounter.listListening then
                         idle=idle+1
                     elseif publicEmpty or not mode or (ok and allowed) or mode=="ranked" or mode=="public" or mode=="self"

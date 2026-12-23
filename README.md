@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+FRA 每场自动记录个人减益、团队点名和 DBM 个人图标接管情况。战后输入 `/fra log` 可查看本地记录末尾的诊断时间线。记录不会自动上传，实际显示情况仍需对照录像。
+
 **永恒团本警报（FRA）** 适用于《魔兽世界》无限服，支持海加尔山、深穴和奥妮克希亚的巢穴。插件按职责显示技能计时条、技能名称和图标、个人减益和换坦提醒。**无需安装 DBM 或额外语音包。**
 
 屏幕中央只显示技能名和可用的技能图标，~ 表示预计。处理方法由语音提示。选择「仅提示音」也不会在技能名后追加文字。
@@ -20,6 +22,8 @@
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+FRA 每場自動記錄自身減益、團隊點名與 DBM 個人圖示接管情況。戰鬥結束後輸入 `/fra log` 可查看本機紀錄末尾的診斷時間軸。紀錄不會自動上傳，實際顯示情況仍須比對錄影。
 
 
 
@@ -39,6 +43,8 @@
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+FRA automatically records per-encounter diagnostics for personal debuff icons, the team target list and DBM personal icon handover, with no extra setup and no automatic upload. After a fight, use /fra log to view a local event timeline of the addon's decisions, which cannot confirm what was actually displayed on screen.
 
 Forever Raid Alerts (FRA) gives you role-specific timers, on-screen ability names and icons, personal debuff alerts and tank swap warnings in Hyjal Summit, The Barrow Deeps and Onyxia’s Lair. No DBM or voice pack is required.
 

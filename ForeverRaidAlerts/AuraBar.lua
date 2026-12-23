@@ -27,7 +27,8 @@ local errors, apiDead, apiChecked, timerPending, lastRole = 0, false, false, fal
 local enums, lastError, lastDiag
 
 -- Only the step name is recorded, never a value; at most MAX_ERRORS rows per login.
-local function noteError(step)
+local function noteError(step,row)
+    ns.Diag(row and row.."Error" or "auraError",step)
     lastError=step
     if errors >= MAX_ERRORS then return end
     errors = errors + 1
@@ -35,7 +36,11 @@ local function noteError(step)
 end
 local function guard(step, fn, ...)
     local ok = pcall(fn, ...)
-    if not ok then noteError(step) end
+    if not ok then
+        local object,entry=...
+        local row=type(entry)=="table" and buttons[object]==entry and entry.row
+        noteError(step,row)
+    end
     return ok
 end
 
@@ -187,11 +192,11 @@ local function deactivate(r, force)
     local ok1 = pcall(cm, r, "SetEnabled", false)
     local ok2 = pcall(cm, r, "Hide")
     r.cleanup = not (ok1 and ok2)
-    if r.cleanup then noteError("deactivate") end
+    if r.cleanup then noteError("deactivate",r.name) end
 end
 
 local function fail(r, step)
-    noteError(step)
+    noteError(step,r.name)
     deactivate(r, true)
     r.state, r.unit = "failed", nil
 end
@@ -289,7 +294,7 @@ local function initButton(rowName, button)
     guard("count", stepCount, button, e)
     if not guard("time", stepTime, button, e) and e.cooldown then
         -- fallback: the cooldown frame's own countdown numbers (whether they show is untested)
-        guard("fallback", function() e.fallback = true; e.cooldown:SetHideCountdownNumbers(false) end)
+        guard("fallback", function() e.fallback = true; e.cooldown:SetHideCountdownNumbers(false) end, button, e)
     end
     guard("motion", function() button:SetMouseMotionEnabled(true) end)
     if not (e.sized and e.iconBound and e.cdBound) then
@@ -343,7 +348,7 @@ local function ensureContainer(r)
         return CreateFrame("AuraContainer", nil, UIParent, "CustomAuraContainerTemplate")
     end)
     if not ok or not c then
-        noteError("create")
+        noteError("create",r.name)
         r.fails = r.fails + 1
         if r.fails >= MAX_CREATE then r.dead = true; r.state = "noapi" else r.state = "failed" end
         return false
@@ -353,6 +358,7 @@ local function ensureContainer(r)
     for _, name in ipairs(REQUIRED) do
         local okm, f = pcall(function() return c[name] end)
         if not okm or type(f) ~= "function" then
+            ns.Diag(r.name.."Error","apiMissing")
             apiDead = true
             deactivate(r, true)      -- kept, never used again
             r.state = "noapi"
@@ -534,6 +540,17 @@ function ns.PersonalDiagnostics(start)
     local applied=r.enabled and r.shown and r.applied or "inactive"
     local bridge=ns.HasBridge() and "held" or "free"
     local extra=ns.AuraBarStatus("extra")
+    ns.Diag("master",ns.db.enabled and "on" or "off")
+    ns.Diag("requested",ns.PersonalMode())
+    ns.Diag("selfSwitch",opt("self")==false and "off" or "on")
+    ns.Diag("bridgeSwitch",ns.db.personalBridge and "on" or "off")
+    ns.Diag("personal",status)
+    ns.Diag("filter",applied)
+    ns.Diag("supplement",ns.db.personalExtra and "on" or "off")
+    ns.Diag("extra",extra)
+    ns.Diag("co1",ns.AuraBarStatus("co1"))
+    ns.Diag("co2",ns.AuraBarStatus("co2"))
+    ns.Diag("ownership",bridge)
     local signature=table.concat({status,applied,extra,bridge,lastError or "-"},"/")
     if start or signature~=lastDiag then
         ns.Count("personal:state:"..status)
