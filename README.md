@@ -1,10 +1,35 @@
 # Forever Raid Alerts
 
-Forever Raid Alerts (FRA) gives WoW Forever raiders role-specific timers, personal debuff alerts and tank swap warnings in Hyjal Summit, The Barrow Deeps and Onyxia's Lair. English and Mandarin voice alerts are bundled. DBM is not required. Type `/fra test` to preview the alerts.
+[English](#english) · [简体中文](#简体中文) · [繁體中文](#繁體中文)
 
-[简体中文](#简体中文) · [繁體中文](#繁體中文) · [English](#english) · [下载 / 下載 / Download](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)
+[WowUp Hub](https://wowup.io/addons/2798063) · [CurseForge](https://www.curseforge.com/wow/addons/forever-raid-alerts) · [GitHub Releases](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)
+
+**WoW Forever**
+
+## English
+
+Forever Raid Alerts shows ability timers for your role, along with debuff alerts and tank swap cues. It covers Hyjal Summit, The Barrow Deeps and Onyxia's Lair. Mandarin and English voices are included and DBM is not required.
+
+Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unlock` to move them. The interface is available in English, Simplified Chinese and Traditional Chinese.
 
 ## 简体中文
+
+永恒团本警报按职责显示技能计时条、个人减益和换坦提醒，支持海加尔山、深穴和奥妮克希亚的巢穴。内置普通话和英语语音，无需安装 DBM。
+
+输入 `/fra` 打开设置，`/fra test` 预览提醒，`/fra unlock` 调整位置。界面支持简体中文、繁体中文和英语。
+
+## 繁體中文
+
+永恆團隊警報依照團隊職責顯示技能計時條、自身減益與換坦提醒，支援海加爾山、深穴與奧妮克希亞的巢穴。內建國語與英語語音，無須安裝 DBM。
+
+輸入 `/fra` 開啟設定，`/fra test` 預覽提醒，`/fra unlock` 調整位置。介面支援簡體中文、繁體中文和英語。
+
+[Release history · 版本记录](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases) · [Report an issue · 问题反馈](https://github.com/ufolyx-niper/ForeverRaidAlerts/issues)
+
+<details>
+<summary>User guide · 使用说明</summary>
+
+### 简体中文 · FRA
 
 在 `/fra` 的「总览」里找到「团队计时」。队长、团长或助理可用 `/fra pull 10` 开始 10 秒倒数，用 `/fra break 5` 开始 5 分钟休息。时长填 0 可取消。开怪沿用游戏数字，原生监听不可用时由 FRA 显示。休息计时需要兼容插件，重载后不恢复。加载其他首领插件时 FRA 让出计时。本地预览不会发送消息。
 
@@ -27,7 +52,7 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
-## 繁體中文
+### 繁體中文 · FRA
 
 在 `/fra` 的「總覽」選擇「團隊計時」。隊長、團長或助理可用 `/fra pull 10` 開始 10 秒倒數，用 `/fra break 5` 開始 5 分鐘休息。時間填 0 可取消。開怪沿用遊戲數字，原生監聽無法使用時由 FRA 顯示。休息計時需要相容插件，重新載入後不會恢復。載入其他首領插件時 FRA 讓出計時。本機預覽不會傳送訊息。
 
@@ -52,7 +77,7 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
-## English
+### English · FRA
 
 Open /fra and go to Overview, then Group timers. Use /fra pull 10 for a 10-second pull timer or /fra break 5 for a 5-minute break. Enter 0 with either command to cancel. Only the group leader or an assistant can start timers. If another boss mod is loaded, FRA automatically yields group timers to it. Pull timers show the native game countdown numbers, with an FRA countdown as a fallback. Break timers appear only for players with a compatible addon and are not restored after a reload. This feature does not change any game settings.
 
@@ -79,6 +104,8 @@ Timers are estimates. Recognition can be restricted. Debuff sound changes in com
 In WowUp Forever, choose Install from URL and paste this repository's URL. You can also download the latest zip ending in -forever.zip and extract it to Interface/AddOns.
 
 **WowUp**　`https://github.com/ufolyx-niper/ForeverRaidAlerts`
+
+</details>
 
 <details>
 <summary>战斗记录 · 戰鬥記錄 · Combat records</summary>
