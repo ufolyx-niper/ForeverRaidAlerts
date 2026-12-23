@@ -14,6 +14,7 @@ ns.limits = {
 
 -- Everything on screen goes: cast display, bars (previews included), large text, unlock samples.
 function ns.MasterOff()
+    ns.GroupStop("disabled")
     ns.CancelDelayedVoice()
     if ns.CastEnd then ns.CastEnd("disabled") end
     ns.BarsClear("disabled"); ns.TextClear()

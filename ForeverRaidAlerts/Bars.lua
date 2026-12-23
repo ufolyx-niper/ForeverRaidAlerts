@@ -79,6 +79,7 @@ local function styleBar(b)
         -- The English wait label can be wider than the countdown digits.
         local reserve = b.waiting and (b.windowCountdown and 105 or 82) or b.wide and 68 or b.big and 85 or 53
         if ns.db.joint then reserve=b.waiting and (b.windowCountdown and 80 or 60) or b.direct and 99 or b.big and 46 or 44 end
+        if b.groupClock then reserve=math.max(reserve,64) end
         b.time:SetWidth(reserve)
         b.time:SetJustifyH("RIGHT")
         ns.Skin.OneLine(b.time)
@@ -565,7 +566,12 @@ local function place(b, anchor, y, h, big, now)
     if not waiting then
         b:SetMinMaxValues(0,b.big and math.min(b.total,b.emphasize or ns.db.emphasize,ns.db.emphasize) or b.total)
         b:SetValue(rem)
-        b.time:SetText(b.open and "" or b.wide and ("~"..math.ceil(rem)) or string.format(rem<10 and "%.1f" or "%d",rem))
+        if b.groupClock then
+            local sec=math.max(1,math.ceil(rem-.00001))
+            b.time:SetText(string.format("%d:%02d",math.floor(sec/60),sec%60))
+        else
+            b.time:SetText(b.open and "" or b.wide and ("~"..math.ceil(rem)) or string.format(rem<10 and "%.1f" or "%d",rem))
+        end
     elseif b.l>b.e then
         b:SetMinMaxValues(0,1)
         b:SetValue(b.windowCountdown and math.max(0,(b.l-now)/(b.l-b.e)) or 1)
@@ -671,6 +677,7 @@ function ns.BarStart(info)
     end
     local now = GetTime()
     b.id, b.e, b.l, b.cast, b.open, b.preview = info.id, info.e, info.l, info.cast, info.open, info.preview
+    b.groupClock=info.groupClock
     b.owner, b.windowCountdown = info.owner, info.windowCountdown
     b.emphasize = info.emphasize
     b.sev = info.sev or 2      -- set on every start, so a frame taken from the pool or updated in place never keeps an old value
@@ -732,6 +739,7 @@ end
 -- Returns whether the call did what was asked.
 function ns.SetUnlocked(on)
     on = on and true or false
+    if on then ns.GroupStop("unlock") end
     if on then
         if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return false end
         if ns.enc or (InCombatLockdown and ns.pub(InCombatLockdown())~=false) then print(ns.L.title .. ": " .. ns.L.unlockBlocked); return false end

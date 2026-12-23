@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.24.0"
+ns.version = "1.25.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -122,6 +122,7 @@ ns.defaults = {
     auraBar = { enemy = true, self = true, cotank = true, bossOnly = true },     -- debuff icon bars: your own, the other tank's, boss or role debuffs only
     mech = {},
     trial = { targetAid = true, raidcast = true, pattern = true, recast = true, reraid = true, resync = true },     -- 1.6.2: the recognition switches (recast, reraid, resync) are on by default; a save without the keys is filled with true, a saved false (turned off by the player) stays. pattern: the Soul Tether shape recogniser; the three dungeon items (dgid, dgcast, dgaura) are off unless the player turns them on
+    groupTimers=true, groupSpeak=true, pullSeconds=10, breakMinutes=5,
     perfEnabled = true,
     targetProbe = true,      -- 1.5.0: record whether the debuffs of an attackable target are readable (recording only)
     xcap = true,             -- 1.5.1: research capture in raid encounters (Capture.lua); a save without the key counts as on
@@ -293,6 +294,13 @@ function ns.InitDB()
     fill(FRA2DB, ns.defaults)
     ns.db = FRA2DB
     ns.CheckListSettings(ns.db)
+    for _,k in ipairs({"groupTimers","groupSpeak"}) do
+        if type(ns.db[k])~="boolean" then ns.db[k]=ns.defaults[k] end
+    end
+    for _,k in ipairs({"pullSeconds","breakMinutes"}) do
+        local v=ns.db[k]
+        if type(v)~="number" or not (v>=(k=="pullSeconds" and 3 or 1) and v<=60 and v==math.floor(v)) then ns.db[k]=ns.defaults[k] end
+    end
     if fresh or ns.db.applyJoint190==true then ns.db.jointPending=true end
     ns.db.applyJoint190=nil
     if pending then
@@ -307,15 +315,16 @@ function ns.ResetAnchor(name)
 end
 
 function ns.ResetAll()
+    ns.GroupStop("reset")
     ns.CancelDelayedVoice()
     local unified=ns.db.joint
     local wasOn = ns.db.enabled
     ns.RecCfg("reset")        -- before anything is cleared: every explicit setting is unset after this row
-    local sessions, probes = ns.db.sessions, ns.db.frameProbes
+    local sessions, probes, groupLog = ns.db.sessions, ns.db.frameProbes, ns.db.groupLog
     for k in pairs(ns.db) do ns.db[k] = nil end
     fill(ns.db, ns.defaults)
     if unified then ns.JointPreset(true) end
-    ns.db.sessions, ns.db.frameProbes = sessions, probes
+    ns.db.sessions, ns.db.frameProbes, ns.db.groupLog = sessions, probes, groupLog
     pcall(ns.PerfToggle, true)
     if ns.Recording() then ns.Checked("configError","reset",ns.MonitorSettings) end
     if ns.Recording() then ns.RecCfg("voice", ns.db.voice, ns.VoiceCurrent() or 0) end

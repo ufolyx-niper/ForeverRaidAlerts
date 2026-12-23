@@ -102,7 +102,10 @@ local function showLog()
         logWin.eb = eb
     end
     local s = ns.LastSession()
-    logWin.eb:SetText(s and ns.SessionText(s, true) or ns.L.noLog)
+    local log=s and ns.SessionText(s,true) or ""
+    local extra=ns.GroupLog()
+    if extra~="" then log=log=="" and extra or log.."\n"..extra end
+    logWin.eb:SetText(log=="" and ns.L.noLog or log)
     logWin:Show()
     logWin.eb:SetFocus()
     logWin.eb:HighlightText()
@@ -417,7 +420,35 @@ local function buildHome(W, pg)
     end)
     pg.add(strip, PX, 86)
 
-    local cd = pg.section(ns.L.secNotes)
+    local g=ns.groupText
+    local cd=pg.section(g.title)
+    W.groupTimers=addToggle(cd,g.enable,function() return ns.db.groupTimers end,function(v) ns.GroupSetting("groupTimers",v) end)
+    W.groupSpeak=addToggle(cd,g.voice,function() return ns.db.groupSpeak end,function(v) ns.GroupSetting("groupSpeak",v) end)
+    local function timerInput(k,label,min)
+        W[k]=addSlider(cd,label,{lo=min,hi=60,step=1,w=240,fmt="%d",scroll=pg.scroll,
+            get=function() return ns.db[k] end,set=function(v) ns.GroupSetting(k,v) end})
+    end
+    timerInput("pullSeconds",g.seconds,3)
+    timerInput("breakMinutes",g.minutes,1)
+    local function actions(a,b,c,kind)
+        local row=cd.row(38)
+        local function action(key,x,fn)
+            local name="group_"..key
+            W[name]=button(row,g[key],190,fn)
+            W[name]:SetPoint("LEFT",row,"LEFT",12+x*202,0)
+        end
+        action(a,0,function() if ns.GroupCommand(kind,"") then win:Hide() end end)
+        action(b,1,function() ns.GroupCommand(kind,"0") end)
+        action(c,2,function()
+            if c=="reset" then ns.GroupSetting("reset")
+            elseif ns.GroupCommand("preview") then win:Hide() end
+        end)
+    end
+    actions("startPull","cancelPull","preview","pull")
+    actions("startBreak","cancelBreak","reset","rest")
+    addNote(cd,g.hint,12)
+    addNote(cd,g.conflict,12,ns.GroupConflict)
+    cd = pg.section(ns.L.secNotes)
     local row = cd.row(14 * lines(ns.L.statusLine, CW - 24) + 20)
     W.statusLine = S.Text(row, ns.L.statusLine, CW - 24)
     W.statusLine:SetPoint("LEFT", row, "LEFT", 12, 0)
@@ -1248,6 +1279,11 @@ function ns.OptionsInit()
     end
     SLASH_FRA1 = "/fra"
     SlashCmdList.FRA = function(msg)
+        local cmd,arg=(msg or ""):lower():match("^%s*(%S+)%s*(.-)%s*$")
+        if cmd=="pull" or cmd=="break" then
+            ns.GroupCommand(cmd=="pull" and "pull" or "rest",arg)
+            return
+        end
         local rest
         msg, rest = (msg or ""):lower():match("^%s*(%S*)%s*(%S*)")
         if msg=="list" then ns.RaidListReport()
