@@ -1,6 +1,6 @@
 # Forever Raid Alerts
 
-[English](#english) · [简体中文](#简体中文) · [繁體中文](#繁體中文)
+[English](https://github.com/ufolyx-niper/ForeverRaidAlerts#english) · [简体中文](https://github.com/ufolyx-niper/ForeverRaidAlerts#简体中文) · [繁體中文](https://github.com/ufolyx-niper/ForeverRaidAlerts#繁體中文)
 
 [WowUp Hub](https://wowup.io/addons/2798063) · [CurseForge](https://www.curseforge.com/wow/addons/forever-raid-alerts) · [GitHub Releases](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)
 
