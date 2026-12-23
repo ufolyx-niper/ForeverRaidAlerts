@@ -1,5 +1,7 @@
 # Forever Raid Alerts
 
+Forever Raid Alerts (FRA) gives WoW Forever raiders role-specific timers, personal debuff alerts and tank swap warnings in Hyjal Summit, The Barrow Deeps and Onyxia's Lair. English and Mandarin voice alerts are bundled. DBM is not required. Type `/fra test` to preview the alerts.
+
 [简体中文](#简体中文) · [繁體中文](#繁體中文) · [English](#english) · [下载 / 下載 / Download](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)
 
 ## 简体中文
