@@ -36,13 +36,13 @@ ns.DefineBoss(1084, function()
             -- Deep Breath: move to the side of the line of fire; no fight measured it yet
             { key = "breath", spell = 1297517, ownName = true, zh = "深呼吸", en = "Deep Breath", kind = "live",
               text = true, sound = true, sev = 3, voice = "breathsoon", src = ONY, n = "local log",
-              act = { ALL = T("向火焰直线两侧移动", "Move to the side of the line of fire") } },
+              act = { ALL = T("横移", "Sidestep") } },
             { key = "guard", zh = "守卫点燃武器", en = "Guards ignite weapons", kind = "list", times = {},
               bar = true, text = true, sound = false, sev = 1, lead = 25, src = ONY, n = "local log", guess = true,
-              act = { ALL = T("巢穴守卫点燃武器", "Lair guards ignite weapons") } },
+              act = { ALL = T("守卫点火", "Guards ignite weapons") } },
             { key = "shock", zh = "守卫冲击新星", en = "Guards Shock Nova", kind = "list", times = {},
               bar = true, text = true, sound = false, sev = 1, lead = 25, src = ONY, n = "local log", guess = true,
-              act = { ALL = T("巢穴守卫冲击新星", "Lair guards cast Shock Nova") } },
+              act = { ALL = T("守卫新星", "Guards cast Shock Nova") } },
         },
     }
 end)

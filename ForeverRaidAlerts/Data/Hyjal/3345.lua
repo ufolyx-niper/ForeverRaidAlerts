@@ -28,31 +28,31 @@ ns.DefineBoss(3345, function(lib)
             minDur = 0.5, maxWidth = 6.0,
             -- 1.6.4: the boss leaves twice, at least 10 s apart (Kathris takes over, then Gharalis comes back). First exit: Kathris appears and Possession
             -- is planned; second exit: Piercing Wail is planned.
-            exitGap = 10.0, possessAfter = { 33.0, 37.0 }, wailAfter = { 17.0, 26.0 },
+            exitGap = 10.0, possessAfter = { 33.0, 37.0 }, wailAfter = { 13.0, 26.0 }, -- 12/22: hit 15.13 s after exit, allow 2 s to react
         },
         mechs = {
             -- keep
             { key = "spit", spell = 1263726, zh = "腐烂喷吐", en = "Rotting Spit", kind = "list", times = { { 8.0, 8.9 }, { 24.2, 28.3 }, { 41.1, 48.4 }, { 59.1, 61.9 } },
               bar = true, text = true, sound = true, sev = 2, voice = "watchstep", src = TAIL, n = 14,
-              act = { ALL = T("走出紫色酸液", "Move out of the purple acid"), TANK = T("让首领背对团队", "Face the boss away from the raid") } },
+              act = { ALL = T("躲紫水", "Leave purple acid"), TANK = T("背对人群", "Face boss away") } },
             { key = "scream", spell = 1263086, zh = "沸腾尖啸", en = "Boiling Scream", kind = "list", times = { { 11.0, 12.5 }, { 32.7, 48.4 }, { 52.1, 52.2 } },
               bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon", TANK = "defensive" }, src = TAIL, n = 14,
-              act = { TANK = T("开减伤", "Use a defensive"), HEALER = T("抬满全团", "Top up the raid") } },
+              act = { TANK = T("开减伤", "Use defensive"), HEALER = T("抬满全团", "Top raid") } },
             { key = "miasma", spell = 1298627, zh = "恶臭瘴气", en = "Reeking Miasma", kind = "list", times = { { 14.2, 16.0 }, { 30.2, 35.2 }, { 47.1, 54.5 } },
               bar = true, text = true, sound = false, sev = 2, lead = 25, src = TAIL, n = 14,
-              act = { HEALER = T("不要驱散", "Do not dispel"), ALL = T("点名远离，清水洗掉", "Marked, move away, wash it off") } },
+              act = { HEALER = T("不要驱散", "Do not dispel"), ALL = T("点名远离，清水洗掉", "Marked players move out, then cleanse in clean water") } },
             { key = "bite", spell = 1263129, zh = "恶毒之咬", en = "Vicious Bite", kind = "list", times = { { 20.3, 21.0 }, { 38.5, 45.1 }, { 60.4, 65.5 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = TAIL, n = 14,
-              act = { TANK = T("流血，开减伤", "Bleeding, use a defensive"), HEALER = T("抬满流血坦克", "Top up the bleeding tank") } },
+              act = { TANK = T("开减伤", "Bleeding, use defensive"), HEALER = T("抬满流血坦", "Top bleeding tank") } },
             { key = "kathris", zh = "卡斯里斯出现", en = "Kathris appears", kind = "live",
               text = true, sound = true, sev = 2, voice = "phasechange", src = COV, n = 14,
-              act = { TANK = T("接住卡斯里斯", "Pick up Kathris"), DAMAGER = T("转火卡斯里斯", "Switch to Kathris") } },
+              act = { TANK = T("接住卡斯里斯", "Pick up Kathris"), DAMAGER = T("转火卡斯里斯", "Swap to Kathris") } },
             { key = "possess", spell = 1287664, ownName = true, zh = "首领复活", en = "Gharalis revives", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon", DAMAGER = "dpshard" }, src = COV, n = 14,
-              act = { TANK = T("接住首领", "Pick up the boss"), HEALER = T("集中抬坦", "Focus the tank"), DAMAGER = T("首领易伤，开爆发", "The boss is vulnerable, burst") } },
+              act = { TANK = T("接住首领", "Pick up boss"), HEALER = T("集中抬坦", "Focus tank heals"), DAMAGER = T("开爆发", "Boss vulnerable, burst") } },
             { key = "wail", spell = 1287735, zh = "穿透哀嚎", en = "Piercing Wail", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { ALL = "stunsoon", HEALER = "aesoon" }, src = COV, n = 14,
-              act = { TANK = T("提前开减伤", "Use a defensive early"), HEALER = T("眩晕前抬满", "Top up before the stun"), ALL = T("即将眩晕，准备自保", "Stun soon, get ready") } },
+              act = { TANK = T("提前开减伤", "Use defensive early"), HEALER = T("眩晕前抬满", "Top raid before stun"), ALL = T("准备自保", "Stun soon, prep defensives") } },
         },
     }
     local EPS, bossLevel, emit, friendlyToken, isSecret = lib.EPS, lib.bossLevel, lib.emit, lib.friendlyToken, lib.isSecret

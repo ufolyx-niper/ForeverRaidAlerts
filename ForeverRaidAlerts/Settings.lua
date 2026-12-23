@@ -14,6 +14,7 @@ ns.limits = {
 
 -- Everything on screen goes: cast display, bars (previews included), large text, unlock samples.
 function ns.MasterOff()
+    ns.CancelDelayedVoice()
     if ns.CastEnd then ns.CastEnd("disabled") end
     ns.BarsClear("disabled"); ns.TextClear()
     if ns.unlocked then ns.SetUnlocked(false) end
@@ -182,6 +183,7 @@ function ns.SetTrial(key, v)
     if v and not was and (key=="recast" or key=="reraid") then ns.RecogTrialOn(key) end
     if key == "targetAid" then ns.AuraBarRefresh("targetAid") end
     if key == "dgaura" then ns.AuraRefresh("trial") end
+    if key == "recast" and not v then ns.CancelDelayedVoice(nil,key) end
     if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end
     if (key == "recast" or key == "reraid") and not v and ns.RecogTrialOff then ns.RecogTrialOff(key) end     -- 1.6.0: what it took over is voided
     if ns.CastEnd and not v then

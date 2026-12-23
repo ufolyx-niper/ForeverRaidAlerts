@@ -157,6 +157,12 @@ end
 
 local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
     -- Only explicitly paired forecast/live rows share a stamp. A rejected or skipped request cannot mute its partner.
+    local own = m.oncePerRound and st[m.key]
+    if own and own.heardRound == round then
+        ns.Out(m.key,round,"sound","skipped",basis,"sameRound")
+        ns.Rec("snd",m.key,round,basis,"-","skipped","sameRound","none/none")
+        return
+    end
     local pair = m.merge and st[m.merge]
     if pair and pair.played and (ns.Now() - pair.played <= 5 or
         (not e and pair.forecastUntil and ns.Now() <= pair.forecastUntil)) then
@@ -165,6 +171,7 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, text)
         return
     end
     local res, why, key, noSentence, raw = emitSound(boss, m, round, basis, e, l)
+    if own and (res=="voice" or res=="play" or res=="voice_fallback") then own.heardRound=round end
     if pair and (res == "voice" or res == "play" or res == "voice_fallback") then
         pair.played = ns.Now()
         -- One forecast can cover a confirmation arriving after its window but within the cast.
@@ -616,7 +623,14 @@ local function retire(m,reason,basis,keepNotice)
 end
 
 -- The opening lists of the boss are over from this moment. Returns whether it fired.
-function ns.TimelineEvent(boss, key)
+function ns.CancelDelayedVoice(key, trial)
+    if not st then return end
+    for k,s in pairs(st) do
+        if (not key or k==key) and (not trial or s.delayedTrial==trial) then s.pendingVoice=nil end
+    end
+end
+
+function ns.TimelineEvent(boss, key, originTrial)
     local s = st and st[key]
     local m = boss and boss.byKey and boss.byKey[key]
     if not ns.enc or ns.enc.boss~=boss or not s or not m or m.kind ~= "event" then return false end
@@ -642,7 +656,22 @@ function ns.TimelineEvent(boss, key)
             shown=showText(m,round,"pattern",eventText(m,selectKey(m)),m.key,"show")
         end
         if ns.MechOn(boss, m, "sound") then
-            soundAndFallback(boss, m, round, "pattern", nil, nil, shown, function(key, noSentence, raw) return eventText(m, key, noSentence, raw) end)
+            local function play()
+                soundAndFallback(boss, m, round, "pattern", nil, nil, shown, function(key, noSentence, raw) return eventText(m, key, noSentence, raw) end)
+            end
+            if m.voiceDelay then
+                -- Give the native personal cue the first slot without reading the aura.
+                local at=ns.Now()+m.voiceDelay
+                s.pendingVoice,s.delayedTrial=round,originTrial
+                later(m,at,function()
+                    if s.pendingVoice~=round then return end
+                    s.pendingVoice=nil
+                    if ns.Now()>at+0.5 or not ns.db.enabled or not ns.TrialOn("pattern")
+                        or (originTrial and not ns.TrialOn(originTrial))
+                        or not ns.MechOn(boss,m,"sound") or not ns.RoleOK(m) then return end
+                    play()
+                end)
+            else play() end
         end
         if ns.MechOn(boss, m, "bar") and m.dur then
             local now = GetTime()

@@ -15,10 +15,10 @@ ns.DefineBoss(3342, function(lib)
         roster = { { zh = "长者敏德雷尔", en = "Elder Minderel" }, { zh = "女猎手阿兰德拉", en = "Huntress Aelandra" }, { zh = "女猎手希兰德里斯", en = "Huntress Sylandris" } },
         -- 1.6.4: the first boss level cast of 1.85 to 2.15 s that ends with a success is the anchor of phase 2 (in the public fights it is the first
         -- Cyclone). Everything of phase 2 is planned from its start. A later 2 s cast less than cycloneMin after the last
-        -- Cyclone is Prismatic Affliction (prismnow), any other a Cyclone (cyclonenow, announced at its start).
+        -- Cyclone is Prismatic Affliction (prismnow), long-cycle conflicts remain uncertain.
         recog = {
             drives = { "rage", "cyclone", "ffire", "moonfire", "crystal" },
-            castDur = { 1.85, 2.15 }, minDur = 0.5, cycloneMin = 21.9,
+            castDur = { 1.85, 2.15 }, minDur = 0.5, cycloneMin = 21.9, longCycle = {40,44.5},
             -- offsets from the start of the anchor (the first Cyclone) in the 14 public fights (tools/cover_check.py data, WCL 2026-12-15)
             ffire = { { 3.2, 4.1 }, { 40.4, 41.4 }, { 71.5, 73.8 }, { 101.8, 104.2 }, { 132.1, 134.5 }, { 162.4, 165.2 }, { 194.0, 196.0 }, { 224.1, 226.1 } },
             -- 1.6.5: every round after the anchor (the last two of ffire have 4 and 2 samples, so they are widened to 2 s; the 8th is a guess). The first Moonfire
@@ -34,43 +34,43 @@ ns.DefineBoss(3342, function(lib)
         mechs = {
             { key = "glaive", spell = 1288471, zh = "飞刃", en = "Glaive", kind = "list", times = { { 5.2, 6.4 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "scatter", src = TAIL, n = 14,
-              act = { ALL = T("分散站位", "Spread out") } },
+              act = { ALL = T("分散", "Spread") } },
             { key = "beam", spell = 1288490, zh = "辉光射线", en = "Lucent Beam", kind = "list", times = { { 15.3, 16.2 }, { 47.2, 52.2 }, { 78.9, 95.9, true }, { 110.6, 128.8, true } },
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = TAIL, n = 14,
-              act = { HEALER = T("治疗被辉光射线击中的队员", "Heal players hit by Lucent Beam") } },
+              act = { HEALER = T("抬中招队友", "Heal Lucent Beam targets") } },
             { key = "debil", spell = 1307882, zh = "衰弱", en = "Debilitate", kind = "list", times = { { 34.7, 36.0 }, { 64.8, 66.0 }, { 94.7, 96.7 }, { 124.8, 126.0 }, { 154.9, 155.7 }, { 184.9, 185.9 }, { 214.8, 215.8 }, { 244.8, 245.8 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
-              act = { HEALER = T("奶满友方目标", "Heal the friendly target to full") } },
+              act = { HEALER = T("奶满友方", "Top friendly target") } },
             { key = "rage", spell = 1306794, zh = "月神之怒", en = "Lunar Rage", kind = "list", times = { { 22, 45, true }, { 55, 135, true } },
               stage = "marker", bar = false, text = true, sound = true, sev = 2, lead = 25, voice = "runaway", src = "2026-12-16", n = 4, guess = true,
-              liveText = T("月神之怒，远离女猎手", "Lunar Rage, move away from the huntress"),
-              act = { ALL = T("远离女猎手", "Stay away from the huntress") } },
+              liveText = T("月神之怒，远离女猎手", "Lunar Rage, avoid huntress"),
+              act = { ALL = T("远离女猎手", "Avoid huntress") } },
             -- One warning per wave, not a timer for each individual add's enrage.
             { key = "claw", spell = 1331089, ownName = true, zh = "利爪德鲁伊出现", en = "Druid of the Claw wave", kind = "cycle", first = { 65, 89 }, gap = { 60, 60 },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "bigmobsoon", DAMAGER = "bigmobsoon" }, src = "2026-12-16", n = 4, guess = true,
-              act = { TANK = T("准备接怪", "Pick up the add"), HEALER = T("留意坦克血量", "Watch the tank"), DAMAGER = T("准备集火利爪德鲁伊", "Prepare to focus the Druid of the Claw") } },
+              act = { TANK = T("准备接怪", "Prep add pickup"), HEALER = T("盯坦克", "Watch tank"), DAMAGER = T("准备转火利爪", "Prep to focus Druid") } },
             { key = "cyclonenow", merge = "cyclone", spell = 1289916, zh = "旋风", en = "Cyclone", kind = "live",
               text = true, sound = true, sev = 2, voice = "runaway", src = COV, n = 14,
-              act = { TANK = T("首领背对团队，横向躲开", "Face away, step sideways"), ALL = T("横向躲开往返旋风", "Step sideways out of the cyclone") } },
+              act = { TANK = T("背对人群，横移", "Tank, face away, sidestep"), ALL = T("横移", "Sidestep") } },
             -- anchor + seven windows (the 2nd to the 8th Cyclone minus the first; the 8th is a hand window: median 161.2 +- 3 s)
             { key = "cyclone", merge = "cyclone", spell = 1289916, zh = "旋风", en = "Cyclone", kind = "list", times = {},
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "wwsoon", liveText = T("旋风，横向躲开", "Cyclone, sidestep"), src = COV, n = 14,
-              act = { TANK = T("首领背对团队，横向躲开", "Face away, step sideways"), ALL = T("横向躲开往返旋风", "Step sideways out of the cyclone") } },
+              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "wwsoon", liveText = T("旋风，横移", "Cyclone, sidestep"), src = COV, n = 14,
+              act = { TANK = T("背对人群，横移", "Tank, face away, sidestep"), ALL = T("横移", "Sidestep") } },
             { key = "prismnow", spell = 1286043, zh = "棱彩苦痛", en = "Prismatic Affliction", kind = "live",
               text = true, sound = true, sev = 2, say = { HEALER = "dispelnow" }, src = COV, n = 14,
-              act = { HEALER = T("解诅咒、解毒、驱疾病", "Remove the curse, poison and disease"), ALL = T("中减益等待驱散", "Afflicted, wait for a dispel") } },
+              act = { HEALER = T("解咒、毒、疾病", "Cleanse curses, poisons, diseases"), ALL = T("等驱散", "Afflicted, await dispel") } },
             -- anchor + {3.2, 4.1}, {40.4, 41.4}, {71.5, 73.7}
             { key = "ffire", spell = 1288561, zh = "精灵之火", en = "Faerie Fire", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = COV, n = 14,
-              act = { TANK = T("护甲降低，开减伤", "Armor is reduced, use a defensive"), HEALER = T("抬满坦克", "Top up the tank") } },
+              act = { TANK = T("开减伤", "Armor reduced, use defensive"), HEALER = T("抬满坦克", "Top tank") } },
             -- anchor + {2.1, 4.1}
             { key = "moonfire", spell = 1331079, zh = "月火术", en = "Moonfire", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
-              act = { HEALER = T("全团持续掉血", "Steady raid damage") } },
+              act = { HEALER = T("持续团伤", "Steady raid damage") } },
             -- anchor + {30.4, 31.4}, {75.4, 76.4}, {120.4, 121.4}, {165.4, 166.4}
             { key = "crystal", spell = 1293889, zh = "晶化", en = "Crystal", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "dpshard" }, src = COV, n = 14,
-              act = { HEALER = T("补满全团", "Top up the raid"), DAMAGER = T("用火焰技能集中攻击首领", "Use fire spells on the vulnerable boss") } },
+              act = { HEALER = T("补满全团", "Top raid"), DAMAGER = T("火焰易伤", "Fire vulnerability") } },
         },
     }
     local EPS, bossLevel, candEnd, candStart, emit = lib.EPS, lib.bossLevel, lib.candEnd, lib.candStart, lib.emit
@@ -79,8 +79,8 @@ ns.DefineBoss(3342, function(lib)
     -- 3342 Elder Minderel (1.6.4, WCL 2026-12-15). The anchor is the first boss level cast of castDur seconds that ends with a success (the first Cyclone of phase 2
     -- in the public fights); everything of phase 2 is planned from its start. Cyclone and Prismatic Affliction are both 2 s casts. Two Cyclones
     -- are never closer than 22 s (103 public gaps), so a cast less than cycloneMin after the last Cyclone is Prismatic Affliction and a later
-    -- one is taken for a Cyclone (the few Prismatic Afflictions that come just before a late Cyclone are announced as Cyclone, see the replay
-    -- report). A Cyclone is announced at its start and plans the next one at its success. The success of a unit seen at the start counts even when the cast ids are unreadable.
+    -- one can be ambiguous. 12/22: two 42-44s gaps then a Prism at +23.29.
+    -- Never infer a dispel from merely failing the longer Cyclone test.
 
     local R3342 = { name = "3342", trial = "recast" }
     local mod3342 = {}
@@ -113,8 +113,11 @@ ns.DefineBoss(3342, function(lib)
     end
 
     -- Is a 2 s cast that started at s a Cyclone? (after the anchor only)
-    local function isCyclone(st, rc, s)
-        return s - st.lastCyc >= rc.cycloneMin - EPS
+    local function classify(st, rc, s)
+        local gap = s - st.lastCyc
+        if gap < rc.cycloneMin - EPS then return "prism" end
+        if st.long and gap < rc.longCycle[1] then return "unknown" end
+        return "cyclone"
     end
 
     local function setAnchor3342(r, c)
@@ -133,7 +136,10 @@ ns.DefineBoss(3342, function(lib)
         for _, k in ipairs(rc.voidAfterAnchor or {}) do
             if r.boss.byKey and r.boss.byKey[k] then emit(r, R3342, k, "anchor_void", nil, "void", c.s) end
         end
-        emit(r, R3342, "cyclone", "anchor", cw, "plan", c.s)
+        -- Before the second cast we cannot tell which cadence is active.
+        local tentative = {}
+        for i,w in ipairs(cw) do tentative[i] = barOnly(w[1],w[2],"probe"..i) end
+        emit(r, R3342, "cyclone", "anchor", tentative, "plan", c.s)
         emit(r, R3342, "crystal", "anchor", xw, "plan", c.s)
     end
 
@@ -185,7 +191,7 @@ ns.DefineBoss(3342, function(lib)
         local now = GetTime()
         if short == "START" then
             local c, new = candStart(r, st, guid, unit, now)
-            if new and st.anchor and isCyclone(st, rc, c.s) then
+            if new and st.anchor and classify(st, rc, c.s)=="cyclone" then
                 c.cyc = true
                 emit(r, R3342, "cyclonenow", "start", nil, "live", c.s)
             end
@@ -197,8 +203,18 @@ ns.DefineBoss(3342, function(lib)
             if c and short == "SUCCEEDED" then
                 local d = now - c.t
                 if d >= rc.castDur[1] - EPS and d <= rc.castDur[2] + EPS then
-                    if isCyclone(st, rc, c.s) then
+                    local kind = classify(st,rc,c.s)
+                    if kind == "unknown" then return end
+                    if kind == "cyclone" then
+                        local gap = c.s-st.lastCyc
+                        if st.lastCyc==st.anchor and lib.within(gap,rc.longCycle) then st.long=true end
                         st.lastCyc = c.s
+                        if st.long then
+                            -- Do not carry the short-cycle tail forward, even after another success.
+                            local g=rc.longCycle
+                            emit(r,R3342,"cyclone","long",{barOnly(c.s+g[1],c.s+g[2],"long")},"plan",c.s)
+                            return
+                        end
                         if not c.cyc then emit(r, R3342, "cyclonenow", "success", nil, "live", c.s) end
                         -- re-plan the next Cyclone from this cast; the windows planned from the anchor that lie later stay, and every
                         -- window planned so far keeps counting for the test above (a later Cyclone must not be taken for Prismatic Affliction)

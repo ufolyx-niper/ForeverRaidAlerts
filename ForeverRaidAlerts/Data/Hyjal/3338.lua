@@ -22,19 +22,19 @@ ns.DefineBoss(3338, function()
         mechs = {
             { key = "beseech", spell = 1315307, zh = "祈求迷雾", en = "Beseech the Mists", kind = "cycle", first = { 29.2, 31.3 }, gap = { 43.6, 43.7 },
               bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon", HEALER = "aesoon" }, src = FIT, n = 17,
-              act = { TANK = T("拉首领离开小怪", "Pull the boss off the adds"), HEALER = T("小怪在场持续掉血", "Steady damage while adds live"), DAMAGER = T("立刻转火小怪", "Switch to the adds now") },
+              act = { TANK = T("拉离小怪", "Pull boss off adds"), HEALER = T("持续团伤", "Steady damage during adds"), DAMAGER = T("打小怪", "Swap to adds now") },
               follow = {
                   -- guess: follows beseech
                   { key = "fog", spell = 1289927, zh = "复苏之雾", en = "Revitalizing Mist", off = { 3.0, 5.0 },
                     bar = false, text = true, sound = false, sev = 2, lead = 25, role = { TANK = true }, src = COV, n = 14, guess = true,      -- 1.6.5: the mist does not come every time: text only
-                    act = { TANK = T("拉首领离开迷雾", "Pull the boss out of the mist") } },
+                    act = { TANK = T("拉出迷雾", "Pull boss from mist") } },
               } },
             { key = "mournful", spell = 1306438, zh = "悲哀之击", en = "Mournful Blow", kind = "cycle", first = { 35.0, 37.0 }, gap = { 35.1, 35.2 },
               bar = true, text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "pushbackincoming" }, src = FIT, n = 17,
-              act = { TANK = T("防击退，准备接怪", "Brace for the knockback, pick up adds"), HEALER = T("抬满坦克", "Top up the tank") } },
+              act = { TANK = T("防击退，接怪", "Brace knockback, prep add pickup"), HEALER = T("抬满坦克", "Top tank") } },
             { key = "gruesome", spell = 1271848, zh = "阴森哀嚎", en = "Gruesome Wail", kind = "list", times = { { 15.6, 20.3 }, { 33.9, 57.7 }, { 49.8, 92.1 }, { 69.2, 110.1 }, { 88.6, 128.3 }, { 106.7, 159.0 }, { 126.7, 197.7 }, { 147.8, 187.7 }, { 164.8, 193.2 }, { 185.4, 195.3 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = TAIL, n = 14, guess = true,
-              act = { HEALER = T("抬满全团", "Top up the raid") } },
+              act = { HEALER = T("抬满全团", "Top raid") } },
         },
     }
 end)

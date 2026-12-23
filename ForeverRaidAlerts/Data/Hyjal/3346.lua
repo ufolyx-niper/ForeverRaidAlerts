@@ -39,7 +39,7 @@ ns.DefineBoss(3346, function(lib)
             -- (the overlap is cut only when the list is shown); a round seen in fewer than three fights is marked true. Shrouding Bolt after Haunt: the
             -- first bolt that is still to come is corrected from the start of the Haunt (public range, 47 bolts).
             tetherRounds = { haunt = { { 33.6, 42.6 }, { 60.6, 71.6 } },
-                             shriek = { { 32.9, 45.0 }, { 43.7, 58.3 }, { 52.1, 72.2 }, { 64.6, 73.0, true } },
+                             shriek = { { 32.9, 45.0 }, { 43.7, 58.3 }, { 52.1, 72.2 }, { 64.6, 73.0, true, barOnly=true } },
                              bolt = { { 32.9, 52.2, false, 0.97 }, { 49.7, 74.1, false, 0.65 }, { 69.2, 69.3, true, 0.25 } },
                              mind = { { 32.9, 55.9 } } },
             boltAfterHaunt = { 6.8, 20.6 },
@@ -48,42 +48,42 @@ ns.DefineBoss(3346, function(lib)
         mechs = {
             { key = "bolt", spell = 1269404, zh = "笼罩之箭", en = "Shrouding Bolt", kind = "list", times = { { 4.4, 5.8 }, { 27.7, 37.6 } },
               bar = true, text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = FIT, n = 20,
-              act = { TANK = T("开减伤", "Use a defensive"), HEALER = T("抬满坦克", "Top up the tank") } },
+              act = { TANK = T("开减伤", "Use defensive"), HEALER = T("抬满坦克", "Top tank") } },
             -- round 4 added by hand (before the first tether); widened to 36.0 to 44.8 s because two local casts (36.1 and 44.6 s) lay outside 36.3 to 41.3
             { key = "shriek", spell = 1269546, zh = "尖啸", en = "Shriek", kind = "list", times = { { 6.6, 8.2 }, { 14.3, 19.1 }, { 27.1, 34.8 }, { 36.0, 44.8 } },
               bar = true, text = true, sound = true, sev = 2, voice = "kickcast", src = FIT, n = 20,
-              act = { HEALER = T("准备群疗", "Get ready for group heals"), ALL = T("看到尖啸读条就打断", "Interrupt Shriek when the cast starts") } },
+              act = { HEALER = T("准备群疗", "Prep raid heals"), ALL = T("见读条再打断", "Kick on cast") } },
             -- keep
             { key = "haunt", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "list", times = { { 20.3, 26.4 } },
               bar = true, text = false, sound = false, sev = 2, src = FIT, n = 20 },
             -- guess: public first events 15.4 to 33.7 s
             { key = "mind", spell = 1289435, zh = "受折磨的心智", en = "Tortured Mind", kind = "list", times = { { 15.4, 33.7 } },
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = COV, n = 14, guess = true,
-              act = { HEALER = T("准备解除诅咒", "Get ready to remove curses") } },
+              act = { HEALER = T("准备解咒", "Prep decurse") } },
             { key = "hauntnow", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "live",
               text = true, sound = true, sev = 2, voice = "aesoon", src = COV, n = 14,
-              act = { ALL = T("全团受伤，抬血", "Raid damage, heal the raid") } },
+              act = { ALL = T("群疗", "Heal raid") } },
             -- the Shattered Souls appear 8.0 to 8.1 s after the cast starts; the shape is recognised 2.7 to 3.3 s after it (证据/机制表/3346.md)
-            { key = "tether", spell = 1270498, zh = "灵魂束缚", en = "Soul Tether", kind = "event", dur = 30.0,
+            { key = "tether", voiceDelay = 1.3, spell = 1270498, zh = "灵魂束缚", en = "Soul Tether", kind = "event", dur = 30.0,
               bar = true, text = true, sound = true, sev = 3, voice = "ghostsoon",
               src = FIT, n = 11,
-              act = { ALL = T("灵魂即将出现", "The souls are about to appear") },
+              act = { ALL = T("准备灵魂", "Souls soon") },
               follow = {
                   { key = "souls", zh = "破碎之魂", en = "Shattered Souls", off = { 4.7, 5.4 },
                     bar = true, text = true, sound = true, sev = 3, say = { TANK = "killspirit", DAMAGER = "killspirit" }, src = FIT, n = 11,
-                    act = { ALL = T("转火破碎之魂", "Switch to the Shattered Souls"), DAMAGER = T("转火灵魂，阻止首领吸收", "Kill the souls so the boss cannot absorb them") } },
+                    act = { ALL = T("打灵魂", "Kill souls"), DAMAGER = T("打灵魂", "Kill souls") } },
                   -- follows the soul tether recognition, same time as the souls
                   -- 1.6.5: the Malady (the shattered souls reach the boss) comes 17.7 to 34.5 s after the cast starts; the event runs about 3.0 s after the start
                   { key = "plague", spell = 1270427, ownName = true, zh = "疾病风险", en = "Malady risk", off = { 14.7, 31.5 },
                     bar = true, text = true, sound = true, sev = 3, lead = 25, say = { TANK = "killspirit", DAMAGER = "killspirit", HEALER = "aesoon" }, src = COV, n = 14, guess = true,
                     -- for every role: in the three fights of 2026-12-15 most deaths came 1 to 5 s after the souls reached the boss
-                    act = { TANK = T("灵魂将到首领，留减伤", "Souls are reaching the boss, save defensives"), HEALER = T("灵魂爆炸叠疾病，留减伤", "Souls stack disease, save defensives"), DAMAGER = T("立刻击杀剩余灵魂", "Kill the remaining souls now") } },
+                    act = { TANK = T("留减伤", "Souls reaching boss, save defensives"), HEALER = T("留减伤防爆炸", "Souls stack disease, save defensives"), DAMAGER = T("清掉灵魂", "Kill remaining souls now") } },
               },
               shadow = { { key = "haunt2", spell = 1269872, off = { 0.6, 9.6 } } } },
             -- 1.6.5: the next Soul Tether (planned by the recognition of one; bar and text, no voice)
             { key = "nexttether", spell = 1270498, ownName = true, zh = "下一次灵魂束缚", en = "Next Soul Tether", kind = "list", times = { { 34.2, 51.1 } },
               stage = "marker", bar = false, text = true, sound = false, sev = 1, lead = 25, src = TAIL, n = 14,
-              act = { ALL = T("灵魂束缚即将到来", "Soul Tether is coming") } },
+              act = { ALL = T("准备灵魂", "Soul Tether soon") } },
         },
     }
     local EPS, JOIN_WINDOW, STOP_GRACE, bossLevel, counts = lib.EPS, lib.JOIN_WINDOW, lib.STOP_GRACE, lib.bossLevel, lib.counts
@@ -149,7 +149,7 @@ ns.DefineBoss(3346, function(lib)
                     -- this one on: with the shape off nothing is triggered from here, with this one off only the rows are written)
                     if ns.CastClaim(c.t) and ns.TrialOn("pattern") and ns.TrialOn("recast") then
                         row(r, "tether_event", "3346", string.format("%.3f", c.s))
-                        pcall(ns.TimelineEvent, r.boss, "tether")
+                        pcall(ns.TimelineEvent, r.boss, "tether", "recast")
                     end
                     local ph = "t" .. st.tethers
                     for _, k in ipairs(KEYS3346) do qClear(r, R3346, k, "tether", c.s) end

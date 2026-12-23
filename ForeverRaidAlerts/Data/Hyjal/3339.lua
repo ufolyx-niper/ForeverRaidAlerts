@@ -20,10 +20,10 @@ ns.DefineBoss(3339, function(lib)
         targets = { shield = { "aegisnow", 1291148, 1291149 }, paired = "aegis" },
         -- 1.6.4: Boulder Toss and Avalanche Wave are told apart by when the monster yell arrives (only the arrival time is used, never the text).
         -- A yell 0.24 to 0.42 s before the cast start: Boulder Toss. A yell 0.06 to 0.27 s after the start: Avalanche Wave; with no yell, a cast
-        -- that is still running 3.3 s after its start is taken for Avalanche Wave. The offsets are cast start to the next cast start (public fights).
+        -- still pending 3.3 s later also needs a recent confirmed rock-phase cast. The offsets are cast start to the next cast start (public fights).
         recog = {
             drives = { "kindling", "avalanche", "boulder", "curse", "meta", "metaend", "aegis" },
-            yellBefore = { 0.24, 0.42 }, yellAfter = { 0.06, 0.27 }, fallback = 3.3,
+            yellBefore = { 0.24, 0.42 }, yellAfter = { 0.06, 0.27 }, fallback = 3.3, phaseProof = 34,
             -- 1.6.5: a boss level cast that succeeds after 1.5 s is Fel Kindling, after 3.0 s Metamorphosis (public fights: 1.49 to 1.53 and 2.98 to 3.02 s).
             -- Fel Kindling corrects the first Metamorphosis that is still to come (offset from the cast start, WCL 2026-12-15); Metamorphosis plans the end
             -- of the form from the cast start (the end of the form is a key of its own).
@@ -38,45 +38,45 @@ ns.DefineBoss(3339, function(lib)
             -- first 19.9 to 20.5 s; recorded yells are 59.64 to 60.36 s apart (7 recorder fights)
             { key = "bear", spell = 1294092, ownName = true, zh = "小怪波次", en = "Add wave", kind = "cycle", first = { 19.9, 20.5 }, gap = { 60.0, 60.0 },
               bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon" }, src = "WoWCombatLog-121226_211157.txt", n = "local log",
-              act = { TANK = T("接住小怪", "Pick up the adds"), HEALER = T("留意副坦，准备解毒", "Watch the off-tank, ready to cure"), DAMAGER = T("转火小怪，打断弓箭手", "Kill the adds, kick the archers") } },
-            { key = "kindling", spell = 1290729, zh = "邪能薪火", en = "Fel Kindling", onSignal = true, caution = 8, prepare = T("留意点名，准备分散", "Watch for marks and prepare to spread"), kind = "list", times = { { 10.9, 17.4 }, { 155.4, 241.3 } },
+              act = { TANK = T("接小怪", "Pick up adds"), HEALER = T("盯副坦，准备解毒", "Watch off-tank, prep poison cleanse"), DAMAGER = T("小怪优先，断弓手", "Kill adds, kick archers") } },
+            { key = "kindling", spell = 1290729, zh = "邪能薪火", en = "Fel Kindling", onSignal = true, caution = 8, prepare = T("准备分散", "Watch marks, prep spread"), kind = "list", times = { { 10.9, 17.4 }, { 155.4, 241.3 } },
               bar = true, text = true, sound = true, sev = 2, say = { HEALER = "dispelnow", ALL = "scatter" }, src = TAIL, n = 14,
-              act = { HEALER = T("出现魔法效果后驱散", "Dispel once the magic effect appears"), ALL = T("分散站位", "Spread out") } },
-            { key = "meta", spell = 1291019, zh = "恶魔变形", en = "Metamorphosis", onSignal = true, caution = 0, prepare = T("留好减伤，准备分散", "Save defensives and prepare to spread"), kind = "list", times = { { 30.0, 52.6 }, { 178.5, 263.2 } },
+              act = { HEALER = T("出魔法再驱散", "Dispel after magic appears"), ALL = T("分散", "Spread") } },
+            { key = "meta", spell = 1291019, zh = "恶魔变形", en = "Metamorphosis", onSignal = true, caution = 0, prepare = T("留减伤，准备分散", "Save defensives, prep spread"), kind = "list", times = { { 30.0, 52.6 }, { 178.5, 263.2 } },
               bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon", ALL = "scatter" }, src = TAIL, n = 14,
-              act = { TANK = T("分散，开减伤", "Spread out, use a defensive"), HEALER = T("分散，开群疗", "Spread out, use group heals"), ALL = T("分散站位", "Spread out") } },
+              act = { TANK = T("分散，开减伤", "Spread, use defensive"), HEALER = T("分散，群疗", "Spread, raid heals"), ALL = T("分散", "Spread") } },
             -- 1.6.5: the end of the form is its own key (it was a follow-up of Metamorphosis, which put its start at the lower edge of a window that is
             -- 22 s wide, long before the form began). Fixed table: the end of the form from the pull, public fights; the recognition of the cast of
             -- Metamorphosis corrects the round that is still to come.
-            { key = "metaend", spell = 1291019, ownName = true, zh = "变形结束", en = "Metamorphosis ends", caution = 12, prepare = T("留意变形结束后的仇恨", "Watch threat when the form ends"), kind = "list", times = { { 46.5, 61.5 }, { 182.9, 276.1 } },
+            { key = "metaend", spell = 1291019, ownName = true, zh = "变形结束", en = "Metamorphosis ends", caution = 12, prepare = T("注意仇恨", "Watch threat after form"), kind = "list", times = { { 46.5, 61.5 }, { 182.9, 276.1 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true }, voice = "swapsoon", src = TAIL, n = 14,
-              act = { TANK = T("仇恨重置后重新接怪", "Pick the boss up after the threat reset") } },
+              act = { TANK = T("清仇恨后接怪", "Pick up after threat reset") } },
             -- public 36.2 to 50.6 s, local log 48.2 to 55.5 s
-            { key = "basaltus", zh = "巴萨图斯上场", en = "Basaltus enters", caution = 0, prepare = T("留意新首领入场", "Watch for the next boss"), kind = "list", times = { { 36.2, 55.5 } },
+            { key = "basaltus", zh = "巴萨图斯上场", en = "Basaltus enters", caution = 0, prepare = T("准备接战", "Watch for new boss"), kind = "list", times = { { 36.2, 55.5 } },
               stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon", DAMAGER = "phasechange" }, src = COV, n = 14, guess = true,
-              act = { TANK = T("准备接住新首领", "Get ready to take the new boss"), HEALER = T("准备解除诅咒", "Get ready to remove curses"), DAMAGER = T("按约定转火", "Switch targets as agreed") } },
+              act = { TANK = T("准备接怪", "Prep to grab new boss"), HEALER = T("准备解咒", "Prep decurse"), DAMAGER = T("按约定转火", "Swap as assigned") } },
             -- 1.6.5: a mechanism of its own (it was a follow-up of Basaltus enters, which gave one curse a fight of the 7 to 8 there are). The first one is counted
             -- from the pull; the next ones come after every Boulder Toss and Avalanche Wave that is recognised, the first one of the later cycle after the Fel Kindling
             { key = "curse", spell = 1313152, zh = "山脉诅咒", en = "Mountain's Curse", kind = "list", times = { { 39.0, 64.4 } },
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = COV, n = 14,
-              act = { HEALER = T("优先解巨石路径上的人", "Cleanse players in the boulder path first") } },
+              act = { HEALER = T("先解巨石路线上的人", "Decurse boulder path first") } },
             -- public 87.9 to 128.7 s, local log 121.8 to 151.3 s
-            { key = "astraea", zh = "阿斯特蕾亚上场", en = "Astraea enters", caution = 0, prepare = T("留意新首领入场", "Watch for the next boss"), kind = "list", times = { { 87.9, 151.3 } },
+            { key = "astraea", zh = "阿斯特蕾亚上场", en = "Astraea enters", caution = 0, prepare = T("准备接战", "Watch for new boss"), kind = "list", times = { { 87.9, 151.3 } },
               stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
-              act = { TANK = T("准备接住新首领", "Get ready to take the new boss"), HEALER = T("留减伤，准备群疗", "Save defensives, ready group heals"), DAMAGER = T("准备打破护盾", "Get ready to break the shield") } },
-            { key = "aegis", spell = 1291148, zh = "棱彩神盾", en = "Prismatic Aegis", textSlot = "aegis", caution = 0, prepare = T("等护盾出现再转火", "Wait for the shield before switching"), kind = "list", times = { { 114.5, 160.3 }, { 157.1, 248.8 }, { 335.8, 362.6 } },
+              act = { TANK = T("准备接怪", "Prep to grab new boss"), HEALER = T("留减伤，准备群疗", "Save defensives, prep raid heals"), DAMAGER = T("准备打盾", "Prep to break shield") } },
+            { key = "aegis", spell = 1291148, zh = "棱彩神盾", en = "Prismatic Aegis", textSlot = "aegis", caution = 0, prepare = T("出盾再打", "Wait for shield, then swap"), kind = "list", times = { { 114.5, 160.3 }, { 157.1, 248.8 }, { 335.8, 362.6 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "attackshield", HEALER = "aesoon", TANK = "attackshield" }, src = TAIL, n = 14, guess = true,
-              act = { TANK = T("稳住首领，躲开地面", "Hold the boss, avoid the ground"), HEALER = T("开群疗，躲开地面", "Use group heals, avoid the ground"), DAMAGER = T("全力打破护盾", "Break the shield with everything") } },
+              act = { TANK = T("稳住，躲圈", "Hold boss, avoid ground"), HEALER = T("群疗，躲圈", "Raid heals, avoid ground"), DAMAGER = T("打盾", "Break shield") } },
             -- public 143.2 to 227.3 s, local log 201.1 to 246.0 s
-            { key = "return", zh = "瓦洛里安回场", en = "Vaelorian returns", caution = 0, prepare = T("留意首领回场", "Watch for the boss returning"), kind = "list", times = { { 143.2, 246.0 } },
+            { key = "return", zh = "瓦洛里安回场", en = "Vaelorian returns", caution = 0, prepare = T("准备接战", "Watch for boss return"), kind = "list", times = { { 143.2, 246.0 } },
               stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
-              act = { TANK = T("准备接回首领", "Get ready to take the boss back"), HEALER = T("留意新坦克", "Watch the new tank"), DAMAGER = T("等坦克接稳再打", "Wait for the tank to settle") } },
+              act = { TANK = T("准备接怪", "Prep to retake boss"), HEALER = T("留意新坦克", "Watch new tank"), DAMAGER = T("接稳再打", "Wait for tank threat") } },
             { key = "bouldernow", spell = 1291084, zh = "投掷巨石", en = "Boulder Toss", kind = "live",
               text = true, sound = true, sev = 3, voice = "frontal", src = COV, n = 14,
-              act = { TANK = T("首领背对团队", "Face away from the raid"), ALL = T("横向躲开巨石", "Step sideways out of the boulder line") } },
+              act = { TANK = T("背对人群", "Face boss away"), ALL = T("横移", "Sidestep") } },
             { key = "avalanchenow", spell = 1291107, zh = "雪崩之浪", en = "Avalanche Wave", kind = "live",
               text = true, sound = true, sev = 3, voice = "pushbackincoming", src = COV, n = 14,
-              act = { HEALER = T("即将击飞，准备群疗", "Knockback soon, ready group heals"), ALL = T("即将击飞，站好位置", "Knockback soon, hold your position") } },
+              act = { HEALER = T("防击飞，准备群疗", "Knockback soon, prep raid heals"), ALL = T("防击飞", "Knockback soon, hold position") } },
             -- planned after the avalanche is recognised {25.4, 32.8}
             { key = "avalanche", spell = 1291107, ownName = true, zh = "下一次雪崩", en = "Next avalanche", kind = "list", times = {},
               bar = true, text = false, sound = false, sev = 2, lead = 25, src = COV, n = 14 },
@@ -86,7 +86,7 @@ ns.DefineBoss(3339, function(lib)
             -- 1.6.5: the channel of the boss (first valid arrival, 25 s dedupe); the voice is the one of aegis
             { key = "aegisnow", spell = 1291148, ownName = true, zh = "棱彩神盾", en = "Prismatic Aegis", textSlot = "aegis", kind = "live",
               text = true, sound = true, sev = 3, say = { DAMAGER = "attackshield", HEALER = "aesoon", TANK = "attackshield" }, src = TAIL, n = "local log",
-              act = { TANK = T("稳住首领，躲开地面", "Hold the boss, avoid the ground"), HEALER = T("开群疗，躲开地面", "Use group heals, avoid the ground"), DAMAGER = T("全力打破护盾", "Break the shield with everything") } },
+              act = { TANK = T("稳住，躲圈", "Hold boss, avoid ground"), HEALER = T("群疗，躲圈", "Raid heals, avoid ground"), DAMAGER = T("打盾", "Break shield") } },
         },
     }
     local EPS, after, bossLevel, candEnd, candStart = lib.EPS, lib.after, lib.bossLevel, lib.candEnd, lib.candStart
@@ -95,7 +95,7 @@ ns.DefineBoss(3339, function(lib)
 
     -- 3339 Time-Lost Battalion. Boulder Toss and Avalanche Wave are told apart by the arrival time of the monster yell (CHAT_MSG_MONSTER_YELL,
     -- ns.RecogYell: the time only, never the text). A yell yellBefore seconds before a cast start: Boulder Toss. A yell yellAfter seconds after
-    -- the start: Avalanche Wave. No yell and the cast still running after `fallback` seconds: Avalanche Wave. A candidate that is named is never
+    -- the start: Avalanche Wave. A pending cast only gets a fallback within a proven rock phase. A candidate that is named is never
     -- named again.
 
     local R3339 = { name = "3339", trial = "recast" }
@@ -110,6 +110,7 @@ ns.DefineBoss(3339, function(lib)
         if c.kind then return end
         local rc = r.rc
         c.kind = kind
+        if why ~= "fallback" then r.s.rockAt = c.s end
         if kind == "boulder" then
             emit(r, R3339, "bouldernow", why, nil, "live", c.s)
             plan1(r, R3339, "boulder", why, c, rc.boulderAfterBoulder)
@@ -144,6 +145,7 @@ ns.DefineBoss(3339, function(lib)
         local t = ns.Now()
         if st.aegisAt ~= nil and t - st.aegisAt < rc.aegisDedupe - EPS then return end
         local first = st.aegisLast == nil or t - st.aegisLast > rc.aegisCycle
+        st.rockAt = nil
         st.aegisAt, st.aegisLast = t, t
         st.aegisN = (st.aegisN or 0) + 1
         emit(r, R3339, "aegisnow", "channel", nil, "live", t)
@@ -166,7 +168,11 @@ ns.DefineBoss(3339, function(lib)
                 local d = now - t
                 if d >= rc.yellBefore[1] - EPS and d <= rc.yellBefore[2] + EPS then named3339(r, c, "boulder", "yell_before"); return end
             end
-            after(r, c, rc.fallback, function(rr, cc) named3339(rr, cc, "avalanche", "fallback") end)
+            -- A stale token after Metamorphosis is not evidence of a four-second cast.
+            -- A fallback never extends the phase proof by itself.
+            if st.rockAt and c.s-st.rockAt <= rc.phaseProof then
+                after(r, c, rc.fallback, function(rr, cc) named3339(rr, cc, "avalanche", "fallback") end)
+            end
         else
             -- 1.6.5: a cast of the boss that ends with a success is a Fel Kindling (a 1.5 s cast) or a Metamorphosis (3.0 s) by its duration. The same
             -- candidate as the boulder and the avalanche: one that is named already is never named again, and the earlier rules go first.
@@ -180,6 +186,7 @@ ns.DefineBoss(3339, function(lib)
                     local c = candEnd(st, short, guid, unit, now, true)
                     if c then
                         c.kind = kind
+                        st.rockAt = nil
                         -- Only the later Kindling needs a second signal. Early Kindling already has a narrow opening estimate.
                         if (kind == "kindling" and c.s >= 150 and c.s <= 250)
                             or (kind == "meta" and (lib.within(c.s, { 29, 54 }) or lib.within(c.s, { 175, 268 }))) then

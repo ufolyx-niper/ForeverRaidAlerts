@@ -476,7 +476,7 @@ local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
     -- interrupt or tank warning with no later calibration path.
     local function offset(i, o, e, l, done, old)
         return { ph = ph, n = i, e = e, l = l, done = done or {},
-                 guess = old and old.guess and not old.cal or nil,
+                 guess = o.barOnly or (old and old.guess and not old.cal) or nil,
                  lowRate = (type(o[4]) == "number" and o[4] < 0.5) or nil }
     end
     if opt.adopt then

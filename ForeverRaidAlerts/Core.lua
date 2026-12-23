@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.20.0"
+ns.version = "1.21.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -300,6 +300,7 @@ function ns.ResetAnchor(name)
 end
 
 function ns.ResetAll()
+    ns.CancelDelayedVoice()
     local unified=ns.db.joint
     local wasOn = ns.db.enabled
     ns.RecCfg("reset")        -- before anything is cleared: every explicit setting is unset after this row
@@ -341,6 +342,7 @@ end
 function ns.SetMech(boss, mech, channel, on)
     local key = boss.id .. ":" .. mech.key .. ":" .. channel
     ns.RecCfg("mech", key, on and true or false)      -- the recording gets the input first, before anything it causes
+    if channel=="sound" and not on and ns.enc and ns.enc.boss==boss then ns.CancelDelayedVoice(mech.key) end
     ns.db.mech[key] = on and true or false
 end
 function ns.TrialOn(key)

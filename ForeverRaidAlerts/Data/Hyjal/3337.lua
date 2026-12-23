@@ -15,18 +15,18 @@ ns.DefineBoss(3337, function()
         mechs = {
             { key = "fon", spell = 1250316, zh = "自然之力", en = "Force of Nature", kind = "cycle", first = { 20.6, 20.7 }, gap = { 60.7, 60.8 },
               bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon" }, src = LOG, n = "local log",
-              act = { TANK = T("接住树人", "Pick up the Treants"), HEALER = T("留意副坦", "Watch the off-tank"), DAMAGER = T("转火击杀树人", "Kill the Treants") },
+              act = { TANK = T("接树人", "Pick up Treants"), HEALER = T("留意副坦", "Watch off-tank"), DAMAGER = T("打树人", "Kill Treants") },
               follow = {
                   { key = "roots", spell = 1250381, zh = "纠缠根须", en = "Entangling Roots", off = { 23.8, 25.6 },
                     bar = true, text = true, sound = true, sev = 2, say = { HEALER = "dispelnow" }, src = LOG, n = "local log",
-                    act = { HEALER = T("先驱散爆炸目标", "Dispel the blast target first"), ALL = T("被定身等驱散", "Rooted, wait for a dispel") } },
+                    act = { HEALER = T("先解爆炸目标", "Dispel blast target first"), ALL = T("定身等驱散", "Rooted, await dispel") } },
                   { key = "wrath", spell = 1250387, zh = "苍穹之怒", en = "Heaven's Wrath", off = { 27.5, 29.2 },
                     bar = true, text = true, sound = true, sev = 2, voice = "scatter", src = LOG, n = "local log",
-                    act = { HEALER = T("分散，准备群疗", "Spread out, ready group heals"), ALL = T("分散站位", "Spread out") } },
+                    act = { HEALER = T("分散，准备群疗", "Spread, prep raid heals"), ALL = T("分散", "Spread") } },
               } },
             { key = "slash", spell = 1250494, zh = "狂野挥砍", en = "Wild Slash", kind = "list", times = { { 10.7, 16.0 }, { 31.2, 36.3 }, { 51.0, 56.8 }, { 68.8, 76.6 }, { 91.8, 98.1 }, { 111.8, 118.7 }, { 129.9, 135.7 }, { 152.6, 155.7 }, { 173.1, 175.1 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "slamincoming" }, src = COV, n = 14,      -- 1.6.5: Wild Slash hits the tank only: the voice is for the tank
-              act = { TANK = T("首领背对团队，开减伤", "Face away, use a defensive"), HEALER = T("抬满坦克", "Top up the tank"), ALL = T("离开首领正面", "Leave the front of the boss") } },
+              act = { TANK = T("背对人群，开减伤", "Tank, face away, mitigate"), HEALER = T("抬满坦克", "Top tank"), ALL = T("躲正面", "Avoid frontal") } },
         },
     }
 end)
