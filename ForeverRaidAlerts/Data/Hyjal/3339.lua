@@ -10,6 +10,7 @@ ns.DefineBoss(3339, function(lib)
     local join, leave = { 50, false, T("留意援军", "Boss joining") }, { 40, false, T("即将退场", "Boss leaving") }
     local late = { 10, false, T("或有援军", "Boss joining?") }
     local boss = {
+        teamRoute="review",
         id = 3339, map = MAP, zh = "迷时军团", en = "Time-Lost Battalion",
         milestones = {
             [1] = { npc = 250080, join, leave, late },

@@ -7,6 +7,7 @@ ns.DefineBoss(3484, function(lib)
     -- 3484 Amethrax. Every named long cast plans the whole remaining fight of Crystal Breaker, Geode Pulse and Unstable Amethyst. One of 82 periods had a third
     -- Geode Pulse: it is not planned. A third Crystal Breaker came in 62 of 75 periods: it is planned while it can start before the next Expulsion.
     local boss = {
+        teamRoute="review",
         id = 3484, map = MAP, zh = "阿梅斯拉克斯", en = "Amethrax",
         recog = {
             quietGuess = true,

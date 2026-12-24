@@ -9,6 +9,7 @@ ns.DefineBoss(3490, function(lib)
     -- later: one alert for each pair.
     local intermission = T("准备转阶段", "Intermission")
     local boss = {
+        teamRoute="separate",
         id = 3490, map = MAP, zh = "索尼娅·暗影之谷", en = "Sonya Darkhallow",
         milestones = {
             [1] = { npc = 259912, solo = true, { 75, "shroud", intermission },

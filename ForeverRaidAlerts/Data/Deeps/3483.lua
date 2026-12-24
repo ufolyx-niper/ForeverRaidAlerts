@@ -6,6 +6,7 @@ ns.DefineBoss(3483, function(lib)
 
     -- 3483 Well of Sorrow
     local boss = {
+        teamRoute="team",
         raidList={ids={1293537}, stackControl="well", personalFallback=true},
         id = 3483, map = MAP, zh = "悲伤之井", en = "Well of Sorrow",
         recog = {

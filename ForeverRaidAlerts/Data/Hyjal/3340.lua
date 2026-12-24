@@ -7,6 +7,7 @@ ns.DefineBoss(3340, function()
 
     -- 3340 Sylvestris Dusksong. Two health thresholds (about 79% and 59%). Charged Shot has a live prompt (chargednow) from the long cast recognition.
     return {
+        teamRoute="separate",
         id = 3340, map = MAP, zh = "希尔维斯翠丝·暮歌", en = "Sylvestris Dusksong",
         milestones = {
             [1] = { npc = 257638, { 80, "phase2", T("双首领", "Two bosses") } },

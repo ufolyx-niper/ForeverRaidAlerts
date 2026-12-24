@@ -7,8 +7,10 @@ ns.DefineBoss(3348, function()
 
     -- 3348 Nythus the Dreambound. Windows come from the coverage file; the dream and the waking are live prompts from the long cast recognition.
     return {
-        -- Local casts and sources, 2026-12-11 to 17. Public signals only.
-        observe={spell=1334278,npc=257210,key="bramble",lock=35,instant=true,interval={50,53.7}},
+        -- 12/23: the fourth bramble landed 57.131 s after the third. Preserve earlier windows and cover late waves.
+        observe={spell=1334278,npc=257210,key="bramble",lock=35,instant=true,interval={50,57.3}},
+        teamRoute="team",
+        raidList={ids={1271000}, possible={isFromPlayerOrPlayerPet=false,maxDuration=3.1}},
         id = 3348, map = MAP, zh = "缚梦者尼苏斯", en = "Nythus the Dreambound",
         targets = { burst = { "waking", 1270648 } },
         -- 1.6.4: a boss level cast still running 3.3 s after its start is Unstable Dream: the prompt now, and the Dreamless Waking comes 34.9 to
@@ -33,7 +35,7 @@ ns.DefineBoss(3348, function()
             { key = "decay", spell = 1315237, zh = "凋零吐息", en = "Breath of Decay", kind = "list", times = { { 12.5, 15.0 }, { 29.5, 33.9 }, { 46.1, 65.2 }, { 64.7, 83.6 }, { 84.0, 102.9 }, { 99.4, 120.3 }, { 116.9, 138.5 }, { 133.9, 157.9 }, { 152.9, 174.9 }, { 169.9, 195.5 }, { 188.1, 213.7 }, { 205.2, 231.9 }, { 222.2, 249.1 }, { 240.5, 268.5 }, { 258.7, 286.8 }, { 275.7, 301.1 }, { 308.2, 320.5 }, { 326.4, 332.3 }, { 348.3, 348.4 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "breathsoon", src = TAIL, n = 14, guess = true,
               act = { TANK = T("背对人群，准备换坦", "Face away, prep swap"), HEALER = T("抬满高层坦", "Top stacked tank"), ALL = T("躲正面", "Avoid frontal") } },
-            { key = "bramble", repeatEvery=51, spell = 1334278, zh = "碾压荆棘", en = "Crushing Brambles", kind = "list", times = { { 30.0, 34.3 }, { 80.1, 87.8 }, { 131.1, 140.9 }, { 182.0, 193.1 }, { 233.0, 247.7 }, { 284.0, 295.5 }, { 335.0, 348.0 } },
+            { key = "bramble", repeatEvery=51, spell = 1334278, zh = "碾压荆棘", en = "Crushing Brambles", kind = "list", times = { { 30.0, 34.3 }, { 80.1, 87.8 }, { 131.1, 140.9 }, { 182.0, 195.9 }, { 233.0, 247.7 }, { 284.0, 297.9 }, { 335.0, 351.6 } },
               bar = true, text = true, sound = true, sev = 3, lead = 25, say = { TANK = "killmob", DAMAGER = "killmob", HEALER = "aesoon" }, src = TAIL, n = 14,
               act = { TANK = T("打荆棘", "Break brambles"), HEALER = T("抬满被困者", "Top trapped player"), DAMAGER = T("打荆棘", "Break brambles") } },
             { key = "dream", confirmDelay = 4, spell = 1270643, zh = "不稳定的梦境", en = "Unstable Dream", merge = "dream", kind = "list", times = { { 47.1, 54.4 } },

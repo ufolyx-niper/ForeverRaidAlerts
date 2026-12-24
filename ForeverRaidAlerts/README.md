@@ -4,6 +4,10 @@
 
 ## 简体中文
 
+在 `/fra` 的「外观与位置」中设置「团队点名列表」。客户端允许识别时，名单可显示荆棘议会的群体虫群、缚梦者尼苏斯的碾压荆棘和荒野之王的凝视目标。开启「允许显示海加尔山候选减益」后，候选行可能包含其他效果。荆棘候选仅覆盖最初约 3 秒，候选消失不能确认队友已经获救。凝视只显示可准确识别的目标。输入 `/fra list` 查看状态。
+
+自动在本机记录开怪倒数和休息计时。输入 `/fra log` 查看近期请求、收到的事件、拒收原因及语音调用。记录不能确认队友是否收到，也不能证明实际画面和声音。无需额外设置。
+
 在 `/fra` 的「总览」里找到「团队计时」。队长、团长或助理可用 `/fra pull 10` 开始 10 秒倒数，用 `/fra break 5` 开始 5 分钟休息。时长填 0 可取消。开怪沿用游戏数字，原生监听不可用时由 FRA 显示。休息计时需要兼容插件，重载后不恢复。加载其他首领插件时 FRA 让出计时。本地预览不会发送消息。
 
 默认倒数 10 秒、休息 5 分钟。`/pull`、`/break` 仅在没有其他插件占用时注册。本地预览演示 FRA 的备用数字动画，不启动游戏倒数。
@@ -26,6 +30,10 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+在 `/fra` 的「外觀與位置」設定「團隊點名清單」。用戶端允許辨識時，清單會顯示荊棘議會的群體蟲群、縛夢者尼蘇斯的輾壓荊棘和荒野之王的凝視目標。開啟海加爾山候選減益後，候選列可能包含其他效果。荊棘候選只涵蓋最初約 3 秒，候選消失無法確認隊友已獲救。凝視只列出能準確辨識的目標。輸入 `/fra list` 查看狀態。
+
+自動在本機記錄開怪倒數和休息計時。輸入 `/fra log` 查看近期請求、收到的事件、拒收原因及語音呼叫。記錄無法確認隊友是否收到，也無法證明實際畫面和聲音。無須額外設定。
 
 在 `/fra` 的「總覽」選擇「團隊計時」。隊長、團長或助理可用 `/fra pull 10` 開始 10 秒倒數，用 `/fra break 5` 開始 5 分鐘休息。時間填 0 可取消。開怪沿用遊戲數字，原生監聽無法使用時由 FRA 顯示。休息計時需要相容插件，重新載入後不會恢復。載入其他首領插件時 FRA 讓出計時。本機預覽不會傳送訊息。
 
@@ -51,6 +59,10 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+Open /fra > Appearance > Team debuff targets to show which teammates are affected by Mass Insect Swarm from the Council of Thorns, Crushing Brambles from Nythus the Dreambound and Fixate from The Wild King, whenever the client permits identification. Turn on Show possible Hyjal matches to add rows for likely but unconfirmed matches, which can include other effects. Possible Brambles rows cover only about the first 3 seconds, and a row disappearing does not confirm that the player has been released. Fixate has no possible fallback. Use /fra list for diagnostics.
+
+Forever Raid Alerts now saves pull and break timer diagnostics locally and automatically, with no setup required. Type /fra log to view recent requests, events, rejection reasons and audio calls. The log cannot confirm that teammates received a timer or that an alert was actually displayed or heard.
 
 Open /fra and go to Overview, then Group timers. Use /fra pull 10 for a 10-second pull timer or /fra break 5 for a 5-minute break. Enter 0 with either command to cancel. Only the group leader or an assistant can start timers. If another boss mod is loaded, FRA automatically yields group timers to it. Pull timers show the native game countdown numbers, with an FRA countdown as a fallback. Break timers appear only for players with a compatible addon and are not restored after a reload. This feature does not change any game settings.
 

@@ -10,6 +10,8 @@ ns.DefineBoss(3349, function(lib)
     local boss = {
         -- Local casts and sources, 2026-12-11 to 17. Public signals only.
         observe={spell=1269868,npc=250079,key="slam",lock=5,span=3},
+        teamRoute="team",
+        raidList={ids={1327369}},
         id = 3349, map = MAP, zh = "荒野之王", en = "The Wild King",
         milestones = {
             [1] = { npc = 250079, solo = true, { 85, "dreamfall", T("梦境陨落", "Dreamfall"), HEALER = T("准备群疗", "Prep healing") },

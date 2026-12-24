@@ -437,11 +437,11 @@ local function buildHome(W, pg)
             W[name]=button(row,g[key],190,fn)
             W[name]:SetPoint("LEFT",row,"LEFT",12+x*202,0)
         end
-        action(a,0,function() if ns.GroupCommand(kind,"") then win:Hide() end end)
-        action(b,1,function() ns.GroupCommand(kind,"0") end)
+        action(a,0,function() if ns.GroupCommand(kind,"","panel") then win:Hide() end end)
+        action(b,1,function() ns.GroupCommand(kind,"0","panel") end)
         action(c,2,function()
             if c=="reset" then ns.GroupSetting("reset")
-            elseif ns.GroupCommand("preview") then win:Hide() end
+            elseif ns.GroupCommand("preview",nil,"panel") then win:Hide() end
         end)
     end
     actions("startPull","cancelPull","preview","pull")
@@ -1281,7 +1281,7 @@ function ns.OptionsInit()
     SlashCmdList.FRA = function(msg)
         local cmd,arg=(msg or ""):lower():match("^%s*(%S+)%s*(.-)%s*$")
         if cmd=="pull" or cmd=="break" then
-            ns.GroupCommand(cmd=="pull" and "pull" or "rest",arg)
+            ns.GroupCommand(cmd=="pull" and "pull" or "rest",arg,"slash")
             return
         end
         local rest

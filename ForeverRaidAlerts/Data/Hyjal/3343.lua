@@ -8,6 +8,7 @@ ns.DefineBoss(3343, function()
 
     -- 3343 Tracker Stillwind. Pure pull clock; Enrage comes at about 15% health and is a preparation cue for tanks and healers.
     return {
+        teamRoute="review",
         id = 3343, map = MAP, zh = "追踪者静风", en = "Tracker Stillwind",
         milestones = {
             [1] = { npc = 250074, solo = true, { 15, "enrage", T("狂怒", "Enrage soon"), TANK = T("准备减伤", "Prep defence"), HEALER = T("准备群疗", "Prep healing") } },

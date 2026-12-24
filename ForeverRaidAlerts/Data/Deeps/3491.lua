@@ -6,6 +6,7 @@ ns.DefineBoss(3491, function(lib)
 
     -- 3491 Chillhowl
     local boss = {
+        teamRoute="separate",
         id = 3491, map = MAP, zh = "寒嚎", en = "Chillhowl",
         recog = {
             quietGuess = true,

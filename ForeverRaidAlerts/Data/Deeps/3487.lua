@@ -7,6 +7,7 @@ ns.DefineBoss(3487, function(lib)
     -- 3487 Del'lynar Songwood. Arcane Orb (3.5 s) is the only cast the addon can read; it comes in pairs. Which orb of the pair a cast is follows from the gap to
     -- the one before (recog.gaps, 方案 1.6.6 section 9 B2). Time Stop and Open Portal belong to the end of the fight: no alert.
     local boss = {
+        teamRoute="review",
         id = 3487, map = MAP, zh = "德利纳尔·歌木", en = "Del'lynar Songwood",
         milestones = {
             [1] = { npc = 259911, solo = true, { 10, false, T("时间停止", "Time stop due") } },

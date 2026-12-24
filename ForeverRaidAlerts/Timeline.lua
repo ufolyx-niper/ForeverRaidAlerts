@@ -446,11 +446,12 @@ end
 
 -- An early cue never moves the bar or its followers. A replacement plan
 -- cannot replay a cue whose deadline has already passed.
-local function listCue(boss, m, round, basis, e, l, mark, nofollow)
+local function listCue(boss, m, round, basis, e, l, mark, nofollow, item)
     local cue = e - (m.warnBefore or 0)
     local follow = m.follow and not nofollow
     if basis == "clock" or cue > ns.Now() then
         later(m, cue, function()
+            if item and item.retired then return end
             alert(boss, m, round, basis, e, l, mark)
             if follow and cue == e then followers(boss, m, round, e, e, l, basis) end
         end)
@@ -474,7 +475,7 @@ local function scheduleList(boss, m, afterTime, observed, interval)
     end
     local function enqueue(e, l, i)
         local item = bar(boss, m, i, from, e, l, "clock")
-        listCue(boss, m, i, "clock", e, l, full[i] and full[i][3] == true and BAR_ONLY or nil)
+        listCue(boss, m, i, "clock", e, l, full[i] and full[i][3] == true and BAR_ONLY or nil,nil,item)
         later(m, l, function() expire(m, item) end)
         from = l
         -- Only the last observed window continues, one estimate at a time, under the same encounter and generation.
@@ -502,6 +503,31 @@ local function scheduleList(boss, m, afterTime, observed, interval)
                 observed=nil
             end
             enqueue(e,l,w.src)
+        end
+    end
+end
+
+-- Infer an end only inside the original round. Keep its expiration callback
+-- (it may own tail scheduling), generation, and all later windows intact.
+function ns.RetireForecast(boss,rule,at,reason)
+    local s=st and st[rule.key]
+    if not s or not ns.enc or ns.enc.boss~=boss then return end
+    local now=ns.Now()
+    for _,it in ipairs(s.pending or {}) do
+        if it.gen==s.gen and it.basis=="clock" and not it.ended
+            and at>=it.e-rule.endMatch.slack and now<it.l then
+            if not ns.TrialOn("recast") then
+                ns.Rec("shadow","forecastEnd",rule.key,it.round,reason)
+                return
+            end
+            it.retired,it.ended=true,true
+            ns.Rec("rule","forecastEnd",rule.key,it.round,reason)
+            if not ns.db.enabled then return end
+            if ns.BarStop(rule.key,"recog",it) then
+                ns.Out(rule.key,it.round,"bar","cancel","recog",reason)
+            end
+            withdraw(rule.key)
+            return
         end
     end
 end

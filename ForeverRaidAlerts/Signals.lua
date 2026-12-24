@@ -558,6 +558,41 @@ ns.On("ENCOUNTER_START",function()
     ns.After(.2,tick,"raid-target")
 end)
 
+-- A private spell ID can only retire a forecast, never confirm a spell or
+-- retime another round. Reject inconsistent public identity at either end.
+local function matchEnd(e,r,u,short,guid,spell,hostile,level)
+    if u~="target" and not u:match("^nameplate%d+$") then return end
+    local casts=e.endCasts
+    if not casts then casts={}; e.endCasts=casts end
+    local c=casts[u]
+    casts[u]=nil
+    if short~="START" and not c then return end
+    if hostile~=true or level~=-1 or ns.pub(UnitIsPlayer(u))~=false or spell and spell~=r.spell then return end
+    local id=ns.PublicCreature(u)
+    if id and id~=r.npc then return end
+    local now=ns.Now()
+    if short=="START" then
+        casts[u]={at=now,guid=guid}
+        return
+    end
+    local age=now-c.at
+    local spec=r.endMatch
+    if short=="CHANNEL_START" then
+        -- Transition gets its own cast GUID. A plain STOP or success
+        -- without this transition cannot certify an interrupted channel.
+        if not c.channel and math.abs(age-r.span)<=spec.slack then
+            c.channel,c.guid=true,guid
+            casts[u]=c
+        end
+        return
+    end
+    if guid and c.guid and guid~=c.guid then return end
+    if c.channel then
+        if short~="CHANNEL_STOP" or age>spec.channelLimit then return end
+    elseif short~="INTERRUPTED" or age<=0 or age>r.span+spec.slack then return end
+    ns.RetireForecast(e.boss,r,c.at,short)
+end
+
 local function onCast(event, unit, castGUID, spellID)
     local e = ns.enc
     if not e then return end
@@ -588,6 +623,9 @@ local function onCast(event, unit, castGUID, spellID)
     if short == "START" then dur = castTimes(unit, false) elseif short == "CHANNEL_START" then dur = castTimes(unit, true) end
     -- 1. raw record, no pairing
     ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
+    if rule and rule.endMatch then
+        ns.Try("observe",rule.key,matchEnd,e,rule,unit,short,guid,spell,hostile,level)
+    end
     -- 1.6.0: in-fight recognition (Recog.lua) sees every cast event once the raw row is written; it isolates its own errors
     -- A module may need to re-plan only after the shape rule voids its pending reminders.
     local lateRecog = e.boss and e.boss.lateRecog
@@ -677,6 +715,7 @@ end
 
 -- The "target" token now points at something else: its end events no longer belong to the bar.
 ns.On("PLAYER_TARGET_CHANGED", function()
+    if ns.enc and ns.enc.endCasts then ns.enc.endCasts.target=nil end
     forgetToken("target")
     ownedForget("target")     -- only what was seen on the target token; name plate tokens still point at their units
     if slot and slot.unit == "target" then ns.CastEnd("retarget") end
@@ -689,6 +728,7 @@ end)
 ns.On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
     unit = ns.pub(unit)
     if type(unit) ~= "string" then return end
+    if ns.enc and ns.enc.endCasts then ns.enc.endCasts[unit]=nil end
     forgetToken(unit)
     ownedForget(unit)
     if slot and slot.unit == unit then ns.CastEnd("unit_gone") end

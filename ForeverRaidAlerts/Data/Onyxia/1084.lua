@@ -10,6 +10,7 @@ ns.DefineBoss(1084, function()
     local ONY = "奥妮克希亚-20261215/结论.md"
     local function T(zh, en) return { zh = zh, en = en } end
     return {
+        teamRoute="review",
         id = 1084, map = 249, zh = "奥妮克希亚", en = "Onyxia",
         milestones = {
             [1] = { npc = 10184, solo = true,

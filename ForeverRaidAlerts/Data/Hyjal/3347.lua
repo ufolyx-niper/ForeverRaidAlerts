@@ -6,10 +6,12 @@ ns.DefineBoss(3347, function()
     local COV = "海加尔窗口-1.6.4.json"
     local MAP = 2981
 
-    -- 3347 Council of Thorns. Pure pull clock, each druid has its own cycle or list of windows. Tiger's Fury is a separate dispellable buff, not a second cat form.
+    -- 3347 Council of Thorns. Each druid has its own cycle or list of windows. Tiger's Fury is a separate dispellable buff, not a second cat form.
     return {
-        -- Local casts and sources, 2026-12-11 to 17. Public signals only.
-        observe={spell=1280634,npc=250085,key="tranq",interrupt=true,lock=15,span=1.5,interval={20.5,23.1}},
+        -- 12/16 and 12/23: all 80 logged kicks were Tranquility. Anonymous ends only retire the matching forecast.
+        observe={spell=1280634,npc=250085,key="tranq",interrupt=true,lock=15,span=1.5,interval={20.5,23.1},endMatch={slack=.1,channelLimit=4}},
+        teamRoute="team",
+        raidList={ids={1289133}, possible={includeDispelTypes={Poison=true},isFromPlayerOrPlayerPet=false}},
         id = 3347, map = MAP, zh = "荆棘议会", en = "Council of Thorns",
         -- Stable roster order. Creature IDs from the local raid log, 2026-12-16.
         roster = {
@@ -28,14 +30,14 @@ ns.DefineBoss(3347, function()
             { key = "swarm", spell = 1289133, zh = "群体虫群", en = "Mass Insect Swarm", kind = "list", repeatEvery = 47.0, times = { { 44.9, 50.7 }, { 91.8, 99.4 }, { 137.9, 146.7 }, { 184.0, 196.4 }, { 230.1, 245.2 }, { 277.0, 292.4 }, { 322.0, 341.0 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = FIELD, n = 22,
               act = { HEALER = T("准备解毒", "Prep poison cleanse") } },
-            { key = "treants", spell = 1281765, zh = "自然之力", en = "Force of Nature", kind = "cycle", first = { 15.3, 17.3 }, gap = { 35.2, 35.2 },
+            { key = "treants", spell = 1281765, zh = "自然之力", en = "Force of Nature", kind = "cycle", first = { 15.3, 17.3 }, gap = { 35.1, 35.2 },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "mobsoon", DAMAGER = "mobsoon" }, src = FIELD, n = 8,
               act = { TANK = T("接树人", "Pick up Treants"), DAMAGER = T("打树人", "Kill Treants") } },
             { key = "roar", spell = 1289145, zh = "强化咆哮", en = "Empowering Roar", kind = "cycle", first = { 60.7, 62.0 }, gap = { 70.5, 70.6 },
               bar = true, text = true, sound = true, sev = 2, role = { TANK = true }, voice = "moveboss", src = FIT, n = 14,
               act = { TANK = T("拉开首领", "Keep bosses apart") } },
-            -- 19 local and 63 public applications. Aim just after the observed onset so the hunter can check the buff.
-            { key = "tiger", spell = 1289238, zh = "猛虎之怒", en = "Tiger's Fury", kind = "cycle", first = { 22.25, 22.65 }, gap = { 70.4, 70.4 },
+            -- 12/16 and 12/23: 28 local applications. The hunter gets a preparation cue before the earliest observed buff.
+            { key = "tiger", spell = 1289238, zh = "猛虎之怒", en = "Tiger's Fury", kind = "cycle", first = { 21.4, 22.65 }, gap = { 70.2, 70.4 },
               actionClass = "HUNTER", actionRole = "DAMAGER", barRoles = { TANK = true, HEALER = true },
               audience = T("仅猎人提醒，坦克和治疗只看条", "Hunters only. Bars for tanks and healers."),
               bar = true, text = true, sound = true, lead = 10, emphasize = 3, sev = 3, say = { DAMAGER = "dispelboss" }, src = FIELD, n = 8,
@@ -61,8 +63,9 @@ ns.DefineBoss(3347, function()
             { key = "rip", spell = 1289141, zh = "割裂", en = "Rip", kind = "cycle", first = { 15.7, 17.3 }, gap = { 70.4, 70.4 },
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, src = FIELD, n = 8,
               act = { TANK = T("开减伤", "Bleeding, use defensive"), HEALER = T("持续抬坦", "Keep tank up") } },
-            { key = "bark", spell = 1289128, zh = "树皮术", en = "Barkskin", kind = "list", repeatEvery = 20.6, times = { { 10.5, 11.2 }, { 31.1, 34.2 }, { 51.7, 54.9 }, { 72.3, 76.4 }, { 92.9, 97.1 }, { 113.5, 117.7 }, { 136.5, 139.6 }, { 157.1, 160.2 }, { 177.8, 180.8 }, { 198.4, 203.9 }, { 219.0, 224.6 }, { 239.6, 245.2 }, { 260.3, 262.0 }, { 280.9, 282.7 }, { 301.9, 306.2 }, { 322.6, 326.9 } },
-              bar = true, text = true, sound = false, sev = 2, lead = 25, role = { DAMAGER = true }, src = COV, n = 14,
+            -- 12/23 pull 3 kept the fast cadence after round six. Preserve the old upper bounds.
+            { key = "bark", spell = 1289128, zh = "树皮术", en = "Barkskin", kind = "list", repeatEvery = 20.6, times = { { 10.5, 11.2 }, { 31.1, 34.2 }, { 51.7, 54.9 }, { 72.3, 76.4 }, { 92.9, 97.1 }, { 113.5, 117.7 }, { 134.1, 139.6 }, { 154.6, 160.2 }, { 175.2, 180.8 }, { 195.8, 203.9 }, { 216.4, 224.6 }, { 237.0, 245.2 }, { 257.6, 262.0 }, { 278.2, 282.7 }, { 298.8, 306.2 }, { 319.4, 326.9 } },
+              bar = true, text = true, sound = false, sev = 2, lead = 25, role = { DAMAGER = true }, src = FIELD, n = 18,
               act = { DAMAGER = T("避开树皮目标", "Swap off Barkskin only, check Treants") } },
             { key = "stun", spell = 1289143, caution = 0, prepareRole = "DAMAGER", prepare = T("先看树皮再爆发", "Check Barkskin before burst"), zh = "昏迷", en = "Stun", kind = "cycle", first = { 65.1, 66.5 }, gap = { 70.4, 70.4 },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "dpshard" }, src = FIELD, n = 8,

@@ -56,7 +56,7 @@ end
 -- Diagnostic v1: only fixed codes. boss_report.py reads these two lists.
 -- State repeats cost no rows. Faults keep per-step totals even after truncation.
 local diagKeys = "master requested selfSwitch bridgeSwitch personal extra co1 co2 filter supplement bridge bridgeAction ownership team candidates well wellSelf native fallback access scan route selfError extraError co1Error co2Error auraError listError wellError bridgeError"
-local diagValues = "on off away strict standard inclusive all inactive ready waiting failed suspended degraded noapi nounit held free none unknown missing disabled blocked unhooked unready preview foreignOff capacity ineligible combat protected hidden unsupported taken restored changed restorePending restoreFailed hideFailed syncFailed absent unavailable candidate exact ordered public ranked self personalCandidate empty selfEmpty incomplete matched restricted globalSecret spellSecret globalUnknown spellUnknown apiMissing noRule thresholdOff staleRoster scanFailed panelFailed refreshFailed setupFailed denied bindFailed nameFailed timerFailed countFailed iconFailed spellFailed unitFailed create deactivate timer disable place unit group show size icon cooldown layer count time fallback motion redo_icon redo_size redo_cooldown row cleanup targets options cotanks event refresh enabled notRaid mapMismatch nativeMissing rebuilt rejected"
+local diagValues = "on off away strict standard inclusive all inactive ready waiting failed suspended degraded noapi nounit held free none unknown missing disabled blocked unhooked unready preview foreignOff capacity ineligible combat protected hidden unsupported taken restored changed restorePending restoreFailed hideFailed syncFailed absent unavailable candidate exact ordered public ranked self personalCandidate empty selfEmpty incomplete matched restricted globalSecret spellSecret globalUnknown spellUnknown apiMissing noRule review separate exclude thresholdOff staleRoster scanFailed panelFailed refreshFailed setupFailed denied bindFailed nameFailed timerFailed countFailed iconFailed spellFailed unitFailed create deactivate timer disable place unit group show size icon cooldown layer count time fallback motion redo_icon redo_size redo_cooldown row cleanup targets options cotanks event refresh enabled notRaid mapMismatch nativeMissing rebuilt rejected"
 local function dictionary(words)
     local t={}
     for word in words:gmatch("%S+") do t[word]=true end
@@ -189,7 +189,9 @@ local function startTrace(e)
     ns.Diag("requested",ns.db.personalMode)
     ns.Diag("selfSwitch",ns.db.auraBar and ns.db.auraBar.self==false and "off" or "on")
     ns.Diag("bridgeSwitch",ns.db.personalBridge and "on" or "off")
-    ns.Diag("team",not rule and "noRule" or ns.db.raidList and "on" or "off")
+    local disposition=e.boss and e.boss.teamRoute
+    if not rule and disposition=="team" then disposition="missing" end
+    ns.Diag("team",not rule and (disposition or "noRule") or ns.db.raidList and "on" or "off")
     ns.Diag("candidates",ns.db.raidCandidates and "on" or "off")
     ns.Diag("wellSelf",ns.db.raidWellSelf and "on" or "off")
     if ns.BridgeDiagnostics then ns.BridgeDiagnostics() end
