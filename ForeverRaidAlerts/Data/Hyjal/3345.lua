@@ -8,7 +8,8 @@ ns.DefineBoss(3345, function(lib)
     -- 3345 Gharalis the Abyssal. Gharalis falls at 54 to 68 s and Kathris takes over for about 35 s. Possession and Piercing Wail are planned after the
     -- recognised health events (empty lists until then); the arrival of Kathris is a live prompt.
     local boss = {
-        teamRoute="review",
+        teamRoute="team",
+        raidList={ids={1298627}},
         id = 3345, map = MAP, zh = "深渊者加拉里斯", en = "Gharalis the Abyssal",
         milestones = {
             [2] = { npc = 254472, { 40, "wail", T("留意哀嚎", "Piercing Wail"), HEALER = T("准备群疗", "Prep healing") } },

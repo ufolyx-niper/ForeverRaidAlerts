@@ -32,7 +32,8 @@ ns.DefineBoss(3488, function(lib)
     -- Hellhounds and felguards of the second and third rift were seen in one pull each: no alert of their own. Phase Explosion of the imps starts 34 to 62 s after
     -- the rift: it is in the sentence of the imps.
     return {
-        teamRoute="review",
+        teamRoute="team",
+        raidList={ids={1295704,1295767}, possible={includeDispelTypes={Curse=true,Magic=true},isFromPlayerOrPlayerPet=false}},
         id = 3488, map = MAP, zh = "翁布里诺斯", en = "Umbrinoth",
         milestones = {
             [1] = { npc = 259913, solo = true, { 80, "rift", T("留意开门", "Rift soon") },

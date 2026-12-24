@@ -264,11 +264,11 @@ local function setup(g,filters,possible)
         return
     end
     local tanks=possible and g.rule.tankCandidate
-    -- A broad filter can include unrelated short effects. The two tank
-    -- fires share one filter but need two slots on the same tank.
-    local capacity=math.min(3,#g.rule.ids)
+    -- One member may hold both marks or two different effects with the
+    -- same name. Keep short-duration fallback rows narrow as before.
+    local capacity=math.min(4,#g.rule.ids)
     if g.personal then capacity=limit
-    elseif possible then capacity=tanks and math.min(2,capacity) or 1 end
+    elseif possible then capacity=filters.includeDispelTypes and math.min(2,capacity) or 1 end
     local slots={}
     if g.personal then slots[1]=1
     else

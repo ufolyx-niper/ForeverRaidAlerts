@@ -6,7 +6,8 @@ ns.DefineBoss(3489, function(lib)
 
     -- 3489 Khalith the Dreadspinner (with Broodweaver Arrax, who casts Pierce and Blight; the client database has no Chinese name for Arrax).
     local boss = {
-        teamRoute="review",
+        teamRoute="team",
+        raidList={ids={1308207}, possible={excludeDispelTypes={Poison=true},isFromPlayerOrPlayerPet=false}},
         id = 3489, map = MAP, zh = "恐网者卡利斯", en = "Khalith the Dreadspinner",
         recog = {
             quietGuess = true,

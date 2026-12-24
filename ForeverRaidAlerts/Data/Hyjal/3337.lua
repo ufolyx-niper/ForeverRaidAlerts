@@ -10,7 +10,7 @@ ns.DefineBoss(3337, function()
     local COV = "海加尔窗口-1.6.4.json"
     return {
         teamRoute="team",
-        raidList={ids={1250387}, possible={excludeDispelTypes={Magic=true},isFromPlayerOrPlayerPet=false,maxDuration=6.1}},
+        raidList={ids={1250387,1250381}, possible={excludeDispelTypes={Magic=true},isFromPlayerOrPlayerPet=false,maxDuration=6.1}},
         id = 3337, map = 2981, zh = "班达拉尔", en = "Bandalar", resync = "fon",
         roster = { { zh = "班达拉尔，巅峰守卫", en = "Bandalar, Summit Guardian" } },
         mechs = {

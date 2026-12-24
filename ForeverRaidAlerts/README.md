@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-在 `/fra` 的「外观与位置」中设置「团队点名列表」。客户端允许识别时，名单可显示荆棘议会的群体虫群、缚梦者尼苏斯的碾压荆棘和荒野之王的凝视目标。开启「允许显示海加尔山候选减益」后，候选行可能包含其他效果。荆棘候选仅覆盖最初约 3 秒，候选消失不能确认队友已经获救。凝视只显示可准确识别的目标。输入 `/fra list` 查看状态。
+在 `/fra` 的「外观与位置」设置「团队点名列表」。输入 `/fra list` 查看诊断。名单覆盖 17 个首领的部分减益，普通名单按队序最多显示 6 行，同人不同效果可占多行。若有一个受监控编号受限，整场可能转为候选或留空，原有技能也可能受影响。开启「允许显示团队候选减益」后，海加尔山和深穴部分首领可显示候选，可能混入后续诅咒等其他效果。荆棘候选仅覆盖最初约 3 秒，消失不能确认获救。荒野之王的凝视只在准确识别时列出。名单不指示驱散时机。
 
 自动在本机记录开怪倒数和休息计时。输入 `/fra log` 查看近期请求、收到的事件、拒收原因及语音调用。记录不能确认队友是否收到，也不能证明实际画面和声音。无需额外设置。
 
@@ -31,7 +31,7 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 ## 繁體中文
 
-在 `/fra` 的「外觀與位置」設定「團隊點名清單」。用戶端允許辨識時，清單會顯示荊棘議會的群體蟲群、縛夢者尼蘇斯的輾壓荊棘和荒野之王的凝視目標。開啟海加爾山候選減益後，候選列可能包含其他效果。荊棘候選只涵蓋最初約 3 秒，候選消失無法確認隊友已獲救。凝視只列出能準確辨識的目標。輸入 `/fra list` 查看狀態。
+在 `/fra` 的「外觀與位置」設定「團隊點名清單」，輸入 `/fra list` 查看診斷。清單涵蓋 17 個首領的部分減益，一般清單依團隊順序最多顯示 6 列，同一人的不同效果可佔多列。若有一個監測編號受限，整場可能改列候選或留空，原有技能也可能受影響。海加爾山和深穴部分首領可顯示候選，可能包含後續詛咒等其他效果。荊棘候選只涵蓋最初約 3 秒，消失無法確認獲救。荒野之王的凝視只列出能準確辨識的目標。清單不指示驅散時機。
 
 自動在本機記錄開怪倒數和休息計時。輸入 `/fra log` 查看近期請求、收到的事件、拒收原因及語音呼叫。記錄無法確認隊友是否收到，也無法證明實際畫面和聲音。無須額外設定。
 
@@ -60,7 +60,7 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 
 ## English
 
-Open /fra > Appearance > Team debuff targets to show which teammates are affected by Mass Insect Swarm from the Council of Thorns, Crushing Brambles from Nythus the Dreambound and Fixate from The Wild King, whenever the client permits identification. Turn on Show possible Hyjal matches to add rows for likely but unconfirmed matches, which can include other effects. Possible Brambles rows cover only about the first 3 seconds, and a row disappearing does not confirm that the player has been released. Fixate has no possible fallback. Use /fra list for diagnostics.
+Open /fra > Appearance > Team debuff targets to configure the team list. The /fra list command is for diagnostics only. The list covers selected debuffs on 17 encounters and shows up to 6 rows. It normally follows roster order, and a member with multiple icons may take up more than one row. If the game restricts one tracked spell, the whole encounter may fall back to Possible rows or show no list, even for effects that were previously visible. Possible rows are available only on selected encounters in Hyjal and Deeps. They are candidates, not confirmed matches, and can include unrelated effects such as secondary curses. A root candidate may disappear after 3 seconds, before the player is released. On The Wild King, the fixate effect is shown only when the spell is identified exactly. A listed debuff does not mean an immediate dispel is needed.
 
 Forever Raid Alerts now saves pull and break timer diagnostics locally and automatically, with no setup required. Type /fra log to view recent requests, events, rejection reasons and audio calls. The log cannot confirm that teammates received a timer or that an alert was actually displayed or heard.
 

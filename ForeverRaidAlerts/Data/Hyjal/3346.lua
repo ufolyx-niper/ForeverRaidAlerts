@@ -13,7 +13,7 @@ ns.DefineBoss(3346, function(lib)
         -- Local casts and sources, 2026-12-11 to 17. Public signals only.
         ticks={spell=1269872,npc=250077,remaining={4/5,3/5,2/5,1/5}},
         teamRoute="team",
-        raidList={ids={1269555,1286298,1286299}, possible={isFromPlayerOrPlayerPet=false,maxDuration=5.1}},
+        raidList={ids={1269555,1286298,1286299,1289435}, possible={isFromPlayerOrPlayerPet=false,maxDuration=5.1}},
         id = 3346, map = MAP, zh = "鬼影缠身的卡斯里斯", en = "Kathris the Haunted",
         milestones = {
             [1] = { npc = 250077, solo = true, { 30, "tether", T("灵魂束缚", "Soul Tether"), DAMAGER = T("准备打灵魂", "Souls inbound") },
