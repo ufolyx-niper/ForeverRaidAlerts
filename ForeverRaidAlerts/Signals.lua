@@ -493,6 +493,16 @@ local function slotEndEvent(mode, short, guid)
     end
 end
 
+-- Public spell consumers only. Preserve the existing short-circuit order:
+-- clocks discard player units first, cast observers reject friendly units first.
+-- Anonymous end matching is deliberately separate.
+local function publicCaster(unit,rule,playerFirst)
+    if playerFirst and ns.pub(UnitIsPlayer(unit))~=false then return false end
+    if ns.pub(UnitCanAttack("player",unit))~=true then return false end
+    if not playerFirst and ns.pub(UnitIsPlayer(unit))~=false then return false end
+    return ns.PublicCreature(unit)==rule.npc
+end
+
 -- No inference from cast length. A protected identifier is not a match.
 -- Event and roster observations share the encounter clock and one key per rule.
 local function observe(e,u,spell,started)
@@ -501,8 +511,7 @@ local function observe(e,u,spell,started)
     if not r or not u then return end
     if not spell then ns.Count("observe:unreadable"); return end
     if spell~=r.spell then return end
-    if ns.pub(UnitCanAttack("player",u))~=true or ns.pub(UnitIsPlayer(u))~=false
-        or ns.PublicCreature(u)~=r.npc then ns.Count("observe:identity"); return end
+    if not publicCaster(u,r,false) then ns.Count("observe:identity"); return end
     local now=ns.Now()
     local at=started and started-e.t0 or now
     if not (at>=0 and at<=now+.05 and now-at<(r.span or 1)) then return end
@@ -516,8 +525,7 @@ end
 local function extraCast(e,u,spell,rule)
     local m=e.boss.byKey[rule.key]
     if not m or m.kind~="live" or m.spell~=spell then return end
-    if ns.pub(UnitCanAttack("player",u))~=true or ns.pub(UnitIsPlayer(u))~=false
-        or ns.PublicCreature(u)~=rule.npc then return end
+    if not publicCaster(u,rule,false) then return end
     local now=ns.Now()
     local stamps=e.extraCastTimes or {}
     if stamps[spell] and now-stamps[spell]<rule.lock then return end
@@ -846,8 +854,7 @@ local function readTimes(unit,channel,id)
     if a>=ns.enc.t0-.08 and a<=now+.1 and b>now and b>a and b-a<=120 then return a,b end
 end
 local function owner(unit,r)
-    return ns.pub(UnitIsPlayer(unit))==false and ns.pub(UnitCanAttack("player",unit))==true
-       and ns.PublicCreature(unit)==r.npc
+    return publicCaster(unit,r,true)
 end
 local function phase(event,unit,guid,spell)
     local e=ns.enc
