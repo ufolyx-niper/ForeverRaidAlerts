@@ -37,6 +37,7 @@ end
 local function selectKey(m, e, l)
     local raw, hasSay = roleKey(m)
     local key = raw
+    if e and key and m.forecastTone==key then return nil,true,raw,false end
     if key and prepare(m, e, l) then return nil, true, raw, false end
     if key and e and (l - e) > ns.VOICE_WIDE + 1e-6 then
         local rule = ns.VoiceRule[key]
@@ -67,7 +68,22 @@ local function emitSound(boss, m, round, basis, e, l)
     end
     local wide = e and l - e > ns.VOICE_WIDE + 1e-6
     local early = prepare(m, e, l)
-    local res, why, trace = ns.Voice(key, m.sev or 2, false, early and 0 or m.voicePriority, ns.Tone(key,m.sev or 2,wide,boss,m,nil,early), false, e and st[m.key] or nil, boss, m)
+    local rule = boss.observe
+    local action = rule and rule.confirmAction and rule.key==m.key and st[m.key]
+    local priority = early and 0 or m.voicePriority
+    if action and not e and key then
+        -- Only an accepted identical phrase can cover the confirmation.
+        if action.warnedKey==key and ns.Now()-action.warnedAt < 2 then
+            ns.Out(m.key,round,"sound","skipped",basis,"sameRound")
+            ns.Rec("snd",m.key,round,basis,key,"skipped","sameRound","none/none")
+            return "skipped","sameRound",key,false,raw
+        end
+        priority=ns.VoicePriority(m.forecastTone or key,m.sev or 2)
+    end
+    local res, why, trace = ns.Voice(key, m.sev or 2, false, priority, ns.Tone(key,m.sev or 2,wide,boss,m,nil,early), false, e and st[m.key] or nil, boss, m)
+    if action and e and res=="voice" then
+        action.warnedKey,action.warnedAt=key,ns.Now()
+    end
     if early then why = res == "play" and "prepare" or why
     elseif raw == nil then why = "nokey"
     elseif ns.db.timerVoice == false or ns.db.voice == "none" then why = "muted"
@@ -575,7 +591,7 @@ function ns.ObservedTime(boss,rule,at)
         -- edge was later than the cast. Other windows keep their own basis.
         attempt(m,scheduleList,boss,m,math.max(now,(at or previous)+rule.lock/2),at,rule.interval)
     end
-    if at and (not s.lastCue or now-s.lastCue>rule.lock/2 or rule.interrupt) then
+    if at and (not s.lastCue or now-s.lastCue>rule.lock/2 or rule.interrupt or rule.confirmAction) then
         ns.TimelineLive(boss,m.key)
     end
 end

@@ -512,6 +512,21 @@ local function observe(e,u,spell,started)
     ns.Rec("rule","public",r.key,"confirmed")
     ns.ObservedTime(b,r,at)
 end
+-- Additional public event rules do not own the primary scan or its end matching.
+local function extraCast(e,u,spell,rule)
+    local m=e.boss.byKey[rule.key]
+    if not m or m.kind~="live" or m.spell~=spell then return end
+    if ns.pub(UnitCanAttack("player",u))~=true or ns.pub(UnitIsPlayer(u))~=false
+        or ns.PublicCreature(u)~=rule.npc then return end
+    local now=ns.Now()
+    local stamps=e.extraCastTimes or {}
+    if stamps[spell] and now-stamps[spell]<rule.lock then return end
+    e.extraCastTimes=stamps
+    stamps[spell]=now
+    if not ns.TrialOn("recast") or not ns.db.enabled then ns.Rec("shadow","public",rule.key);return end
+    ns.Rec("rule","public",rule.key,"confirmed")
+    ns.TimelineLive(e.boss,rule.key)
+end
 local function inspectTarget(e,r,u)
     if ns.pub(UnitExists(u))~=true then return end
     local _,_,_,startMS,_,_,_,_,id=UnitCastingInfo(u)
@@ -604,6 +619,15 @@ local function onCast(event, unit, castGUID, spellID)
     if rule and (not friendlyToken(unit) or unit:match("^raid%d+target$"))
         and event==(rule.instant and "UNIT_SPELLCAST_SUCCEEDED" or "UNIT_SPELLCAST_START") then
         ns.Try("observe",rule.key,observe,e,unit,ns.pub(spellID))
+    end
+    local extras=e.boss and e.boss.extraObservations
+    if extras and (not friendlyToken(unit) or unit:match("^raid%d+target$")) then
+        local id=ns.pub(spellID)
+        local extra=type(id)=="number" and extras[id]
+        if extra and (not rule or id~=rule.spell) and
+            event==(extra.instant and "UNIT_SPELLCAST_SUCCEEDED" or "UNIT_SPELLCAST_START") then
+            ns.Try("observe",extra.key,extraCast,e,unit,id,extra)
+        end
     end
     if friendlyToken(unit) then return end
     local short = event:sub(16)   -- strip "UNIT_SPELLCAST_"
