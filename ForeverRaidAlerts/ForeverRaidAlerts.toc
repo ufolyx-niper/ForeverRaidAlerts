@@ -5,7 +5,7 @@
 ## Notes: Expected-timing bars, boss cast display, sounds for debuffs on you, debuff icons and an encounter recorder.
 ## Notes-zhCN: 预计计时条、首领读条显示、本人减益声音、减益图标栏和首领战记录器。
 ## Notes-zhTW: 依職責顯示首領技能計時、文字與音效提醒，並追蹤自身減益及換坦時機。
-## Version: 1.30.0
+## Version: 1.31.0
 ## Author: ufolyx-niper
 ## SavedVariables: FRA2DB, ForeverRaidAlertsDB
 Core.lua

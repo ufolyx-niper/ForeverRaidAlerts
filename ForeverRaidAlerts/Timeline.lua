@@ -905,11 +905,15 @@ local function note(slot,why) ns.Monitor(slot=="ring" and "ringEvent" or "waveEv
 function Clock.Label(label,text,width,size)
     label:SetWidth(0)
     local font=ns.FontPath()
-    local minSize=math.max(10,math.ceil(9/(ns.designK or 1)))
+    local minSize=math.min(17,math.max(10,math.ceil(9/((ns.designK or 1)*UIParent:GetEffectiveScale()))))
+    size=math.max(minSize,size)
     label:SetFont(font,size,"OUTLINE")
     label:SetText(text)
     local w=label:GetStringWidth()
-    if w>width then label:SetFont(font,math.max(math.min(minSize,size),math.floor(size*width/w)),"OUTLINE") end
+    if w>width then
+        label:SetFont(font,math.max(minSize,math.floor(size*width/w)),"OUTLINE")
+        if label:GetStringWidth()>width then label:SetWidth(width) end
+    end
 end
 function Clock.Seconds(t)
     if t>10 then return tostring(math.ceil(t)) end
@@ -934,12 +938,14 @@ function Clock.Stop(slot,owner,why)
     if not s or (owner and s~=owner) then return end
     slots[slot]=nil
     if slot=="ring" then ns.StopPhaseVoice() end
-    display[slot].Hide()
+    ns.Checked("phaseError","cleanup",display[slot].Hide)
     if not slots.ring and not slots.wave then update:Hide() end
     if not s.preview then note(slot,why or "cancelled") end
 end
 function Clock.Clear()
-    Clock.Stop("wave");Clock.Stop("ring")
+    ns.Checked("targetError","preview",ns.AdvicePreview,false)
+    ns.Checked("phaseError","cleanup",Clock.Stop,"wave")
+    ns.Checked("phaseError","cleanup",Clock.Stop,"ring")
 end
 local function tick(slot,s,now)
     if not permitted(slot,s) then Clock.Stop(slot,s,"disabled");return end

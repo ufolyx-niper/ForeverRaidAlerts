@@ -837,3 +837,12 @@ if ns.locales.zhTW then install(ns.locales.zhTW,{
     avoid="易傷別接球",
 }) end
 end
+
+zh.alignTimers="移到首领读条旁"
+zh.alignNote="脱战后开启统一布局和独立实体条即可使用。只重排圆环和分段条。点击完成保存，或取消恢复原位。"
+en.alignTimers="Move countdowns near boss cast"
+en.alignNote="Available out of combat when Use shared raid layout and Solid boss cast bar are on, this moves only Countdown Ring and Segmented Bar and opens position editing, where Done saves and Cancel reverts."
+if ns.locales.zhTW then
+    ns.locales.zhTW.alignTimers="移到首領施法條旁"
+    ns.locales.zhTW.alignNote="離開戰鬥後開啟統一配置與獨立實體條即可使用。只調整圓環與分段條。按完成儲存，或取消還原位置。"
+end

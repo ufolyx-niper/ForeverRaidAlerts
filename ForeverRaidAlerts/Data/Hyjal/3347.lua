@@ -10,11 +10,11 @@ ns.DefineBoss(3347, function()
     return {
         -- 12/16 and 12/23: all 80 logged kicks were Tranquility. Anonymous ends only retire the matching forecast.
         observe={spell=1280634,npc=250085,key="tranq",interrupt=true,lock=15,span=1.5,interval={20.5,23.1},endMatch={slack=.1,channelLimit=4}},
-        teamRoute="team",
-        raidList={ids={1289133,1280468}, possible={includeDispelTypes={Magic=true,Poison=true},isFromPlayerOrPlayerPet=false}},
         phaseTimers = {
             [1289143]={key="stun",npc=250084,event="SUCCEEDED",slot="ring",label="bear",role="DAMAGER",duration=10,lock=12,color={1,.79,.29}},
         },
+        teamRoute="team",
+        raidList={ids={1289133,1280468}, possible={includeDispelTypes={Magic=true,Poison=true},isFromPlayerOrPlayerPet=false}},
         id = 3347, map = MAP, zh = "荆棘议会", en = "Council of Thorns",
         -- Stable roster order. Creature IDs from the local raid log, 2026-12-16.
         roster = {

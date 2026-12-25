@@ -51,7 +51,7 @@ setters.enabled = function(v)
     ns.FrameRefresh(true)
 end
 setters.role = function(v)
-    ns.RecCfg("roleSet", v); ns.db.role = v; ns.PhaseClock.Refresh(); ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
+    ns.RecCfg("roleSet", v); ns.db.role = v; ns.AdvicePreview(false); ns.PhaseClock.Refresh(); ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
 end
 setters.dbmNotice = function(v) ns.db.dbmNotice = v end
 for _,key in ipairs({"ringOn","waveOn","waveTones","ringEnd","ringCount"}) do
@@ -101,6 +101,25 @@ function ns.Set(key, v)
     if not f then return false end
     f(v)
     if ns.Recording() then ns.Checked("configError","status",ns.MonitorSettings) end
+    return true
+end
+
+-- Enter edit mode first. Cancel then restores both original anchors, including layout flags.
+function ns.AlignPhaseTimers()
+    local db=ns.db
+    if not db.joint or not db.castSolid or not db.enabled or ns.LayoutLocked() or ns.unlocked then return false end
+    if not ns.SetUnlocked(true) then return false end
+    local base=db.anchors.cast
+    local home=ns.DefaultAnchor("cast")
+    for _,key in ipairs({"wave","ring"}) do
+        local a=ns.DefaultAnchor(key)
+        a.x=base.x+(a.x-home.x)*base.scale
+        a.y=base.y+(a.y-home.y)*base.scale
+        a.scale=base.scale
+        db.anchors[key]=a
+    end
+    ns.ApplyLayout()
+    ns.OptionsRefresh()
     return true
 end
 
@@ -183,7 +202,7 @@ function ns.SetTrial(key, v)
     ns.RecCfg("trial:" .. key, v and true or false)
     ns.db.trial[key] = v and true or false
     if v and not was and (key=="recast" or key=="reraid") then ns.RecogTrialOn(key) end
-    if key == "targetAid" then ns.AuraBarRefresh("targetAid");ns.Checked("configError","status",ns.MonitorSettings) end
+    if key == "targetAid" then ns.AdvicePreview(false);ns.AuraBarRefresh("targetAid");ns.Checked("configError","status",ns.MonitorSettings) end
     if key == "dgaura" then ns.AuraRefresh("trial") end
     if key == "recast" and not v then ns.CancelDelayedVoice(nil,key); ns.PhaseClock.Clear() end
     if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end

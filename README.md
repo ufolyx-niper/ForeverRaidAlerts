@@ -31,6 +31,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+**中央计时布局**　新装使用统一布局时，分段进度条在首领读条上方，圆环在下方。两者仍可分别移动和缩放，左侧临近强调条不动。已保存的位置和大小会保留。需要重新对齐时，脱战后在 /fra 的「外观与位置」启用「使用团本统一布局」和「首领读条使用独立实体条」，点击「移到首领读条旁」。选择「完成」保存，或「取消」恢复。输出目标建议移到目标与焦点图标上方。
+
 **倒计时圆环和分段进度条**　默认开启。在 /fra 的「外观与位置」分别调整显隐和缩放，输入 /fra unlock 拖动，/fra test 脱战预览。读条圆环最后三秒语音、预计阶段结束音、每波提示音默认关闭。额外声音跟随相应技能的声音设置。
 
 寒嚎的寒冷风暴、静风的呼嚎之风和奥妮克希亚的深呼吸按可读的引导或读条时间显示圆环。风暴中要持续向外跑，别等倒数到零。歌木的奥术宝珠显示施法进度，无情推进确认后用四个刻度指示预计冲击。尼苏斯的出梦、索尼娅的黑夜及输出职责的火易伤、熊昏迷和苏醒易伤，均从相应施法成功起估算。~ 表示预计，不证明效果仍在。
@@ -59,6 +61,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ### 繁體中文 · FRA
+
+**中央計時配置**　新安裝使用統一配置時，分段進度條在首領施法條上方，倒數圓環在下方。兩者仍可分別移動及縮放。保留已儲存的位置和大小。離開戰鬥後，在 /fra 的「外觀與位置」開啟統一配置和獨立實體條，按「移到首領施法條旁」。按「完成」儲存，或「取消」還原。輸出目標建議移至目標及專注目標圖示上方。
 
 **倒數圓環與分段進度條**　預設開啟。在 /fra 的「外觀與位置」分別調整顯示和縮放，輸入 /fra unlock 拖曳，/fra test 在離開戰鬥後預覽。施法圓環最後三秒語音、預估階段結束音和每波提示音預設關閉。額外聲音沿用技能聲音設定。
 
@@ -90,6 +94,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ### English · FRA
+
+New installs using the shared raid layout place Segmented Bar above the boss cast bar and Countdown Ring below it. The two work independently and Emphasized bars stay put. Saved positions and sizes are kept. To realign both, leave combat, open Appearance in /fra and turn on Use shared raid layout and Solid boss cast bar. Click Move countdowns near boss cast, then choose Done or Cancel. Damage target suggestions now appear above the icon. Use /fra test to preview.
 
 /fra Appearance includes two modules, Countdown Ring and Segmented Bar, both on by default. Use /fra unlock to move them and /fra test to preview them out of combat. Each one can be scaled and reset separately. The four wall segments mark expected impacts, while the orb bar shows cast progress. A ~ means the time is estimated and does not mean the aura is still active. The ring and bar follow the centre text setting for each ability. Extra sounds are off by default, and turning them off does not affect your existing warnings. A display appears only when the caster, the ability ID and the required timing are all publicly available. If no cancel event is received, an estimated display may stay up until its expected end. Your original timers remain in place.
 

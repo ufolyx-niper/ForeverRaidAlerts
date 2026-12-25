@@ -7,11 +7,11 @@ ns.DefineBoss(3342, function(lib)
 
     -- 3342 Elder Minderel. Phase 1 is planned from the pull; phase 2 from the first Cyclone, recognised below (empty lists until then).
     local boss = {
-        teamRoute="team",
-        raidList={ids={1300821}},
         phaseTimers = {
             [1293889]={key="crystal",npc=253861,event="SUCCEEDED",slot="ring",label="fire",role="DAMAGER",duration=10,lock=12,color={1,.52,.19}},
         },
+        teamRoute="team",
+        raidList={ids={1300821}},
         id = 3342, map = MAP, zh = "长者敏德雷尔", en = "Elder Minderel",
         milestones = {
             [2] = { npc = 254160, { 50, "rage", T("月神之怒", "Lunar Rage") } },

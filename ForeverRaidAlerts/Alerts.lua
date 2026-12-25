@@ -441,31 +441,38 @@ end
 do
 local Ring={};ns.CountdownRing=Ring
 local frame,title,number,core
-local ticks={}
+local ticks,back={},{}
 local function build()
     frame=CreateFrame("Frame",nil,ns.Anchor("ring"))
     frame:SetAllPoints(ns.Anchor("ring"));frame:EnableMouse(false)
-    -- Horizontal chords make a round backing without external art.
     for y=-32,32,2 do
         local t=frame:CreateTexture(nil,"BACKGROUND")
-        t:SetSize(2*math.sqrt(33*33-y*y),2)
-        t:SetPoint("CENTER",frame,"CENTER",0,10+y)
-        t:SetColorTexture(.025,.037,.054,.91)
+        t:SetColorTexture(.025,.037,.054,.91);back[y]=t
     end
-    for i=1,60 do
-        local t=frame:CreateTexture(nil,"ARTWORK")
-        local a=(i-1)*math.pi/30
-        t:SetSize(3,3)
-        t:SetPoint("CENTER",frame,"CENTER",30*math.sin(a),10+30*math.cos(a))
-        ticks[i]=t
-    end
+    for i=1,60 do ticks[i]=frame:CreateTexture(nil,"ARTWORK") end
     core=frame:CreateTexture(nil,"BACKGROUND")
-    core:SetSize(112,20);core:SetPoint("BOTTOM",frame,"BOTTOM",0,1)
     core:SetColorTexture(.02,.03,.05,.90)
     title=frame:CreateFontString(nil,"OVERLAY")
     title:SetPoint("CENTER",core,"CENTER");ns.Skin.OneLine(title)
     number=frame:CreateFontString(nil,"OVERLAY")
-    number:SetPoint("CENTER",frame,"CENTER",0,10)
+end
+local function position(compact)
+    local x,y=compact and 49 or 0,compact and 0 or 10
+    local ratio=compact and 24/33 or 1
+    for dy,t in pairs(back) do
+        t:ClearAllPoints()
+        t:SetSize(2*math.sqrt(33*33-dy*dy)*ratio,2*ratio)
+        t:SetPoint("CENTER",frame,"CENTER",x,y+dy*ratio)
+    end
+    for i,t in ipairs(ticks) do
+        local a=(i-1)*math.pi/30
+        t:ClearAllPoints();t:SetSize(3*ratio,3*ratio)
+        t:SetPoint("CENTER",frame,"CENTER",x+30*ratio*math.sin(a),y+30*ratio*math.cos(a))
+    end
+    number:ClearAllPoints();number:SetPoint("CENTER",frame,"CENTER",x,y)
+    core:ClearAllPoints()
+    if compact then core:SetSize(98,26);core:SetPoint("LEFT",frame,"LEFT",0,0)
+    else core:SetSize(112,20);core:SetPoint("BOTTOM",frame,"BOTTOM",0,1) end
 end
 function Ring.Hide()
     if frame then frame.token=nil;frame:Hide() end
@@ -473,12 +480,15 @@ end
 function Ring.Draw(state,left)
     if not frame then build() end
     local count=math.max(1,math.ceil(60*left/state.duration))
-    local change=not frame:IsShown() or frame.token~=state
+    local compact=ns.db.anchors.ring.compact==true
+    local font=ns.FontPath()
+    local change=not frame:IsShown() or frame.token~=state or frame.compact~=compact or frame.phaseFont~=font
     local danger=left<=3 and state.rule.danger
     local c=danger and {1,.33,.18} or state.color
     if change then
-        frame.token=state
-        ns.PhaseClock.Label(title,state.label,106,14)
+        if frame.compact~=compact then position(compact) end
+        frame.token,frame.compact,frame.phaseFont=state,compact,font
+        ns.PhaseClock.Label(title,state.label,compact and 94 or 106,14)
         title:SetTextColor(unpack(state.color))
     end
     if change or frame.count~=count or frame.danger~=danger then
@@ -492,7 +502,7 @@ function Ring.Draw(state,left)
     end
     local text=ns.PhaseClock.Seconds(left)
     if change or frame.seconds~=text then
-        ns.PhaseClock.Label(number,text,51,23)
+        ns.PhaseClock.Label(number,text,compact and 38 or 51,compact and 17 or 23)
         frame.seconds=text
     end
     frame:Show()

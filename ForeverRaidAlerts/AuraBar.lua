@@ -818,6 +818,6 @@ end
 function ns.TargetLayout()
     ns.TargetClear()
     if not UnitIsDeadOrGhost or not apiPresent() or selfRestricted() then return end
-    if not pcall(prepareIcons, "target", -2) and ns.db.targetProbe~=false then ns.Monitor("iconError","target") end
-    if not pcall(prepareIcons, "focus", -40) and ns.db.targetProbe~=false then ns.Monitor("iconError","focus") end
+    if not pcall(prepareIcons, "target", -24) and ns.db.targetProbe~=false then ns.Monitor("iconError","target") end
+    if not pcall(prepareIcons, "focus", -62) and ns.db.targetProbe~=false then ns.Monitor("iconError","focus") end
 end

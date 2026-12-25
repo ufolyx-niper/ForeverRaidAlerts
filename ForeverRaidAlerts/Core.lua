@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.30.0"
+ns.version = "1.31.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -215,7 +215,8 @@ end
 
 -- Joint coordinates are unrounded design offsets from UIParent centre (positive up).
 local grid={
-    ring={-410,325,1}, wave={480,348,1},
+    -- Composite centres, including the caption on the left of the dial and the wave counter.
+    ring={-58,135,1,true}, wave={-23,238,1,true},
     raidlist={-471,-47,1},
     bars={323,223,1}, emph={-219,136,1}, cast={-9,178,1}, aura={141,182,1},
     cotank={-428,80,236/302}, advice={-206,64,240/322}, text={0,316,.8},
@@ -228,7 +229,7 @@ function ns.DesignScale()
 end
 function ns.DefaultAnchor(name)
     local g=ns.db.joint and grid[name]
-    if g then return {x=g[1],y=g[2],scale=g[3]} end
+    if g then return {x=g[1],y=g[2],scale=g[3],compact=g[4]} end
     return copy(ns.defaults.anchors[name])
 end
 function ns.FrameDefaults(p)
@@ -297,10 +298,11 @@ function ns.InitDB()
     end
     FRA2DB.voice = ns.NormalizeVoice(FRA2DB.voice)
     local a=FRA2DB.anchors
-    if FRA2DB.joint==true and type(a)=="table" then
+    if FRA2DB.joint==true then
+        if type(a)~="table" then a={};FRA2DB.anchors=a end
         for _,name in ipairs({"ring","wave"}) do
             local g=grid[name]
-            if type(a[name])~="table" then a[name]={x=g[1],y=g[2],scale=g[3]} end
+            if type(a[name])~="table" then a[name]={x=g[1],y=g[2],scale=g[3],compact=g[4]} end
         end
     end
     fill(FRA2DB, ns.defaults)
@@ -313,6 +315,10 @@ function ns.InitDB()
            or not (math.abs(t.x)<1e6 and math.abs(t.y)<1e6 and t.scale>=.6 and t.scale<=2) then
             ns.db.anchors[name]=ns.DefaultAnchor(name)
         end
+    end
+    for _,name in ipairs({"ring","wave"}) do
+        local saved=ns.db.anchors[name]
+        if not ns.db.joint or saved.compact~=true then saved.compact=nil end
     end
     for _,k in ipairs({"groupTimers","groupSpeak","ringOn","waveOn","waveTones","ringEnd","ringCount"}) do
         if type(ns.db[k])~="boolean" then ns.db[k]=ns.defaults[k] end

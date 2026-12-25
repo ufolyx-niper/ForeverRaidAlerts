@@ -1,16 +1,56 @@
 local _, ns = ...
 local isSecret = issecretvalue or function() return false end
 
+-- Keep preview text and icons independent of the protected target and the advice cache.
+local sample,generation
+local function header(parent)
+    local line=parent:CreateFontString(nil,"OVERLAY","GameFontHighlight")
+    line:SetPoint("TOPLEFT",6,0)
+    line:SetJustifyH("LEFT");line:SetTextColor(1,.81,.42)
+    ns.Skin.OneLine(line)
+    return line
+end
+function ns.AdvicePreview(show)
+    generation=(generation or 0)+1
+    if sample then sample:Hide() end
+    if not show or not ns.db.enabled or not ns.TrialOn("targetAid") or ns.Role()~="DAMAGER" or ns.LayoutLocked() then return end
+    if not sample then
+        sample=CreateFrame("Frame",nil,ns.Anchor("advice"))
+        sample:SetAllPoints(ns.Anchor("advice"));sample:EnableMouse(false)
+        sample.title=header(sample)
+        for i,key in ipairs({"target","focus"}) do
+            local y=-24-(i-1)*38
+            local line=sample:CreateFontString(nil,"OVERLAY","GameFontNormal")
+            line:SetPoint("LEFT",sample,"TOPLEFT",6,y-18);line:SetText(ns.L.advice[key])
+            for j=0,2 do
+                local t=sample:CreateTexture(nil,"ARTWORK")
+                t:SetSize(36,36);t:SetPoint("TOPLEFT",sample,"TOPLEFT",84+j*38,y)
+                t:SetColorTexture(.19,.43,.61,1-j*.22)
+            end
+        end
+    end
+    ns.PhaseClock.Label(sample.title,ns.L.advice.burst,308,18)
+    sample.title:SetWidth(310)
+    local token=generation
+    C_Timer.After(8,function() if token==generation then sample:Hide() end end)
+    sample:Show()
+end
+ns.On("PLAYER_REGEN_DISABLED",function() ns.AdvicePreview(false) end)
+
 -- Target trial. Only public unit data enters the decision. Native icon
 -- containers are independent and are never used as a source of information.
 local message, previous
 local function say(text)
     if previous == text then return end
     if not message and text then
-        message = ns.Anchor("advice"):CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-        message:SetPoint("BOTTOM", 0, 2); message:SetWidth(320)
+        message=header(ns.Anchor("advice"))
     end
-    if message then message:SetText(text or "") end
+    if message then
+        if text then
+            ns.PhaseClock.Label(message,text,308,18)
+            message:SetWidth(310)
+        else message:SetText("") end
+    end
     previous = text
 end
 

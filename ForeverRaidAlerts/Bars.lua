@@ -218,7 +218,11 @@ function ns.ApplyLayout()
         local k=ns.DesignScale()
         if name=="raidlist" or name=="ring" or name=="wave" then k=ns.designK or 1 end
         local mult=a.scale
-        if name=="aura" then
+        if name=="ring" then
+            if a.compact then f:SetSize(146,48) else f:SetSize(112,94) end
+        elseif name=="wave" then
+            if a.compact then f:SetSize(212,26) else f:SetSize(260,36) end
+        elseif name=="aura" then
             if ns.db.joint then
                 local size,gap=ns.db.personalSize,ns.db.personalGap
                 f:SetSize(size*2+gap,size*3+gap*2)
@@ -253,6 +257,7 @@ function ns.ApplyLayout()
     if castBar then castGeometry(castBar);ns.ChannelTicks(castBar.fractions) end
     if castSample then castGeometry(castSample) end
     if ns.unlocked then paintAnchors();ns.PhaseClock.CheckPosition() end
+    if not locked then ns.PhaseClock.Refresh() end
     layout()
 end
 
@@ -763,6 +768,7 @@ function ns.SetUnlocked(on)
     if on and not ns.unlocked and ns.EditBarEnter then ns.EditBarEnter() end
     if not on and ns.RaidListPreview then ns.RaidListPreview(false) end
     ns.unlocked = on
+    ns.Checked("targetError","preview",ns.AdvicePreview,false)
     ns.PhaseClock.Edit(on)
     paintAnchors()
     if on then
@@ -794,6 +800,7 @@ function ns.Preview()
     if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return end
     local now = GetTime()
     ns.PhaseClock.Preview()
+    if not ns.unlocked then ns.Checked("targetError","preview",ns.AdvicePreview,true) end
     ns.BarStop("pv1","preview")
     ns.BarStart({ id = "pv1", label = ns.L.pvBar1, e = now + 4, l = now + 4, preview = true })
     ns.BarStart({ id = "pv2", label = ns.L.pvBar2, e = now + 12, l = now + 17, preview = true })
@@ -835,20 +842,42 @@ ns.On("ENCOUNTER_END", deferredLayout)
 -- A single independent segmented progress bar; absolute offsets, never a chain of timers.
 do
 local Wave={};ns.SegmentedBar=Wave
-local frame,track,fill,title,number,round
+local frame,track,fill,title,number,round,bg,badge
 local marks={}
 local function build()
     frame=CreateFrame("Frame",nil,ns.Anchor("wave"))
     frame:SetAllPoints(ns.Anchor("wave"));frame:EnableMouse(false)
-    local bg=frame:CreateTexture(nil,"BACKGROUND");bg:SetAllPoints(frame)
+    bg=frame:CreateTexture(nil,"BACKGROUND")
     bg:SetColorTexture(.022,.035,.054,.92)
-    track=frame:CreateTexture(nil,"BORDER");track:SetSize(252,9)
-    track:SetPoint("BOTTOM",frame,"BOTTOM",0,4);track:SetColorTexture(.15,.2,.26,1)
+    badge=frame:CreateTexture(nil,"BACKGROUND")
+    badge:SetSize(26,26);badge:SetPoint("LEFT",frame,"LEFT",0,0)
+    track=frame:CreateTexture(nil,"BORDER");track:SetColorTexture(.15,.2,.26,1)
     fill=frame:CreateTexture(nil,"ARTWORK");fill:SetPoint("LEFT",track,"LEFT")
-    title=frame:CreateFontString(nil,"OVERLAY");title:SetPoint("TOPLEFT",frame,"TOPLEFT",5,-3)
-    round=frame:CreateFontString(nil,"OVERLAY");round:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-67,-3)
-    number=frame:CreateFontString(nil,"OVERLAY");number:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-5,-3)
+    title=frame:CreateFontString(nil,"OVERLAY")
+    round=frame:CreateFontString(nil,"OVERLAY")
+    number=frame:CreateFontString(nil,"OVERLAY")
     ns.Skin.OneLine(title)
+end
+local function position(state,compact,width)
+    bg:ClearAllPoints();track:ClearAllPoints()
+    title:ClearAllPoints();round:ClearAllPoints();number:ClearAllPoints()
+    local edge=compact and 28 or 0
+    bg:SetPoint("TOPLEFT",frame,"TOPLEFT",edge,0)
+    bg:SetPoint("BOTTOMRIGHT",frame,"BOTTOMRIGHT",0,0)
+    track:SetSize(width,compact and 5 or 9)
+    track:SetPoint("BOTTOM",bg,"BOTTOM",0,compact and 1 or 4)
+    title:SetPoint("TOPLEFT",bg,"TOPLEFT",5,compact and -1 or -3)
+    number:SetPoint("TOPRIGHT",bg,"TOPRIGHT",-5,compact and -1 or -3)
+    if compact then
+        badge:SetColorTexture(.04,.1,.16,.94)
+        if not state.rule.marks then
+            local tex=icon(state.m and state.m.spell)
+            if tex then badge:SetTexture(tex) end
+        end
+        badge:Show();round:SetPoint("CENTER",badge,"CENTER",0,0)
+    else
+        badge:Hide();round:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-67,-3)
+    end
 end
 function Wave.Hide()
     if frame then frame.token=nil;frame:Hide() end
@@ -856,22 +885,26 @@ end
 function Wave.Draw(state,left)
     if not frame then build() end
     local steps=state.rule.marks
-    local change=not frame:IsShown() or frame.token~=state
+    local compact=ns.db.anchors.wave.compact==true
+    local width=compact and 182 or 252
+    local font=ns.FontPath()
+    local change=not frame:IsShown() or frame.token~=state or frame.compact~=compact or frame.phaseFont~=font
     if change then
-        frame.token=state
-        ns.PhaseClock.Label(title,state.label,141,14)
+        position(state,compact,width)
+        frame.token,frame.compact,frame.phaseFont=state,compact,font
+        ns.PhaseClock.Label(title,state.label,compact and 123 or 141,14)
         fill:SetColorTexture(unpack(state.color))
         for i=1,math.max(#marks,steps and #steps or 0) do
             local t=marks[i]
             if steps and steps[i] then
                 if not t then t=frame:CreateTexture(nil,"OVERLAY");marks[i]=t end
-                t:ClearAllPoints();t:SetSize(2,13)
-                t:SetPoint("CENTER",track,"LEFT",math.min(251,252*steps[i]/state.duration),0)
+                t:ClearAllPoints();t:SetSize(2,compact and 7 or 13)
+                t:SetPoint("CENTER",track,"LEFT",math.min(width-1,width*steps[i]/state.duration),0)
                 t:Show()
             else t:Hide() end
         end
     end
-    fill:SetSize(math.max(.1,252*(1-left/state.duration)),9)
+    fill:SetSize(math.max(.1,width*(1-left/state.duration)),compact and 5 or 9)
     if change or frame.passed~=state.passed then
         frame.passed=state.passed
         if steps then
@@ -879,12 +912,12 @@ function Wave.Draw(state,left)
                 if i<=state.passed then marks[i]:SetColorTexture(.14,.18,.25,1)
                 else marks[i]:SetColorTexture(1,1,1,1) end
             end
-            ns.PhaseClock.Label(round,math.min(#steps,1+state.passed).."/"..#steps,42,14)
+            ns.PhaseClock.Label(round,math.min(#steps,1+state.passed).."/"..#steps,compact and 24 or 42,compact and 13 or 14)
         else ns.PhaseClock.Label(round,"",42,14) end
     end
     local text=ns.PhaseClock.Seconds(left)
     if change or text~=frame.seconds then
-        frame.seconds=text;ns.PhaseClock.Label(number,text,55,16)
+        frame.seconds=text;ns.PhaseClock.Label(number,text,compact and 48 or 55,compact and 17 or 16)
     end
     frame:Show()
 end

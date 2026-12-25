@@ -6,10 +6,10 @@ ns.DefineBoss(3491, function(lib)
 
     -- 3491 Chillhowl
     local boss = {
-        teamRoute="separate",
         phaseTimers = {
             [1302882]={key="squall",npc=259867,event="CHANNEL_START",slot="ring",label="out",priority=4,danger=true},
         },
+        teamRoute="separate",
         id = 3491, map = MAP, zh = "寒嚎", en = "Chillhowl",
         recog = {
             quietGuess = true,

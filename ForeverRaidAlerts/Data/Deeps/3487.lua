@@ -7,8 +7,6 @@ ns.DefineBoss(3487, function(lib)
     -- 3487 Del'lynar Songwood. Arcane Orb (3.5 s) is the only cast the addon can read; it comes in pairs. Which orb of the pair a cast is follows from the gap to
     -- the one before (recog.gaps, 方案 1.6.6 section 9 B2). Time Stop and Open Portal belong to the end of the fight: no alert.
     local boss = {
-        teamRoute="team",
-        raidList={ids={1295651}},
         phaseTimers = {
             [1295752]={key="orb",npc=259911,event="START",slot="wave",label="orb",priority=1,color={.86,.54,1}},
             -- Local 12/17: 3 commands, 60 impacts. Five aliases per wave. Stop at the last expected impact.
@@ -16,6 +14,8 @@ ns.DefineBoss(3487, function(lib)
                 duration=10.25,lock=14,marks={.22,5.28,7.76,10.25},color={1,.65,.2}},
             [1297966]={npc=259911,event="SUCCEEDED",slot="wave",cancel="advance"},
         },
+        teamRoute="team",
+        raidList={ids={1295651}},
         id = 3487, map = MAP, zh = "德利纳尔·歌木", en = "Del'lynar Songwood",
         milestones = {
             [1] = { npc = 259911, solo = true, { 10, false, T("时间停止", "Time stop due") } },
