@@ -73,7 +73,7 @@ ns.DefineBoss(3339, function(lib)
             { key = "return", zh = "瓦洛里安回场", en = "Vaelorian returns", caution = 0, prepare = T("准备接战", "Watch for boss return"), kind = "list", times = { { 143.2, 246.0 } },
               stage = "prepare", bar = false, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon" }, src = COV, n = 14, guess = true,
               act = { TANK = T("准备接怪", "Prep to retake boss"), HEALER = T("留意新坦克", "Watch new tank"), DAMAGER = T("接稳再打", "Wait for tank threat") } },
-            { key = "bouldernow", spell = 1291084, zh = "投掷巨石", en = "Boulder Toss", kind = "live",
+            { key = "bouldernow", onCue={TANK="faceAway", ALL="sideBoulder"}, spell = 1291084, zh = "投掷巨石", en = "Boulder Toss", kind = "live",
               text = true, sound = true, sev = 3, voice = "frontal", src = COV, n = 14,
               act = { TANK = T("背对人群", "Face boss away"), ALL = T("横移", "Sidestep") } },
             { key = "avalanchenow", spell = 1291107, zh = "雪崩之浪", en = "Avalanche Wave", kind = "live",

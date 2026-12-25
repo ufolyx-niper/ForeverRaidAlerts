@@ -27,7 +27,7 @@ ns.DefineBoss(3486, function(lib)
             maxWidth = 6.0,
         },
         mechs = {
-            { key = "totem", spell = 1298801, zh = "召唤图腾", en = "Summon Totem", textSlot = "totem", caution = 0, prepare = T("图腾出现再打", "Wait for totems"), kind = "list",
+            { key = "totem", preCue={DAMAGER="prepareTotem"}, spell = 1298801, zh = "召唤图腾", en = "Summon Totem", textSlot = "totem", caution = 0, prepare = T("图腾出现再打", "Wait for totems"), kind = "list",
               times = { { 12.9, 15.3 }, { 55.9, 69.0, true }, { 100.7, 181.5, true }, { 147.1, 223.7, true }, { 191.8, 268.7, true }, { 246.0, 305.3, true }, { 306.0, 359.0, true }, { 359.0, 415.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "attacktotem",
               role = { DAMAGER = true },
               src = WIN, n = 26,
@@ -37,10 +37,10 @@ ns.DefineBoss(3486, function(lib)
               src = WIN, n = 26,
               act = { ALL = T("分散5码以上", "Stay 5+ yards apart") } },
             -- never predicted: the large text and the voice come from a recognition, so there is no bar
-            { key = "firetotem", spell = 1298794, zh = "召唤火图腾", en = "Summon Fire Totem", kind = "live",
+            { key = "firetotem", onCue={DAMAGER="totem"}, spell = 1298794, zh = "召唤火图腾", en = "Summon Fire Totem", kind = "live",
               text = true, sound = true, sev = 2, voice = "attacktotem", role = { DAMAGER = true },
               liveText = T("火图腾在场", "Fire Totem up") },
-            { key = "totemnow", spell = 1298801, ownName = true, zh = "图腾出现", en = "Totems appeared", textSlot = "totem", kind = "live",
+            { key = "totemnow", onCue={DAMAGER="totem"}, spell = 1298801, ownName = true, zh = "图腾出现", en = "Totems appeared", textSlot = "totem", kind = "live",
               text = true, sound = true, sev = 2, voice = "attacktotem", role = { DAMAGER = true },
               act = { DAMAGER = T("先打火图腾", "Swap to totems, Fire first") } },
             { key = "resurgence", spell = 1302496, zh = "图腾复苏", en = "Totemic Resurgence", kind = "live",

@@ -38,7 +38,7 @@ ns.DefineBoss(3484, function(lib)
               src = WIN, n = 24,
               act = { TANK = T("靠墙，开减伤", "Back to wall, use defensive"),
                       HEALER = T("先套盾再抬血", "Shield tank, heal after hit") } },
-            { key = "expulsion", spell = 1305127, zh = "紫水晶爆发", en = "Amethyst Expulsion", kind = "list",
+            { key = "expulsion", preCue="moveSoon", spell = 1305127, zh = "紫水晶爆发", en = "Amethyst Expulsion", kind = "list",
               times = { { 60.2, 61.1 }, { 120.9, 121.7 }, { 181.7, 182.4 }, { 242.4, 243.1 }, { 303.3, 303.4, true } }, bar = true, text = true, sound = true, sev = 3, voice = "keepmove",
               src = WIN, n = 24,
               act = { ALL = T("顺时针跑", "Move clockwise") } },

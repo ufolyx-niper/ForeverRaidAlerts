@@ -6,8 +6,7 @@ local function name(m)
     return ns.SpellName(m)
 end
 
--- The marker distinguishes a forecast from a confirmed name. Role-specific
--- instructions belong to the sound channel, even when a sound is declined.
+-- Keep the forecast marker independent of the optional response.
 local function title(m, predicted)
     return (predicted and "~" or "") .. name(m)
 end
@@ -100,7 +99,16 @@ end
 -- "blocked" is a completed attempt, not an on-screen confirmation. It
 -- prevents retrying the very same rejected line as a sound fallback.
 local function showText(m, round, basis, msg, slot, action, rng)
-    local visible=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or nil, not m.noAlertIcon and m.spell or nil)
+    -- Replanned windows can also have basis "recog". Only a live entry has no range.
+    local id = m.onCue
+    if rng then id = m.preCue end
+    if type(id)=="table" then id=id[ns.ActionRole(m)] or id.ALL end
+    local cue
+    if id and ns.db.actionText then
+        cue=ns.ResponseText(id)
+        ns.Monitor("textEvent",cue and "request" or "missing")
+    end
+    local visible=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or nil, not m.noAlertIcon and m.spell or nil, cue)
     if visible==false then
         ns.Out(m.key, round, "text", "skipped", basis, "priority")
         return "blocked"

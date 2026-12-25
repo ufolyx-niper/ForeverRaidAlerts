@@ -864,6 +864,7 @@ local function buildLook(W, pg)
         if name == "bars" then anchorRow("emph", function() return ns.db.emphSeparate == true end) end
     end
     W.snap = addToggle(cd, ns.L.snap, function() return ns.db.snap end, function(v) ns.Set("snap", v) end)
+    W.actionText = addToggle(cd,ns.L.actionText,function() return ns.db.actionText end,function(v) ns.Set("actionText",v) end)
     W.emphSeparate = addToggle(cd, ns.L.emphSeparate, function() return ns.db.emphSeparate end,
         function(v) ns.Set("emphSeparate", v) end)
 

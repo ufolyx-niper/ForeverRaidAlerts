@@ -36,7 +36,7 @@ ns.DefineBoss(3489, function(lib)
               times = { { 0.0, 0.1 }, { 19.8, 22.3 }, { 40.6, 43.3, true }, { 41.6, 65.7, true }, { 63.5, 86.7, true }, { 84.5, 107.7, true }, { 98.3, 128.8, true }, { 120.1, 149.8, true }, { 139.5, 170.8, true }, { 145.6, 191.8, true }, { 166.6, 210.8, true }, { 187.6, 232.7, true }, { 202.7, 253.7, true }, { 223.7, 265.8, true }, { 244.7, 286.8, true }, { 265.7, 265.8, true } }, bar = true, text = true, sound = false, sev = 1,
               src = WIN, n = 24,
               act = { ALL = T("近战离开", "May retarget early, melee out") } },
-            { key = "gallows", spell = 1308194, zh = "盘绕的绞架", en = "Coiled Gallows", kind = "live",
+            { key = "gallows", onCue={DAMAGER="breakWeb"}, spell = 1308194, zh = "盘绕的绞架", en = "Coiled Gallows", kind = "live",
               text = true, sound = true, sev = 3, say = { DAMAGER = "killmob" }, src = WIN, n = 11,
               act = { TANK = T("留意被困者", "Watch for webbed ally"), HEALER = T("抬被困者", "Heal webbed ally"), DAMAGER = T("打网", "Break web now") } },
         },

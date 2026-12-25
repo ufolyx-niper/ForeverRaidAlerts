@@ -89,6 +89,17 @@ local function drawLine(fs, e, i)
     fs:SetFont(textFont,30,"OUTLINE")
     local width = fs:GetStringWidth()
     local inset = e.icon and 34 or 0
+    if e.cue and ns.db.actionText and width < 594 - inset then
+        local label = e.msg .. "  " .. e.cue
+        fs:SetText(label)
+        if fs:GetStringWidth() <= 594 - inset then
+            fs.msg = label
+            fs:SetText(e.msg .. "  |cffffffff" .. e.cue .. "|r")
+        else
+            fs:SetText(e.msg)
+            ns.Monitor("textEvent","narrow")
+        end
+    end
     if width > 594 - inset then
         local size = math.max(12,math.floor(30 * (594 - inset) / width))
         fs:SetFont(textFont,size,"OUTLINE")
@@ -133,7 +144,11 @@ end
 -- replaces it. Otherwise it is added; when three are on screen already, the one with the lowest sev (the earliest of those)
 -- goes first only if the incoming line is at least as urgent.
 -- The forecast owner is independent of the shared display slot.
-function ns.Text(msg, sev, key, owner, spell)
+function ns.TextRefresh()
+    if lines then render() end
+end
+
+function ns.Text(msg, sev, key, owner, spell, cue)
     if not lines then ns.Monitor("textError","noFrame");return false end
     if not colors[sev] then sev = 2 end
     local now = GetTime()
@@ -148,6 +163,8 @@ function ns.Text(msg, sev, key, owner, spell)
         end
     end
     if entry then
+        -- A late forecast must not replace a confirmed instruction on this same line.
+        if owner and entry.cue and not entry.owner and ns.db.actionText then return false end
         entry.msg, entry.sev = msg, sev
     else
         if #present >= TEXT_ROWS then
@@ -162,6 +179,7 @@ function ns.Text(msg, sev, key, owner, spell)
         entry = { msg = msg, sev = sev, key = key }
         present[#present + 1] = entry
     end
+    entry.cue = cue
     entry.icon = iconFor(spell)
     entry.stamp, entry.seq, entry.owner = now, textSeq, owner
     render()

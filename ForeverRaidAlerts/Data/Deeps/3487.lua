@@ -28,11 +28,11 @@ ns.DefineBoss(3487, function(lib)
             nextUnknown = { { 20.1, 23.3 }, { 34.1, 46.1 } },      -- the orb that was cast is not known: either of these is next
         },
         mechs = {
-            { key = "orb", spell = 1295752, zh = "奥术宝珠", en = "Arcane Orb", kind = "list",
+            { key = "orb", preCue={DAMAGER="orbNotice"}, onCue={TANK="swapSoon", HEALER="orbHealth", DAMAGER="orbRotation"}, spell = 1295752, zh = "奥术宝珠", en = "Arcane Orb", kind = "list",
               times = { { 18.3, 20.7 }, { 39.5, 73.1, true }, { 74.5, 122.9, true }, { 95.2, 144.9, true }, { 129.1, 180.1, true }, { 150.9, 202.1, true }, { 186.6, 238.6, true }, { 207.3, 288.4, true }, { 242.6, 309.1, true }, { 264.3, 344.3, true }, { 302.4, 313.1, true }, { 322.9, 334.3, true } }, bar = true, text = true, sound = true, sev = 3, say = { TANK = "swapsoon", ALL = "watchorb" },
               src = WIN, n = 18,
               act = { TANK = T("接末层，准备换坦", "Take last charge, prep swap"), HEALER = T("落地前抬满", "Top raid before landing"), DAMAGER = T("轮流接，有易伤别接", "Rotate soaks unless vulnerable") } },
-            { key = "advance", spell = 1296945, zh = "无情推进", en = "Inexorable Advance", kind = "list",
+            { key = "advance", preCue="chargeSoon", spell = 1296945, zh = "无情推进", en = "Inexorable Advance", kind = "list",
               times = { { 42.6, 54.9, true }, { 94.9, 117.6, true }, { 150.9, 170.1, true }, { 208.1, 232.8, true }, { 260.4, 288.5, true }, { 315.1, 340.4, true } }, bar = true, text = true, sound = true, sev = 3, voice = "chargemove",
               caution = 9, prepare = T("没第二球就躲冲锋", "If no second orb, prep dodge"),
               src = WIN, n = 18,

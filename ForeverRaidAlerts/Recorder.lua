@@ -149,6 +149,7 @@ function ns.EndMonitoring()
 end
 function ns.MonitorSettings()
     local db=ns.db
+    ns.Monitor("textEvent",db.actionText and "on" or "off")
     ns.Monitor("sampling",db.targetProbe==false and "off" or "on")
     if db.targetProbe==false then
         ns.Monitor("framePaint","disabled")

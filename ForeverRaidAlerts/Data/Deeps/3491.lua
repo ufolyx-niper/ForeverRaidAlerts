@@ -44,7 +44,7 @@ ns.DefineBoss(3491, function(lib)
               times = { { 10.4, 13.1 }, { 19.2, 22.9 }, { 28.8, 43.3, true }, { 37.6, 53.0, true }, { 52.1, 62.7 }, { 60.6, 74.9, true }, { 70.3, 94.3, true }, { 80.0, 103.3, true }, { 94.0, 114.4, true }, { 109.0, 124.2, true }, { 118.7, 133.6, true }, { 128.4, 152.8, true }, { 136.9, 162.1, true }, { 151.4, 171.8, true }, { 161.2, 181.2, true }, { 170.8, 182.9, true }, { 183.0, 190.3, true }, { 208.4, 208.5, true }, { 214.0, 226.0, true }, { 226.0, 242.0, true } }, bar = true, text = false, sound = false, sev = 1,
               src = WIN, n = 24,
               act = { ALL = T("分散5码，远程8码", "Stay at least 5 yards apart, ranged 8") } },
-            { key = "squall", spell = 1302882, zh = "寒冷风暴", en = "Frigid Squall", kind = "list",
+            { key = "squall", onCue="avoidBoss", spell = 1302882, zh = "寒冷风暴", en = "Frigid Squall", kind = "list",
               times = { { 30.4, 45.5, true }, { 82.0, 96.6, true }, { 133.0, 147.7, true }, { 184.1, 195.2 } }, bar = true, text = true, sound = false, sev = 1,
               liveVoice = "runout",      -- played only when the squall is recognised (trial "recast"); sound = false keeps the prediction silent
               src = WIN, n = 24,

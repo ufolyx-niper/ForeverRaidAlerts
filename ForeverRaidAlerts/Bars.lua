@@ -787,7 +787,7 @@ function ns.Preview()
     ns.BarStart({ id = "pv2", label = ns.L.pvBar2, e = now + 12, l = now + 17, preview = true })
     ns.BarStart({ id = "pv3", label = ns.L.pvBar3, e = now + 25, l = now + 25, preview = true })
     ns.BarStart({ id = "cast:pv", label = ns.L.pvCast, e = now + 3, l = now + 3, cast = true, preview = true })
-    ns.Text(ns.L.pvText, 2, nil, nil, 1297517)
+    ns.Text(ns.L.pvText, 2, nil, nil, 1297517, ns.ResponseText("preview"))
     if ns.CastSound() == "off" then ns.Sound(2) end     -- the cast sound as configured; the plain sound when that is off
     -- voice sample: the clip of a timer sound, only when timer voice is on and the pack in use has it
     local function voiceReady()

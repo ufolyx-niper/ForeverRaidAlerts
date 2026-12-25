@@ -642,6 +642,84 @@ if locale == "zhTW" then
     }
 end
 ns.L = ns.locales[locale] or en
+-- Text-only actions complement the shared recorded callouts.
+zh.actionText = "中央显示应对动作"
+en.actionText = "Show response actions at screen centre"
+zh.actions = {
+    vulnSoon = "准备易伤",
+    avoidBoss = "远离BOSS",
+    avoidHuntress = "远离女猎手",
+    pullSpore = "准备把BOSS拉离蘑菇",
+    sporeSoon = "准备躲蘑菇",
+    windSoon = "准备跑出飓风",
+    sideBoulder = "横移躲巨石",
+    sideCyclone = "横移躲旋风",
+    tankCyclone = "背对人群，横移",
+    faceAway = "背对人群",
+    breakBrambles = "打掉荆棘",
+    healTrapped = "抬满被困者",
+    breakWeb = "打掉蛛网",
+    orbHealth = "接球前抬满血",
+    orbRotation = "轮流接球，有易伤别接",
+    orbNotice = "注意接球顺序",
+    prepareTotem = "准备打图腾",
+    chargeSoon = "准备躲冲锋",
+    brambleSoon = "准备打荆棘",
+    preview = "躲开吐息",
+}
+en.actions = {
+    vulnSoon = "Vulnerable soon",
+    avoidBoss = "Move away from boss",
+    avoidHuntress = "Move away from Huntress",
+    pullSpore = "Prepare to pull boss off mushrooms",
+    sporeSoon = "Prepare to dodge mushrooms",
+    windSoon = "Prepare to run out of hurricane",
+    sideBoulder = "Sidestep boulder",
+    sideCyclone = "Sidestep cyclone",
+    tankCyclone = "Face away from group and sidestep",
+    faceAway = "Face away from group",
+    breakBrambles = "Destroy brambles",
+    healTrapped = "Heal trapped players to full",
+    breakWeb = "Destroy webs",
+    orbHealth = "Heal to full before orb soak",
+    orbRotation = "Take turns soaking orbs, skip if vulnerable",
+    orbNotice = "Watch orb soak order",
+    prepareTotem = "Prepare to kill totem",
+    chargeSoon = "Prepare to dodge charge",
+    brambleSoon = "Prepare to destroy brambles",
+    preview = "Dodge breath",
+}
+if locale == "zhTW" then
+    ns.L.actionText = "中央顯示應對動作"
+    ns.L.actions = {
+    vulnSoon = "準備易傷",
+    avoidBoss = "遠離BOSS",
+    avoidHuntress = "遠離女獵手",
+    pullSpore = "準備把BOSS拉離蘑菇",
+    sporeSoon = "準備躲蘑菇",
+    windSoon = "準備跑出颶風",
+    sideBoulder = "橫移躲巨石",
+    sideCyclone = "橫移躲旋風",
+    tankCyclone = "背對人群，橫移",
+    faceAway = "背對人群",
+    breakBrambles = "打掉荊棘",
+    healTrapped = "補滿受困者",
+    breakWeb = "打掉蛛網",
+    orbHealth = "接球前補滿血",
+    orbRotation = "輪流接球，有易傷別接",
+    orbNotice = "注意接球順序",
+    prepareTotem = "準備打圖騰",
+    chargeSoon = "準備躲衝鋒",
+    brambleSoon = "準備打荊棘",
+    preview = "躲開吐息",
+}
+end
+function ns.ResponseText(id)
+    local pair = ns.callText and ns.callText[id]
+    local value = pair and pair[ns.chinese and 1 or 2]
+    if value and twText then return twText(value) end
+    return value or ns.L.actions[id]
+end
 
 local function localText(t)
     if ns.chinese then

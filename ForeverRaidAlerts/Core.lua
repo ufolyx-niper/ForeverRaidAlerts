@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.28.0"
+ns.version = "1.29.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -107,6 +107,7 @@ ns.defaults = {
     },
     schema = 5,              -- layout of this table; saves from 1.2.0 and earlier have no such key; 3 = 1.3.4 sizes, 4 = 1.3.6, 5 = 1.5.0
     barHeight = 24, emphWidth = 340, emphHeight = 44, emphStyle = "solid", emphTexture = "flat",
+    actionText = true,
     emphSeparate = true,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
     snap = true,             -- a block dropped within 12 of the vertical centre line of the screen goes onto it
     font = "standard",       -- "standard", "name" or "damage"

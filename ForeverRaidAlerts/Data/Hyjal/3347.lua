@@ -24,7 +24,7 @@ ns.DefineBoss(3347, function()
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "kickcast", src = FIELD, n = 22,
               act = { ALL = T("梅芙读条再打断", "Kick Mave on cast") } },
             -- First cast is unchanged. Subsequent casts are 15 seconds farther apart after the hotfix.
-            { key = "hurricane", spell = 1289129, zh = "飓风", en = "Hurricane", kind = "cycle", first = { 30.0, 31.2 }, gap = { 48.5, 48.5 },
+            { key = "hurricane", preCue="windSoon", spell = 1289129, zh = "飓风", en = "Hurricane", kind = "cycle", first = { 30.0, 31.2 }, gap = { 48.5, 48.5 },
               bar = true, text = true, sound = true, sev = 2, voice = "runout", src = FIELD, n = 8,
               act = { ALL = T("跑出去", "Run out of Hurricane"), HEALER = T("抬满全团", "Top raid") } },
             { key = "swarm", spell = 1289133, zh = "群体虫群", en = "Mass Insect Swarm", kind = "list", repeatEvery = 47.0, times = { { 44.9, 50.7 }, { 91.8, 99.4 }, { 137.9, 146.7 }, { 184.0, 196.4 }, { 230.1, 245.2 }, { 277.0, 292.4 }, { 322.0, 341.0 } },

@@ -53,6 +53,7 @@ setters.role = function(v)
     ns.RecCfg("roleSet", v); ns.db.role = v; ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
 end
 setters.dbmNotice = function(v) ns.db.dbmNotice = v end
+setters.actionText = function(v) ns.db.actionText = v; ns.TextRefresh() end
 setters.snap = function(v) ns.db.snap = v end
 setters.emphSeparate = function(v) ns.db.emphSeparate = v; ns.ApplyLayout() end
 setters.font = function(v) ns.db.font = v; ns.ApplyStyle() end
@@ -217,7 +218,7 @@ function ns.ResetLook()
     local d = ns.defaults
     ns.RecCfg("lead", d.lead)           -- the only setting of this page that the recording lists
     for name, a in pairs(d.anchors) do ns.db.anchors[name] = ns.copy(a) end
-    for _, k in ipairs({ "barWidth", "barHeight", "emphWidth", "emphHeight", "emphStyle", "emphTexture", "emphSeparate", "snap", "font", "texture", "barStyle", "emphasize", "lead" }) do
+    for _, k in ipairs({ "barWidth", "barHeight", "emphWidth", "emphHeight", "emphStyle", "emphTexture", "emphSeparate", "actionText", "snap", "font", "texture", "barStyle", "emphasize", "lead" }) do
         ns.db[k] = d[k]
     end
     for _,k in ipairs({"personalMode","personalExtra","personalBridge","entryFlash","castSolid","personalSize","personalGap","personalRed"}) do ns.db[k]=d[k] end
@@ -225,7 +226,7 @@ function ns.ResetLook()
     ns.db.raidList,ns.db.raidCandidates,ns.db.raidGap=d.raidList,d.raidCandidates,d.raidGap
     ns.db.raidWellSelf,ns.db.raidWellMin=d.raidWellSelf,d.raidWellMin
     ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
-    ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.FrameRefresh(true); ns.OptionsRefresh()
+    ns.TextRefresh(); ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.FrameRefresh(true); ns.OptionsRefresh()
 end
 
 -- Plays the voice key as a preview and returns the text for the result line.
