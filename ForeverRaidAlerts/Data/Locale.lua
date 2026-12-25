@@ -478,6 +478,7 @@ if locale == "zhTW" then
     -- Each pair is one simplified character followed by its display form.
     -- The left side covers the distinct characters in FRA, not user input.
     local pairsText = table.concat({
+        "圆圓",
         "与與专專业業丝絲丢丟两兩严嚴个個临臨为為义義乌烏乱亂于於亚亞仅僅从從们們众眾优優会會传傳伤傷体體",
         "余餘侧側兰蘭关關兹茲兽獸内內册冊军軍冲衝况況冻凍净淨准準减減几幾凶兇击擊则則刚剛创創别別动動势勢",
         "区區医醫单單卢盧卫衛却卻压壓双雙发發变變叠疊台臺叶葉号號后後听聽启啟员員唤喚啸嘯喷噴团團围圍图圖",
@@ -646,6 +647,7 @@ ns.L = ns.locales[locale] or en
 zh.actionText = "中央显示应对动作"
 en.actionText = "Show response actions at screen centre"
 zh.actions = {
+    avoid="易伤别接球",
     vulnSoon = "准备易伤",
     avoidBoss = "远离BOSS",
     avoidHuntress = "远离女猎手",
@@ -668,6 +670,7 @@ zh.actions = {
     preview = "躲开吐息",
 }
 en.actions = {
+    avoid="Vulnerable, Skip Orb",
     vulnSoon = "Vulnerable soon",
     avoidBoss = "Move away from boss",
     avoidHuntress = "Move away from Huntress",
@@ -692,6 +695,7 @@ en.actions = {
 if locale == "zhTW" then
     ns.L.actionText = "中央顯示應對動作"
     ns.L.actions = {
+    avoid="易傷別接球",
     vulnSoon = "準備易傷",
     avoidBoss = "遠離BOSS",
     avoidHuntress = "遠離女獵手",
@@ -717,7 +721,7 @@ end
 function ns.ResponseText(id)
     local pair = ns.callText and ns.callText[id]
     local value = pair and pair[ns.chinese and 1 or 2]
-    if value and twText then return twText(value) end
+    if value and ns.twCallout then return ns.twCallout(value) end
     return value or ns.L.actions[id]
 end
 
@@ -758,4 +762,78 @@ function ns.LT(t)
     if value ~= nil then return value end
     if ns.chinese then return t.en end
     return t.zh
+end
+
+-- Localized public phase labels. No protected spell names are measured here.
+do
+local function install(t,words)
+    t.phase=words
+    for _,k in ipairs({"anchor_ring","anchor_wave","ringOn","waveOn","waveTones","ringEnd","ringCount","phaseNote","phaseClash"}) do t[k]=words[k] end
+end
+install(zh,{
+    anchor_ring="倒计时圆环",
+    anchor_wave="分段进度条",
+    ringOn="显示倒计时圆环",
+    waveOn="显示分段进度条",
+    waveTones="每波播放短提示音",
+    ringEnd="预计阶段圆环结束时播放提示音",
+    ringCount="读条圆环最后三秒语音倒数",
+    phaseNote="脱战后输入 /fra test 预览。~ 表示预计。不能确认起点时不显示。",
+    phaseClash="位置重叠，请移开或重置。",
+    fire="火焰易伤",
+    bear="熊昏迷",
+    dream="出梦",
+    burst="易伤",
+    dark="黑夜",
+    wind="吹风",
+    out="远离BOSS",
+    breath="躲吐息",
+    orb="奥术宝珠",
+    walls="无情推进",
+    avoid="易伤别接球",
+})
+install(en,{
+    anchor_ring="Countdown Ring",
+    anchor_wave="Segmented Bar",
+    ringOn="Show countdown ring",
+    waveOn="Show segmented bar",
+    waveTones="Short tone for each wave",
+    ringEnd="Sound when ring ends (estimated phases)",
+    ringCount="Voice count for last 3 seconds of cast ring",
+    phaseNote="Use /fra test to preview out of combat. ~ means estimated. Nothing shows when timing cannot be confirmed.",
+    phaseClash="This overlaps another display. Reset its position or move it away.",
+    fire="Fire Vulnerable",
+    bear="Bear Stunned",
+    dream="Dream Ends",
+    burst="Vulnerable",
+    dark="Darkness",
+    wind="Wind",
+    out="Away From Boss",
+    breath="Dodge Breath",
+    orb="Arcane Orb",
+    walls="Inexorable Advance",
+    avoid="Vulnerable, Skip Orb",
+})
+if ns.locales.zhTW then install(ns.locales.zhTW,{
+    anchor_ring="倒數圓環",
+    anchor_wave="分段進度條",
+    ringOn="顯示倒數圓環",
+    waveOn="顯示分段進度條",
+    waveTones="每波播放短提示音",
+    ringEnd="預估階段圓環結束時播放提示音",
+    ringCount="施法圓環最後三秒語音倒數",
+    phaseNote="離開戰鬥後輸入 /fra test 預覽。~ 表示預估。無法確認起點時不顯示。",
+    phaseClash="位置重疊，請移開或重設。",
+    fire="火焰易傷",
+    bear="熊昏迷",
+    dream="出夢",
+    burst="易傷",
+    dark="黑夜",
+    wind="吹風",
+    out="遠離BOSS",
+    breath="躲吐息",
+    orb="秘法寶珠",
+    walls="無情推進",
+    avoid="易傷別接球",
+}) end
 end

@@ -178,6 +178,7 @@ function ns.EditBarRefresh()
     if ns.unlocked then
         if not bar then buildBar() end
         bar:Show()
+        ns.PhaseClock.CheckPosition()
     else
         if bar then bar:Hide() end
         edit.snap, edit.fromWindow = nil, false
@@ -186,7 +187,7 @@ end
 
 local PAGES = { "home", "boss", "frames", "look", "sound", "data" }
 local PAGE_KEY = { home = "pageHome", boss = "pageBoss", look = "pageLook", sound = "pageSound", data = "pageData" }
-local ANCHORS = { "text", "bars", "cast", "aura", "cotank", "advice", "raidlist" }     -- "emph" follows "bars" while it has its own group
+local ANCHORS = { "text", "bars", "cast", "aura", "cotank", "advice", "raidlist", "ring", "wave" }     -- "emph" follows "bars" while it has its own group
 
 -- Text of the audition result from the three return values of ns.Voice. ns.Voice only knows whether the client accepted a play
 -- request, not whether anything was heard; trace is "<voice attempt>/<built-in attempt>" and "missing" covers both a pack that
@@ -867,6 +868,11 @@ local function buildLook(W, pg)
     W.actionText = addToggle(cd,ns.L.actionText,function() return ns.db.actionText end,function(v) ns.Set("actionText",v) end)
     W.emphSeparate = addToggle(cd, ns.L.emphSeparate, function() return ns.db.emphSeparate end,
         function(v) ns.Set("emphSeparate", v) end)
+
+    for _,k in ipairs({"ringOn","waveOn","ringCount","ringEnd","waveTones"}) do
+        W[k]=addToggle(cd,ns.L[k],function() return ns.db[k] end,function(v) ns.Set(k,v) end)
+    end
+    addNote(cd,ns.L.phaseNote,12)
 
     cd = pg.section(ns.L.rl_roster)
     local function raidToggle(key,text)

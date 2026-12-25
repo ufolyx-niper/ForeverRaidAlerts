@@ -9,6 +9,9 @@ ns.DefineBoss(3342, function(lib)
     local boss = {
         teamRoute="team",
         raidList={ids={1300821}},
+        phaseTimers = {
+            [1293889]={key="crystal",npc=253861,event="SUCCEEDED",slot="ring",label="fire",role="DAMAGER",duration=10,lock=12,color={1,.52,.19}},
+        },
         id = 3342, map = MAP, zh = "长者敏德雷尔", en = "Elder Minderel",
         milestones = {
             [2] = { npc = 254160, { 50, "rage", T("月神之怒", "Lunar Rage") } },

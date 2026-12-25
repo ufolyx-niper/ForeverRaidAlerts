@@ -893,3 +893,160 @@ function ns.GenericCast(unit, dur)
     ns.Out("generic", 0, "bar", "start", "anon", dur and string.format("%.1f", dur) or "open")
     return barId
 end
+
+-- Shared, presentation-only phase clock. No callbacks can create a later generation.
+do
+local Clock={};ns.PhaseClock=Clock
+local display={ring=ns.CountdownRing,wave=ns.SegmentedBar}
+local slots={}
+local update=CreateFrame("Frame")
+update:Hide()
+local function note(slot,why) ns.Monitor(slot=="ring" and "ringEvent" or "waveEvent",why) end
+function Clock.Label(label,text,width,size)
+    label:SetWidth(0)
+    local font=ns.FontPath()
+    local minSize=math.max(10,math.ceil(9/(ns.designK or 1)))
+    label:SetFont(font,size,"OUTLINE")
+    label:SetText(text)
+    local w=label:GetStringWidth()
+    if w>width then label:SetFont(font,math.max(math.min(minSize,size),math.floor(size*width/w)),"OUTLINE") end
+end
+function Clock.Seconds(t)
+    if t>10 then return tostring(math.ceil(t)) end
+    return string.format("%.1f",math.ceil(t*10)/10)
+end
+local function permitted(slot,s)
+    if not ns.db.enabled or not ns.db[slot.."On"] then return false end
+    if s.preview then return not ns.enc and not ns.LayoutLocked() end
+    local e=s.enc
+    return e and ns.enc==e and not e.closing and ns.TrialOn("recast")
+        and ns.CurrentMap()==e.map and ns.RoleOK(s.m)
+        and (not s.rule.role or ns.Role()==s.rule.role)
+        and ns.MechOn(e.boss,s.m,s.rule.channel or "text")
+end
+local function canPlay(s)
+    if s.preview then return false end
+    if s.m.liveVoice then return ns.db.mech[s.enc.id..":"..s.m.key..":sound"]~=false and ns.LiveVoiceOn(s.enc.boss,s.m) end
+    return ns.MechOn(s.enc.boss,s.m,"sound")
+end
+function Clock.Stop(slot,owner,why)
+    local s=slots[slot]
+    if not s or (owner and s~=owner) then return end
+    slots[slot]=nil
+    if slot=="ring" then ns.StopPhaseVoice() end
+    display[slot].Hide()
+    if not slots.ring and not slots.wave then update:Hide() end
+    if not s.preview then note(slot,why or "cancelled") end
+end
+function Clock.Clear()
+    Clock.Stop("wave");Clock.Stop("ring")
+end
+local function tick(slot,s,now)
+    if not permitted(slot,s) then Clock.Stop(slot,s,"disabled");return end
+    local r=s.rule
+    if s.preview and ns.unlocked and now>=s.finish then
+        s.start=now;s.finish=now+s.duration;s.passed=0
+    end
+    local left=s.finish-now
+    local due=false
+    if r.marks then
+        while r.marks[s.passed+1] and now>=s.start+r.marks[s.passed+1] do
+            s.passed=s.passed+1
+            due=now-s.start-r.marks[s.passed]<.18
+        end
+        if due and ns.db.waveTones and canPlay(s) then ns.PhaseSound() end
+    end
+    if left<=0 then
+        Clock.Stop(slot,s,"expired")
+        if slot=="ring" and r.duration and ns.db.ringEnd and left>-.18 and canPlay(s) then ns.PhaseSound() end
+        return
+    end
+    if slot=="ring" and not r.duration and not s.preview then
+        local digit=math.ceil(left)
+        if digit<=3 and digit<s.nextDigit then
+            s.nextDigit=digit
+            if ns.db.ringCount and digit-left<.18 and canPlay(s) then ns.PhaseSound(digit) end
+        end
+    end
+    display[slot].Draw(s,left)
+end
+local function safeTick(slot,s,now)
+    if not pcall(tick,slot,s,now) then
+        ns.Monitor("phaseError","failed");Clock.Stop(slot,s,"error")
+    end
+end
+function Clock.Refresh()
+    if slots.ring and (not ns.db.ringCount or not ns.db.timerVoice or ns.db.voice=="none" or not canPlay(slots.ring)) then ns.StopPhaseVoice() end
+    local now=GetTime()
+    if slots.ring then safeTick("ring",slots.ring,now) end
+    if slots.wave then safeTick("wave",slots.wave,now) end
+end
+local nextTick=0
+update:SetScript("OnUpdate",function()
+    local now=GetTime()
+    if now<nextTick then return end
+    nextTick=now+.04
+    Clock.Refresh()
+end)
+function Clock.Current(slot) return slots[slot] end
+function Clock.Start(r,m,start,finish,preview)
+    local now=GetTime()
+    local slot=r.slot
+    if not display[slot] or not (start<=now+.1 and finish>now and finish>start) then return end
+    local s={enc=ns.enc,rule=r,m=m,start=start,finish=finish,duration=finish-start,preview=preview,
+        nextDigit=4,passed=0,color=r.color or {.23,.85,1},
+        label=(r.duration and "~" or "")..ns.L.phase[r.label]}
+    if not permitted(slot,s) then note(slot,"disabled");return end
+    local prior=slots[slot]
+    if prior and prior.finish>now and not preview then
+        if (prior.rule.priority or 0)>(r.priority or 0) then note(slot,"priority");return end
+        if prior.rule==r and math.abs(start-prior.start)<.15 then return prior end
+    end
+    if prior then Clock.Stop(slot,prior,"replaced") end
+    slots[slot]=s
+    if not preview then note(slot,"start") end
+    nextTick=0;update:Show();safeTick(slot,s,now)
+    if slots[slot]==s then return s end
+end
+local sampleRing={slot="ring",label="out",danger=true}
+local sampleBar={slot="wave",label="walls",marks={1,3,5,7},color={.97,.65,.18}}
+function Clock.Preview()
+    if ns.enc or not ns.db.enabled or ns.LayoutLocked() then return end
+    local now=GetTime()
+    Clock.Start(sampleRing,nil,now,now+8,true)
+    Clock.Start(sampleBar,nil,now,now+8,true)
+end
+function Clock.Edit(on)
+    if on then Clock.Preview()
+    else
+        for _,k in ipairs({"ring","wave"}) do
+            if slots[k] and slots[k].preview then Clock.Stop(k) end
+        end
+    end
+end
+function Clock.CheckPosition()
+    if not ns.unlocked or not ns.editBar then return end
+    local function box(name)
+        local f=ns.Anchor(name)
+        if not f then return end
+        local x,y=f:GetCenter()
+        if not x or not y then return end
+        local k=f:GetScale()
+        return x*k,y*k,f:GetWidth()*k/2,f:GetHeight()*k/2
+    end
+    for _,name in ipairs({"ring","wave"}) do
+        local x,y,w,h=box(name)
+        if x then
+            for other in pairs(ns.db.anchors) do
+                if other~=name then
+                    local a,b,u,v=box(other)
+                    if a and math.abs(a-x)<w+u and math.abs(b-y)<h+v then
+                        ns.editBar.hint:SetText(ns.L.phaseClash);return
+                    end
+                end
+            end
+        end
+    end
+    ns.editBar.hint:SetText(ns.L.editHint)
+end
+end

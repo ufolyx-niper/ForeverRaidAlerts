@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.29.0"
+ns.version = "1.30.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -96,6 +96,8 @@ ns.defaults = {
     channel = "Master",
     lead = 0,
     anchors = {
+        ring = { x=-540, y=450, scale=1 },
+        wave = { x=480, y=502, scale=1 },
         raidlist = { x=-471, y=-47, scale=1 },
         bars = { x = 420, y = 120, scale = 1.0 },
         emph = { x = 530, y = 300, scale = 1.0 },
@@ -107,6 +109,7 @@ ns.defaults = {
     },
     schema = 5,              -- layout of this table; saves from 1.2.0 and earlier have no such key; 3 = 1.3.4 sizes, 4 = 1.3.6, 5 = 1.5.0
     barHeight = 24, emphWidth = 340, emphHeight = 44, emphStyle = "solid", emphTexture = "flat",
+    ringOn = true, waveOn = true, waveTones = false, ringEnd = false, ringCount = false,
     actionText = true,
     emphSeparate = true,    -- true: emphasized bars keep their own anchor (the 1.2.0 layout)
     snap = true,             -- a block dropped within 12 of the vertical centre line of the screen goes onto it
@@ -212,6 +215,7 @@ end
 
 -- Joint coordinates are unrounded design offsets from UIParent centre (positive up).
 local grid={
+    ring={-410,325,1}, wave={480,348,1},
     raidlist={-471,-47,1},
     bars={323,223,1}, emph={-219,136,1}, cast={-9,178,1}, aura={141,182,1},
     cotank={-428,80,236/302}, advice={-206,64,240/322}, text={0,316,.8},
@@ -292,10 +296,25 @@ function ns.InitDB()
         FRA2DB.personalFilterVersion=1
     end
     FRA2DB.voice = ns.NormalizeVoice(FRA2DB.voice)
+    local a=FRA2DB.anchors
+    if FRA2DB.joint==true and type(a)=="table" then
+        for _,name in ipairs({"ring","wave"}) do
+            local g=grid[name]
+            if type(a[name])~="table" then a[name]={x=g[1],y=g[2],scale=g[3]} end
+        end
+    end
     fill(FRA2DB, ns.defaults)
+    if fresh then ns.InitialAuraSounds(FRA2DB) end
     ns.db = FRA2DB
     ns.CheckListSettings(ns.db)
-    for _,k in ipairs({"groupTimers","groupSpeak"}) do
+    for _,name in ipairs({"ring","wave"}) do
+        local t=ns.db.anchors[name]
+        if type(t)~="table" or type(t.x)~="number" or type(t.y)~="number" or type(t.scale)~="number"
+           or not (math.abs(t.x)<1e6 and math.abs(t.y)<1e6 and t.scale>=.6 and t.scale<=2) then
+            ns.db.anchors[name]=ns.DefaultAnchor(name)
+        end
+    end
+    for _,k in ipairs({"groupTimers","groupSpeak","ringOn","waveOn","waveTones","ringEnd","ringCount"}) do
         if type(ns.db[k])~="boolean" then ns.db[k]=ns.defaults[k] end
     end
     for _,k in ipairs({"pullSeconds","breakMinutes"}) do
@@ -317,6 +336,7 @@ end
 
 function ns.ResetAll()
     ns.GroupStop("reset")
+    ns.PhaseClock.Clear()
     ns.CancelDelayedVoice()
     local unified=ns.db.joint
     local wasOn = ns.db.enabled
@@ -324,6 +344,7 @@ function ns.ResetAll()
     local sessions, probes, groupLog = ns.db.sessions, ns.db.frameProbes, ns.db.groupLog
     for k in pairs(ns.db) do ns.db[k] = nil end
     fill(ns.db, ns.defaults)
+    ns.InitialAuraSounds(ns.db)
     if unified then ns.JointPreset(true) end
     ns.db.sessions, ns.db.frameProbes, ns.db.groupLog = sessions, probes, groupLog
     pcall(ns.PerfToggle, true)
@@ -518,6 +539,7 @@ local function stop(reason, success)
     local e = ns.enc
     if not e or e.closing then return end
     e.closing = true
+    ns.PhaseClock.Clear()
     ns.token = ns.token + 1
     ns.Try("timers-end", nil, cancelTimers, e)
     if e.targets then ns.Try("targets-end", nil, ns.TargetClear) end
@@ -541,6 +563,7 @@ ns.StopEncounter = stop
 
 ns.On("ENCOUNTER_START", function(_, id, name, difficulty, size)
     if ns.enc then stop("restart") end
+    ns.PhaseClock.Clear()
     if ns.unlocked then ns.Try("lock", nil, ns.SetUnlocked, false) end     -- positions lock at a pull, before any timer starts
     ns.token = ns.token + 1
     id = ns.pub(id)

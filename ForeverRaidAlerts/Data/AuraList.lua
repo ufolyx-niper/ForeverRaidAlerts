@@ -5,9 +5,10 @@ local _, ns = ...
 -- DBM's aura ID, unit, trigger, comment state and voice against FRA's action choices.
 -- For Heaven's Wrath and Arcane Bloom, FRA keeps the run-out instruction on you.
 ns.Aura(3052, 1311628, 0, "aura", "BarrowDeeps/Chillhowl.lua:24", nil, nil, "watchfeet")
+ns.auraList[#ns.auraList].freshOff=true
 ns.Aura(3052, 1301177, 0, "danger", "BarrowDeeps/ElderTangleclaw.lua:35", nil, nil, "stunyou")
 ns.Aura(3052, 1308207, 0, "danger", "BarrowDeeps/KhaliththeDreadspinner.lua:34", nil, nil, "fixateyou")
-ns.Aura(3052, 1293537, 0, "danger", "BarrowDeeps/WellofSorrow.lua:29", nil, nil, "debuffyou")
+ns.Aura(3052, 1293537, 0, "danger", "BarrowDeeps/WellofSorrow.lua:29")
 ns.Aura(2981, 1258971, 0, "danger", "HyjalSummit/AncientofDecay.lua:22", nil, nil, "runout")
 ns.Aura(2981, 1250387, 0, "danger", "HyjalSummit/Bandalar.lua:28", nil, nil, "runout")
 ns.Aura(2981, 1250381, 0, "danger", "HyjalSummit/Bandalar.lua:29", nil, nil, "helpdispel")

@@ -10,6 +10,9 @@ ns.DefineBoss(3343, function()
     return {
         teamRoute="team",
         raidList={ids={1287976,1294353}},
+        phaseTimers = {
+            [1285990]={key="howling",npc=250074,event="START",slot="ring",label="wind",priority=3,danger=true},
+        },
         id = 3343, map = MAP, zh = "追踪者静风", en = "Tracker Stillwind",
         milestones = {
             [1] = { npc = 250074, solo = true, { 15, "enrage", T("狂怒", "Enrage soon"), TANK = T("准备减伤", "Prep defence"), HEALER = T("准备群疗", "Prep healing") } },

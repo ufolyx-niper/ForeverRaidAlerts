@@ -14,6 +14,7 @@ ns.limits = {
 
 -- Everything on screen goes: cast display, bars (previews included), large text, unlock samples.
 function ns.MasterOff()
+    ns.PhaseClock.Clear()
     ns.GroupStop("disabled")
     ns.CancelDelayedVoice()
     if ns.CastEnd then ns.CastEnd("disabled") end
@@ -50,9 +51,15 @@ setters.enabled = function(v)
     ns.FrameRefresh(true)
 end
 setters.role = function(v)
-    ns.RecCfg("roleSet", v); ns.db.role = v; ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
+    ns.RecCfg("roleSet", v); ns.db.role = v; ns.PhaseClock.Refresh(); ns.AuraRefresh("role"); ns.AuraBarRefresh("role")
 end
 setters.dbmNotice = function(v) ns.db.dbmNotice = v end
+for _,key in ipairs({"ringOn","waveOn","waveTones","ringEnd","ringCount"}) do
+    setters[key]=function(v)
+        ns.db[key]=v
+        ns.PhaseClock.Refresh()
+    end
+end
 setters.actionText = function(v) ns.db.actionText = v; ns.TextRefresh() end
 setters.snap = function(v) ns.db.snap = v end
 setters.emphSeparate = function(v) ns.db.emphSeparate = v; ns.ApplyLayout() end
@@ -95,14 +102,6 @@ function ns.Set(key, v)
     f(v)
     if ns.Recording() then ns.Checked("configError","status",ns.MonitorSettings) end
     return true
-end
-
--- Player-facing layout edits must not reset protected bindings while locked.
-function ns.LayoutLocked()
-    if ns.enc then return true end
-    if not InCombatLockdown then return false end
-    local ok, locked = pcall(InCombatLockdown)
-    return not ok or ns.pub(locked) ~= false
 end
 
 function ns.SetAnchorScale(name, v)
@@ -186,7 +185,7 @@ function ns.SetTrial(key, v)
     if v and not was and (key=="recast" or key=="reraid") then ns.RecogTrialOn(key) end
     if key == "targetAid" then ns.AuraBarRefresh("targetAid");ns.Checked("configError","status",ns.MonitorSettings) end
     if key == "dgaura" then ns.AuraRefresh("trial") end
-    if key == "recast" and not v then ns.CancelDelayedVoice(nil,key) end
+    if key == "recast" and not v then ns.CancelDelayedVoice(nil,key); ns.PhaseClock.Clear() end
     if key == "pattern" and not v and ns.TimelineCancelEvents then ns.TimelineCancelEvents() end
     if (key == "recast" or key == "reraid") and not v and ns.RecogTrialOff then ns.RecogTrialOff(key) end     -- 1.6.0: what it took over is voided
     if ns.CastEnd and not v then
@@ -199,6 +198,7 @@ end
 function ns.SetMechSwitch(b, m, chan, v)
     if not b then return end
     ns.SetMech(b, m, chan, v)
+    ns.PhaseClock.Refresh()
     for _, other in pairs(ns.bosses) do
         if other.shared == b.id then ns.SetMech(other, m, chan, v) end
     end
@@ -218,7 +218,7 @@ function ns.ResetLook()
     local d = ns.defaults
     ns.RecCfg("lead", d.lead)           -- the only setting of this page that the recording lists
     for name, a in pairs(d.anchors) do ns.db.anchors[name] = ns.copy(a) end
-    for _, k in ipairs({ "barWidth", "barHeight", "emphWidth", "emphHeight", "emphStyle", "emphTexture", "emphSeparate", "actionText", "snap", "font", "texture", "barStyle", "emphasize", "lead" }) do
+    for _, k in ipairs({ "barWidth", "barHeight", "emphWidth", "emphHeight", "emphStyle", "emphTexture", "ringOn", "waveOn", "waveTones", "ringEnd", "ringCount", "emphSeparate", "actionText", "snap", "font", "texture", "barStyle", "emphasize", "lead" }) do
         ns.db[k] = d[k]
     end
     for _,k in ipairs({"personalMode","personalExtra","personalBridge","entryFlash","castSolid","personalSize","personalGap","personalRed"}) do ns.db[k]=d[k] end
@@ -226,7 +226,7 @@ function ns.ResetLook()
     ns.db.raidList,ns.db.raidCandidates,ns.db.raidGap=d.raidList,d.raidCandidates,d.raidGap
     ns.db.raidWellSelf,ns.db.raidWellMin=d.raidWellSelf,d.raidWellMin
     ns.db.auraBar = ns.copy(d.auraBar)     -- a nested table, so the loop above does not cover it
-    ns.TextRefresh(); ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.FrameRefresh(true); ns.OptionsRefresh()
+    ns.PhaseClock.Clear(); ns.TextRefresh(); ns.ApplyLayout(); ns.ApplyStyle(); ns.AuraBarRefresh("reset"); ns.FrameRefresh(true); ns.OptionsRefresh()
 end
 
 -- Plays the voice key as a preview and returns the text for the result line.

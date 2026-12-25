@@ -14,6 +14,13 @@ function ns.Aura(map, spell, trig, sound, src, trial, unit, voice)
     ns.zones[map] = true
 end
 
+-- Apply just once to new profiles or explicit resets. A legacy nil may be an explicit opt-in.
+function ns.InitialAuraSounds(db)
+    for _,a in ipairs(ns.auraList) do
+        if a.freshOff then db.aura[key(a)]=false end
+    end
+end
+
 local function locked()
     local okLock, inCombat = pcall(InCombatLockdown)
     if not okLock or ns.pub(inCombat) ~= false then return true end

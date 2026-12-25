@@ -9,6 +9,13 @@ ns.DefineBoss(3487, function(lib)
     local boss = {
         teamRoute="team",
         raidList={ids={1295651}},
+        phaseTimers = {
+            [1295752]={key="orb",npc=259911,event="START",slot="wave",label="orb",priority=1,color={.86,.54,1}},
+            -- Local 12/17: 3 commands, 60 impacts. Five aliases per wave. Stop at the last expected impact.
+            [1296945]={key="advance",npc=259911,event="SUCCEEDED",slot="wave",label="walls",priority=3,
+                duration=10.25,lock=14,marks={.22,5.28,7.76,10.25},color={1,.65,.2}},
+            [1297966]={npc=259911,event="SUCCEEDED",slot="wave",cancel="advance"},
+        },
         id = 3487, map = MAP, zh = "德利纳尔·歌木", en = "Del'lynar Songwood",
         milestones = {
             [1] = { npc = 259911, solo = true, { 10, false, T("时间停止", "Time stop due") } },
@@ -28,7 +35,7 @@ ns.DefineBoss(3487, function(lib)
             nextUnknown = { { 20.1, 23.3 }, { 34.1, 46.1 } },      -- the orb that was cast is not known: either of these is next
         },
         mechs = {
-            { key = "orb", preCue={DAMAGER="orbNotice"}, onCue={TANK="swapSoon", HEALER="orbHealth", DAMAGER="orbRotation"}, spell = 1295752, zh = "奥术宝珠", en = "Arcane Orb", kind = "list",
+            { key = "orb", onCue={DAMAGER="avoid"}, spell = 1295752, zh = "奥术宝珠", en = "Arcane Orb", kind = "list",
               times = { { 18.3, 20.7 }, { 39.5, 73.1, true }, { 74.5, 122.9, true }, { 95.2, 144.9, true }, { 129.1, 180.1, true }, { 150.9, 202.1, true }, { 186.6, 238.6, true }, { 207.3, 288.4, true }, { 242.6, 309.1, true }, { 264.3, 344.3, true }, { 302.4, 313.1, true }, { 322.9, 334.3, true } }, bar = true, text = true, sound = true, sev = 3, say = { TANK = "swapsoon", ALL = "watchorb" },
               src = WIN, n = 18,
               act = { TANK = T("接末层，准备换坦", "Take last charge, prep swap"), HEALER = T("落地前抬满", "Top raid before landing"), DAMAGER = T("轮流接，有易伤别接", "Rotate soaks unless vulnerable") } },

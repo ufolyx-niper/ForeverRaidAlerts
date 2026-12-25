@@ -799,3 +799,106 @@ ns.On("UNIT_AURA", function(_, unit)
         end
     end
 end)
+
+-- Public cast observations only. Timelines and anonymous readouts never enter this path.
+do
+local clock=ns.PhaseClock
+local function timeAPI(channel)
+    if channel then return UnitChannelInfo end
+    return UnitCastingInfo
+end
+local function reject(r,why)
+    ns.Monitor(r.slot=="ring" and "ringEvent" or "waveEvent",why)
+end
+local function readTimes(unit,channel,id)
+    local ok,_,_,_,a,b,_,_,eighth,ninth=pcall(timeAPI(channel),unit)
+    if not ok then return end
+    local actual
+    if channel then actual=ns.pub(eighth) else actual=ns.pub(ninth) end
+    a,b=ns.pub(a),ns.pub(b)
+    if actual~=id or type(a)~="number" or type(b)~="number" then return end
+    local now=GetTime()
+    a,b=a/1000,b/1000
+    if a>=ns.enc.t0-.08 and a<=now+.1 and b>now and b>a and b-a<=120 then return a,b end
+end
+local function owner(unit,r)
+    return ns.pub(UnitIsPlayer(unit))==false and ns.pub(UnitCanAttack("player",unit))==true
+       and ns.PublicCreature(unit)==r.npc
+end
+local function phase(event,unit,guid,spell)
+    local e=ns.enc
+    local boss=e and e.boss
+    local rules=boss and boss.phaseTimers
+    if not rules or e.closing or not ns.db.enabled or not ns.TrialOn("recast") then return end
+    unit,guid,spell=ns.pub(unit),ns.pub(guid),ns.pub(spell)
+    if type(unit)~="string" or friendlyToken(unit) then return end
+    if type(guid)~="string" or guid=="" then guid=nil end
+    if type(spell)~="number" then spell=nil end
+    local short=event:sub(16)
+    local now=GetTime()
+    local success=short=="SUCCEEDED"
+    local start=short=="START" or short=="CHANNEL_START"
+    local update=short=="DELAYED" or short=="CHANNEL_UPDATE"
+    if not start then
+        for _,slot in ipairs({"ring","wave"}) do
+            local s=clock.Current(slot)
+            if s and s.enc==e and not s.rule.duration and (not spell or s.spell==spell) then
+                local channel=s.rule.event=="CHANNEL_START"
+                local match=guid and s.guid and guid==s.guid
+                if update and channel==(short=="CHANNEL_UPDATE") and (match or s.unit==unit) and spell==s.spell then
+                    local a,b=readTimes(unit,channel,spell)
+                    if a and owner(unit,s.rule) and (match or (not guid or not s.guid) and math.abs(a-s.start)<.05) then
+                        s.start,s.finish,s.duration=a,b,b-a
+                    elseif match then
+                        clock.Stop(slot,s,"restricted")
+                    end
+                elseif (short=="STOP" and not channel) or (short=="CHANNEL_STOP" and channel)
+                    or (success and not channel) or short=="FAILED" or short=="INTERRUPTED" then
+                    if match then clock.Stop(slot,s)
+                    elseif (not guid or not s.guid) and s.unit==unit and s.spell==spell and owner(unit,s.rule) then
+                        -- A late end with no GUID cannot cancel another cast which is still present.
+                        local read=timeAPI(channel)
+                        local ok,name=pcall(read,unit)
+                        if ok and not (issecretvalue and issecretvalue(name)) and name==nil then
+                            clock.Stop(slot,s)
+                        end
+                    end
+                end
+            end
+        end
+    end
+    if not (success or start) then return end
+    if not spell then ns.Monitor("phaseError","restricted");return end
+    local r=rules[spell]
+    if not r or short~=r.event then return end
+    if not owner(unit,r) then reject(r,"denied");return end
+    local old=clock.Current(r.slot)
+    if success and r.cancel then
+        if old and old.enc==e and old.rule.key==r.cancel then clock.Stop(r.slot,old) end
+        if not r.key then return end
+    end
+    local m=boss.byKey[r.key]
+    if not m then reject(r,"missing");return end
+    local a,b
+    if success then
+        e.phaseSeen=e.phaseSeen or {}
+        local last=e.phaseSeen[spell]
+        if last and now-last<r.lock then return end
+        e.phaseSeen[spell]=now
+        a,b=now,now+r.duration
+    else
+        a,b=readTimes(unit,short=="CHANNEL_START",spell)
+        if not a then reject(r,"restricted");return end
+        if old and old.rule==r and a<old.start then return end
+    end
+    local s=clock.Start(r,m,a,b)
+    if s and not s.unit then s.unit,s.guid,s.spell=unit,guid,spell end
+end
+local function event(...)
+    if ns.enc and ns.enc.boss and ns.enc.boss.phaseTimers then
+        ns.Checked("phaseError","handler",phase,...)
+    end
+end
+for _,name in ipairs(castEvents) do ns.On(name,event) end
+for _,name in ipairs({"UNIT_SPELLCAST_FAILED","UNIT_SPELLCAST_DELAYED","UNIT_SPELLCAST_CHANNEL_UPDATE"}) do ns.On(name,event) end
+end

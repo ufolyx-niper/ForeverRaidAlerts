@@ -102,6 +102,14 @@ local function styleBar(b)
     if b.line then b.line:SetFont(font, 26, "OUTLINE") end
 end
 
+-- Player-facing layout edits must not reset protected bindings while locked.
+function ns.LayoutLocked()
+    if ns.enc then return true end
+    if not InCombatLockdown then return false end
+    local ok, locked = pcall(InCombatLockdown)
+    return not ok or ns.pub(locked) ~= false
+end
+
 local function makeAnchor(name, w, h)
     local f = CreateFrame("Frame", "FRA2Anchor_" .. name, UIParent, "BackdropTemplate")
     f:SetSize(w, h)
@@ -120,8 +128,8 @@ local function makeAnchor(name, w, h)
         local ux, uy = UIParent:GetCenter()
         local s = self:GetScale()
         local a = ns.db.anchors[name]
-        if ns.db.joint or name=="raidlist" then
-            local k=name=="raidlist" and (ns.designK or 1) or ns.DesignScale()
+        if ns.db.joint or name=="raidlist" or name=="ring" or name=="wave" then
+            local k=ns.designK or 1
             a.x,a.y=(cx*s-ux)/k,(cy*s-uy)/k
             if ns.db.snap and math.abs(a.x)<=12 then a.x=0 end
             return
@@ -191,6 +199,8 @@ function ns.ApplyLayout()
         makeAnchor("bars", 280, BAR_H)
         makeAnchor("emph", 280, BAR_H)
         makeAnchor("text", 600, 110)
+        makeAnchor("ring",112,94)
+        makeAnchor("wave",260,36)
         makeAnchor("cast", 280, BAR_H)
         makeAnchor("advice", 322, 100)
         makeAnchor("aura", 302, 36)        -- debuff icon bars: fixed size, 8 icons of 36 with gaps of 2
@@ -206,7 +216,7 @@ function ns.ApplyLayout()
         end
         local a = ns.db.anchors[name]
         local k=ns.DesignScale()
-        if name=="raidlist" then k=ns.designK or 1 end
+        if name=="raidlist" or name=="ring" or name=="wave" then k=ns.designK or 1 end
         local mult=a.scale
         if name=="aura" then
             if ns.db.joint then
@@ -217,7 +227,7 @@ function ns.ApplyLayout()
         elseif name=="emph" then f:SetSize(ns.db.emphWidth,ns.db.emphHeight)
         elseif name=="bars" then f:SetWidth(ns.db.barWidth);f:SetHeight(ns.db.barHeight) end
         local x,y=a.x*k,a.y*k
-        if ns.db.joint or name=="raidlist" then
+        if ns.db.joint or name=="raidlist" or name=="ring" or name=="wave" then
             local w,h=UIParent:GetWidth()/2-12*k,UIParent:GetHeight()/2-12*k
             local l,r,t,b=f:GetWidth()/2,f:GetWidth()/2,f:GetHeight()/2,f:GetHeight()/2
             if name=="bars" then
@@ -242,7 +252,7 @@ function ns.ApplyLayout()
     if ns.RaidListPosition then ns.Try("raid-list-layout",nil,ns.RaidListPosition) end
     if castBar then castGeometry(castBar);ns.ChannelTicks(castBar.fractions) end
     if castSample then castGeometry(castSample) end
-    if ns.unlocked then paintAnchors() end
+    if ns.unlocked then paintAnchors();ns.PhaseClock.CheckPosition() end
     layout()
 end
 
@@ -753,6 +763,7 @@ function ns.SetUnlocked(on)
     if on and not ns.unlocked and ns.EditBarEnter then ns.EditBarEnter() end
     if not on and ns.RaidListPreview then ns.RaidListPreview(false) end
     ns.unlocked = on
+    ns.PhaseClock.Edit(on)
     paintAnchors()
     if on then
         layout()
@@ -782,6 +793,7 @@ function ns.Preview()
     if ns.enc then return end
     if not ns.db.enabled then print(ns.L.title .. ": " .. ns.L.collectBlocked); return end
     local now = GetTime()
+    ns.PhaseClock.Preview()
     ns.BarStop("pv1","preview")
     ns.BarStart({ id = "pv1", label = ns.L.pvBar1, e = now + 4, l = now + 4, preview = true })
     ns.BarStart({ id = "pv2", label = ns.L.pvBar2, e = now + 12, l = now + 17, preview = true })
@@ -819,3 +831,61 @@ local function deferredLayout()
 end
 ns.On("PLAYER_REGEN_ENABLED", deferredLayout)
 ns.On("ENCOUNTER_END", deferredLayout)
+
+-- A single independent segmented progress bar; absolute offsets, never a chain of timers.
+do
+local Wave={};ns.SegmentedBar=Wave
+local frame,track,fill,title,number,round
+local marks={}
+local function build()
+    frame=CreateFrame("Frame",nil,ns.Anchor("wave"))
+    frame:SetAllPoints(ns.Anchor("wave"));frame:EnableMouse(false)
+    local bg=frame:CreateTexture(nil,"BACKGROUND");bg:SetAllPoints(frame)
+    bg:SetColorTexture(.022,.035,.054,.92)
+    track=frame:CreateTexture(nil,"BORDER");track:SetSize(252,9)
+    track:SetPoint("BOTTOM",frame,"BOTTOM",0,4);track:SetColorTexture(.15,.2,.26,1)
+    fill=frame:CreateTexture(nil,"ARTWORK");fill:SetPoint("LEFT",track,"LEFT")
+    title=frame:CreateFontString(nil,"OVERLAY");title:SetPoint("TOPLEFT",frame,"TOPLEFT",5,-3)
+    round=frame:CreateFontString(nil,"OVERLAY");round:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-67,-3)
+    number=frame:CreateFontString(nil,"OVERLAY");number:SetPoint("TOPRIGHT",frame,"TOPRIGHT",-5,-3)
+    ns.Skin.OneLine(title)
+end
+function Wave.Hide()
+    if frame then frame.token=nil;frame:Hide() end
+end
+function Wave.Draw(state,left)
+    if not frame then build() end
+    local steps=state.rule.marks
+    local change=not frame:IsShown() or frame.token~=state
+    if change then
+        frame.token=state
+        ns.PhaseClock.Label(title,state.label,141,14)
+        fill:SetColorTexture(unpack(state.color))
+        for i=1,math.max(#marks,steps and #steps or 0) do
+            local t=marks[i]
+            if steps and steps[i] then
+                if not t then t=frame:CreateTexture(nil,"OVERLAY");marks[i]=t end
+                t:ClearAllPoints();t:SetSize(2,13)
+                t:SetPoint("CENTER",track,"LEFT",math.min(251,252*steps[i]/state.duration),0)
+                t:Show()
+            else t:Hide() end
+        end
+    end
+    fill:SetSize(math.max(.1,252*(1-left/state.duration)),9)
+    if change or frame.passed~=state.passed then
+        frame.passed=state.passed
+        if steps then
+            for i=1,#steps do
+                if i<=state.passed then marks[i]:SetColorTexture(.14,.18,.25,1)
+                else marks[i]:SetColorTexture(1,1,1,1) end
+            end
+            ns.PhaseClock.Label(round,math.min(#steps,1+state.passed).."/"..#steps,42,14)
+        else ns.PhaseClock.Label(round,"",42,14) end
+    end
+    local text=ns.PhaseClock.Seconds(left)
+    if change or text~=frame.seconds then
+        frame.seconds=text;ns.PhaseClock.Label(number,text,55,16)
+    end
+    frame:Show()
+end
+end

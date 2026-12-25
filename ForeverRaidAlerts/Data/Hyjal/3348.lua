@@ -11,6 +11,10 @@ ns.DefineBoss(3348, function()
         observe={spell=1334278,npc=257210,key="bramble",lock=35,instant=true,interval={50,57.3}},
         teamRoute="team",
         raidList={ids={1271000}, possible={isFromPlayerOrPlayerPet=false,maxDuration=3.1}},
+        phaseTimers = {
+            [1270643]={key="dream",npc=250078,event="SUCCEEDED",slot="ring",label="dream",duration=30,lock=32,color={.32,.91,.72}},
+            [1270648]={key="waking",npc=250078,event="SUCCEEDED",slot="ring",label="burst",cancel="dream",role="DAMAGER",duration=10,lock=12,color={1,.78,.27}},
+        },
         id = 3348, map = MAP, zh = "缚梦者尼苏斯", en = "Nythus the Dreambound",
         targets = { burst = { "waking", 1270648 } },
         -- 1.6.4: a boss level cast still running 3.3 s after its start is Unstable Dream: the prompt now, and the Dreamless Waking comes 34.9 to

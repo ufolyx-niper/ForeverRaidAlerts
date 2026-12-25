@@ -140,14 +140,14 @@ local function expire(seq)
     end
 end
 
--- msg: the text, sev: 1 to 3 (colour and priority), key: optional mechanism key. A new message with the key of one on screen
--- replaces it. Otherwise it is added; when three are on screen already, the one with the lowest sev (the earliest of those)
--- goes first only if the incoming line is at least as urgent.
--- The forecast owner is independent of the shared display slot.
 function ns.TextRefresh()
     if lines then render() end
 end
 
+-- msg: the text, sev: 1 to 3 (colour and priority), key: optional mechanism key. A new message with the key of one on screen
+-- replaces it. Otherwise it is added; when three are on screen already, the one with the lowest sev (the earliest of those)
+-- goes first only if the incoming line is at least as urgent.
+-- The forecast owner is independent of the shared display slot.
 function ns.Text(msg, sev, key, owner, spell, cue)
     if not lines then ns.Monitor("textError","noFrame");return false end
     if not colors[sev] then sev = 2 end
@@ -164,7 +164,11 @@ function ns.Text(msg, sev, key, owner, spell, cue)
     end
     if entry then
         -- A late forecast must not replace a confirmed instruction on this same line.
-        if owner and entry.cue and not entry.owner and ns.db.actionText then return false end
+        if owner and entry.cue and not entry.owner and ns.db.actionText then
+            render()
+            ns.Monitor("textEvent","superseded")
+            return false
+        end
         entry.msg, entry.sev = msg, sev
     else
         if #present >= TEXT_ROWS then
@@ -377,6 +381,7 @@ function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, au
     prio = prio or ns.VoicePriority(key, sev)
     local now = GetTime()
     if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap", "none/none" end
+    if not preview then ns.StopPhaseVoice() end
     local res, why, handle
     local vt, bt = "none", "none"
     local function builtin()
@@ -430,4 +435,88 @@ end
 function ns.CastSound()
     if ns.db.castSound == "off" then return "off" end
     return ns.Sound(2) and "play" or "failed"
+end
+
+-- The ring has its own renderer. Geometry is built once, only changed ticks are repainted.
+do
+local Ring={};ns.CountdownRing=Ring
+local frame,title,number,core
+local ticks={}
+local function build()
+    frame=CreateFrame("Frame",nil,ns.Anchor("ring"))
+    frame:SetAllPoints(ns.Anchor("ring"));frame:EnableMouse(false)
+    -- Horizontal chords make a round backing without external art.
+    for y=-32,32,2 do
+        local t=frame:CreateTexture(nil,"BACKGROUND")
+        t:SetSize(2*math.sqrt(33*33-y*y),2)
+        t:SetPoint("CENTER",frame,"CENTER",0,10+y)
+        t:SetColorTexture(.025,.037,.054,.91)
+    end
+    for i=1,60 do
+        local t=frame:CreateTexture(nil,"ARTWORK")
+        local a=(i-1)*math.pi/30
+        t:SetSize(3,3)
+        t:SetPoint("CENTER",frame,"CENTER",30*math.sin(a),10+30*math.cos(a))
+        ticks[i]=t
+    end
+    core=frame:CreateTexture(nil,"BACKGROUND")
+    core:SetSize(112,20);core:SetPoint("BOTTOM",frame,"BOTTOM",0,1)
+    core:SetColorTexture(.02,.03,.05,.90)
+    title=frame:CreateFontString(nil,"OVERLAY")
+    title:SetPoint("CENTER",core,"CENTER");ns.Skin.OneLine(title)
+    number=frame:CreateFontString(nil,"OVERLAY")
+    number:SetPoint("CENTER",frame,"CENTER",0,10)
+end
+function Ring.Hide()
+    if frame then frame.token=nil;frame:Hide() end
+end
+function Ring.Draw(state,left)
+    if not frame then build() end
+    local count=math.max(1,math.ceil(60*left/state.duration))
+    local change=not frame:IsShown() or frame.token~=state
+    local danger=left<=3 and state.rule.danger
+    local c=danger and {1,.33,.18} or state.color
+    if change then
+        frame.token=state
+        ns.PhaseClock.Label(title,state.label,106,14)
+        title:SetTextColor(unpack(state.color))
+    end
+    if change or frame.count~=count or frame.danger~=danger then
+        for i,t in ipairs(ticks) do
+            if change or frame.danger~=danger or (i<=count)~=(i<=frame.count) then
+                if i<=count then t:SetColorTexture(c[1],c[2],c[3],1)
+                else t:SetColorTexture(.18,.22,.27,.92) end
+            end
+        end
+        frame.count,frame.danger=count,danger
+    end
+    local text=ns.PhaseClock.Seconds(left)
+    if change or frame.seconds~=text then
+        ns.PhaseClock.Label(number,text,51,23)
+        frame.seconds=text
+    end
+    frame:Show()
+end
+
+-- Optional auxiliary sounds never interrupt an action cue. Never replay missed digits.
+local digits={"one","two","three"}
+local spoken,untilAt
+function ns.StopPhaseVoice()
+    if spoken and untilAt and GetTime()<untilAt and StopSound then pcall(StopSound,spoken) end
+    spoken,untilAt=nil,nil
+end
+function ns.PhaseSound(digit)
+    local now=GetTime()
+    if lastVoice and now-lastVoice.t<VOICE_GAP then return end
+    if untilAt and now<untilAt then return end
+    if not digit then ns.Sound(1,"info");untilAt=now+.18;return end
+    local pack=ns.db.timerVoice and ns.VoiceCurrent()
+    if not pack or not internal[pack] or not digits[digit] then return end
+    local path="Interface\\AddOns\\ForeverRaidAlerts\\Voices\\"..internal[pack].."\\"..digits[digit]..".ogg"
+    local ok,v,h=pcall(PlaySoundFile,path,ns.db.channel)
+    if ok and ns.pub(v)==true then
+        local handle=ns.pub(h)
+        spoken=type(handle)=="number" and handle>0 and handle or nil;untilAt=now+.82
+    else ns.Monitor("soundError","refused") end
+end
 end
