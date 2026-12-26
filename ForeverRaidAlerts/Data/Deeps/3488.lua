@@ -7,9 +7,10 @@ ns.DefineBoss(3488, function(lib)
     -- 18 Dec: the half-second cast continued as a channel on all four openers.
     -- START and CHANNEL_START must share a live boss token (checked by GEN).
     local rain = { key = "rain", dur = { 0.4, 0.8 }, gap = { 30.6, 35.3 } }
-    local function channel(r, c, now)
+    local function channel(r, c, now, unit, spell)
         local handled, s = lib.channelAdvance(r, c, now, rain, 20)
         if not s then return handled end
+        pcall(lib.floorChannel,r,c,unit,spell)
         -- Only narrow an already announced bar. If the earlier slash happened
         -- but its confirmation was lost, never issue a second instruction.
         local q = r.q.slash
@@ -39,6 +40,8 @@ ns.DefineBoss(3488, function(lib)
                 { 20, "legion", T("留意多门", "Rifts soon") } },
         },
         recog = {
+            -- Log existing bounds only. No floor is enabled in combat.
+            compareFloor = { key="slash", source=1295719, npc=259913, phase="0", openEnd=33 },
             quietGuess = true,
             drives = { "slash", "rain", "imps" },
             casts = {

@@ -13,6 +13,8 @@ ns.DefineBoss(3347, function()
         phaseTimers = {
             [1289143]={key="stun",npc=250084,event="SUCCEEDED",slot="ring",label="bear",role="DAMAGER",duration=10,lock=12,color={1,.79,.29}},
         },
+        -- Compare only. Longest of the four vulnerability recordings: 1.12 s.
+        voiceWindow={key="stun",avoid="tranq",duration=1.12},
         teamRoute="team",
         raidList={ids={1289133,1280468}, possible={includeDispelTypes={Magic=true,Poison=true},isFromPlayerOrPlayerPet=false}},
         id = 3347, map = MAP, zh = "荆棘议会", en = "Council of Thorns",

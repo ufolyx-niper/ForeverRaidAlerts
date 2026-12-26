@@ -500,7 +500,9 @@ local function scheduleList(boss, m, afterTime, observed, interval)
     end
     local function enqueue(e, l, i)
         local item = bar(boss, m, i, from, e, l, "clock")
-        listCue(boss, m, i, "clock", e, l, full[i] and full[i][3] == true and BAR_ONLY or nil,nil,item)
+        local mark=full[i] and full[i][3] == true and BAR_ONLY or nil
+        item.clockCue=not mark
+        listCue(boss, m, i, "clock", e, l, mark,nil,item)
         later(m, l, function() expire(m, item) end)
         from = l
         -- Only the last observed window continues, one estimate at a time, under the same encounter and generation.
@@ -821,6 +823,27 @@ function ns.TimelineVoid(boss, key, keepNotice)
     st[key].driven=true
     retire(m,"recog","recog",keepNotice)
     return true
+end
+
+-- Inspect a scheduled request, not a cast prediction reconstructed from
+-- history. A tone also uses the voice gap. Do not broaden yieldVoice below.
+function ns.NextVoiceRequest(boss,key,priority,horizon)
+    local m=boss and boss.byKey[key]
+    local s=st and st[key]
+    if not (s and s.pending and ns.enc and ns.enc.boss==boss and ns.db.enabled
+        and m and m.kind=="list" and not m.stage and not m.merge and not m.textSlot
+        and ns.MechOn(boss,m,"sound") and ns.RoleOK(m)) then return end
+    local best,now=nil,ns.Now()
+    for _,it in ipairs(s.pending) do
+        local dt=it.e-(m.warnBefore or 0)-now
+        if it.gen==s.gen and not it.ended and not it.retired and dt>0 and dt<=horizon
+            and (it.clockCue or (it.basis=="recog" and it.audible)) then
+            local voice,_,_,silent=selectKey(m,it.e,it.l)
+            local p=prepare(m,it.e,it.l) and 0 or m.voicePriority or ns.VoicePriority(voice,m.sev)
+            if not silent and p>priority and ns.VoiceBlockedFor(p)<=dt and (not best or dt<best) then best=dt end
+        end
+    end
+    return best
 end
 
 -- Only an already scheduled, unmuted, higher priority cue can take the

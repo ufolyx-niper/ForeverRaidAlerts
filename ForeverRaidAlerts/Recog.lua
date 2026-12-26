@@ -1170,6 +1170,119 @@ local function longOwner(unit, spec)
        and query(UnitIsPlayer,unit)==false and query(ns.PublicCreature,unit)==spec.npc
 end
 
+-- Optional, encounter-local comparisons. No queue writes or alert ownership.
+do
+    local lib = ns.RecogLib
+    local function active(r)
+        return r==R and not r.dead and ns.db.xcap~=false and ns.CompareNote and ns.TrialOn("recast")
+    end
+    -- Two correlated clocks from one cast. A match is NOT confirmation.
+    function lib.compareClocks(spec, a, b, spell)
+        if spell then return spell==spec.target and "bpublic" or "bexclude" end
+        if not a or not b then return "bunknown" end
+        local x,y=math.abs(a-spec.start)<=spec.jitter+EPS, math.abs(b-spec.channel)<=spec.jitter+EPS
+        if x~=y then return "bconflict" end
+        return x and "bmatch" or "bunknown"
+    end
+
+    -- Only one observation of the first following start. Losing the token
+    -- loses continuity, even if the new unit has the same creature id.
+    function lib.clockStart(r,c,unit,guid,spell)
+        r.awaitChannel=nil
+        local prev,spec=r.dual,r.rc.compareClocks
+        if not active(r) then r.dual=nil;return end
+        local owner=tokenOK(unit) and longOwner(unit,spec)
+        if prev then
+            local a=c.s-prev.s
+            if a>spec.scan[2] or spell==spec.source then r.dual=nil
+            elseif a>=spec.scan[1] and (not spell or spell==spec.target or spec.exclude[spell]) then
+                if owner and prev.unit==unit and prev.round==r.s.tethers then
+                    r.dual=nil
+                    local b=c.s-prev.channel
+                    pcall(ns.CompareNote,spec.key,lib.compareClocks(spec,a,b,spell),a,b)
+                elseif not prev.unknown then
+                    prev.unknown=true
+                    pcall(ns.CompareNote,spec.key,"bunknown",nil,nil)
+                end
+            end
+        end
+        if owner and guid and guid~="" and (not spell or spell==spec.source) then
+            c.study={unit=unit,guid=guid,spell=spell}
+        end
+    end
+    function lib.clockChannel(r,c,unit,guid,spell)
+        local retry=not c
+        c=c or r.awaitChannel
+        if not c then return end
+        r.awaitChannel,r.dual=nil,nil
+        local spec,m=r.rc.compareClocks,c.study
+        if not active(r) or not within(GetTime()-c.t,r.rc.tetherAt) then return end
+        -- A channel can have a different handle. Require a public source
+        -- spell on both sides in that case, never age alone.
+        if m and m.unit==unit and longOwner(unit,spec) and (not spell or spell==spec.source)
+           and ((guid==m.guid) or (m.spell==spec.source and spell==spec.source)) then
+            r.dual={unit=unit,s=c.s,channel=ns.Now(),round=r.s.tethers,startID=m.guid,channelID=guid}
+        else
+            -- An unrelated first channel can consume the legacy candidate.
+            -- Wait only inside its original band for the matching token.
+            if m and m.unit~=unit then r.awaitChannel=c end
+            if not retry then pcall(ns.CompareNote,spec.key,"bunknown",nil,nil) end
+        end
+    end
+
+    local function discard(c,unit,guid)
+        local m=c and c.study
+        if m and m.unit==unit and (not guid or guid==m.guid) then c.study=nil end
+    end
+    function lib.dropStudy(r,unit,guid)
+        local c=r.gen and r.gen.c or r.s.c
+        discard(c,unit,guid)
+        if c then discard(c.alt,unit,guid) end
+        discard(r.awaitChannel,unit,guid)
+        local v=r.dual
+        if v and unit==v.unit and (not guid or guid==v.startID or guid==v.channelID) then r.dual=nil end
+    end
+
+    -- Inspect one already announced, calibrated round. Only offline tests
+    -- supply a trial floor. Live samples keep the old relative bounds.
+    function lib.compareFloor(q,phase,s,now,lower)
+        if not q or not q.rec then return "cskip" end
+        if q.ph~=phase then return "cphase" end
+        if q.rec.s>=s then return "cnewer" end
+        local item
+        for _,v in ipairs(q.items) do
+            if v.n==q.rec.n+1 and v.ph==phase then
+                if item then return "cskip" end
+                item=v
+            end
+        end
+        if not item then return "cskip" end
+        local a,b=item.e-s,item.l-s
+        if item.l<=now or lower and lower>b then return "cexpired",a,b end
+        if not item.cal or item.guess or not item.done.text or not item.done.sound then return "cskip",a,b end
+        if not lower then return "cwindow",a,b end
+        return lower>a and "ctry" or "ckeep",math.max(a,lower),b
+    end
+    function lib.floorStart(r,c,unit,spell)
+        local spec=r.rc.compareFloor
+        if not active(r) or not tokenOK(unit) or not longOwner(unit,spec) or spell~=spec.source then return end
+        local q=r.q[spec.key]
+        c.study={unit=unit,guid=c.guid,gen=ns.TimelineGeneration(r.boss,spec.key),rec=q and q.rec}
+    end
+    function lib.floorChannel(r,c,unit,spell)
+        if not active(r) then return end
+        local spec,m=r.rc.compareFloor,c.study
+        local q,s=r.q[spec.key],c.s
+        local why,a,b
+        if not m or unit~=m.unit or not longOwner(unit,spec) or spell and spell~=spec.source then why="cphase"
+        elseif s<=spec.openEnd then why="copen"
+        elseif not m.gen or not q or r.suppressed[spec.key] then why="cskip"
+        elseif m.gen~=ns.TimelineGeneration(r.boss,spec.key) or m.rec~=q.rec then why="cnewer"
+        else why,a,b=lib.compareFloor(q,spec.phase,s,ns.Now()) end
+        pcall(ns.CompareNote,spec.key,why,a,b)
+    end
+end
+
 local function reserveLong(r, c, L)
     local spec = L.rollback
     if not spec or not c.guid or c.guid=="" or not ns.TrialOn(r.gen.rule.trial) then return end
@@ -1245,6 +1358,9 @@ local function failedLong(r,unit,guid,spell)
 end
 function ns.RecogFailure(boss,unit,guid,spell)
     local r=R
+    if r and not r.dead and r.boss==boss and (r.rc.compareClocks or r.rc.compareFloor) then
+        pcall(ns.RecogLib.dropStudy,r,unit,guid)
+    end
     if not r or r.dead or not r.gen or r.boss~=boss or not guid or guid=="" then return end
     if r.longHold or (r.gen.c and r.gen.c.allowUndo) then
         guarded(r,"failed",failedLong,unit,guid,spell)
@@ -1345,7 +1461,7 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell)
     if short == "CHANNEL_START" and channel then
         local c = st.c
         if c and c.units[unit] and tokenOK(unit) and bossLevel(r, short, hostile, level)
-            and (not guid or not c.guid or guid == c.guid) and channel(r, c, GetTime()) then
+            and (not guid or not c.guid or guid == c.guid) and channel(r, c, GetTime(),unit,spell) then
             st.c = nil
         end
         return
@@ -1356,6 +1472,7 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell)
     if short == "START" then
         local c, new = candStart(r, st, guid, unit, now)
         if new then
+            if rc.compareFloor then pcall(ns.RecogLib.floorStart,r,c,unit,spell) end
             for _, L in ipairs(rc.long or {}) do
                 if L.rollback and guid and guid~="" and (not spell or spell==L.rollback.spell)
                     and longOwner(unit,L.rollback) then c.allowUndo=L.rollback end
@@ -1442,6 +1559,7 @@ end
 
 -- A token that no longer points at the unit (plate removed, target or focus changed) leaves every set and the candidate.
 function GEN.tokenGone(r, unit)
+    if r.rc.compareFloor then pcall(ns.RecogLib.dropStudy,r,unit) end
     local st = r.gen
     st.plates[unit] = nil
     local c = st.c
@@ -1564,6 +1682,11 @@ function ns.RecogTrialOff(trial)
     if not r or not r.taken[trial] then return end
     if trial=="recast" then
         r.longHold=nil
+        if r.rc.compareClocks or r.rc.compareFloor then
+            r.dual,r.awaitChannel=nil,nil
+            local c=r.gen and r.gen.c or r.s and r.s.c
+            if c then c.study=nil;if c.alt then c.alt.study=nil end end
+        end
         if r.gen and r.gen.c then r.gen.c.allowUndo=nil end
     end
     if r.reopened then r.reopened[trial]=nil end

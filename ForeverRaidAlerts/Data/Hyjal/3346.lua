@@ -27,6 +27,9 @@ ns.DefineBoss(3346, function(lib)
         -- cast is when the channel starts (证据/调查/识别数值-1.6.3.md, tools/recog_fit.py --check). Haunt: a prompt now and the next Haunt is planned;
         -- Soul Tether: the next Haunt is planned (the tether itself is shown by the shape recognition above).
         recog = {
+            -- Sampling only. The two clocks share a cast. Neither confirms a kick.
+            compareClocks = { key="shriek", npc=250077, source=1270498, target=1269546,
+                start=33, channel=30, jitter=0.18, scan={28,46}, exclude={[1269404]=true,[1269872]=true} },
             drives = { "haunt", "shriek", "bolt", "mind", "nexttether" },
             nextAfter = { 43.6, 81.6 },       -- Soul Tether start to the next one (28 public gaps); the first one is the table of nexttether
             hauntAt = { 1.35, 1.70 },          -- age of the cast at the channel start: Haunt (measured 1.49 to 1.55 s)
@@ -111,22 +114,31 @@ ns.DefineBoss(3346, function(lib)
 
     function mod3346.init(r) r.s = { c = nil, lastHaunt = nil, lastTether = nil, tethers = 0 } end
 
-    function mod3346.cast(r, short, unit, guid, hostile, level)
+    function mod3346.tokenGone(r,unit) pcall(lib.dropStudy,r,unit) end
+    function mod3346.cast(r, short, unit, guid, hostile, level, spell)
         local rc, st = r.rc, r.s
+        if short=="INTERRUPTED" then pcall(lib.dropStudy,r,unit,guid) end
         if short ~= "START" and short ~= "CHANNEL_START" and short ~= "STOP" and short ~= "SUCCEEDED" and short ~= "INTERRUPTED" then return end
         if not bossLevel(r, short, hostile, level) then return end
         local now = GetTime()
         if short == "START" then
             if st.c and (now - st.c.t < JOIN_WINDOW or (st.c.units[unit] and now - st.c.t < rc.tetherAt[2])) then      -- the same cast (see REPEAT_MAX)
                 -- the repeat arrives on every token the unit has: the first of them is the alternative
-                if now - st.c.t >= STOP_GRACE and not (st.c.alt and now - st.c.alt.t < JOIN_WINDOW) then st.c.alt = { t = now, s = ns.Now(), units = st.c.units } end
+                if now - st.c.t >= STOP_GRACE and not (st.c.alt and now - st.c.alt.t < JOIN_WINDOW) then
+                    st.c.alt = { t = now, s = ns.Now(), units = st.c.units }
+                    pcall(lib.clockStart,r,st.c.alt,unit,guid,spell)
+                end
                 st.c.units[unit] = true
                 return
             end
             st.c = { t = now, s = ns.Now(), units = { [unit] = true } }
+            pcall(lib.clockStart,r,st.c,unit,guid,spell)
         elseif short == "CHANNEL_START" then
             local c, age = lib.channelAge(st, now, rc.hauntAt, rc.tetherAt)
-            if not c then return end
+            if not c then
+                if r.awaitChannel then pcall(lib.clockChannel,r,nil,unit,guid,spell) end
+                return
+            end
             if age < rc.hauntAt[1] - EPS then
                 note(r, R3346, "haunt", string.format("channel_early;%.2f", age), c.s)
             elseif age <= rc.hauntAt[2] + EPS then
@@ -143,6 +155,7 @@ ns.DefineBoss(3346, function(lib)
                 st.c = nil
                 if counts(st, "lastTether", c.s, rc.tetherDedupe) then
                     st.tethers = st.tethers + 1
+                    pcall(lib.clockChannel,r,c,unit,guid,spell)
                     -- 1.6.5: the cast is registered first; when the shape did not confirm it the event runs from here (only with the shape switch and
                     -- this one on: with the shape off nothing is triggered from here, with this one off only the rows are written)
                     if ns.CastClaim(c.t) and ns.TrialOn("pattern") and ns.TrialOn("recast") then

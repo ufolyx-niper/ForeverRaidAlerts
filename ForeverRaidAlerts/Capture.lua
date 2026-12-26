@@ -43,7 +43,7 @@ local function startSample(session)
     if not b or b.hidden or b.shared or b.dungeon or b.map~=e.map or b.id~=e.id
         or not RAID_MAPS[b.map] or b.map==229 then return end
     local data = { v=1, enc=b.id, map=b.map, version=ns.version, role=session.role,
-        wall=session.wall, stop="active", rows={}, counts={} }
+        wall=session.wall, stop="active", rows={}, counts={}, review={v=1,compare={},voice={}} }
     local s = { data=data, encounter=e, ids={}, guids={}, serial=0, known=0, unknown=0, other=0, notes=0 }
     local total = 0
     local function add(id)
@@ -143,6 +143,70 @@ function ns.ClockCast(...)
 end
 function ns.ClockNote(...)
     if sample and not pcall(captureSample,sample,noteSample,...) then pcall(closeSample,"error") end
+end
+
+-- These optional records never use a cast or clock-note slot. Only the
+-- metadata of an actual scheduler decision goes in voice, not a forecast.
+local targetCodes = {afree=true,anear=true,agap=true,acancel=true,aretry=true,
+    awould=true,ashort=true,anodata=true}
+local clockCodes = {bmatch=true,bconflict=true,bunknown=true,bexclude=true,bpublic=true}
+local floorCodes = {cwindow=true,copen=true,cphase=true,cskip=true,cexpired=true,cnewer=true}
+local voiceCodes = {blocked=true,replace=true,stop=true,stopfail=true}
+local function sampleKey(b,key,voice)
+    if isSecret(key) then return end
+    if voice and key==nil then return "?" end
+    if type(key)~="string" or #key>48 then return end
+    if voice and key=="@target" and b.targets and b.targets.burst and b.targets.burst.voice then return key end
+    if key:match("^[%w_]+$") and b.byKey[key] then return key end
+end
+local function millis(v,signed)
+    if isSecret(v) or type(v)~="number" or v~=v or v>86400 or v<(signed and -86400 or 0) then return "?" end
+    if v<0 then return -math.floor(-v*1000+.5) end
+    return math.floor(v*1000+.5)
+end
+local function reviewRow(s,ms,lane,key,reason,a,b)
+    local review,boss = s.data.review,s.encounter.boss
+    local voice = lane=="voice"
+    key=sampleKey(boss,key,voice)
+    if not key or isSecret(reason) or type(reason)~="string" then return end
+    if voice then
+        if not voiceCodes[reason] then return end
+        b=sampleKey(boss,b,true)
+        if not b then return end
+    else
+        local burst=boss.targets and boss.targets.burst
+        local rc=boss.recog
+        if not (targetCodes[reason] and burst and burst.voice and burst[1]==key
+            or clockCodes[reason] and rc and rc.compareClocks and rc.compareClocks.key==key
+            or floorCodes[reason] and rc and rc.compareFloor and rc.compareFloor.key==key) then return end
+    end
+    local rows=review[lane]
+    if #rows>=32 then
+        local cut=lane.."Cut"
+        review[cut]=math.min(999999,(review[cut] or 0)+1)
+        return
+    end
+    if voice then
+        rows[#rows+1]=table.concat({ms,key,b,reason,millis(a,false)},"|")
+    else
+        rows[#rows+1]=table.concat({ms,key,reason,millis(a,true),millis(b,true)},"|")
+    end
+end
+local function runReview(s,lane,...)
+    if not s.data.review[lane.."Error"] then captureSample(s,reviewRow,lane,...) end
+end
+local function markReviewError(s,lane)
+    s.data.review[lane.."Error"]=true
+end
+local function reviewSample(lane,...)
+    local s=sample
+    if s and not pcall(runReview,s,lane,...) then pcall(markReviewError,s,lane) end
+end
+function ns.CompareNote(key,reason,a,b)
+    reviewSample("compare",key,reason,a,b)
+end
+function ns.VoiceSample(key,other,why,delta)
+    reviewSample("voice",key,why,delta,other)
 end
 
 local function stamp() return string.format("%.3f", ns.Now()) end

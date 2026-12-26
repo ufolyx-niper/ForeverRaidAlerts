@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+**声音与计时复盘**　开启研究采集后，团本摘要另存两组本地记录，每组每场最多 32 条。一组记录 FRA 的声音请求因间隔被跳过或发生优先级抢占，另一组记录首领计时对照。记录不能证明玩家实际听到了哪句话。两组数据都不改变现有计时和播报。
+
 **首领计时与采集**　缚梦者尼苏斯的入梦预警照常显示。读条失败或被打断时，若能核对同一次施法和来源，闪电、吐息和苏醒会恢复仍有效的旧预计时间，已更新的计时不受影响，过期语音不补播。无法核对时保留原有预估。荒野之王保留首次闪电链提示。识别野性形态后，游戏还需提供可确认的野性形态成功和随后闪电链成功事件，才会显示下一次闪电链的预计条。后续条沿用首次闪电链的计时条开关，不加语音。
 
 研究采集默认开启，在本机另存最近 40 场团本的施法摘要。可在设置里关闭，关闭后停止新增，已有摘要保留。不存玩家姓名或伤害数值，不上传。采样本身不会触发提示。
@@ -52,6 +54,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+**音效與計時回顧**　開啟研究採集後，團隊副本摘要會在本機多保留兩組記錄，每組每場最多 32 筆。一組記錄 FRA 的音效請求因間隔被略過，或由較高優先順序的請求取代。另一組記錄首領計時對照。記錄無法證明玩家實際聽到了哪句話。兩組資料都不改變現有計時與語音提醒。
 
 **首領計時與採集**　縛夢者尼蘇斯的入夢預警照常顯示。施法失敗或遭中斷時，若能核對同一次施法和來源，閃電、吐息和甦醒會恢復仍有效的原預估時間，已更新的計時不受影響，過期語音不補播。無法核對時保留原有預估。荒野之王保留首次閃電鏈提示。辨識野性形態後，遊戲還需提供可確認的野性形態成功和隨後閃電鏈成功事件，才會顯示下一次閃電鏈的預估計時條。後續沿用首次閃電鏈的計時條開關，不增加語音。
 
@@ -103,6 +107,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+Research capture summaries now include two more groups of up to 32 entries each, stored locally and never uploaded. One logs FRA sound requests skipped for spacing or involved in priority preemption. The other holds selected boss timing comparisons. A sound entry does not prove that audio was cut off or show what you heard. Neither group changes alerts, voice playback or timing.
 
 If Unstable Dream fails or is interrupted on Nythus the Dreambound, a public cast and source match restores lightning, breath and awakening estimates that are still valid and not replaced by newer observations. Without a match, projections stay. Expired alerts never replay. For The Wild King, the next-round ~ bar appears only after form recognition and successful Wild Form then Chain Lightning casts. It adds no voice and uses the First Chain Lightning soon bar toggle. Research capture, on by default, locally stores cast summaries from the latest 40 raid encounters without player names, damage values or uploads. Turning it off stops capture but keeps old summaries. Extra sampling triggers no alerts. Some abilities may not be readable.
 

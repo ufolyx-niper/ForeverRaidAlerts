@@ -363,6 +363,29 @@ function ns.WithdrawForecast(owner)
     return removed,stopped
 end
 function ns.VoiceReset() lastVoice = nil end
+
+-- Relative seconds only. A preview or a failed request never owns this gap.
+function ns.VoiceBlockedFor(priority)
+    if not lastVoice or priority>lastVoice.prio then return 0 end
+    return math.max(0,lastVoice.t+VOICE_GAP-GetTime())
+end
+
+-- One possible slot, never a reservation. 'cancel' rejects a proposed wait,
+-- not the current request. The caller owns the deadline and eligibility.
+function ns.VoiceWindow(priority, earliest, remaining, duration, upcoming)
+    local gap=ns.VoiceBlockedFor(priority)
+    local delay=math.max(earliest or 0,gap)
+    if upcoming and upcoming>=0 and upcoming<delay+duration then
+        delay=math.max(delay,upcoming+VOICE_GAP)
+    end
+    if delay==0 then return "pass",0,gap end
+    if not remaining or delay+duration>remaining then return "cancel",delay,gap end
+    return "wait",delay,gap
+end
+
+local function voiceSample(current, previous, why, elapsed)
+    if ns.VoiceSample then pcall(ns.VoiceSample,current,previous,why,elapsed) end
+end
 function ns.VoicePriority(key, sev) return classOf(key) * 10 + (sev or 2) end
 -- One fallback for opt-out, unavailable speech and refused playback.
 -- A mechanism override applies to its normal key only, never a separate liveVoice.
@@ -391,7 +414,11 @@ end
 function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, aura, channel)
     prio = prio or ns.VoicePriority(key, sev)
     local now = GetTime()
-    if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap", "none/none" end
+    local source=channel=="target" and "@target" or (mech and mech.key)
+    if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then
+        voiceSample(source,lastVoice.source,"blocked",now-lastVoice.t)
+        return "skipped", "gap", "none/none"
+    end
     if not preview then ns.StopPhaseVoice() end
     local res, why, handle
     local vt, bt = "none", "none"
@@ -432,11 +459,17 @@ function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, au
     if not preview and res ~= "failed" then
         -- Only a successful pre-emption may interrupt our previous clip.
         if type(handle) ~= "number" or handle <= 0 then handle = nil end
-        if handle and lastVoice and lastVoice.handle and lastVoice.handle ~= handle and now - lastVoice.t < VOICE_GAP and StopSound then
-            local ok,v=pcall(StopSound, lastVoice.handle, 0)
-            if not ok or ns.pub(v)==false then ns.Monitor("voiceError","stop") end
+        local prior=lastVoice
+        local action="replace"
+        if handle and prior and prior.handle and prior.handle ~= handle and now - prior.t < VOICE_GAP and StopSound then
+            local ok,v=pcall(StopSound, prior.handle, 0)
+            if not ok or ns.pub(v)==false then
+                ns.Monitor("voiceError","stop")
+                action="stopfail"
+            else action="stop" end
         end
-        lastVoice = { t = now, prio = prio, handle = handle, owner = owner }
+        lastVoice = { t = now, prio = prio, handle = handle, owner = owner, source = source }
+        if prior and now-prior.t<VOICE_GAP then voiceSample(source,prior.source,action,now-prior.t) end
     end
     return res, why, vt .. "/" .. bt
 end

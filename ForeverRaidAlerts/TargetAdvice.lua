@@ -54,8 +54,20 @@ local function say(text)
     previous = text
 end
 
+-- This comparison never owns a sound or a callback. No unit, GUID or
+-- aura instance leaves this short-lived target observation.
+local function cancelCompare(st)
+    if st.pendingVoice and ns.CompareNote then
+        pcall(ns.CompareNote,st.pendingVoice,"acancel")
+    end
+    st.pendingVoice,st.prevInstance,st.currentInstance,st.expiry=nil,nil,nil,nil
+end
+
 function ns.TargetClear()
-    if ns.enc and ns.enc.targets then ns.enc.targets.last, ns.enc.targets.retry = nil, nil end
+    if ns.enc and ns.enc.targets then
+        cancelCompare(ns.enc.targets)
+        ns.enc.targets.last, ns.enc.targets.retry = nil, nil
+    end
     pcall(say, nil)
     pcall(ns.TargetIcons, "target", false); pcall(ns.TargetIcons, "focus", false)
 end
@@ -64,6 +76,7 @@ end
 local function changed(unit)
     local st=ns.enc and ns.enc.targets
     if not st then return end
+    cancelCompare(st)
     st.last,st.retry,st.notice,st.spoken=nil,nil,nil,nil
     if unit then
         st.paths[unit]={}
@@ -112,6 +125,12 @@ local function indexed(...)
     return ok and select("#", ...) > 1, entry
 end
 
+local function readWindow(st,entry)
+    local instance,expiry=ns.pub(entry.auraInstanceID),ns.pub(entry.expirationTime)
+    if type(instance)=="number" and instance>0 and type(expiry)=="number" and expiry>0
+        and expiry<math.huge then st.currentInstance,st.expiry=instance,expiry end
+end
+
 local function observe(st, unit)
     local api, rules, seen = C_UnitAuras, st.rules, {}
     if not api then return nil, "noapi" end
@@ -128,6 +147,8 @@ local function observe(st, unit)
             if entry == nil then complete = i > 1; break end
             local id = publicID(entry)
             if not id then break end
+            if unit=="target" and st.boss.voiceWindow and rules.burst and id==rules.burst[2]
+                and ns.db.xcap~=false and ns.Recording() then pcall(readWindow,st,entry) end
             seen[id] = true
         end
     end
@@ -184,10 +205,37 @@ local function inspect(st, unit, display)
     return action, state, known or action ~= nil, icons
 end
 
+-- Re-evaluate only when the original selector is about to send. The
+-- existing 1.5 s retry and the 30 s cooldown remain the only live policy.
+local function compareVoice(st, spec)
+    if ns.db.xcap==false or not ns.Recording() or not ns.CompareNote then return end
+    local gap=ns.VoiceBlockedFor(-1)
+    local horizon=spec.duration+(gap>0 and not st.retry and math.max(1.5,gap) or 0)
+    local nextIn=ns.NextVoiceRequest(st.boss,spec.avoid,-1,horizon)
+    local left
+    if st.currentInstance and st.prevInstance==st.currentInstance then
+        left=math.max(0,st.expiry-GetTime())
+    end
+    local retry=st.retry
+    local reason=retry and "aretry" or gap>0 and "agap" or nextIn and "anear" or "afree"
+    ns.CompareNote(spec.key,reason,nextIn,gap)
+    st.pendingVoice=nil
+    if gap>0 and not retry then
+        st.pendingVoice=spec.key
+        -- A muted request may still occupy time as a tone, but is never
+        -- counted as a chance to fit a voice line.
+        if gap>1.5 and ns.db.timerVoice~=false and ns.VoiceCurrent() then
+            local outcome,delay=ns.VoiceWindow(-1,1.5,left,spec.duration,nextIn)
+            ns.CompareNote(spec.key,not left and "anodata" or outcome=="wait" and "awould" or "ashort",delay,left)
+        end
+    end
+end
+
 local function tick(st)
     local active = ns.db.enabled and ns.TrialOn("targetAid") and ns.Role() == "DAMAGER"
     local record = ns.db.targetProbe ~= false and ns.Recording()
     if not active and not record then ns.Monitor("advice","disabled"); ns.TargetClear(); return end
+    st.prevInstance,st.currentInstance,st.expiry=st.currentInstance,nil,nil
     local a, t, known, ti = inspect(st, "target", active)
     local b, f, other, fi = inspect(st, "focus", active)
     local choice = a
@@ -224,6 +272,8 @@ local function tick(st)
     if not active then ns.TargetClear(); return end
     if choice ~= st.spoken then st.spoken = nil end
     local now = ns.Now()
+    if st.pendingVoice and (not stable or choice~="burst" or not m or not allowed("sound")
+        or st.prevInstance~=st.currentInstance) then cancelCompare(st) end
     if not stable then st.retry = nil end
     if not stable or not m then
         local unknown = stable and t ~= "clear" and t ~= "other" and not m
@@ -236,6 +286,9 @@ local function tick(st)
     if not voice and choice ~= "switch" and choice ~= "focusBurst" then return end
     if choice ~= st.spoken and now >= (st.nextSound[choice] or 0) and allowed("sound") then
         local target = voice == "dpshard" and boss or nil
+        if target and boss.voiceWindow and m.key==boss.voiceWindow.key then
+            pcall(compareVoice,st,boss.voiceWindow)
+        end
         local result, why = ns.Voice(voice or nil, 1, false, -1, "info", nil, nil, target, nil, nil, target and "target" or nil)
         -- One more attempt only if the same burst opportunity remains confirmed.
         if voice and why == "gap" and not st.retry then
