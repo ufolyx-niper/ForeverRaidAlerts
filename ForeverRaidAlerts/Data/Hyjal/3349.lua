@@ -161,11 +161,17 @@ ns.DefineBoss(3349, function(lib)
             pcall(ns.ClockNote,"wildformnow",why)
         end
     end
+    -- Use a token's own handle only after its public clock matched the original.
+    local function sameFormCast(c,unit,guid,bar)
+        local alias=c.aliasBars and c.aliasBars[unit]
+        if alias then return lib.sameCast({guid=c.guid,bar=alias},guid,bar) end
+        return lib.sameCast(c,guid,bar)
+    end
     local function originalStillActive(r,c)
         if not c.uncertain then return true end
         for u in pairs(c.units) do
             local q=ns.ReadPhaseTimes(u,false)
-            local same=lib.sameCast(c,q.guid,q.bar)
+            local same=sameFormCast(c,u,q.guid,q.bar)
             local npc=lib.query(ns.PublicCreature,u)
             if not q.invalid and (not npc or npc==boss.observe.npc)
                 and (not q.id or q.id==r.rc.repeatBar.phaseSpell) and same~=false
@@ -261,7 +267,7 @@ ns.DefineBoss(3349, function(lib)
     function mod.failure(r,unit,guid,spell,bar,stopped)
         local c=r.s.c
         if not c or not c.units[unit] then return end
-        local same=lib.sameCast(c,guid,bar)
+        local same=sameFormCast(c,unit,guid,bar)
         if same==false or spell and spell~=r.rc.repeatBar.phaseSpell then
             if not stopped then failureNote(c,"wildFailOther") end
         elseif stopped or same or spell then
@@ -269,6 +275,7 @@ ns.DefineBoss(3349, function(lib)
             r.s.c=nil
         else
             c.uncertain=true
+            c.failedAt=GetTime()
             failureNote(c,"wildFailCheck")
         end
     end
@@ -279,9 +286,9 @@ ns.DefineBoss(3349, function(lib)
         if st.wild then
             local c,spec=st.c,r.rc.repeatBar
             if short=="INTERRUPTED" or short=="STOP" then mod.failure(r,unit,guid,spell,bar,true) end
-            if short=="START" and c and c.units[unit] and (lib.sameCast(c,guid,bar)==false or spell and spell~=spec.phaseSpell) then st.c=nil end
+            if short=="START" and c and c.units[unit] and (sameFormCast(c,unit,guid,bar)==false or spell and spell~=spec.phaseSpell) then st.c=nil end
             if short=="SUCCEEDED" then
-                local paired=not spell and c and c.units[unit] and lib.sameCast(c,guid,bar)~=false
+                local paired=not spell and c and c.units[unit] and sameFormCast(c,unit,guid,bar)~=false
                     and lib.within(ns.Now()-st.wildStart,spec.phaseCast)
                 lib.observedNext(r,rule,spec,st.wildStart,boss.observe.npc,unit,hostile,level,spell,paired)
             end
@@ -309,9 +316,30 @@ ns.DefineBoss(3349, function(lib)
         -- than 4.3 s apart during this 15 s cast. Never move the first start.
         local c=st.c
         -- After an unpaired failure, a separate start gets its own clock.
+        local anchor
         if c and c.uncertain then
-            local same=lib.sameCast(c,guid,bar)
-            if same==false or not same and now-c.t>=lib.JOIN_WINDOW then
+            local same=sameFormCast(c,unit,guid,bar)
+            local q=ns.ReadPhaseTimes(unit,false)
+            local timed=q.start and q.start<=now and q.finish-q.start>=r.rc.longAfter
+                and (not q.id or q.id==r.rc.repeatBar.phaseSpell)
+                and not (guid and q.guid and guid~=q.guid or bar and q.bar and bar~=q.bar)
+            if timed and math.abs(q.start-c.t)<=.5 and not (c.guid and (guid or q.guid)
+                and c.guid~=(guid or q.guid)) and (unit~=c.origin or lib.sameCast(c,guid or q.guid,bar or q.bar)~=false) then
+                c.units[unit]=true
+                if unit~=c.origin and (bar or q.bar) then
+                    c.aliasBars=c.aliasBars or {}
+                    c.aliasBars[unit]=bar or q.bar
+                end
+                failureNote(c,"wildFailKeep")
+                return
+            end
+            if timed and not same and q.start>=c.failedAt and q.start>c.t+.5 then
+                anchor=q.start
+                failureNote(c,"wildFailNew")
+            elseif same==nil then
+                failureNote(c,now-c.t>=lib.JOIN_WINDOW and "wildFailLate" or "wildFailNear")
+            end
+            if anchor or same==false or not same and now-c.t>=lib.JOIN_WINDOW then
                 st.c,c=nil,nil
             end
         end
@@ -322,11 +350,13 @@ ns.DefineBoss(3349, function(lib)
         end
         local candidate,new=lib.candStart(r,st,guid,unit,now)
         if new then
+            local elapsed=anchor and now-anchor or 0
+            if anchor then candidate.t,candidate.s=anchor,candidate.s-elapsed end
             candidate.origin,candidate.bar=unit,bar
             if spell==1269150 and lib.sameSource(st.sources,unit,boss.observe.npc) then
-                lib.after(r,candidate,3,function(rr,cc) early(rr,cc,"public") end)
+                lib.after(r,candidate,math.max(0,3-elapsed),function(rr,cc) early(rr,cc,"public") end)
             end
-            lib.after(r,candidate,r.rc.longAfter,checkLong)
+            lib.after(r,candidate,math.max(0,r.rc.longAfter-elapsed),checkLong)
         end
     end
     return boss,mod

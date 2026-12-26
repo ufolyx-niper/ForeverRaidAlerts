@@ -199,6 +199,8 @@ local reasons = { next=true, duplicate=true, unverified=true, longhold=true, lon
 local extraReasons={
     wildFailMatch="wildformnow",wildFailOther="wildformnow",wildFailCheck="wildformnow",
     wildFailLive="wildformnow",wildFailUnclear="wildformnow",
+    wildFailKeep="wildformnow",wildFailNew="wildformnow",wildFailNear="wildformnow",wildFailLate="wildformnow",
+    tranqBarLocal="tranq",tranqBarCross="tranq",
     tranqRetry="tranq",tranqSame="tranq",tranqUnclear="tranq",
     aliasConflict="orb",durationRecovered="orb",otherCast="orb",terminal="advance",lateAdvance="advance",
 }

@@ -538,7 +538,7 @@ end
 -- Event and roster observations share the encounter clock and one key per rule.
 -- A retired forecast is not an observed cast. Remember both handles when
 -- a cast became a channel, so an echo of either cannot rearm the warning.
-local function afterRetirement(e,r,at,started,guid,bar)
+local function afterRetirement(e,r,at,started,guid,bar,u)
     local old=e.retiredCast
     if not old then return false end
     local same=guid and (guid==old.guid or guid==old.castGuid) or bar and (bar==old.bar or bar==old.castBar)
@@ -548,6 +548,9 @@ local function afterRetirement(e,r,at,started,guid,bar)
     if not old[reason] and ns.ClockNote then
         old[reason]=true
         pcall(ns.ClockNote,r.key,reason)
+        if fresh and not started and not (guid and old.castGuid) and bar and old.castBar then
+            pcall(ns.ClockNote,r.key,u==old.retiredUnit and "tranqBarLocal" or "tranqBarCross")
+        end
     end
     return fresh
 end
@@ -574,7 +577,7 @@ local function observe(e,u,spell,started,guid,bar)
                 if now-at>=r.span then return end
             end
         end
-        if not afterRetirement(e,r,at,started,guid,bar) then return end
+        if not afterRetirement(e,r,at,started,guid,bar,u) then return end
     end
     e.observedAt=at
     if not ns.TrialOn("recast") or not ns.db.enabled then ns.Rec("shadow","public",r.key);return end
@@ -687,7 +690,7 @@ local function matchEnd(e,r,u,short,guid,spell,hostile,level,bar)
     local prior=e.retiredAt
     ns.RetireForecast(e.boss,r,c.at,short)
     if e.retiredAt~=prior then
-        c.ended=now
+        c.ended,c.retiredUnit=now,u
         e.retiredCast=c
         if not ns.ClockNote then return end
         local why=u=="focus" and "tranqFocus" or u:match("^boss%d+$") and "tranqBoss"
