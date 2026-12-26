@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.36.0"
+ns.version = "1.37.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -347,12 +347,12 @@ function ns.ResetAll()
     local unified=ns.db.joint
     local wasOn = ns.db.enabled
     ns.RecCfg("reset")        -- before anything is cleared: every explicit setting is unset after this row
-    local sessions, probes, groupLog = ns.db.sessions, ns.db.frameProbes, ns.db.groupLog
+    local sessions, probes, groupLog, samples = ns.db.sessions, ns.db.frameProbes, ns.db.groupLog, ns.db.raidSamples
     for k in pairs(ns.db) do ns.db[k] = nil end
     fill(ns.db, ns.defaults)
     ns.InitialAuraSounds(ns.db)
     if unified then ns.JointPreset(true) end
-    ns.db.sessions, ns.db.frameProbes, ns.db.groupLog = sessions, probes, groupLog
+    ns.db.sessions, ns.db.frameProbes, ns.db.groupLog, ns.db.raidSamples = sessions, probes, groupLog, samples
     pcall(ns.PerfToggle, true)
     if ns.Recording() then ns.Checked("configError","reset",ns.MonitorSettings) end
     if ns.Recording() then ns.RecCfg("voice", ns.db.voice, ns.VoiceCurrent() or 0) end

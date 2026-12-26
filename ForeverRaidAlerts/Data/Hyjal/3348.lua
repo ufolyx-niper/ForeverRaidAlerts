@@ -28,7 +28,9 @@ ns.DefineBoss(3348, function()
                 -- A 31-34 s gap can span two breaths. Count by the ordinary rhythm; the dream has its own reset.
                 { key = "decay", dur = { 2.8, 3.2 }, gap = { 13.5, 22.4 } },
             },
-            long = { { key = "dreamnow", after = 3.3, dedupe = 5.0, plan = { { key = "waking", off = { 34.9, 35.1 } } },
+            long = { { key = "dreamnow", after = 3.3, dedupe = 5.0,
+                       rollback = { spell = 1270643, npc = 250078, ttl = 6 },
+                       plan = { { key = "waking", off = { 34.9, 35.1 } } },
                        reset = { { key = "lightning", phase = "dream", offs = { { 8.4, 13.4 }, { 21.8, 29.2 }, { 45.0, 49.8 }, { 58.6, 67.6 }, { 75.3, 87.4 }, { 89.7, 106.9 }, { 105.5, 119.9 } } },
                                  { key = "decay", phase = "dream", offs = { { 13.3, 16.2 }, { 31.5, 48.6 }, { 45.0, 66.0 }, { 63.0, 84.2 }, { 80.9, 103.6 }, { 98.2, 110.3 }, { 116.1, 119.5 } } } } } },
         },

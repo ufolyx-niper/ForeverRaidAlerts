@@ -238,12 +238,16 @@ end
 
 local function castTimes(unit, channel)
     local fn = channel and UnitChannelInfo or UnitCastingInfo
-    if not fn then return nil end
-    local ok, _, _, _, startMS, endMS = pcall(fn, unit)
-    if not ok then return nil end
+    if not fn then return nil,"noapi" end
+    local ok, _, _, _, startMS, endMS, _, _, eighth, ninth = pcall(fn, unit)
+    if not ok then return nil,"error" end
     startMS, endMS = ns.pub(startMS), ns.pub(endMS)
-    if startMS and endMS and endMS > startMS then return (endMS - startMS) / 1000 end
-    return nil
+    -- Preserve the original duration. Only the recorder gets the extra
+    -- return value; never substitute it for the event's spell.
+    local dur
+    if startMS and endMS and endMS > startMS then dur=(endMS-startMS)/1000 end
+    if channel then return dur,"read",eighth end
+    return dur,"read",ninth
 end
 
 -- Diagnostics (1.0.1): which kind of unit token an event arrived on.
@@ -651,10 +655,11 @@ local function onCast(event, unit, castGUID, spellID)
     if hostile == false then ns.Count("drop:nothostile"); return end
     local level = ns.pub(rawLevel)
     local spell = ns.pub(spellID)
-    local dur
-    if short == "START" then dur = castTimes(unit, false) elseif short == "CHANNEL_START" then dur = castTimes(unit, true) end
+    local dur, read, detail
+    if short=="START" or short=="CHANNEL_START" then dur,read,detail=castTimes(unit,short=="CHANNEL_START") end
     -- 1. raw record, no pairing
     ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
+    if ns.ClockCast then pcall(ns.ClockCast,short,unit,guid,hostile,level,spell,read,detail,dur) end
     if rule and rule.endMatch then
         ns.Try("observe",rule.key,matchEnd,e,rule,unit,short,guid,spell,hostile,level)
     end
@@ -925,6 +930,24 @@ local function phase(event,unit,guid,spell)
     local s=clock.Start(r,m,a,b)
     if s and not s.unit then s.unit,s.guid,s.spell=unit,guid,spell end
 end
+-- FAILED already reaches the phase timer. Do not send it to normal cast
+-- dispatch: several legacy handlers interpret any end event as a stop.
+local function failed(_, unit, rawGuid, rawSpell)
+    local boss = ns.enc and ns.enc.boss
+    if not boss or boss.dungeon then return end
+    unit=ns.pub(unit)
+    if type(unit)~="string" or friendlyToken(unit) then return end
+    if UnitIsPlayer and ns.pub(UnitIsPlayer(unit))==true then return end
+    local hostile=ns.pub(UnitCanAttack("player",unit))
+    if hostile==false then return end
+    local guid,spell=ns.pub(rawGuid),ns.pub(rawSpell)
+    if type(guid)~="string" then guid=nil end
+    if ns.ClockCast then
+        local ok,level=pcall(UnitLevel,unit)
+        pcall(ns.ClockCast,"FAILED",unit,guid,hostile,ok and ns.pub(level) or nil,spell)
+    end
+    if ns.RecogFailure then ns.RecogFailure(boss,unit,guid,spell) end
+end
 local function event(...)
     if ns.enc and ns.enc.boss and ns.enc.boss.phaseTimers then
         ns.Checked("phaseError","handler",phase,...)
@@ -932,4 +955,5 @@ local function event(...)
 end
 for _,name in ipairs(castEvents) do ns.On(name,event) end
 for _,name in ipairs({"UNIT_SPELLCAST_FAILED","UNIT_SPELLCAST_DELAYED","UNIT_SPELLCAST_CHANNEL_UPDATE"}) do ns.On(name,event) end
+ns.On("UNIT_SPELLCAST_FAILED",failed)
 end

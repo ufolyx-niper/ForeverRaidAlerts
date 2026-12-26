@@ -114,6 +114,7 @@ end
 -- the bars and the recorder are not touched.
 local function fail(r, where)
     r.dead = true
+    r.longHold = nil
     ns.Monitor("recog","stopped")
     voidTaken(r)                         -- first: it must not depend on the recording working
     if r.errs < ERR_CAP then
@@ -1158,6 +1159,98 @@ local function genAppend(r, rule, A, verdict, s, reset)
     qAppend(r, rule, A.key, verdict, A.phase or "g", s, A.offs, { adopt = A.adopt, drop = A.drop, carry = carry })
 end
 
+-- A long cast can provisionally replace several plans. A STOP is not a
+-- verdict. Keep a short-lived ticket independent of the current candidate.
+local function longNote(key, reason)
+    if ns.ClockNote then pcall(ns.ClockNote,key,reason) end
+end
+
+local function longOwner(unit, spec)
+    return type(unit)=="string" and not friendlyToken(unit) and query(UnitCanAttack,"player",unit)==true
+       and query(UnitIsPlayer,unit)==false and query(ns.PublicCreature,unit)==spec.npc
+end
+
+local function reserveLong(r, c, L)
+    local spec = L.rollback
+    if not spec or not c.guid or c.guid=="" or not ns.TrialOn(r.gen.rule.trial) then return end
+    local remaining = c.t+spec.ttl-GetTime()
+    if remaining<=0 then return end
+    if c.allowUndo~=spec then longNote(L.key,"longsource");return end
+    local hold = {rule=L, guid=c.guid, start=c.s, expires=c.t+spec.ttl, saved={}}
+    for _,p in ipairs(L.plan or {}) do
+        -- Direct plans do not have a queue. Copy only the live windows,
+        -- never retain or resurrect a timer handle or generation.
+        local gen,pending = ns.TimelineGeneration(r.boss,p.key)
+        local windows = {}
+        for _,it in ipairs(pending or {}) do
+            if it.gen==gen and not it.ended and not it.retired and it.l>ns.Now() then
+                windows[#windows+1] = {it.e,it.l}
+            end
+        end
+        hold.saved[#hold.saved+1] = {key=p.key, previous=gen, windows=windows}
+    end
+    for _,a in ipairs(L.reset or {}) do
+        -- qClear mutates the old queue and qAppend can share done tables.
+        hold.saved[#hold.saved+1] = {key=a.key, previous=ns.TimelineGeneration(r.boss,a.key),
+                                    queue=ns.copy(qGet(r,a.key))}
+    end
+    r.longHold = hold
+    longNote(L.key,"longhold")
+    later(r,remaining,function(rr)
+        if rr.longHold==hold then rr.longHold=nil;longNote(L.key,"longexpire") end
+    end)
+    return hold
+end
+
+local function longResult(r, unit, guid, spell, success)
+    local hold = r.longHold
+    if not hold then return end
+    local rule, st = hold.rule,r.gen
+    local spec = rule.rollback
+    if GetTime()>=hold.expires then r.longHold=nil;longNote(rule.key,"longexpire");return end
+    if success and (guid==hold.guid or (spell==spec.spell and longOwner(unit,spec))) then
+        r.longHold=nil
+        longNote(rule.key,"longkeep")
+        return
+    end
+    if success or guid~=hold.guid then return end
+    if (spell and spell~=spec.spell) or not longOwner(unit,spec) then longNote(rule.key,"longsource");return end
+    r.longHold=nil
+    if not ns.TrialOn(st.rule.trial) then return end
+    if st.last[rule.key]==hold.start then st.last[rule.key],st.done[rule.key]=nil,nil end
+    longNote(rule.key,"longabort")
+    for _,saved in ipairs(hold.saved) do
+        local key=saved.key
+        if saved.gen and saved.gen~=saved.previous and not r.suppressed[key]
+            and ns.TimelineGeneration(r.boss,key)==saved.gen then
+            if saved.queue then
+                r.q[key]=saved.queue
+                qSubmit(r,st.rule,key,"restore",hold.start)
+            else
+                emit(r,st.rule,key,"restore",saved.windows,"plan",hold.start)
+            end
+            longNote(key,"longrestore")
+        else
+            longNote(key,"longnewer")
+        end
+    end
+end
+
+-- FAILED is not a normal cast end for other recognisers.
+local function failedLong(r,unit,guid,spell)
+    local c=r.gen.c
+    if c and c.allowUndo and c.guid==guid and (not spell or spell==c.allowUndo.spell)
+        and longOwner(unit,c.allowUndo) then r.gen.c=nil end
+    longResult(r,unit,guid,spell,false)
+end
+function ns.RecogFailure(boss,unit,guid,spell)
+    local r=R
+    if not r or r.dead or not r.gen or r.boss~=boss or not guid or guid=="" then return end
+    if r.longHold or (r.gen.c and r.gen.c.allowUndo) then
+        guarded(r,"failed",failedLong,unit,guid,spell)
+    end
+end
+
 local function genFire(r, c, L)
     local st = r.gen
     if c.fired and c.fired[L.key] then return end
@@ -1167,11 +1260,15 @@ local function genFire(r, c, L)
     if st.last[L.key] ~= nil and c.s - st.last[L.key] < (L.dedupe or 5.0) - EPS then return end
     st.last[L.key] = c.s
     st.done[L.key] = true
+    local hold = reserveLong(r,c,L)
     emit(r, r.gen.rule, L.key, "long", nil, "live", c.s)
     for _, p in ipairs(L.plan or {}) do plan1(r, r.gen.rule, p.key, "long", c, p.off) end
     -- 1.6.5: the rounds of a phase that this cast starts: the earlier table of the key is cleared first, then every round is planned
     for _, A in ipairs(L.reset or {}) do
         genAppend(r, r.gen.rule, A, "long", c.s, true)
+    end
+    if hold then
+        for _,saved in ipairs(hold.saved) do saved.gen=ns.TimelineGeneration(r.boss,saved.key) end
     end
 end
 
@@ -1239,8 +1336,11 @@ function GEN.yell(r)
     end
 end
 
-function GEN.cast(r, short, unit, guid, hostile, level)
+function GEN.cast(r, short, unit, guid, hostile, level, spell)
     local st, rc = r.gen, r.rc
+    if r.longHold and (short=="INTERRUPTED" or short=="SUCCEEDED") then
+        longResult(r,unit,guid,spell,short=="SUCCEEDED")
+    end
     local channel = r.mod.channel or rc.channel
     if short == "CHANNEL_START" and channel then
         local c = st.c
@@ -1256,7 +1356,11 @@ function GEN.cast(r, short, unit, guid, hostile, level)
     if short == "START" then
         local c, new = candStart(r, st, guid, unit, now)
         if new then
-            for _, L in ipairs(rc.long or {}) do after(r, c, L.after, function(rr, cc) genFire(rr, cc, L) end, st) end
+            for _, L in ipairs(rc.long or {}) do
+                if L.rollback and guid and guid~="" and (not spell or spell==L.rollback.spell)
+                    and longOwner(unit,L.rollback) then c.allowUndo=L.rollback end
+                after(r, c, L.after, function(rr, cc) genFire(rr, cc, L) end, st)
+            end
         end
     else
         local c0 = st.c
@@ -1437,6 +1541,7 @@ function ns.RecogEnd()
     local r = R
     R = nil
     if not r then return end
+    r.longHold=nil
     if not r.dead and r.mod.finish then guarded(r, "end", r.mod.finish) end      -- R is already nil: a second call finds nothing and writes nothing
     pcall(function()
         if r.clocked then ns.Rec("rule", "recog", "ms", string.format("%.3f", r.ms), string.format("%.3f", r.maxMs)) end
@@ -1457,6 +1562,10 @@ function ns.RecogTrialOff(trial)
     if trial=="recast" and b and b.observe then ns.ObservedTime(b,b.observe,nil) end
     local r = R
     if not r or not r.taken[trial] then return end
+    if trial=="recast" then
+        r.longHold=nil
+        if r.gen and r.gen.c then r.gen.c.allowUndo=nil end
+    end
     if r.reopened then r.reopened[trial]=nil end
     pcall(function()
         local n = 0
@@ -1532,3 +1641,35 @@ ns.On("GROUP_ROSTER_UPDATE", function()
     if not r or r.dead then return end
     pcall(function() r.raid, r.raidT = isRaid(), nil end)
 end)
+
+-- A public phase anchor can qualify a subsequent success. Only that
+-- observation arms the next silent bar. No extrapolation from the bar.
+function ns.RecogLib.observedNext(r,rule,spec,start,npc,unit,hostile,level,spell)
+    if spell~=spec.phaseSpell and spell~=spec.spell then return end
+    local function mark(reason)
+        if ns.ClockNote then pcall(ns.ClockNote,spec.key,reason) end
+    end
+    if not start or not ns.TrialOn(rule.trial) or r.suppressed[spec.key]
+        or (r.reopened and r.reopened[rule.trial] and start<=r.reopened[rule.trial])
+        or hostile~=true or level~=-1 or query(UnitIsPlayer,unit)~=false or query(ns.PublicCreature,unit)~=npc then
+        mark("unverified")
+        return
+    end
+    local t=ns.Now()
+    r.nextBars=r.nextBars or {}
+    local st=r.nextBars[spec.key]
+    if not st or st.start~=start then st={start=start};r.nextBars[spec.key]=st end
+    if spell==spec.phaseSpell then
+        if not within(t-start,spec.phaseAge) then mark("unverified");return end
+        if st.nextAnchor then mark("duplicate");return end
+        st.nextAnchor=t
+        return
+    end
+    local anchor=st.nextAnchor
+    if not anchor or t-start<spec.after or t-anchor<spec.first or t-anchor>spec.limit then mark("unverified");return end
+    if st.nextSeen and t-st.nextSeen<spec.gap[1]-EPS then mark("duplicate");return end
+    st.nextSeen=t
+    local window={t+spec.gap[1], t+spec.gap[2], id="next:"..spec.key,
+        quiet={text=true,sound=true}, nofollow=true, barOnly=true, barLabel=ns.LT(spec.label)}
+    if emit(r,rule,spec.key,"observedNext",{window},"plan",t) then mark("next") end
+end

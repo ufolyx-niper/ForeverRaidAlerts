@@ -4,6 +4,10 @@
 
 ## 简体中文
 
+**首领计时与采集**　缚梦者尼苏斯的入梦预警照常显示。读条失败或被打断时，若能核对同一次施法和来源，闪电、吐息和苏醒会恢复仍有效的旧预计时间，已更新的计时不受影响，过期语音不补播。无法核对时保留原有预估。荒野之王保留首次闪电链提示。识别野性形态后，游戏还需提供可确认的野性形态成功和随后闪电链成功事件，才会显示下一次闪电链的预计条。后续条沿用首次闪电链的计时条开关，不加语音。
+
+研究采集默认开启，在本机另存最近 40 场团本的施法摘要。可在设置里关闭，关闭后停止新增，已有摘要保留。不存玩家姓名或伤害数值，不上传。采样本身不会触发提示。
+
 **机制语音**　四套内置语音沿用现有开关。狱火挥砍只报技能名。碾压荆棘按职责提醒打掉荆棘或抬满被困者，同一轮刚播过治疗预告时不重复喊话。本人被困提示由游戏单独播放，可能与团队提醒同时响起。目标和焦点的易伤提示只显示状态。
 
 **海加尔山旋风**　选用内置人声并开启对应提醒后，识别到长者敏德雷尔的旋风时会播报“躲旋风”。
@@ -48,6 +52,10 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+**首領計時與採集**　縛夢者尼蘇斯的入夢預警照常顯示。施法失敗或遭中斷時，若能核對同一次施法和來源，閃電、吐息和甦醒會恢復仍有效的原預估時間，已更新的計時不受影響，過期語音不補播。無法核對時保留原有預估。荒野之王保留首次閃電鏈提示。辨識野性形態後，遊戲還需提供可確認的野性形態成功和隨後閃電鏈成功事件，才會顯示下一次閃電鏈的預估計時條。後續沿用首次閃電鏈的計時條開關，不增加語音。
+
+研究採集預設開啟，另在本機保留最近 40 場團隊副本的施法摘要。可在設定中關閉，關閉後停止新增，保留已有摘要。不記錄玩家姓名或傷害數值，不上傳。採集本身不會觸發提示。
 
 **機制語音**　四套內建語音沿用現有開關。獄火揮砍只報技能名稱。碾壓荊棘依職責提醒打掉荊棘或補滿受困者，同一輪剛播過治療預告時不重複喊話。個人受困提示由遊戲單獨播放，可能與團隊提醒同時響起。目標和焦點的易傷提示只顯示狀態。
 
@@ -95,6 +103,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+If Unstable Dream fails or is interrupted on Nythus the Dreambound, a public cast and source match restores lightning, breath and awakening estimates that are still valid and not replaced by newer observations. Without a match, projections stay. Expired alerts never replay. For The Wild King, the next-round ~ bar appears only after form recognition and successful Wild Form then Chain Lightning casts. It adds no voice and uses the First Chain Lightning soon bar toggle. Research capture, on by default, locally stores cast summaries from the latest 40 raid encounters without player names, damage values or uploads. Turning it off stops capture but keeps old summaries. Extra sampling triggers no alerts. Some abilities may not be readable.
 
 Four voices are built in and there are no new settings. Infernal Slash calls the ability name. Your current toggles and alert timing still apply. The game's own debuff alerts on you and the group callouts can play at the same time. Alerts depend on signals from the game, so some may not play every time. An alert may also give way to another one in the same round. Target and focus vulnerability text describes status only.
 

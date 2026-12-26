@@ -237,7 +237,7 @@ local function startBar(m, it)
     local active = ns.BarActive(m.key)
     if active and active.owner and active.owner ~= it then expire(m, active.owner) end
     s.latest = it
-    ns.BarStart({ id = m.key, owner = it, windowCountdown = m.windowCountdown and it.l > it.e, label = name(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
+    ns.BarStart({ id = m.key, owner = it, windowCountdown = m.windowCountdown and it.l > it.e, label = it.barLabel or name(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
     ns.Out(m.key, it.round, "bar", "start", it.basis, string.format("%.1f-%.1f", it.e, it.l))
 end
 
@@ -278,7 +278,7 @@ local function bar(boss, m, round, from, e, l, basis, mark)
     local lead = ns.EffectiveLead(m)
     local at = from
     if lead > 0 and e - lead > from then at = e - lead end
-    local it = { round = round, at = at, e = e, l = l, basis = basis, gen = gen, fired = false }
+    local it = { round = round, at = at, e = e, l = l, basis = basis, gen = gen, fired = false, barLabel = mark and mark.barLabel, barOnly = mark and mark.barOnly }
     addPending(s, it)
     local function show()
         if st[m.key] ~= s or s.gen ~= gen then return end
@@ -782,7 +782,7 @@ local function plan(boss, key, windows)
         -- 1.6.5: id (stable round), quiet (channels done for this round) and nofollow (no follow-up mechanisms) are optional;
         -- a window without them behaves as in 1.6.4
         if type(e) == "number" and type(l) == "number" and l >= e and l > now then
-            items[#items + 1] = { e, l, id = w.id, quiet = w.quiet, nofollow = w.nofollow }
+            items[#items + 1] = { e, l, id = w.id, quiet = w.quiet, nofollow = w.nofollow, barLabel = w.barLabel, barOnly = w.barOnly }
         end
     end
     table.sort(items, function(a, b) return a[1] < b[1] end)
@@ -791,18 +791,27 @@ local function plan(boss, key, windows)
         local e, l = w[1], w[2]
         s.n = math.max(s.n or 0, m.onSignal and #ns.ListTimes(m) or 0) + 1
         local round = s.n
-        local mark = w.id and { id = w.id, quiet = w.quiet } or nil
+        local mark = w.id and { id = w.id, quiet = w.quiet, barLabel = w.barLabel, barOnly = w.barOnly } or nil
         local nofollow = w.nofollow
         -- one bar at a time: the next item may show only when the one before it is over
         local item = bar(boss, m, round, from, e, l, "recog", mark)
         item.audible=not (mark and mark.quiet and mark.quiet.sound)
-        listCue(boss, m, round, "recog", e, l, mark, nofollow)
+        if not item.barOnly then
+            listCue(boss, m, round, "recog", e, l, mark, nofollow)
+        end
         later(m, l, function() expire(m, item) end)
         from = l
     end
     return true
 end
 ns.TimelinePlan = plan
+
+-- Only compare generations in the current encounter. Callers must copy
+-- selected fields immediately; pending items belong to the scheduler.
+function ns.TimelineGeneration(boss, key)
+    local s = ns.enc and ns.enc.boss == boss and st and st[key]
+    if s then return s.gen, s.pending end
+end
 
 -- Same as a plan with no window: the bar goes, nothing later shows, the mechanism counts as driven.
 function ns.TimelineVoid(boss, key, keepNotice)

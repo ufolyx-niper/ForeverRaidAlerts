@@ -25,6 +25,10 @@ ns.DefineBoss(3349, function(lib)
             drives = { "chain", "pool", "shift", "formskill", "dreamfall", "convoke" },
             earliest=85, longAfter=9, quiet=4.5, cut=41, untilTime=225,
             pool={13.4,16.5}, chain={26.5,32}, yellGap={5.9,6.25}, yellLag=.5,
+            -- Only unambiguous public successes may extend the opening timer.
+            sampleSpells={1269603,1269624},
+            repeatBar={key="chain",phaseSpell=1269150,spell=1269904,phaseAge={12,18},
+                       first=10,after=26,limit=180,gap={10,17},label=T("~闪电链","~Chain Lightning")},
             forms={
                 [1268815]={ALL=T("打茧", "Break cocoons")},
                 [1268774]={ALL=T("准备防恐惧", "Prep for fear")},
@@ -123,6 +127,7 @@ ns.DefineBoss(3349, function(lib)
         if r.s.wild or not ns.TrialOn(rule.trial) then return end
         if r.reopened and r.reopened.recast and start<=r.reopened.recast then return end
         r.s.wild=true
+        r.s.wildStart=start
         endForms(r,why,start)
         local cue=math.max(start+r.rc.pool[1],t+.1)
         local planned
@@ -178,7 +183,13 @@ ns.DefineBoss(3349, function(lib)
     end
     function mod.cast(r,short,unit,guid,hostile,level,spell)
         local st=r.s
-        if st.wild or not lib.isCastEvent(short) then return end
+        if st.wild then
+            if short=="SUCCEEDED" then
+                lib.observedNext(r,rule,r.rc.repeatBar,st.wildStart,boss.observe.npc,unit,hostile,level,spell)
+            end
+            return
+        end
+        if not lib.isCastEvent(short) then return end
         if st.c and r.reopened and r.reopened.recast and st.c.s<=r.reopened.recast then st.c=nil end
         local now=GetTime()
         if short~="START" then
