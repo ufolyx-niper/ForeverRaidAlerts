@@ -239,10 +239,17 @@ function ns.PackLabel(id)
 end
 
 -- The caller has already selected the role and timing, including any wide-window replacement.
-local function intent(key,b,m,a)
+local function intent(key,b,m,a,channel)
     local base = ns.callBase and ns.callBase[key]
     if not base then return end
     local prefix,role
+    -- Target vulnerability is a separate observation, never a stun forecast.
+    if channel=="target" and b and not m and not a then
+        if key=="dpshard" and ns.Role()=="DAMAGER" and ns.callSpecial then
+            return ns.callSpecial[table.concat({b.map,b.id,"target","burst","DAMAGER",key},":")] or base
+        end
+        return base
+    end
     if a then
         prefix = table.concat({a.map,0,a.unit or "player",a.spell,a.trig},":")
         role = a.unit=="cotank" and "TANK" or "*"
@@ -254,13 +261,17 @@ local function intent(key,b,m,a)
         return base
     end
     if not ns.callSpecial then return end
+    if channel=="confirmed" and m and b and not a then
+        local id = ns.callSpecial[table.concat({b.map,b.id,"confirmed",m.key,role,key},":")]
+        if id then return id end
+    end
     return ns.callSpecial[prefix..":"..role..":"..key] or ns.callSpecial[prefix..":*:"..key] or base
 end
 
-function ns.ClipPath(pack,key,b,m,a)
+function ns.ClipPath(pack,key,b,m,a,channel)
     if not pack or not key then return end
     if internal[pack] then
-        local id,reason = intent(key,b,m,a)
+        local id,reason = intent(key,b,m,a,channel)
         if not id then return nil,nil,reason end
         return "Interface\\AddOns\\ForeverRaidAlerts\\Voices\\"..internal[pack].."\\"..id..".ogg",id
     end
@@ -377,7 +388,7 @@ function ns.HasClip(pack, key)
     return ns.ClipPath(pack,key) ~= nil
 end
 
-function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, aura)
+function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, aura, channel)
     prio = prio or ns.VoicePriority(key, sev)
     local now = GetTime()
     if not preview and lastVoice and now - lastVoice.t < VOICE_GAP and prio <= lastVoice.prio then return "skipped", "gap", "none/none" end
@@ -396,7 +407,7 @@ function ns.Voice(key, sev, preview, prio, tone, personal, owner, boss, mech, au
         res, why = builtin() and "play" or "failed", "muted"
     else
         local pack = ns.VoiceCurrent()
-        local path,_,reason = ns.ClipPath(pack,key,boss,mech,aura)
+        local path,_,reason = ns.ClipPath(pack,key,boss,mech,aura,channel)
         if reason=="role" then
             res,why = builtin() and "play" or "failed","role"
         elseif path then

@@ -18,7 +18,7 @@ ns.DefineBoss(1084, function()
         milestones = {
             [1] = { npc = 10184, solo = true,
                 { 65, false, T("准备升空", "Takeoff prep"), TANK = T("升空备接怪", "Prep for adds"),
-                  HEALER = T("升空前分散", "Spread prep"), DAMAGER = T("升空前分散", "Spread prep") },
+                  HEALER = T("准备升空", "Takeoff prep"), DAMAGER = T("准备升空", "Takeoff prep") },
                 { 40, false, T("准备落地", "Landing prep"), TANK = T("落地接首领", "Prep for boss"),
                   HEALER = T("落地防恐", "Fear prep"), DAMAGER = T("落地看仇恨", "Watch threat") } },
         },

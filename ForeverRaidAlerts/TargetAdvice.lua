@@ -235,7 +235,8 @@ local function tick(st)
     local voice = choice == "burst" and row.voice
     if not voice and choice ~= "switch" and choice ~= "focusBurst" then return end
     if choice ~= st.spoken and now >= (st.nextSound[choice] or 0) and allowed("sound") then
-        local result, why = ns.Voice(voice or nil, 1, false, -1, "info")
+        local target = voice == "dpshard" and boss or nil
+        local result, why = ns.Voice(voice or nil, 1, false, -1, "info", nil, nil, target, nil, nil, target and "target" or nil)
         -- One more attempt only if the same burst opportunity remains confirmed.
         if voice and why == "gap" and not st.retry then
             st.retry, st.nextSound[choice] = true, now + 1.5

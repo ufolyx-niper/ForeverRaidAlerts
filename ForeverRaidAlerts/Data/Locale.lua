@@ -154,7 +154,7 @@ local zh = {
     perfFight = "最近一场 · %s    超过 5 毫秒 %s 次    超过 10 毫秒 %s 次\n客户端战斗均值读数  %s 毫秒（场次归属未核实）\n当时的登录期峰值  %s 毫秒      取消计时失败 %s 次\n开战 / 结束内存缓存  %s / %s KB",
     anchor_advice = "输出目标（试用）", trial_targetAid = "输出目标建议与增益（试用，仅输出职责）",
     targetIcons = "显示目标和焦点的增益图标（试用）", targetHint = "图标由游戏绘制，空白不代表没有减伤。请以实际施法为准。",
-    advice = { focusBurst = "焦点易伤，可转焦点", target = "目标", focus = "焦点", unknown = "无法确认增益，先看目标状态", guard = "目标有减伤，留意其他目标", switch = "目标有减伤，可转焦点", both = "目标和焦点都有减伤", burst = "目标易伤，可以开爆发", cond = "贝林将昏迷，先看树皮再开爆发", shield = "集火打破棱彩神盾", avatar = "转火复仇化身" },
+    advice = { focusBurst = "焦点易伤", target = "目标", focus = "焦点", unknown = "无法确认增益，先看目标状态", guard = "目标有减伤，留意其他目标", switch = "目标有减伤，可转焦点", both = "目标和焦点都有减伤", burst = "目标易伤", cond = "贝林昏迷，树皮未知", shield = "集火打破棱彩神盾", avatar = "转火复仇化身" },
     xcap = "研究采集（团员受伤类型、姓名板）",
     xcapNote = "仅在团本和黑石塔上层、下层的首领战中采集，用于研究技能识别方法。不记录玩家姓名和伤害数值。",
     barStyle = "计时条样式", barStyle_solid = "实心条", barStyle_line = "细线条",
@@ -336,7 +336,7 @@ local en = {
     perfFight = "Last fight · %s    Over 5 ms  %s    Over 10 ms  %s\nClient encounter average  %s ms (fight attribution unverified)\nSession peak at fight end  %s ms      Failed timer cancellations  %s\nCached memory at start / end  %s / %s KB",
     anchor_advice = "Target advice trial", trial_targetAid = "Target advice and enemy buffs for damage dealers (trial)",
     targetIcons = "Show enemy buff icons for target and focus", targetHint = "An empty row does not prove there is no shield, so watch the actual casts.",
-    advice = { focusBurst = "Focus vulnerable, consider attacking", target = "Target", focus = "Focus", unknown = "Can't confirm buffs. Check first.", guard = "Damage reduced. Check another target.", switch = "Target shielded. Focus looks better.", both = "Target and focus both protected", burst = "Target vulnerable. Burst now.", cond = "Baelin stunned. Check Barkskin before burst.", shield = "Break the target's shield.", avatar = "Switch to Avatar of Vengeance." },
+    advice = { focusBurst = "Focus vulnerable", target = "Target", focus = "Focus", unknown = "Can't confirm buffs. Check first.", guard = "Damage reduced. Check another target.", switch = "Target shielded. Focus looks better.", both = "Target and focus both protected", burst = "Target vulnerable", cond = "Baelin stunned, bark unknown", shield = "Break the target's shield.", avatar = "Switch to Avatar of Vengeance." },
     xcap = "Research capture (damage types on group members, nameplates)",
     xcapNote = "Recorded only during raid and Blackrock Spire encounters to improve recognition. No player names or damage amounts are stored.",
     barStyle = "Timer bar style", barStyle_solid = "Solid", barStyle_line = "Thin line",
@@ -643,7 +643,7 @@ if locale == "zhTW" then
     }
 end
 ns.L = ns.locales[locale] or en
--- Text-only actions complement the shared recorded callouts.
+-- Central actions can have different wording from recorded callouts.
 zh.actionText = "中央显示应对动作"
 en.actionText = "Show response actions at screen centre"
 zh.actions = {
@@ -718,7 +718,10 @@ if locale == "zhTW" then
     preview = "躲開吐息",
 }
 end
+-- Keep the existing localized cue when a recording reuses its ID.
+local actionFirst = { avoidHuntress=true, breakBrambles=true, healTrapped=true, breakWeb=true }
 function ns.ResponseText(id)
+    if actionFirst[id] then return ns.L.actions[id] end
     local pair = ns.callText and ns.callText[id]
     local value = pair and pair[ns.chinese and 1 or 2]
     if value and ns.twCallout then return ns.twCallout(value) end

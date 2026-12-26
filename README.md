@@ -31,13 +31,15 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+**机制语音**　四套内置语音沿用现有开关。狱火挥砍只报技能名。碾压荆棘按职责提醒打掉荆棘或抬满被困者，同一轮刚播过治疗预告时不重复喊话。本人被困提示由游戏单独播放，可能与团队提醒同时响起。目标和焦点的易伤提示只显示状态。
+
 **海加尔山旋风**　选用内置人声并开启对应提醒后，识别到长者敏德雷尔的旋风时会播报“躲旋风”。
 
 **技能预警**　预警表示技能即将出现。是否命中本人，需要另外判断。游戏提供的信息不足时，插件会保留仍有依据的提醒，时间可能与实战有偏差。
 
 **海加尔山语音**　启用对应人声时，纠缠根须的治疗预告和邪能薪火的治疗驱散提醒改为“准备驱散”。苍穹之怒的团队预告改为“准备炸弹”，本人中招提醒不变。呼嚎之风改为“小心击退”，不再指定集合地点。沸腾尖啸的坦克预警改为“注意团伤”。原有时间、职责和开关不变，原先只有短音的提醒仍只播短音。
 
-**碾压荆棘**　尼苏斯的预计计时条和预警文字照常显示。预计时间到时，坦克和输出听到短音，治疗仍听到“准备治疗”。只有游戏允许读取施法者身份和法术编号，且 FRA 确认施法成功后，行动文字才会更新。坦克和输出看到“打掉荆棘”，语音为“快救人”。治疗看到“抬满被困者”，语音为“准备治疗”。同一轮只处理一次确认，刚播过的同一句语音不会立即重播。沿用现有提醒设置。
+**碾压荆棘**　尼苏斯的预计计时条和预警文字照常显示。预计时间到时，坦克和输出听到短音，治疗听到“准备治疗”。只有游戏允许读取施法者身份和法术编号，且 FRA 确认施法成功后，行动文字才会更新。坦克和输出的口令是“打掉荆棘”，治疗的口令是“抬满被困者”。同一波只确认一次。若治疗在此前两秒内已听到本轮准备提示，就不再播报第二句。原有设置和声音优先级仍然生效。
 
 **中央计时布局**　新装使用统一布局时，分段进度条在首领读条上方，圆环在下方。两者仍可分别移动和缩放，左侧临近强调条不动。已保存的位置和大小会保留。需要重新对齐时，脱战后在 /fra 的「外观与位置」启用「使用团本统一布局」和「首领读条使用独立实体条」，点击「移到首领读条旁」。选择「完成」保存，或「取消」恢复。输出目标建议移到目标与焦点图标上方。
 
@@ -70,13 +72,15 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 ### 繁體中文 · FRA
 
+**機制語音**　四套內建語音沿用現有開關。獄火揮砍只報技能名稱。碾壓荊棘依職責提醒打掉荊棘或補滿受困者，同一輪剛播過治療預告時不重複喊話。個人受困提示由遊戲單獨播放，可能與團隊提醒同時響起。目標和焦點的易傷提示只顯示狀態。
+
 **海加爾山旋風**　選用內建語音並開啟對應提醒後，辨識到長者敏德雷爾的旋風時會播報「躲旋風」。
 
 **技能預警**　預警表示技能即將出現。是否命中本人，需要另外判斷。遊戲提供的資訊不足時，插件會保留仍有依據的提醒，時間可能與實戰有偏差。
 
 **海加爾山語音**　啟用對應語音時，糾纏根鬚的治療預告和邪能薪火的治療驅散提醒改為「準備驅散」。蒼穹之怒的團隊預告改為「準備炸彈」，本人被點名的提醒不變。呼嚎之風改為「小心擊退」，不再指定集合地點。沸騰尖嘯的坦克預警改為「注意團傷」。原有時間、職責與開關不變，原先只有短音的提醒仍只播短音。
 
-**碾壓荊棘**　尼蘇斯的預估計時條和預警文字照常顯示。到了預估時間，坦克和輸出會聽到短音，治療仍會聽到「準備治療」。只有遊戲允許讀取施法者身分和法術編號，且 FRA 確認施法成功後，行動文字才會更新。坦克和輸出看到「打掉荊棘」，語音為「快救人」。治療看到「補滿受困者」，語音為「準備治療」。同一輪只處理一次確認，剛播過的同一句語音不會立即重播。沿用現有提醒設定。
+**碾壓荊棘**　尼蘇斯的預估計時條和預警文字照常顯示。到了預估時間，坦克和輸出聽到短音，治療聽到「準備治療」。只有遊戲允許讀取施法者身分和法術編號，且 FRA 確認施法成功後，行動文字才會更新。坦克和輸出的口令是「打掉荊棘」，治療的口令是「抬滿被困者」。同一波只確認一次。若治療在前兩秒內已聽到本輪準備提示，就不再播放第二句。原有設定與聲音優先順序仍然生效。
 
 **中央計時配置**　新安裝使用統一配置時，分段進度條在首領施法條上方，倒數圓環在下方。兩者仍可分別移動及縮放。保留已儲存的位置和大小。離開戰鬥後，在 /fra 的「外觀與位置」開啟統一配置和獨立實體條，按「移到首領施法條旁」。按「完成」儲存，或「取消」還原。輸出目標建議移至目標及專注目標圖示上方。
 
@@ -111,13 +115,15 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 
 ### English · FRA
 
+Four voices are built in and there are no new settings. Infernal Slash calls the ability name. Your current toggles and alert timing still apply. The game's own debuff alerts on you and the group callouts can play at the same time. Alerts depend on signals from the game, so some may not play every time. An alert may also give way to another one in the same round. Target and focus vulnerability text describes status only.
+
 With the built-in voice selected and the Cyclone alert enabled, you hear Dodge whirlwind when Cyclone (1289916) is recognized in Mount Hyjal.
 
 An ability warning means a boss skill is expected, not that it has hit you. When game signals are limited, the addon keeps any warning it can still provide, but it may not reflect the live fight.
 
 These spoken cues play when the matching voice is turned on. For Entangling Roots, the healer reminder says "Dispel soon". For Fel Kindling, the selected healer dispel cue also says "Dispel soon". Fel Kindling alerts that only play a short tone still play just the tone. For Heaven's Wrath, the raid warning says "Bombs soon" and your personal alert keeps its own wording. For Howling Wind, the cue says "Knockback soon" and does not give a gathering spot. For Boiling Scream, the tank mitigation cue says "Raid damage". Voices you have turned off stay off.
 
-FRA shows an estimated timer and warning text for Crushing Brambles on Nythus the Dreambound. At the estimated time, tanks and damage dealers hear a short tone. Healers hear a cue to prepare. The action text updates only after FRA confirms a successful cast. To do this, the game must provide a readable caster identity and spell ID. Tanks and damage dealers then see "Destroy brambles" and hear "Free them". Healers see "Heal trapped players to full" and hear "Healers get ready". FRA skips a voice line that would repeat right away. It also ignores duplicate events in the same round. Your existing alert settings still apply.
+Crushing Brambles is still identified by a readable caster and spell ID, and the timer bar remains. At the expected time, tanks and damage dealers hear a short tone while healers hear Healers get ready. The action text updates only after the cast is confirmed as successful. Tanks and damage dealers then hear Break the brambles and healers hear Heal trapped to full. Each wave is confirmed only once. If the healer prep call has already played within the last 2 seconds, it is not repeated. Your settings and alert priority still apply.
 
 New installs using the shared raid layout place Segmented Bar above the boss cast bar and Countdown Ring below it. The two work independently and Emphasized bars stay put. Saved positions and sizes are kept. To realign both, leave combat, open Appearance in /fra and turn on Use shared raid layout and Solid boss cast bar. Click Move countdowns near boss cast, then choose Done or Cancel. Damage target suggestions now appear above the icon. Use /fra test to preview.
 

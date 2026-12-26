@@ -72,7 +72,7 @@ local function emitSound(boss, m, round, basis, e, l)
     local action = rule and rule.confirmAction and rule.key==m.key and st[m.key]
     local priority = early and 0 or m.voicePriority
     if action and not e and key then
-        -- Only an accepted identical phrase can cover the confirmation.
+        -- Merge by the accepted logical key, even when the live recording differs.
         if action.warnedKey==key and ns.Now()-action.warnedAt < 2 then
             ns.Out(m.key,round,"sound","skipped",basis,"sameRound")
             ns.Rec("snd",m.key,round,basis,key,"skipped","sameRound","none/none")
@@ -80,7 +80,8 @@ local function emitSound(boss, m, round, basis, e, l)
         end
         priority=ns.VoicePriority(m.forecastTone or key,m.sev or 2)
     end
-    local res, why, trace = ns.Voice(key, m.sev or 2, false, priority, ns.Tone(key,m.sev or 2,wide,boss,m,nil,early), false, e and st[m.key] or nil, boss, m)
+    local channel = action and not e and "confirmed" or nil
+    local res, why, trace = ns.Voice(key, m.sev or 2, false, priority, ns.Tone(key,m.sev or 2,wide,boss,m,nil,early), false, e and st[m.key] or nil, boss, m, nil, channel)
     if action and e and res=="voice" then
         action.warnedKey,action.warnedAt=key,ns.Now()
     end
