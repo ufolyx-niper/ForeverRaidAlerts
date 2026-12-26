@@ -531,15 +531,16 @@ local function buildBoss(W, pg)
 
     local groups = ns.BossGroups()        -- a snapshot taken when the window is built
     local listed = groups.listed
-    W.bossIds = { hyjal = groups.hyjal, deeps = groups.deeps, onyxia = groups.onyxia, dungeon = groups.dungeon }
+    W.bossIds = { dungeon = groups.dungeon }
     W.bossButtons, W.bossHeaders, W.bossButtonTops = {}, {}, {}
     W.bossButtonHeight = BTN_H
-    local order = {
-        { key = "hyjal", text = ns.L.zoneHyjal, ids = groups.hyjal, hh = 22 },
-        { key = "deeps", text = ns.L.zoneDeeps, ids = groups.deeps, hh = 22 },
-        { key = "onyxia", text = ns.L.zoneOnyxia, ids = groups.onyxia, hh = 22 },
-        { key = "dungeon", text = ns.L.dungeons, ids = groups.dungeon, hh = 36 },
-    }
+    local order = {}
+    for _, zone in ipairs(ns.raidMenu) do
+        local key = zone[2]
+        W.bossIds[key] = groups[key]
+        order[#order + 1] = { key = key, text = ns.L[zone[3]], ids = groups[key], hh = 22 }
+    end
+    order[#order + 1] = { key = "dungeon", text = ns.L.dungeons, ids = groups.dungeon, hh = 36 }
     local selectBoss
     local firstId
     for _, g in ipairs(order) do

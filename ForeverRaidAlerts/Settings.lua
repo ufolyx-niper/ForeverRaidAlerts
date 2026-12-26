@@ -389,21 +389,26 @@ function ns.CoverText(m)
     return ""
 end
 
--- The listed encounters and their groups, worked out when called. Returns { listed, hyjal, deeps, onyxia, dungeon }, the
--- groups sorted by id.
+-- Generated from the active catalog. Keep stable menu keys and localized titles.
+ns.raidMenu = { {2981,"hyjal","zoneHyjal"}, {3052,"deeps","zoneDeeps"}, {249,"onyxia","zoneOnyxia"} }
+
 function ns.BossGroups()
-    local listed, hy, de, on, dg = {}, {}, {}, {}, {}
+    local g, byMap = {listed={}, dungeon={}}, {}
+    for _, zone in ipairs(ns.raidMenu) do
+        local ids = {}
+        g[zone[2]], byMap[zone[1]] = ids, ids
+    end
     for id, b in pairs(ns.bosses) do
         if not b.hidden and not b.shared then
-            listed[id] = b
-            if b.dungeon then dg[#dg + 1] = id
-            elseif b.map == 3052 then de[#de + 1] = id
-            elseif b.map == 249 then on[#on + 1] = id
-            else hy[#hy + 1] = id end        -- a raid encounter on any other map stays in the Hyjal group
+            g.listed[id] = b
+            -- Only unregistered test/legacy entries can reach the fallback.
+            local ids = b.dungeon and g.dungeon or byMap[b.map] or g.hyjal
+            ids[#ids + 1] = id
         end
     end
-    table.sort(hy); table.sort(de); table.sort(on); table.sort(dg)
-    return { listed = listed, hyjal = hy, deeps = de, onyxia = on, dungeon = dg }
+    for _, ids in pairs(byMap) do table.sort(ids) end
+    table.sort(g.dungeon)
+    return g
 end
 
 -- Which encounter is selected when the window opens; g is the result of ns.BossGroups.
@@ -412,5 +417,10 @@ function ns.PickBoss(g)
     if e and g.listed[e.id] then return e.id end
     local saved = ns.db.ui.boss
     if saved and g.listed[saved] then return saved end
-    return g.hyjal[1] or g.dungeon[1]
+    if g.hyjal[1] then return g.hyjal[1] end
+    for _, zone in ipairs(ns.raidMenu) do
+        local ids = g[zone[2]]
+        if ids and ids[1] then return ids[1] end
+    end
+    return g.dungeon[1]
 end

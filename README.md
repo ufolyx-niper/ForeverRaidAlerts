@@ -31,6 +31,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+**海加尔山旋风**　选用内置人声并开启对应提醒后，识别到长者敏德雷尔的旋风时会播报“躲旋风”。
+
 **技能预警**　预警表示技能即将出现。是否命中本人，需要另外判断。游戏提供的信息不足时，插件会保留仍有依据的提醒，时间可能与实战有偏差。
 
 **海加尔山语音**　启用对应人声时，纠缠根须的治疗预告和邪能薪火的治疗驱散提醒改为“准备驱散”。苍穹之怒的团队预告改为“准备炸弹”，本人中招提醒不变。呼嚎之风改为“小心击退”，不再指定集合地点。沸腾尖啸的坦克预警改为“注意团伤”。原有时间、职责和开关不变，原先只有短音的提醒仍只播短音。
@@ -67,6 +69,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ### 繁體中文 · FRA
+
+**海加爾山旋風**　選用內建語音並開啟對應提醒後，辨識到長者敏德雷爾的旋風時會播報「躲旋風」。
 
 **技能預警**　預警表示技能即將出現。是否命中本人，需要另外判斷。遊戲提供的資訊不足時，插件會保留仍有依據的提醒，時間可能與實戰有偏差。
 
@@ -106,6 +110,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ### English · FRA
+
+With the built-in voice selected and the Cyclone alert enabled, you hear Dodge whirlwind when Cyclone (1289916) is recognized in Mount Hyjal.
 
 An ability warning means a boss skill is expected, not that it has hit you. When game signals are limited, the addon keeps any warning it can still provide, but it may not reflect the live fight.
 
