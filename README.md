@@ -31,6 +31,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+**缺少技能编号时的提醒**　寒嚎的寒冷风暴和静风的呼嚎之风有可靠的引导或持续读条依据时，仍可显示圆环。~ 表示预计。风暴开始就向外跑，不要等倒数结束。荒野之王的形态和读条时序符合时，下一次野蛮猛击只显示预计条，不提前喊躲避。确认本次猛击时仍按原设置提醒。
+
 **声音与计时复盘**　开启研究采集后，团本摘要另存两组本地记录，每组每场最多 32 条。一组记录 FRA 的声音请求因间隔被跳过或发生优先级抢占，另一组记录首领计时对照。记录不能证明玩家实际听到了哪句话。两组数据都不改变现有计时和播报。
 
 **首领计时与采集**　缚梦者尼苏斯的入梦预警照常显示。读条失败或被打断时，若能核对同一次施法和来源，闪电、吐息和苏醒会恢复仍有效的旧预计时间，已更新的计时不受影响，过期语音不补播。无法核对时保留原有预估。荒野之王保留首次闪电链提示。识别野性形态后，游戏还需提供可确认的野性形态成功和随后闪电链成功事件，才会显示下一次闪电链的预计条。后续条沿用首次闪电链的计时条开关，不加语音。
@@ -53,7 +55,7 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 寒嚎的寒冷风暴、静风的呼嚎之风和奥妮克希亚的深呼吸按可读的引导或读条时间显示圆环。风暴中要持续向外跑，别等倒数到零。歌木的奥术宝珠显示施法进度，无情推进确认后用四个刻度指示预计冲击。尼苏斯的出梦、索尼娅的黑夜及输出职责的火易伤、熊昏迷和苏醒易伤，均从相应施法成功起估算。~ 表示预计，不证明效果仍在。
 
-显示需要开启读条识别试用和该技能的大字，且施法者、编号及所需计时可读。数据不足时可能不显示，原有计时继续。未收到结束信号时可能显示到预计终点。新装默认关闭寒嚎「暴风雪」本人音效，保留「积雪」提醒。旧配置保留原选择，在声音页可逐项调整。
+显示需要开启读条识别试用和该技能的大字。数据不足时可能不显示，原有计时继续。未收到结束信号时可能显示到预计终点。新装默认关闭寒嚎「暴风雪」本人音效，保留「积雪」提醒。旧配置保留原选择，在声音页可逐项调整。
 
 在 `/fra` 的「总览」里找到「团队计时」。队长、团长或助理可用 `/fra pull 10` 开始 10 秒倒数，用 `/fra break 5` 开始 5 分钟休息。时长填 0 可取消。开怪沿用游戏数字，原生监听不可用时由 FRA 显示。休息计时需要兼容插件，重载后不恢复。加载其他首领插件时 FRA 让出计时。本地预览不会发送消息。
 
@@ -78,6 +80,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 ### 繁體中文 · FRA
 
+**缺少技能編號時的提醒**　寒嚎的寒冷風暴和靜風的呼嚎之風有可靠的引導或持續施法依據時，仍可顯示倒數圓環。~ 代表預估。風暴開始就向外跑，不要等倒數結束。荒野之王的形態和施法時序吻合時，下一次野蠻猛擊只顯示預估條，不提前喊躲避。確認本次猛擊時仍依原設定提醒。
+
 **音效與計時回顧**　開啟研究採集後，團隊副本摘要會在本機多保留兩組記錄，每組每場最多 32 筆。一組記錄 FRA 的音效請求因間隔被略過，或由較高優先順序的請求取代。另一組記錄首領計時對照。記錄無法證明玩家實際聽到了哪句話。兩組資料都不改變現有計時與語音提醒。
 
 **首領計時與採集**　縛夢者尼蘇斯的入夢預警照常顯示。施法失敗或遭中斷時，若能核對同一次施法和來源，閃電、吐息和甦醒會恢復仍有效的原預估時間，已更新的計時不受影響，過期語音不補播。無法核對時保留原有預估。荒野之王保留首次閃電鏈提示。辨識野性形態後，遊戲還需提供可確認的野性形態成功和隨後閃電鏈成功事件，才會顯示下一次閃電鏈的預估計時條。後續沿用首次閃電鏈的計時條開關，不增加語音。
@@ -100,7 +104,7 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 寒嚎、靜風和奧妮克希亞的圓環依可讀的引導或施法時間顯示。風暴中要持續向外跑，別等倒數歸零。歌木的寶珠顯示施法進度，無情推進確認後標記四波預估衝擊。出夢、黑夜及輸出職責的易傷和熊昏迷從施法成功起估算。~ 代表預估，不能證明效果仍在。
 
-需要開啟施法辨識試用和該技能的大字。施法者、編號或時間無法讀取時可能不顯示，原有計時繼續。沒有收到結束訊號時可能顯示到預估終點。新安裝預設關閉寒嚎「暴風雪」個人音效，保留「積雪」提醒。舊設定沿用原選擇。
+需要開啟施法辨識試用和該技能的大字。依據不足時可能不顯示，原有計時繼續。沒有收到結束訊號時可能顯示到預估終點。新安裝預設關閉寒嚎「暴風雪」個人音效，保留「積雪」提醒。舊設定沿用原選擇。
 
 在 `/fra` 的「總覽」選擇「團隊計時」。隊長、團長或助理可用 `/fra pull 10` 開始 10 秒倒數，用 `/fra break 5` 開始 5 分鐘休息。時間填 0 可取消。開怪沿用遊戲數字，原生監聽無法使用時由 FRA 顯示。休息計時需要相容插件，重新載入後不會恢復。載入其他首領插件時 FRA 讓出計時。本機預覽不會傳送訊息。
 
@@ -127,6 +131,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 
 ### English · FRA
 
+A ~ means the time is an estimate. When a storm begins, run right away and do not wait for the countdown. Some rings can appear without a readable ID when reliable timing or channel evidence supports them. The next Savage Slam appears only as an estimated bar. Optional research capture stays on your computer and is never uploaded.
+
 Research capture summaries now include two more groups of up to 32 entries each, stored locally and never uploaded. One logs FRA sound requests skipped for spacing or involved in priority preemption. The other holds selected boss timing comparisons. A sound entry does not prove that audio was cut off or show what you heard. Neither group changes alerts, voice playback or timing.
 
 If Unstable Dream fails or is interrupted on Nythus the Dreambound, a public cast and source match restores lightning, breath and awakening estimates that are still valid and not replaced by newer observations. Without a match, projections stay. Expired alerts never replay. For The Wild King, the next-round ~ bar appears only after form recognition and successful Wild Form then Chain Lightning casts. It adds no voice and uses the First Chain Lightning soon bar toggle. Research capture, on by default, locally stores cast summaries from the latest 40 raid encounters without player names, damage values or uploads. Turning it off stops capture but keeps old summaries. Extra sampling triggers no alerts. Some abilities may not be readable.
@@ -143,7 +149,7 @@ Crushing Brambles is still identified by a readable caster and spell ID, and the
 
 New installs using the shared raid layout place Segmented Bar above the boss cast bar and Countdown Ring below it. The two work independently and Emphasized bars stay put. Saved positions and sizes are kept. To realign both, leave combat, open Appearance in /fra and turn on Use shared raid layout and Solid boss cast bar. Click Move countdowns near boss cast, then choose Done or Cancel. Damage target suggestions now appear above the icon. Use /fra test to preview.
 
-/fra Appearance includes two modules, Countdown Ring and Segmented Bar, both on by default. Use /fra unlock to move them and /fra test to preview them out of combat. Each one can be scaled and reset separately. The four wall segments mark expected impacts, while the orb bar shows cast progress. A ~ means the time is estimated and does not mean the aura is still active. The ring and bar follow the centre text setting for each ability. Extra sounds are off by default, and turning them off does not affect your existing warnings. A display appears only when the caster, the ability ID and the required timing are all publicly available. If no cancel event is received, an estimated display may stay up until its expected end. Your original timers remain in place.
+/fra Appearance includes two modules, Countdown Ring and Segmented Bar, both on by default. Use /fra unlock to move them and /fra test to preview them out of combat. Each one can be scaled and reset separately. The four wall segments mark expected impacts, while the orb bar shows cast progress. A ~ means the time is estimated and does not mean the aura is still active. The ring and bar follow the centre text setting for each ability. Extra sounds are off by default, and turning them off does not affect your existing warnings. A display normally requires a publicly available caster, ability ID and timing, but some rings can appear without a readable ID when reliable timing or channel evidence supports them. If no cancel event is received, an estimated display may stay up until its expected end. Your original timers remain in place.
 
 Open /fra and go to Overview, then Group timers. Use /fra pull 10 for a 10-second pull timer or /fra break 5 for a 5-minute break. Enter 0 with either command to cancel. Only the group leader or an assistant can start timers. If another boss mod is loaded, FRA automatically yields group timers to it. Pull timers show the native game countdown numbers, with an FRA countdown as a fallback. Break timers appear only for players with a compatible addon and are not restored after a reload. This feature does not change any game settings.
 
@@ -211,7 +217,7 @@ Examples in earlier release notes are kept as a historical record only and do no
 | 3346 | 鬼影缠身的卡斯里斯 Kathris the Haunted | Shrouding Bolt [预计 2 次 2 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Shriek [预计 4 次 4 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: interruptsoon]、Haunt [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Tortured Mind [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)]、Haunt [仅在认出时提示 Shown only when recognised] [语音 voice: aesoon]、Next Soul Tether [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] |
 | 3347 | 荆棘议会 Council of Thorns | Tranquility [前 15 次后循环 / repeats after 15] [语音 voice: kickcast / interruptsoon]、Hurricane [循环 repeating] [语音 voice: runout]、Mass Insect Swarm [前 7 次后循环 / repeats after 7] [语音 voice: aesoon]、Force of Nature [循环 repeating] [语音 voice: TANK mobsoon，DAMAGER mobsoon；其余职责无声 the other roles are silent]、Empowering Roar [循环 repeating] [语音 voice: moveboss]、Tiger's Fury [循环 repeating] [仅猎人语音和大字，坦克与治疗只看条 / hunter call and message, bars only for tanks and healers]、Cheetah Form [循环 repeating] [语音 voice: TANK phasechange；其余职责无声 the other roles are silent]、Ferocious Bite [随 follows: Cheetah Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Bear Form [循环 repeating]、Maul [随 follows: Bear Form] [语音 voice: TANK slamincoming；其余职责无声 the other roles are silent]、Rip [循环 repeating]、Barkskin [前 16 次后循环 / repeats after 16]、Stun [循环 repeating] [提前预告为提示音 / early warning tone · DAMAGER] |
 | 3348 | 缚梦者尼苏斯 Nythus the Dreambound | Emerald Lightning [预计 22 次 22 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Breath of Decay [预计 19 次 19 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: breathsoon]、Crushing Brambles [前 7 次后循环 / repeats after 7] [语音 voice: TANK 提前预告为提示音 / early warning tone → killmob，HEALER aesoon，DAMAGER 提前预告为提示音 / early warning tone → killmob；其余职责无声 the other roles are silent]、Unstable Dream [预计 1 次 1 times] [语音 voice: phasechange]、Unstable Dream [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、Dreamless Waking [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: DAMAGER dpshard / phasechange；其余职责无声 the other roles are silent] |
-| 3349 | 荒野之王 The Wild King | Savage Slam [仅在认出时提示 Shown only when recognised] [语音 voice: watchstep]、Shapeshift [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: phasechange]、Form ability [随 follows: Shapeshift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、First Chain Lightning soon [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
+| 3349 | 荒野之王 The Wild King | Savage Slam [识别后排 planned after a recognition] [语音 voice: watchstep]、Shapeshift [预计 6 次 6 times] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: phasechange]、Form ability [随 follows: Shapeshift] [语音 voice: specialsoon]、Dreamfall [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Convoke the Spirits [预计 1 次 1 times] [开启试用识别后重排 re-planned when recognised (trial)] [提前预告为提示音 / early warning tone]、Wild Form [仅在认出时提示 Shown only when recognised] [语音 voice: phasechange]、First Chain Lightning soon [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: scatter / scattersoon]、Assimilation [识别后排 planned after a recognition] [开启试用识别后重排 re-planned when recognised (trial)] [语音 voice: TANK moveboss，HEALER watchstep，DAMAGER watchstep；其余职责无声 the other roles are silent] |
 
 ### 深穴首领 The Barrow Deeps encounters
 

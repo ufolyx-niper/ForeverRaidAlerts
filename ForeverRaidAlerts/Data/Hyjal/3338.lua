@@ -18,6 +18,9 @@ ns.DefineBoss(3338, function()
         -- table, one per round, as measured in 14 public fights (the last one has 2 fights: a guess).
         recog = {
             drives = { "gruesome" },
+            -- All 19 boss starts in five pulls were Beseech. Calibrate only
+            -- the next cycle; keep the original alert and follower.
+            anonymousStart="beseech", startGap={43,44.3},
             hit = { school = 1, need = 7, dedupe = 10.0, key = "gruesome", gap = { 13.7, 25.0 } },
         },
         mechs = {

@@ -76,6 +76,11 @@ end
 local function changed(unit)
     local st=ns.enc and ns.enc.targets
     if not st then return end
+    if unit=="focus" and st.targetOnly then
+        st.paths.focus={}
+        pcall(ns.TargetIcons,unit,false)
+        return
+    end
     cancelCompare(st)
     st.last,st.retry,st.notice,st.spoken=nil,nil,nil,nil
     if unit then
@@ -247,8 +252,11 @@ local function tick(st)
         elseif t == "clear" and b == "burst" and st.rules.guard then choice = "focusBurst" end
     end
     local key = table.concat({ t, a or "-", known and 1 or 0, f, b or "-", other and 1 or 0, choice or "-" }, ":")
-    local stable = st.last == key
-    st.last = key
+    -- A focus change matters only to advice that actually uses it.
+    st.targetOnly = a ~= nil and choice == a
+    local decision = st.targetOnly and choice or key
+    local stable = st.last == decision
+    st.last = decision
     local rules, boss = st.rules, st.boss
     local row = rules[(a == "cond" or choice == "focusBurst") and "burst" or a]
     local m = row and boss.byKey[row[1]]

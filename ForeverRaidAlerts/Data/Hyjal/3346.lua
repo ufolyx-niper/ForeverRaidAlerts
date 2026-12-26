@@ -105,7 +105,8 @@ ns.DefineBoss(3346, function(lib)
     --                               cleared (whether or not the shape recognition is on), and the rounds of the new period are added by offset
     --                               (rc.tetherRounds, the public range of each round of every Tether period, not cut)
     --   age > tetherAt[2]           channel_off;<age>, the candidate is dropped
-    -- STOP, SUCCEEDED and INTERRUPTED drop the candidate; CHANNEL_STOP is not one of them (a channel that ends is not the end of a cast).
+    -- A matched success in a named band can precede the channel. It cannot
+    -- extend the band or displace the next cast.
     -- A START with a candidate younger than JOIN_WINDOW is the same cast on another token; a later one replaces the candidate.
 
     local R3346 = { name = "3346", trial = "recast" }
@@ -114,7 +115,10 @@ ns.DefineBoss(3346, function(lib)
 
     function mod3346.init(r) r.s = { c = nil, lastHaunt = nil, lastTether = nil, tethers = 0 } end
 
-    function mod3346.tokenGone(r,unit) pcall(lib.dropStudy,r,unit) end
+    function mod3346.tokenGone(r,unit)
+        pcall(lib.dropStudy,r,unit)
+        if r.s.c then r.s.c.units[unit]=nil end
+    end
     function mod3346.cast(r, short, unit, guid, hostile, level, spell)
         local rc, st = r.rc, r.s
         if short=="INTERRUPTED" then pcall(lib.dropStudy,r,unit,guid) end
@@ -122,7 +126,7 @@ ns.DefineBoss(3346, function(lib)
         if not bossLevel(r, short, hostile, level) then return end
         local now = GetTime()
         if short == "START" then
-            if st.c and (now - st.c.t < JOIN_WINDOW or (st.c.units[unit] and now - st.c.t < rc.tetherAt[2])) then      -- the same cast (see REPEAT_MAX)
+            if st.c and not st.c.finished and (now - st.c.t < JOIN_WINDOW or (st.c.units[unit] and now - st.c.t < rc.tetherAt[2])) then      -- the same cast (see REPEAT_MAX)
                 -- the repeat arrives on every token the unit has: the first of them is the alternative
                 if now - st.c.t >= STOP_GRACE and not (st.c.alt and now - st.c.alt.t < JOIN_WINDOW) then
                     st.c.alt = { t = now, s = ns.Now(), units = st.c.units }
@@ -131,7 +135,7 @@ ns.DefineBoss(3346, function(lib)
                 st.c.units[unit] = true
                 return
             end
-            st.c = { t = now, s = ns.Now(), units = { [unit] = true } }
+            st.c = { t = now, s = ns.Now(), units = { [unit] = true }, guid=guid, spell=spell }
             pcall(lib.clockStart,r,st.c,unit,guid,spell)
         elseif short == "CHANNEL_START" then
             local c, age = lib.channelAge(st, now, rc.hauntAt, rc.tetherAt)
@@ -144,6 +148,11 @@ ns.DefineBoss(3346, function(lib)
             elseif age <= rc.hauntAt[2] + EPS then
                 st.c = nil
                 if counts(st, "lastHaunt", c.s, rc.hauntDedupe) then
+                    local ticks=r.boss.ticks
+                    if ns.RecognizedTicks and ns.TrialOn("recast") and c.units[unit] and (not c.spell or c.spell==ticks.spell)
+                        and (not spell or spell==ticks.spell) and lib.studySource(unit,ticks) then
+                        pcall(ns.RecognizedTicks,unit,guid,ticks.spell)
+                    end
                     emit(r, R3346, "hauntnow", "haunt", nil, "live", c.s)
                     qAdvance(r, R3346, "haunt", "haunt", c.s, rc.hauntNext, { free = true, maxFirst = rc.maxWidth, maxW = rc.maxWidth })
                     local b = rc.boltAfterHaunt
@@ -175,8 +184,12 @@ ns.DefineBoss(3346, function(lib)
                 st.c = nil
                 note(r, R3346, "haunt", string.format("channel_off;%.2f", age), c.s)
             end
-        else
-            st.c = nil
+        elseif st.c and st.c.units[unit] then
+            local c=st.c
+            if guid and c.guid and guid~=c.guid then return end
+            if short=="SUCCEEDED" and (lib.within(now-c.t,rc.hauntAt) or lib.within(now-c.t,rc.tetherAt)) then
+                c.finished=true
+            elseif short~="STOP" or not c.finished then st.c=nil end
         end
     end
     return boss, mod3346

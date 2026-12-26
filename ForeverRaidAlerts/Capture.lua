@@ -44,7 +44,8 @@ local function startSample(session)
         or not RAID_MAPS[b.map] or b.map==229 then return end
     local data = { v=1, enc=b.id, map=b.map, version=ns.version, role=session.role,
         wall=session.wall, stop="active", rows={}, counts={}, review={v=1,compare={},voice={}} }
-    local s = { data=data, encounter=e, ids={}, guids={}, serial=0, known=0, unknown=0, other=0, notes=0 }
+    local s = { data=data, encounter=e, ids={}, guids={}, serial=0, known=0, unknown=0, other=0, notes=0,
+        bars={},barCount=0,anon={} }
     local total = 0
     local function add(id)
         if not validID(id) or s.ids[id] then return end
@@ -68,7 +69,27 @@ local function startSample(session)
 end
 local events = { START=true, CHANNEL_START=true, SUCCEEDED=true, INTERRUPTED=true,
     STOP=true, CHANNEL_STOP=true, FAILED=true }
-local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,dur)
+-- Event and query handles share an encounter-local dictionary, distinct
+-- from cast ordinals. Never serialize handles or use them as spell ids.
+local function barOrdinal(s,v)
+    if isSecret(v) or not ((type(v)=="string" and #v>0 and #v<=128)
+        or (type(v)=="number" and v>0 and v%1==0)) then return "?" end
+    if not s.bars[v] then
+        if s.barCount>=128 then bump(s,"barCut");return "?" end
+        s.barCount=s.barCount+1;s.bars[v]=s.barCount
+    end
+    return s.bars[v]
+end
+local function sameUnit(a,b)
+    local ok,value=pcall(UnitIsUnit,a,b)
+    return ok and not isSecret(value) and value==true
+end
+local function duplicateBar(s,prev,unit,e,q)
+    if not prev or prev.unit==unit then return end
+    local bar=not isSecret(e) and e or not isSecret(q) and q
+    bump(s,not (bar and prev.bar) and "barUnknown" or bar==prev.bar and "barSame" or "barChanged")
+end
+local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,dur,eventBar,queryBar)
     if not events[short] or type(unit)~="string" or hostile==false then return end
     local token = unit:match("^boss%d+$") and "boss" or unit:match("^nameplate%d+$") and "plate"
         or (unit=="target" or unit=="focus") and unit or "other"
@@ -78,7 +99,21 @@ local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,d
     bump(s,known and "expected" or id and "other" or "missing")
     if type(guid)~="string" or guid=="" or #guid>128 then guid=nil end
     local pair = guid and s.guids[guid]
-    if pair and pair[short]==code then bump(s,"duplicate");return end
+    if pair and pair[short] and pair[short].code==code then
+        duplicateBar(s,pair[short],unit,eventBar,queryBar)
+        bump(s,"duplicate");return
+    end
+    local anonymous=not guid and token~="other"
+    local prior=anonymous and s.anon[unit]
+    local last=s.last
+    if anonymous and last and last.unit~=unit and last.short==short and last.code==code
+        and ms-last.ms<=80 and sameUnit(last.unit,unit) then
+        duplicateBar(s,last,unit,eventBar,queryBar)
+        s.anon[unit]=s.anon[last.unit]
+        bump(s,"alias");return
+    end
+    if short=="START" or guid then s.anon[unit]=nil;prior=nil end
+    if prior and (ms-prior.ms>120000 or (id and prior.id and prior.id~=id)) then prior=nil;s.anon[unit]=nil end
     -- Leave room for declared spells even after a flood of unrelated successes.
     -- A hidden end can share an ordinal, never a spell ID, with a public start.
     local bucket = known and id or pair and pair.id
@@ -90,7 +125,10 @@ local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,d
         -- Pace anonymous traffic through minute four. Reserve eight places
         -- for rare failures and interruptions even during long pulls.
         local limit = math.min(40, 5+5*math.floor(ms/30000))
-        if short=="FAILED" or short=="INTERRUPTED" then limit=limit+8 end
+        if short=="FAILED" or short=="INTERRUPTED" then limit=limit+8
+        elseif short~="START" and (prior or pair and (pair.START or pair.CHANNEL_START)) then
+            limit=math.min(40,limit+2)
+        end
         if s.unknown>=limit or (id and s.other>=8) then bump(s,"castCut");return end
         s.unknown=s.unknown+1
         if id then s.other=s.other+1 end
@@ -102,8 +140,9 @@ local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,d
             s.guids[guid]=pair
         else bump(s,"guidCut") end
     end
+    local seen={ms=ms,short=short,unit=unit,code=code,bar=not isSecret(eventBar) and eventBar or not isSecret(queryBar) and queryBar}
     if pair then
-        pair[short]=code
+        pair[short]=seen
         if known then pair.id=id end
     end
     local npc = ns.pub(ns.PublicCreature(unit))
@@ -120,6 +159,23 @@ local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,d
         end
         row[10]=read
         row[11]=type(dur)=="number" and dur>0 and dur<=120 and math.floor(dur*1000+.5) or "?"
+    end
+    local group
+    if anonymous then
+        if short=="START" or short=="CHANNEL_START" and not prior then
+            prior={ms=ms,n=#rows+1,id=id}
+            s.anon[unit]=prior
+        end
+        group=prior and prior.n
+        if short=="FAILED" or short=="INTERRUPTED" or short=="CHANNEL_STOP" or short=="STOP" then
+            s.anon[unit]=nil
+        end
+    end
+    s.last=anonymous and seen or nil
+    local e,q=barOrdinal(s,eventBar),barOrdinal(s,queryBar)
+    if group or e~="?" or q~="?" then
+        local n=#row
+        row[n+1],row[n+2],row[n+3]=e,q,group or "?"
     end
     rows[#rows+1]=table.concat(row,"|")
 end
@@ -149,8 +205,8 @@ end
 -- metadata of an actual scheduler decision goes in voice, not a forecast.
 local targetCodes = {afree=true,anear=true,agap=true,acancel=true,aretry=true,
     awould=true,ashort=true,anodata=true}
-local clockCodes = {bmatch=true,bconflict=true,bunknown=true,bexclude=true,bpublic=true}
-local floorCodes = {cwindow=true,copen=true,cphase=true,cskip=true,cexpired=true,cnewer=true}
+local clockCodes = {bmatch=true,bconflict=true,bunknown=true,bexclude=true,bpublic=true,banon=true}
+local floorCodes = {cwindow=true,copen=true,cphase=true,cskip=true,cexpired=true,cnewer=true,cconflict=true,cunpaired=true}
 local voiceCodes = {blocked=true,replace=true,stop=true,stopfail=true}
 local function sampleKey(b,key,voice)
     if isSecret(key) then return end
@@ -433,7 +489,13 @@ local function onPlateAdded(_, unit)
     other("np+", unit, safe(UnitCanAttack, "player", unit), safe(UnitLevel, unit), safe(UnitClassification, unit), safe(UnitAffectingCombat, unit))
 end
 
+local function forget(unit)
+    if not sample or isSecret(unit) or type(unit)~="string" then return end
+    sample.anon[unit]=nil
+    if sample.last and sample.last.unit==unit then sample.last=nil end
+end
 local function onPlateRemoved(_, unit)
+    forget(unit)
     if otherFull() then return other("np-") end
     unit = unitToken(unit)
     if not unit then return end
@@ -449,8 +511,8 @@ local function unitRow(kind, unit)
     other(kind, "1", safe(UnitCanAttack, "player", unit), safe(UnitLevel, unit), safe(UnitClassification, unit))
 end
 
-local function onTarget() unitRow("tgt", "target") end
-local function onFocus() unitRow("foc", "focus") end
+local function onTarget() forget("target");unitRow("tgt", "target") end
+local function onFocus() forget("focus");unitRow("foc", "focus") end
 
 local function onRoster()
     S.raid = isRaid(); S.raidT = nil

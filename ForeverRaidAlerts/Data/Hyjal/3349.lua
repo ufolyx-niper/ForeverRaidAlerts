@@ -23,6 +23,9 @@ ns.DefineBoss(3349, function(lib)
         -- up to 8.48 s of silence, so the old 3.3 s test fired prematurely.
         recog = {
             drives = { "chain", "pool", "shift", "formskill", "dreamfall", "convoke" },
+            -- Local repeats reached 12.139 s. The public replay also has
+            -- 34.084 -> 47.271 (13.187 s). Keep the original 30 s form limit.
+            slamWindow={first={12,17},gap={8,13.2},duration={2.8,3.2},limit=30},
             earliest=85, longAfter=9, quiet=4.5, cut=41, untilTime=225,
             pool={13.4,16.5}, chain={26.5,32}, yellGap={5.9,6.25}, yellLag=.5,
             -- Only unambiguous public successes may extend the opening timer.
@@ -36,7 +39,7 @@ ns.DefineBoss(3349, function(lib)
             },
         },
         mechs = {
-            { key="slam", spell=1269868, zh="野蛮猛击", en="Savage Slam", kind="live",
+            { key="slam", spell=1269868, zh="野蛮猛击", en="Savage Slam", kind="list", times={}, bar=true,
               text=true, sound=true, sev=3, voice="watchstep", src=FIELD, n=1,
               act={ ALL=T("躲开", "Dodge Slam") } },
             { key = "shift", noAlertIcon = true, spell = 1268815, ownName = true, zh = "变形", en = "Shapeshift", kind = "list", warnBefore = 5,
@@ -73,13 +76,18 @@ ns.DefineBoss(3349, function(lib)
     -- Keep the clock until a verified public sample can improve it. A lost
     -- source never turns into zero health or into a second preparation.
     local rule = {name="3349",trial="recast"}
-    local mod = {tokenGone=lib.candGone}
+    local mod = {}
+    function mod.tokenGone(r,unit)
+        lib.candGone(r,unit)
+        if r.s.strikes then lib.candGone(r,unit,r.s.strikes) end
+    end
     local units = {"boss1","target","focus"}
     local function endForms(r,why,t)
         if r.s.ended then return end
         for _,key in ipairs({"shift","formskill","dreamfall","convoke"}) do
             lib.emit(r,rule,key,why,nil,"void",t)
         end
+        if r.s.shape then ns.TimelineVoid(boss,"slam") end
         ns.enc.formAction=nil;ns.enc.pendingForm=nil
         r.s.ended=true
     end
@@ -104,10 +112,10 @@ ns.DefineBoss(3349, function(lib)
     -- A confirmed different spell or an explicitly empty cast is negative
     -- evidence. An inaccessible field is never compared to a spell or time.
     local function currentStart(c)
-        local unknown=false
+        local unknown,failed=false,false
         for unit in pairs(c.units) do
             local ok,name,_,_,startMS,endMS,_,_,_,spell=pcall(UnitCastingInfo,unit)
-            if not ok then ns.Monitor("recogError","castRead") end
+            if not ok then failed=true;ns.Monitor("recogError","castRead") end
             if ok then
                 local id=ns.pub(spell)
                 local first,last=ns.pub(startMS),ns.pub(endMS)
@@ -122,6 +130,7 @@ ns.DefineBoss(3349, function(lib)
             end
         end
         if unknown then return c.s end
+        return nil,failed
     end
     local function confirm(r,start,t,why)
         if r.s.wild or not ns.TrialOn(rule.trial) then return end
@@ -160,7 +169,8 @@ ns.DefineBoss(3349, function(lib)
         if id and id~=boss.observe.npc then r.s.c=nil;return end
         if why=="public" and id~=boss.observe.npc then return end
         if not c.units[c.origin] or c.repeated then return end
-        local start=currentStart({units={[c.origin]=true},s=c.s,t=c.t})
+        local start,failed=currentStart({units={[c.origin]=true},s=c.s,t=c.t})
+        if failed then return end -- keep the independent long-cast check
         if not start or math.abs(start-c.s)>.5 then r.s.c=nil;return end
         confirm(r,start,ns.Now(),why)
     end
@@ -181,6 +191,42 @@ ns.DefineBoss(3349, function(lib)
             ns.enc.pendingForm={mech=boss.byKey.formskill,untilTime=ns.Now()+gap[2]+.1}
         end
     end
+    -- A three-second shift alone does not identify the animal. Only a
+    -- lizard or a second three-second cast in its attack band predicts a bar.
+    local function slamTiming(r,short,unit,guid,hostile,level,spell)
+        local st,w=r.s,r.rc.slamWindow
+        if st.ended or not ns.TrialOn(rule.trial) or not lib.bossLevel(r,short,hostile,level) then return end
+        local id=lib.query(ns.PublicCreature,unit)
+        if id and id~=boss.observe.npc then return end
+        st.strikes=st.strikes or {}
+        local c,what,d=lib.castStep(r,short,unit,guid,st.strikes)
+        if what=="start" then c.ability=spell;return end
+        if what~="done" or not lib.within(d,w.duration) or c.ability and spell and c.ability~=spell then return end
+        local t,ability=c.s,spell or c.ability
+        if r.reopened and r.reopened.recast and t<=r.reopened.recast then return end
+        local first=false
+        for _,band in ipairs(ns.ListTimes(boss.byKey.shift)) do
+            if lib.within(t,band) then first=true;break end
+        end
+        local gap
+        -- A late first slam can still fall within the fifth shift band.
+        if st.shape and not (r.reopened and r.reopened.recast and st.shape<=r.reopened.recast)
+            and lib.within(t-st.shape,w.first) and (not ability or ability==1269868) then
+            gap=w.gap
+        elseif first and (not ability or r.rc.forms[ability]) then
+            st.shape=(not ability or ability==1268826) and t or nil
+            if ability==1268826 then gap=w.first end
+        end
+        -- A paired three-second shift or slam is not the 15-second Wild
+        -- Form. With no cast GUID a SUCCEEDED may be the only end we get.
+        if (gap or first and (not ability or r.rc.forms[ability])) and st.c and st.c.s==t
+            and st.c.units[unit] and not st.c.repeated then st.c=nil end
+        if gap and t+gap[1]<st.shape+w.limit then
+            lib.emit(r,rule,"slam","shape",{{t+gap[1],math.min(t+gap[2],st.shape+w.limit),
+                id="slam:"..t,barOnly=true,quiet={text=true,sound=true},nofollow=true,
+                barLabel="~"..ns.LT({zh="野蛮猛击",en="Savage Slam"})}},"plan",t)
+        end
+    end
     function mod.cast(r,short,unit,guid,hostile,level,spell)
         local st=r.s
         if st.wild then
@@ -190,6 +236,7 @@ ns.DefineBoss(3349, function(lib)
             return
         end
         if not lib.isCastEvent(short) then return end
+        slamTiming(r,short,unit,guid,hostile,level,spell)
         if st.c and r.reopened and r.reopened.recast and st.c.s<=r.reopened.recast then st.c=nil end
         local now=GetTime()
         if short~="START" then

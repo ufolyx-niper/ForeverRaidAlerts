@@ -308,7 +308,8 @@ local function creature(u)
     if type(id)=="number" and id>0 then return id,"direct" end
     local guid,why=public(UnitGUID,u)
     if type(guid)=="string" then
-        id=tonumber(guid:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)%-"))
+        local kind,number=guid:match("^(%a+)%-%d+%-%d+%-%d+%-%d+%-(%d+)%-")
+        if kind=="Creature" or kind=="Vehicle" then id=tonumber(number) end
         if id and id>0 then return id,"guid" end
     end
     return nil,state.."/"..why

@@ -6,8 +6,9 @@ ns.DefineBoss(3343, function()
     local COV = "海加尔窗口-1.6.4.json"
     local MAP = 2981
 
-    -- 3343 Tracker Stillwind. Pure pull clock; Enrage comes at about 15% health and is a preparation cue for tanks and healers.
+    -- Tracker Stillwind. The cast check never reschedules the pull clock.
     return {
+        phaseEvidence={spell=1285990,from="frost",to="fire",check=1.8,estimate=3},
         phaseTimers = {
             [1285990]={key="howling",npc=250074,event="START",slot="ring",label="wind",priority=3,danger=true},
         },

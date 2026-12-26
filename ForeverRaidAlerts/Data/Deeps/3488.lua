@@ -8,6 +8,11 @@ ns.DefineBoss(3488, function(lib)
     -- START and CHANNEL_START must share a live boss token (checked by GEN).
     local rain = { key = "rain", dur = { 0.4, 0.8 }, gap = { 30.6, 35.3 } }
     local function channel(r, c, now, unit, spell)
+        local spec=r.rc.compareFloor
+        if c.excludeKey==rain.key or spec.other[spell] or not lib.studySource(unit,spec) then
+            if lib.within(now-c.t,rain.dur) then pcall(lib.floorChannel,r,c,unit,spell);return true end
+            return false
+        end
         local handled, s = lib.channelAdvance(r, c, now, rain, 20)
         if not s then return handled end
         pcall(lib.floorChannel,r,c,unit,spell)
@@ -41,7 +46,8 @@ ns.DefineBoss(3488, function(lib)
         },
         recog = {
             -- Log existing bounds only. No floor is enabled in combat.
-            compareFloor = { key="slash", source=1295719, npc=259913, phase="0", openEnd=33 },
+            compareFloor = { key="slash", from="rain", source=1295719, npc=259913, phase="0", openEnd=33,
+                other={[1295903]=true,[1295984]=true,[1295983]=true} },
             quietGuess = true,
             drives = { "slash", "rain", "imps" },
             casts = {

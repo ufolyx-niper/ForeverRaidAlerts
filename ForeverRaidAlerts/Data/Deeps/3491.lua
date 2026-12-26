@@ -6,6 +6,9 @@ ns.DefineBoss(3491, function(lib)
 
     -- 3491 Chillhowl
     local boss = {
+        -- The only boss channel. Ten seconds is an estimate, never a new
+        -- full-length timer when a late observation fails the anchor test.
+        phaseEvidence={spell=1302882,channel=true,estimate=10},
         phaseTimers = {
             [1302882]={key="squall",npc=259867,event="CHANNEL_START",slot="ring",label="out",priority=4,danger=true},
         },
@@ -106,6 +109,7 @@ ns.DefineBoss(3491, function(lib)
         end
         qAppend(r, R3491, "squall", "squall", ph, t, squalls, REPLACE)
         qAppend(r, R3491, "smash", "squall", ph, t, smashes, REPLACE)
+        return true
     end
 
     function mod3491.cast(r, short, unit, guid, hostile, level)
@@ -129,7 +133,10 @@ ns.DefineBoss(3491, function(lib)
             end
         end
         if short == "CHANNEL_START" and lib.counts(st, "lastRecog", t, rc.dedupe) then
-            squall3491(r, t)
+            local trusted=squall3491(r,t)
+            if ns.TrialOn(R3491.trial) and not r.suppressed.squall then
+                ns.AcceptPhase(r.boss,unit,guid,t,trusted)
+            end
         end
         st.lastBossCast = t       -- after the decision: "seen before" means before this event
     end

@@ -171,6 +171,7 @@ end
 
 -- Range of round n for a cycle mechanism, in seconds since pull.
 local function range(m, s, n)
+    if s.nextCycle and s.nextCycle.n==n then return s.nextCycle.e,s.nextCycle.l end
     if s.anchor and n > s.anchor.n then
         local k = n - s.anchor.n
         return s.anchor.t + m.gap[1] * k, s.anchor.t + m.gap[2] * k
@@ -561,6 +562,16 @@ end
 
 -- Public cast confirmation is independent of the anonymous pattern engine.
 -- The next round is recalculated, never the whole fight from a single interval.
+function ns.AlignCycle(boss,key,gap)
+    local s=st and st[key]
+    local t=ns.Now()
+    if not s or not s.e or not s.l or s.stopped or s.observed or t<s.e or t>s.l
+        or s.nextCycle and s.nextCycle.n==s.n+1 then return end
+    local a,b=range(boss.byKey[key],s,s.n+1)
+    s.nextCycle={n=s.n+1,e=math.max(a,t+gap[1]),l=math.min(b,t+gap[2])}
+    if s.nextCycle.e>=s.nextCycle.l then s.nextCycle=nil;return end
+    ns.Rec("rule","cycle",key,"start")
+end
 function ns.ObservedTime(boss,rule,at)
     local m=boss.byKey[rule.key]
     local s=m and st and st[m.key]
@@ -570,6 +581,7 @@ function ns.ObservedTime(boss,rule,at)
         if at then ns.TimelineLive(boss,m.key) end
         return
     end
+    s.nextCycle=nil
     if not at and not s.observed then return end
     local previous=s.observed
     s.observed=at
@@ -992,6 +1004,7 @@ function Clock.Stop(slot,owner,why)
     if not s.preview then note(slot,why or "cancelled") end
 end
 function Clock.Clear()
+    if ns.enc then ns.enc.phaseCheck=nil end
     ns.Checked("targetError","preview",ns.AdvicePreview,false)
     ns.Checked("phaseError","cleanup",Clock.Stop,"wave")
     ns.Checked("phaseError","cleanup",Clock.Stop,"ring")
@@ -1016,7 +1029,7 @@ local function tick(slot,s,now)
         if slot=="ring" and r.duration and ns.db.ringEnd and left>-.18 and canPlay(s) then ns.PhaseSound() end
         return
     end
-    if slot=="ring" and not r.duration and not s.preview then
+    if slot=="ring" and not r.duration and not s.preview and not s.estimated then
         local digit=math.ceil(left)
         if digit<=3 and digit<s.nextDigit then
             s.nextDigit=digit
@@ -1044,13 +1057,13 @@ update:SetScript("OnUpdate",function()
     Clock.Refresh()
 end)
 function Clock.Current(slot) return slots[slot] end
-function Clock.Start(r,m,start,finish,preview)
+function Clock.Start(r,m,start,finish,preview,estimated)
     local now=GetTime()
     local slot=r.slot
     if not display[slot] or not (start<=now+.1 and finish>now and finish>start) then return end
     local s={enc=ns.enc,rule=r,m=m,start=start,finish=finish,duration=finish-start,preview=preview,
         nextDigit=4,passed=0,color=r.color or {.23,.85,1},
-        label=(r.duration and "~" or "")..ns.L.phase[r.label]}
+        estimated=estimated,label=((r.duration or estimated) and "~" or "")..ns.L.phase[r.label]}
     if not permitted(slot,s) then note(slot,"disabled");return end
     local prior=slots[slot]
     if prior and prior.finish>now and not preview then
