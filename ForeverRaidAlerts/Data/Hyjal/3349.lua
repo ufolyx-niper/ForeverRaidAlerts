@@ -81,6 +81,8 @@ ns.DefineBoss(3349, function(lib)
     local mod = {}
     function mod.tokenGone(r,unit)
         lib.candGone(r,unit)
+        local c=r.s.c
+        if c and c.aliasBars then c.aliasBars[unit]=nil end
         if r.s.sources[4]==unit then r.s.sources[4]=nil end
         if r.s.strikes then lib.candGone(r,unit,r.s.strikes) end
     end
