@@ -66,60 +66,108 @@ ns.DefineBoss(3487, function(lib)
 
     function mod3487.init(r) r.s = { c = nil, last = nil, kind = "pull", n = 0 } end
 
-    -- The exit portal can also start 21 s after an orb. A running cast
-    -- needs its own evidence; never start a fresh bar on completion.
-    local function pairedBar(r,c,spell)
+    local function note(key,why)
+        if ns.ClockNote then pcall(ns.ClockNote,key,why) end
+    end
+
+    local function source(r,unit)
+        if lib.query(UnitIsPlayer,unit)~=false or lib.query(UnitCanAttack,"player",unit)~=true then return false end
+        local npc=lib.query(ns.PublicCreature,unit)
+        if npc then return npc==r.boss.milestones[1].npc end
+        return lib.query(UnitLevel,unit)==-1
+    end
+
+    -- Read every alias before choosing. A stale alias cannot veto another
+    -- token's live cast. A failed draw does not disprove a valid observation.
+    local function pairedBar(r,c)
         if not ns.TrialOn(R3487.trial) or r.suppressed.orb then return end
         local id=r.boss.byKey.orb.spell
-        if spell and spell~=id then return false end
-        local conflict=false
+        local conflict,exact,estimated=false,{},{}
         for u in pairs(c.units) do
-            local q=ns.ReadPhaseTimes(u,false)
-            local same=lib.sameCast(c,q.guid,q.bar)
-            if same==false or (q.id and q.id~=id) or (q.start and not within(q.finish-q.start,r.rc.orbDur)) then
-                conflict=true
-            elseif not q.invalid then
-                if q.start then
-                    if math.abs(q.start-c.t)<.15 then
-                        ns.PhaseFromCast(r.boss,"orb",u,c.guid or q.guid,c.bar or q.bar,
-                            q.start-ns.enc.t0,q.finish-ns.enc.t0,false)
-                        return
+            local origin=c.origins[u]
+            if origin and source(r,u) then
+                local q=ns.ReadPhaseTimes(u,false)
+                local same=lib.sameCast(origin,q.guid,q.bar)
+                if same==false or (q.id and q.id~=id) or (q.start and not within(q.finish-q.start,r.rc.orbDur)) then
+                    conflict=true
+                elseif not q.invalid then
+                    if q.start and math.abs(q.start-c.t)<.15 then
+                        exact[#exact+1]={u,origin.guid or q.guid,origin.bar or q.bar,q.start-ns.enc.t0,q.finish-ns.enc.t0}
+                    elseif not q.start and same and (origin.spell==id or q.id==id or lib.query(UnitShouldDisplaySpellTargetName,u)==true) then
+                        estimated[#estimated+1]={u,origin.guid or q.guid,origin.bar or q.bar,c.s,c.s+r.rc.orbEstimate}
                     end
-                elseif same and (spell==id or q.id==id or lib.query(UnitShouldDisplaySpellTargetName,u)==true) then
-                    ns.PhaseFromCast(r.boss,"orb",u,c.guid or q.guid,c.bar or q.bar,c.s,c.s+r.rc.orbEstimate,true)
-                    return
                 end
             end
         end
-        -- An unavailable query is not negative evidence. Preserve the old
-        -- paired warning unless a readable field actually contradicts it.
-        if conflict then return false end
+        if conflict then note("orb","aliasConflict") end
+        for _,list in ipairs({exact,estimated}) do
+            table.sort(list,function(a,b) return a[1]<b[1] end)
+            for _,v in ipairs(list) do
+                if ns.PhaseFromCast(r.boss,"orb",v[1],v[2],v[3],v[4],v[5],list==estimated) then return true end
+            end
+        end
+        return #exact+#estimated>0 or not conflict
     end
 
     function mod3487.cast(r, short, unit, guid, hostile, level, spell, bar)
         local rc, st = r.rc, r.s
-        if not isCastEvent(short) or not bossLevel(r, short, hostile, level) then return end
+        if st.finished or not isCastEvent(short) then return end
+        -- Time Stop and Open Portal are terminal in all 13 observed kills.
+        -- Do not infer the end from a long cast or a missing second orb.
+        local success=short=="SUCCEEDED"
+        local terminal=success and spell==1297966 or short=="START" and spell==1297971
+        local command=success and spell==r.boss.byKey.advance.spell
+        if terminal or command then
+            if hostile~=true or not source(r,unit) or not ns.TrialOn(R3487.trial) then return end
+            if terminal then
+                st.finished,st.pending,st.c=true,nil,nil
+                note("advance","terminal")
+                for _,key in ipairs(rc.drives) do lib.qClear(r,R3487,key,"terminal",ns.Now()) end
+            elseif st.pending or st.unpaired then
+                st.pending,st.unpaired=nil,nil
+                note("advance","lateAdvance")
+                lib.qConsume(r,R3487,"advance","command",ns.Now())
+            end
+            return
+        end
+        if not bossLevel(r, short, hostile, level) then return end
+        local orb=r.boss.byKey.orb.spell
+        local pending=st.c and st.c.origins
+        if pending and success then
+            if lib.sameCast(pending[unit] or st.c,guid,bar)==false then return end
+            if spell and spell~=orb then return end
+        end
         local c, what, d = castStep(r, short, unit, guid)
-        -- Near +23s a five-second portal cast looks the same at START.
-        -- In that overlap wait for the measured orb duration.
-        if what == "start" and st.pending and within(c.s - st.pending, rc.pairedGap) then
+        if short=="START" and st.pending and st.c and within(st.c.s-st.pending,rc.pairedGap) then
+            c=st.c
+            c.origins=c.origins or {}
+            c.origins[unit]={guid=guid,bar=bar,spell=spell}
+            if spell and spell~=orb and not c.notOrb then
+                c.notOrb=true
+                note("orb","otherCast")
+            end
+            if what~="start" then return end
             local anchor = st.pending
-            c.bar=bar
             lib.later(r, rc.pairedCheck, function(rr)
                 if rr.s.pending ~= anchor or rr.s.c ~= c then return end
                 rr.s.pending = nil
-                local ok,result=pcall(pairedBar,rr,c,spell)
+                if c.notOrb then return end
+                local ok,result=pcall(pairedBar,rr,c)
                 if not ok then ns.Monitor("phaseError","handler")
-                elseif result==false then c.notOrb=true;return end
+                elseif result==false then c.recheck=true;return end
                 lib.emit(rr, R3487, "orb", "paired", nil, "live", c.s)
             end)
         end
-        if what ~= "done" then return end
-        if c.notOrb then return end
+        if what ~= "done" or c.notOrb then return end
         if not within(d, rc.orbDur) then
             if d > rc.orbDur[2] then st.pending = nil end
             return
         end
+        if c.recheck then
+            if not source(r,unit) then return end
+            note("orb","durationRecovered")
+        end
+        st.unpaired=nil
         local s = c.s
         if st.last ~= nil and s - st.last < rc.orbDedupe - EPS then return end
         local dt, kind = s - (st.last or 0), nil
@@ -128,7 +176,7 @@ ns.DefineBoss(3487, function(lib)
         end
         st.last, st.kind, st.n = s, kind or "x", st.n + 1
         local ph = "o" .. st.n
-        if st.pending and kind == "2" then lib.emit(r, R3487, "orb", "paired", nil, "live", s) end
+        if st.pending and not c.origins and kind == "2" then lib.emit(r, R3487, "orb", "paired", nil, "live", s) end
         st.pending = nil
         if not kind then
             local offs = {}
@@ -142,6 +190,7 @@ ns.DefineBoss(3487, function(lib)
             st.pending = s
             lib.later(r, math.max(0, s + 23.12 - ns.Now()), function(rr)
                 if rr.s.pending ~= s or rr.s.c then return end
+                rr.s.unpaired=true
                 qAppend(rr, R3487, "advance", "unpaired", ph, s, { { 23.25, 35.1 } }, REPLACE)
             end)
         end

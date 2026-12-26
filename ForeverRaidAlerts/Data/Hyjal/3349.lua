@@ -153,6 +153,31 @@ ns.DefineBoss(3349, function(lib)
         lib.emit(r,rule,"chain",why,{{start+chain[1],start+chain[2]}},"plan",start)
         lib.emit(r,rule,"wildformnow",why,nil,"live",start,planned and "pool" or nil)
     end
+    -- A failed event may belong to another spell on the same unit.
+    -- Only after such an event do we need positive evidence at the decision.
+    local function failureNote(c,why)
+        if not c[why] and ns.ClockNote then
+            c[why]=true
+            pcall(ns.ClockNote,"wildformnow",why)
+        end
+    end
+    local function originalStillActive(r,c)
+        if not c.uncertain then return true end
+        for u in pairs(c.units) do
+            local q=ns.ReadPhaseTimes(u,false)
+            local same=lib.sameCast(c,q.guid,q.bar)
+            local npc=lib.query(ns.PublicCreature,u)
+            if not q.invalid and (not npc or npc==boss.observe.npc)
+                and (not q.id or q.id==r.rc.repeatBar.phaseSpell) and same~=false
+                and (not q.start or math.abs(q.start-c.t)<=.5 and q.finish-q.start>=r.rc.longAfter)
+                and (same or q.start or q.id==r.rc.repeatBar.phaseSpell) then
+                failureNote(c,"wildFailLive")
+                return true
+            end
+        end
+        failureNote(c,"wildFailUnclear")
+        return false
+    end
     local function checkLong(r,c)
         if r.s.wild then return end
         local t=ns.Now()
@@ -165,7 +190,7 @@ ns.DefineBoss(3349, function(lib)
             local remain=start+r.rc.longAfter-t
             if remain>lib.EPS then lib.after(r,c,remain,checkLong);return end
         end
-        if t-start>=15 then r.s.c=nil;return end
+        if t-start>=15 or not originalStillActive(r,c) then r.s.c=nil;return end
         confirm(r,start,t,"long")
     end
 
@@ -174,7 +199,7 @@ ns.DefineBoss(3349, function(lib)
         local id=lib.query(ns.PublicCreature,c.origin)
         if id and id~=boss.observe.npc then r.s.c=nil;return end
         if why=="public" and not lib.sameSource(r.s.sources,c.origin,boss.observe.npc) then return end
-        if not c.units[c.origin] or c.repeated then return end
+        if not c.units[c.origin] or c.repeated or not originalStillActive(r,c) then return end
         local start,failed=currentStart({units={[c.origin]=true},s=c.s,t=c.t})
         if failed then return end -- keep the independent long-cast check
         if not start or math.abs(start-c.s)>.5 then r.s.c=nil;return end
@@ -233,10 +258,19 @@ ns.DefineBoss(3349, function(lib)
                 barLabel="~"..ns.LT({zh="野蛮猛击",en="Savage Slam"})}},"plan",t)
         end
     end
-    function mod.failure(r,unit,guid,spell,bar)
+    function mod.failure(r,unit,guid,spell,bar,stopped)
         local c=r.s.c
-        if c and c.units[unit] and (not spell or spell==r.rc.repeatBar.phaseSpell)
-            and lib.sameCast(c,guid,bar)~=false then r.s.c=nil end
+        if not c or not c.units[unit] then return end
+        local same=lib.sameCast(c,guid,bar)
+        if same==false or spell and spell~=r.rc.repeatBar.phaseSpell then
+            if not stopped then failureNote(c,"wildFailOther") end
+        elseif stopped or same or spell then
+            if not stopped then failureNote(c,"wildFailMatch") end
+            r.s.c=nil
+        else
+            c.uncertain=true
+            failureNote(c,"wildFailCheck")
+        end
     end
     function mod.cast(r,short,unit,guid,hostile,level,spell,bar)
         local st=r.s
@@ -244,7 +278,7 @@ ns.DefineBoss(3349, function(lib)
         if level==nil and hostile==true and lib.sameSource(st.sources,unit,boss.observe.npc) then level=-1 end
         if st.wild then
             local c,spec=st.c,r.rc.repeatBar
-            if short=="INTERRUPTED" or short=="STOP" then mod.failure(r,unit,guid,spell,bar) end
+            if short=="INTERRUPTED" or short=="STOP" then mod.failure(r,unit,guid,spell,bar,true) end
             if short=="START" and c and c.units[unit] and (lib.sameCast(c,guid,bar)==false or spell and spell~=spec.phaseSpell) then st.c=nil end
             if short=="SUCCEEDED" then
                 local paired=not spell and c and c.units[unit] and lib.sameCast(c,guid,bar)~=false
@@ -274,6 +308,13 @@ ns.DefineBoss(3349, function(lib)
         -- Anonymous duplicate starts on target, boss or a plate can be more
         -- than 4.3 s apart during this 15 s cast. Never move the first start.
         local c=st.c
+        -- After an unpaired failure, a separate start gets its own clock.
+        if c and c.uncertain then
+            local same=lib.sameCast(c,guid,bar)
+            if same==false or not same and now-c.t>=lib.JOIN_WINDOW then
+                st.c,c=nil,nil
+            end
+        end
         if c and (not guid or not c.guid) and now-c.t<r.rc.longAfter then
             c.units[unit]=true
             if now-c.t>lib.JOIN_WINDOW then c.repeated=now end

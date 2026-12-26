@@ -31,6 +31,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+**读条与重复提醒**　野性形态遇到无法配对的失败事件，会复核原读条。宁静预计条撤下后，能确认的新施法仍可提醒，同一条的迟到消息不重播。一个敌方增益暂时查不到，不影响查询其他增益。歌木的奥术宝珠优先显示可信原条的剩余进度，确认时间停止或开门后会清掉过期预计，不补喊推进。
+
 **团本提示**　同一目标的增益查询临时失败后会自动重试。宁静从焦点结束时，符合本轮条件就撤掉预计条，不代表确认了谁打断。腐朽古树同一轮孢子不重复喊。尼苏斯入梦读条约五秒并确认同次施法成功后，可以显示预计出梦圆环。歌木配对的第二颗宝珠仍在施法时，可显示剩余进度。荆棘姓名板只用于研究采集，不会触发救援指令。
 
 **缺少技能编号时的提醒**　寒嚎的寒冷风暴和静风的呼嚎之风有可靠的引导或持续读条依据时，仍可显示圆环。~ 表示预计。风暴开始就向外跑，不要等倒数结束。荒野之王的形态和读条时序符合时，下一次野蛮猛击只显示预计条，不提前喊躲避。确认本次猛击时仍按原设置提醒。
@@ -81,6 +83,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ### 繁體中文 · FRA
+
+**施法與重複提醒**　野性形態遇到無法配對的失敗事件，會再次核對原施法條。寧靜預估條撤下後，能確認的新施法仍可提醒，同一條的延遲訊息不重播。一個敵方增益暫時查不到，不影響查詢其他增益。歌木的奧術寶珠優先顯示可信原條的剩餘進度，確認時間停止或開門後會清除過期預估，不補喊推進。
 
 **團隊副本提示**　同一目標的增益查詢暫時失敗後會自動重試。焦點的寧靜結束時，符合當輪條件就撤下預估條，不代表確認了誰中斷施法。腐朽古樹同一輪孢子不重複播報。尼蘇斯入夢施法約五秒並確認同次施法成功後，可顯示預估出夢圓環。歌木配對的第二顆寶珠仍在施法時，可顯示剩餘進度。荊棘名條只用於研究採集，不會觸發救援指令。
 
@@ -134,6 +138,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ### English · FRA
+
+Default settings are unchanged. When several units report Arcane Orb, the original bar takes priority while it remains valid. A confirmed Time Stop or Open Portal clears outdated predictions without an extra charge callout. New local research records can help investigate these cases as well as Wild Form, Tranquility and enemy buff issues. Records are not uploaded.
 
 Buff alerts can recover on the same target after a temporary lookup failure. On an eligible focus, the estimated Tranquility bar can clear when the cast ends or is interrupted. Other alerts may still show, and a cleared bar does not tell you who interrupted. The Unstable Dream exit ring only appears if the same cast finishes. The second paired Arcane Orb timer only stays up while the cast can be tracked. Totem times are estimates. The next one is adjusted based on whether the totem was normal or revived. Research collection is on by default, and you can turn it off. Bramble nameplate clusters are only recorded as data and do not trigger a rescue alert on their own. No setup is needed for normal alerts.
 

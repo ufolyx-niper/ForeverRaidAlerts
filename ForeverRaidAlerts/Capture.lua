@@ -71,9 +71,12 @@ local events = { START=true, CHANNEL_START=true, SUCCEEDED=true, INTERRUPTED=tru
     STOP=true, CHANNEL_STOP=true, FAILED=true }
 -- Event and query handles share an encounter-local dictionary, distinct
 -- from cast ordinals. Never serialize handles or use them as spell ids.
+local function publicBar(v)
+    if not isSecret(v) and ((type(v)=="string" and #v>0 and #v<=128)
+        or (type(v)=="number" and v>0 and v%1==0)) then return v end
+end
 local function barOrdinal(s,v)
-    if isSecret(v) or not ((type(v)=="string" and #v>0 and #v<=128)
-        or (type(v)=="number" and v>0 and v%1==0)) then return "?" end
+    if not publicBar(v) then return "?" end
     if not s.bars[v] then
         if s.barCount>=128 then bump(s,"barCut");return "?" end
         s.barCount=s.barCount+1;s.bars[v]=s.barCount
@@ -105,14 +108,22 @@ local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,d
     end
     local anonymous=not guid and token~="other"
     local prior=anonymous and s.anon[unit]
+    -- An unrelated FAILED may interrupt the recording of a continuing
+    -- cast. Only a matching event handle can end its anonymous group.
+    if short=="FAILED" and prior then
+        if prior.bar and prior.bar==publicBar(eventBar) and not (id and prior.id and id~=prior.id)
+            and ms-prior.ms<=120000 then
+            for u,g in pairs(s.anon) do if g==prior then s.anon[u]=nil end end
+        else prior=nil end
+    end
     local last=s.last
     if anonymous and last and last.unit~=unit and last.short==short and last.code==code
         and ms-last.ms<=80 and sameUnit(last.unit,unit) then
         duplicateBar(s,last,unit,eventBar,queryBar)
-        s.anon[unit]=s.anon[last.unit]
+        if short~="FAILED" then s.anon[unit]=s.anon[last.unit] end
         bump(s,"alias");return
     end
-    if short=="START" or guid then s.anon[unit]=nil;prior=nil end
+    if short=="START" or guid and short~="FAILED" then s.anon[unit]=nil;prior=nil end
     if prior and (ms-prior.ms>120000 or (id and prior.id and prior.id~=id)) then prior=nil;s.anon[unit]=nil end
     -- Leave room for declared spells even after a flood of unrelated successes.
     -- A hidden end can share an ordinal, never a spell ID, with a public start.
@@ -163,11 +174,11 @@ local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,d
     local group
     if anonymous then
         if short=="START" or short=="CHANNEL_START" and not prior then
-            prior={ms=ms,n=#rows+1,id=id}
+            prior={ms=ms,n=#rows+1,id=id,bar=publicBar(eventBar)}
             s.anon[unit]=prior
         end
         group=prior and prior.n
-        if short=="FAILED" or short=="INTERRUPTED" or short=="CHANNEL_STOP" or short=="STOP" then
+        if short=="INTERRUPTED" or short=="CHANNEL_STOP" or short=="STOP" then
             s.anon[unit]=nil
         end
     end
@@ -183,10 +194,20 @@ local reasons = { next=true, duplicate=true, unverified=true, longhold=true, lon
     tranqFocus=true,tranqBoss=true,tranqBar=true,tranqOther=true,
     phaseEmpty=true,phaseNoReturn=true,phaseInactive=true,
     longexpire=true, longabort=true, longrestore=true, longnewer=true }
+-- Keep the rows understood by older readers separate. Both lists consume
+-- the same per-encounter budget, including repeated notes.
+local extraReasons={
+    wildFailMatch="wildformnow",wildFailOther="wildformnow",wildFailCheck="wildformnow",
+    wildFailLive="wildformnow",wildFailUnclear="wildformnow",
+    tranqRetry="tranq",tranqSame="tranq",tranqUnclear="tranq",
+    aliasConflict="orb",durationRecovered="orb",otherCast="orb",terminal="advance",lateAdvance="advance",
+}
 local function noteSample(s,ms,key,reason)
-    if isSecret(reason) or isSecret(key) or not reasons[reason] or type(key)~="string" or not s.encounter.boss.byKey[key]
+    if isSecret(reason) or isSecret(key) or type(key)~="string" or not s.encounter.boss.byKey[key]
         or #key>48 or not key:match("^[%w_]+$") then return end
     local b=s.encounter.boss
+    local extra=extraReasons[reason]
+    if not reasons[reason] and extra~=key then return end
     if reason:match("^tranq") and (not b.observe or not b.observe.endMatch or b.observe.key~=key) then return end
     if reason:match("^phase") then
         local found
@@ -196,6 +217,10 @@ local function noteSample(s,ms,key,reason)
     if s.notes>=48 then bump(s,"noteCut");return end
     s.notes=s.notes+1
     local rows=s.data.rows
+    if extra then
+        s.data.extraNotes=s.data.extraNotes or {}
+        rows=s.data.extraNotes
+    end
     rows[#rows+1]=table.concat({ms,"N",key,reason},"|")
 end
 local function captureSample(s,fn,...)

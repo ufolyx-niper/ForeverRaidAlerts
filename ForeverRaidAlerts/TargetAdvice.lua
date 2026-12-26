@@ -187,12 +187,15 @@ local function observe(st, unit)
                 if action == "guard" and hidden ~= false then complete = false end
                 if seen[id] then st[unit] = "index"
                 elseif not complete then
-                    st[unit] = (hidden == true or restricted == true) and "restricted" or byID(path, api, unit, id)
+                    -- A failed lookup for one aura says nothing about the next.
+                    local lookup=path[id]
+                    if not lookup then lookup={};path[id]=lookup end
+                    st[unit] = (hidden == true or restricted == true) and "restricted" or byID(lookup, api, unit, id)
                     if st[unit] == "id" then seen[id] = true end
                     local name = st.names[id]
-                    if not seen[id] and hidden ~= true and name and retry(path,"nameDenied") and api.GetAuraDataBySpellName then
+                    if not seen[id] and hidden ~= true and name and retry(lookup,"nameDenied") and api.GetAuraDataBySpellName then
                         local ok, data = pcall(api.GetAuraDataBySpellName, unit, name, "HELPFUL")
-                        result(path,"nameDenied",ok)
+                        result(lookup,"nameDenied",ok)
                         if ok and not isSecret(data) and publicID(data) == id then seen[id], st[unit] = true, "name" end
                     end
                 end

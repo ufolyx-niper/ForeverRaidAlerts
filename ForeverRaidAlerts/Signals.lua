@@ -536,7 +536,22 @@ end
 
 -- No inference from cast length. A protected identifier is not a match.
 -- Event and roster observations share the encounter clock and one key per rule.
-local function observe(e,u,spell,started)
+-- A retired forecast is not an observed cast. Remember both handles when
+-- a cast became a channel, so an echo of either cannot rearm the warning.
+local function afterRetirement(e,r,at,started,guid,bar)
+    local old=e.retiredCast
+    if not old then return false end
+    local same=guid and (guid==old.guid or guid==old.castGuid) or bar and (bar==old.bar or bar==old.castBar)
+    local distinct=guid and old.castGuid or bar and old.castBar
+    local fresh=not same and at>old.ended and (started or distinct)
+    local reason=fresh and "tranqRetry" or same and "tranqSame" or "tranqUnclear"
+    if not old[reason] and ns.ClockNote then
+        old[reason]=true
+        pcall(ns.ClockNote,r.key,reason)
+    end
+    return fresh
+end
+local function observe(e,u,spell,started,guid,bar)
     local b=e.boss
     local r=b and b.observe
     if not r or not u then return end
@@ -550,7 +565,17 @@ local function observe(e,u,spell,started)
     local at=started and started-e.t0 or now
     if not (at>=0 and at<=now+.05 and now-at<(r.span or 1)) then return end
     if e.observedAt and at-e.observedAt<r.lock then return end
-    if r.endMatch and e.retiredAt and math.abs(at-e.retiredAt)<r.lock then return end
+    if r.endMatch and e.retiredAt and math.abs(at-e.retiredAt)<r.lock then
+        if not started then
+            local q=ns.ReadPhaseTimes(u,false)
+            if q.id==spell and q.start and not (guid and q.guid and guid~=q.guid or bar and q.bar and bar~=q.bar) then
+                started,at=q.start,q.start-e.t0
+                guid,bar=guid or q.guid,bar or q.bar
+                if now-at>=r.span then return end
+            end
+        end
+        if not afterRetirement(e,r,at,started,guid,bar) then return end
+    end
     e.observedAt=at
     if not ns.TrialOn("recast") or not ns.db.enabled then ns.Rec("shadow","public",r.key);return end
     ns.Rec("rule","public",r.key,"confirmed")
@@ -572,11 +597,11 @@ local function extraCast(e,u,spell,rule)
 end
 local function inspectTarget(e,r,u)
     if ns.pub(UnitExists(u))~=true then return end
-    local _,_,_,startMS,_,_,_,_,id=UnitCastingInfo(u)
+    local _,_,_,startMS,_,_,cast,_,id,handle=UnitCastingInfo(u)
     local t,spell=ns.pub(startMS),ns.pub(id)
     if type(t)=="number" then
         if not spell then ns.Count("scan:unreadable")
-        elseif spell==r.spell then observe(e,u,spell,t/1000) end
+        elseif spell==r.spell then observe(e,u,spell,t/1000,barKey(cast),barKey(handle)) end
     elseif spell==r.spell then ns.Count("scan:no-time") end
 end
 local function scan(e,r)
@@ -639,7 +664,7 @@ local function matchEnd(e,r,u,short,guid,spell,hostile,level,bar)
         if c and not c.channel and now-c.at<r.span and
             (bar and bar==c.bar or guid and guid==c.guid) and
             not (bar and c.bar and bar~=c.bar or guid and c.guid and guid~=c.guid) then return end
-        casts[u]={at=now,guid=guid,bar=bar}
+        casts[u]={at=now,guid=guid,bar=bar,castGuid=guid,castBar=bar}
         return
     end
     local age=now-c.at
@@ -661,7 +686,10 @@ local function matchEnd(e,r,u,short,guid,spell,hostile,level,bar)
     elseif short~="INTERRUPTED" or age<=0 or age>r.span+spec.slack then return end
     local prior=e.retiredAt
     ns.RetireForecast(e.boss,r,c.at,short)
-    if e.retiredAt~=prior and ns.ClockNote then
+    if e.retiredAt~=prior then
+        c.ended=now
+        e.retiredCast=c
+        if not ns.ClockNote then return end
         local why=u=="focus" and "tranqFocus" or u:match("^boss%d+$") and "tranqBoss"
             or (bar and c.bar and bar==c.bar) and "tranqBar" or "tranqOther"
         pcall(ns.ClockNote,r.key,why)
@@ -678,7 +706,7 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     local rule=e.boss and e.boss.observe
     if rule and (not friendlyToken(unit) or unit:match("^raid%d+target$"))
         and event==(rule.instant and "UNIT_SPELLCAST_SUCCEEDED" or "UNIT_SPELLCAST_START") then
-        ns.Try("observe",rule.key,observe,e,unit,ns.pub(spellID))
+        ns.Try("observe",rule.key,observe,e,unit,ns.pub(spellID),nil,barKey(castGUID),barKey(rawBar))
     end
     local extras=e.boss and e.boss.extraObservations
     if extras and (not friendlyToken(unit) or unit:match("^raid%d+target$")) then
@@ -713,9 +741,9 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     if rule and not rule.instant and short=="START" and not spell and ns.pub(detail)==rule.spell
         and not (bar and queryBar and bar~=queryBar) then
         if type(startMS)=="number" then
-            ns.Try("observe",rule.key,observe,e,unit,rule.spell,startMS/1000)
+            ns.Try("observe",rule.key,observe,e,unit,rule.spell,startMS/1000,guid,bar or queryBar)
         elseif bar and bar==queryBar then
-            ns.Try("observe",rule.key,observe,e,unit,rule.spell)
+            ns.Try("observe",rule.key,observe,e,unit,rule.spell,nil,guid,bar)
         end
     end
     local rc=rule and e.boss.recog
@@ -989,11 +1017,12 @@ local function startClock(r,spell,unit,guid,bar,a,b,estimated,source)
             if not conflicts(old,guid,bar) then
                 old.guid,old.bar=old.guid or guid,old.bar or bar
             end
-            return
+            return true
         end
     end
     local s=clock.Start(r,m,a,b,nil,estimated)
     if s and not s.unit then s.unit,s.guid,s.bar,s.spell,s.source=unit,guid,bar,spell,source end
+    return s~=nil
 end
 -- Shared by a public event and an already paired completion.
 local function successPhase(e,r,spell,unit,guid,bar,now)
@@ -1023,7 +1052,7 @@ function ns.PhaseFromCast(boss,key,unit,guid,bar,at,finish,estimated)
     local m=e and boss.byKey[key]
     local r=m and boss.phaseTimers and boss.phaseTimers[m.spell]
     if not r or r.key~=key or r.event~="START" or not owner(unit,r) or at<0 or finish<=ns.Now() then return end
-    startClock(r,m.spell,unit,guid,bar,e.t0+at,e.t0+finish,estimated,"paired")
+    return startClock(r,m.spell,unit,guid,bar,e.t0+at,e.t0+finish,estimated,"paired")
 end
 -- Forward just this CHANNEL_START result to the subsequent phase handler.
 function ns.AcceptPhase(boss,unit,guid,t,trusted)
