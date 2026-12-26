@@ -24,7 +24,7 @@ ns.DefineBoss(3344, function(lib)
               bar = true, text = true, sound = true, sev = 2, voice = "watchstep", src = LOG, n = "local log",
               act = { TANK = T("拉离蘑菇", "Pull boss off mushrooms"), HEALER = T("躲蘑菇，准备群疗", "Avoid mushrooms, prep raid heals"), ALL = T("躲蘑菇", "Leave mushrooms") },
               follow = {
-                  { key = "spore", preCue={TANK="pullSpore", ALL="sporeSoon"}, spell = 1315458, zh = "孢子爆炸", en = "Spore Explosion", off = { 5.8, 13.1 },
+                  { key = "spore", oncePerRound = true, preCue={TANK="pullSpore", ALL="sporeSoon"}, spell = 1315458, zh = "孢子爆炸", en = "Spore Explosion", off = { 5.8, 13.1 },
                     bar = true, text = true, sound = true, sev = 2, voice = "runout", src = LOG, n = "local log",
                     act = { TANK = T("拉离蘑菇", "Pull boss off mushrooms"), HEALER = T("躲蘑菇，准备群疗", "Avoid mushrooms, prep raid heals"), ALL = T("躲蘑菇", "Leave mushrooms") } },
               } },

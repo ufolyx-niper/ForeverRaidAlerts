@@ -110,11 +110,30 @@ end
 
 -- A direct lookup only establishes presence. An empty or protected result
 -- must never certify the absence of a shield.
+-- Each query can recover on its own, without changing target or polling faster.
+local function retry(path,key)
+    local wait=path[key]
+    return not wait or GetTime()>=wait.at
+end
+local function result(path,key,ok)
+    local wait=path[key]
+    if ok then
+        if wait then
+            path[key]=nil
+            if ns.db.targetProbe~=false then ns.Count("targets:recovered:"..key) end
+        end
+    else
+        local delay=wait and math.min(8,wait.delay*2) or .5
+        path[key]={at=GetTime()+delay,delay=delay}
+        if ns.db.targetProbe~=false then ns.Count("targets:retry:"..key) end
+    end
+end
 local function byID(path, api, unit, id)
     if not api.GetUnitAuraBySpellID then return "missing" end
-    if path.idDenied then return "denied" end
+    if not retry(path,"idDenied") then return "denied" end
     local ok, data = pcall(api.GetUnitAuraBySpellID, unit, id)
-    if not ok then path.idDenied = true; return "denied" end
+    result(path,"idDenied",ok)
+    if not ok then return "denied" end
     if isSecret(data) then return "secret" end
     if data == nil then return "empty" end
     if publicID(data) ~= id then return "unverified" end
@@ -124,7 +143,7 @@ end
 
 -- Failure on one unit must not disable the other. For a
 -- negative result require a nonempty, completely readable list and explicit
--- permission for each blocking spell. Stop trying a denied index API.
+-- permission for each blocking spell. Back off after a failed call.
 local function indexed(...)
     local ok, entry = ...
     return ok and select("#", ...) > 1, entry
@@ -144,10 +163,11 @@ local function observe(st, unit)
     local clear = restricted == false
         and value(C_ChatInfo and C_ChatInfo.InChatMessagingLockdown) == false
     local complete = false
-    if clear and not path.denied and api.GetAuraDataByIndex then
+    if clear and retry(path,"denied") and api.GetAuraDataByIndex then
+        local succeeded=true
         for i = 1, 17 do
             local ok, entry = indexed(pcall(api.GetAuraDataByIndex, unit, i, "HELPFUL"))
-            if not ok then path.denied = true; break end
+            if not ok then succeeded=false;break end
             if isSecret(entry) then break end
             if entry == nil then complete = i > 1; break end
             local id = publicID(entry)
@@ -156,6 +176,7 @@ local function observe(st, unit)
                 and ns.db.xcap~=false and ns.Recording() then pcall(readWindow,st,entry) end
             seen[id] = true
         end
+        result(path,"denied",succeeded)
     end
     for _, action in ipairs(st.order) do
         local row = rules[action]
@@ -169,10 +190,10 @@ local function observe(st, unit)
                     st[unit] = (hidden == true or restricted == true) and "restricted" or byID(path, api, unit, id)
                     if st[unit] == "id" then seen[id] = true end
                     local name = st.names[id]
-                    if not seen[id] and hidden ~= true and name and not path.nameDenied and api.GetAuraDataBySpellName then
+                    if not seen[id] and hidden ~= true and name and retry(path,"nameDenied") and api.GetAuraDataBySpellName then
                         local ok, data = pcall(api.GetAuraDataBySpellName, unit, name, "HELPFUL")
-                        if not ok then path.nameDenied = true
-                        elseif not isSecret(data) and publicID(data) == id then seen[id], st[unit] = true, "name" end
+                        result(path,"nameDenied",ok)
+                        if ok and not isSecret(data) and publicID(data) == id then seen[id], st[unit] = true, "name" end
                     end
                 end
                 if seen[id] then
@@ -190,6 +211,22 @@ local function observe(st, unit)
     return nil, complete and "clear" or (path.denied and "denied" or "unknown")
 end
 
+-- No frame is required. Use the live encounter roster only for an
+-- unknown level. A known non-boss level is not an unknown level.
+local function rosterMatch(boss,unit)
+    local npc=value(ns.PublicCreature,unit)
+    if not npc then return false end
+    for _,row in pairs(boss.roster or {}) do
+        if row.npc==npc then return true end
+    end
+    for _,row in pairs(boss.milestones or {}) do
+        if row.npc==npc then return true end
+    end
+    for _,row in pairs(boss.phaseTimers or {}) do
+        if row.npc==npc then return true end
+    end
+    return false
+end
 local function inspect(st, unit, display)
     st[unit] = "-"
     local hostile = value(UnitExists, unit) == true and value(UnitCanAttack, "player", unit) == true
@@ -201,7 +238,7 @@ local function inspect(st, unit, display)
     local level = value(UnitLevel, unit)
     if level and level ~= -1 then return nil, "other", false, icons end
     local action, state, known = observe(st, unit)
-    if level ~= -1 then return nil, "identity-" .. state, false, icons end
+    if level ~= -1 and not rosterMatch(st.boss,unit) then return nil, "identity-" .. state, false, icons end
     if not known and state == "clear" and st.rules.guard then
         for i = 1, 5 do
             if value(UnitIsUnit, unit, "boss" .. i) == true then known = true; break end
@@ -339,7 +376,7 @@ function ns.TargetStart(boss)
             else note("stopped") end
             return
         end
-        if retrying then note("resumed"); retrying = false end
+        if retrying then note("resumed"); retrying = false;errors=0 end
         ns.After(0.5, update, "targets")
     end
     ns.After(0.25, update)

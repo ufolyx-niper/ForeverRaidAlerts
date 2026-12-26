@@ -550,6 +550,7 @@ local function observe(e,u,spell,started)
     local at=started and started-e.t0 or now
     if not (at>=0 and at<=now+.05 and now-at<(r.span or 1)) then return end
     if e.observedAt and at-e.observedAt<r.lock then return end
+    if r.endMatch and e.retiredAt and math.abs(at-e.retiredAt)<r.lock then return end
     e.observedAt=at
     if not ns.TrialOn("recast") or not ns.db.enabled then ns.Rec("shadow","public",r.key);return end
     ns.Rec("rule","public",r.key,"confirmed")
@@ -617,19 +618,28 @@ end)
 
 -- A private spell ID can only retire a forecast, never confirm a spell or
 -- retime another round. Reject inconsistent public identity at either end.
-local function matchEnd(e,r,u,short,guid,spell,hostile,level)
-    if u~="target" and not u:match("^nameplate%d+$") then return end
+local function matchEnd(e,r,u,short,guid,spell,hostile,level,bar)
+    if u~="target" and u~="focus" and not u:match("^nameplate%d+$") and not u:match("^boss%d+$") then return end
     local casts=e.endCasts
     if not casts then casts={}; e.endCasts=casts end
     local c=casts[u]
-    casts[u]=nil
     if short~="START" and not c then return end
-    if hostile~=true or level~=-1 or ns.pub(UnitIsPlayer(u))~=false or spell and spell~=r.spell then return end
     local id=ns.PublicCreature(u)
-    if id and id~=r.npc then return end
+    if hostile~=true or ns.pub(UnitIsPlayer(u))~=false or id and id~=r.npc
+        or not (level==-1 or level==nil and id==r.npc) then
+        casts[u]=nil
+        return
+    end
+    if spell and spell~=r.spell then
+        if short=="START" then casts[u]=nil end
+        return
+    end
     local now=ns.Now()
     if short=="START" then
-        casts[u]={at=now,guid=guid}
+        if c and not c.channel and now-c.at<r.span and
+            (bar and bar==c.bar or guid and guid==c.guid) and
+            not (bar and c.bar and bar~=c.bar or guid and c.guid and guid~=c.guid) then return end
+        casts[u]={at=now,guid=guid,bar=bar}
         return
     end
     local age=now-c.at
@@ -638,16 +648,24 @@ local function matchEnd(e,r,u,short,guid,spell,hostile,level)
         -- Transition gets its own cast GUID. A plain STOP or success
         -- without this transition cannot certify an interrupted channel.
         if not c.channel and math.abs(age-r.span)<=spec.slack then
-            c.channel,c.guid=true,guid
+            c.channel,c.guid,c.bar=true,guid,bar
             casts[u]=c
         end
         return
     end
-    if guid and c.guid and guid~=c.guid then return end
+    if guid and c.guid and guid~=c.guid or bar and c.bar and bar~=c.bar then return end
+    if c.channel and short~="CHANNEL_STOP" then return end
+    casts[u]=nil
     if c.channel then
         if short~="CHANNEL_STOP" or age>spec.channelLimit then return end
     elseif short~="INTERRUPTED" or age<=0 or age>r.span+spec.slack then return end
+    local prior=e.retiredAt
     ns.RetireForecast(e.boss,r,c.at,short)
+    if e.retiredAt~=prior and ns.ClockNote then
+        local why=u=="focus" and "tranqFocus" or u:match("^boss%d+$") and "tranqBoss"
+            or (bar and c.bar and bar==c.bar) and "tranqBar" or "tranqOther"
+        pcall(ns.ClockNote,r.key,why)
+    end
 end
 
 local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
@@ -709,12 +727,12 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
         end)
     end
     if rule and rule.endMatch then
-        ns.Try("observe",rule.key,matchEnd,e,rule,unit,short,guid,spell,hostile,level)
+        ns.Try("observe",rule.key,matchEnd,e,rule,unit,short,guid,spell,hostile,level,bar)
     end
     -- 1.6.0: in-fight recognition (Recog.lua) sees every cast event once the raw row is written; it isolates its own errors
     -- A module may need to re-plan only after the shape rule voids its pending reminders.
     local lateRecog = e.boss and e.boss.lateRecog
-    if ns.RecogCast and not lateRecog then ns.Checked("recogError","cast",ns.RecogCast, e.boss, short, unit, guid, hostile, level, spell) end      -- nothing of the recognition may reach this handler
+    if ns.RecogCast and not lateRecog then ns.Checked("recogError","cast",ns.RecogCast, e.boss, short, unit, guid, hostile, level, spell, bar) end      -- nothing of the recognition may reach this handler
 
     -- 1.3.8: with the master switch off only the two parts that keep the timeline state (shape recognition and the resync
     -- below) run; everything that shows or plays something waits for the switch. With it on the order is the one of 1.3.7.
@@ -726,7 +744,7 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     local boss = e.boss
     if not boss then return end
     if boss.pattern then patternEvent(boss, short, hostile, level) end
-    if lateRecog and ns.RecogCast then ns.Checked("recogError","cast",ns.RecogCast, boss, short, unit, guid, hostile, level, spell) end
+    if lateRecog and ns.RecogCast then ns.Checked("recogError","cast",ns.RecogCast, boss, short, unit, guid, hostile, level, spell, bar) end
 
     if on then
         local handled = false
@@ -799,6 +817,16 @@ for _, ev in ipairs(castEvents) do
 end
 
 -- The "target" token now points at something else: its end events no longer belong to the bar.
+ns.On("PLAYER_FOCUS_CHANGED",function()
+    if ns.enc and ns.enc.endCasts then ns.enc.endCasts.focus=nil end
+    forgetToken("focus")
+    if slot and slot.unit=="focus" then ns.CastEnd("retarget") end
+end)
+-- Optional tokens only. No dependency on Blizzard frames.
+pcall(ns.On,"INSTANCE_ENCOUNTER_ENGAGE_UNIT",function()
+    local casts=ns.enc and ns.enc.endCasts
+    if casts then for u in pairs(casts) do if u:match("^boss%d+$") then casts[u]=nil end end end
+end)
 ns.On("PLAYER_TARGET_CHANGED", function()
     if ns.enc and ns.enc.endCasts then ns.enc.endCasts.target=nil end
     forgetToken("target")
@@ -898,12 +926,13 @@ local function timeAPI(channel)
 end
 -- Only an explicitly empty API response clears an anonymous clock.
 local function empty(ok,...)
-    if not ok or select("#",...)==0 then return false end
+    if not ok then return false,"phaseInactive" end
+    if select("#",...)==0 then return false,"phaseNoReturn" end
     for i=1,select("#",...) do
         local v=select(i,...)
-        if issecretvalue and issecretvalue(v) or v~=nil then return false end
+        if issecretvalue and issecretvalue(v) or v~=nil then return false,"phaseInactive" end
     end
-    return true
+    return true,"phaseEmpty"
 end
 local function readTimes(unit,channel)
     local ok,_,_,_,a,b,_,g,eighth,ninth,tenth,eleventh=pcall(timeAPI(channel),unit)
@@ -925,9 +954,13 @@ local function readTimes(unit,channel)
     end
     return q
 end
+ns.ReadPhaseTimes=readTimes
 local function owner(unit,r)
-    local spec=ns.enc.boss.phaseEvidence
-    return publicCaster(unit,r,true,spec and ns.enc.boss.phaseTimers[spec.spell]==r)
+    local boss=ns.enc.boss
+    local spec=boss.phaseEvidence
+    local solo=boss.milestones and boss.milestones[1]
+    local single=solo and solo.solo and solo.npc==r.npc
+    return publicCaster(unit,r,true,single or spec and boss.phaseTimers[spec.spell]==r)
 end
 local function conflicts(s,guid,bar)
     return s.guid and guid and s.guid~=guid or s.bar and bar and s.bar~=bar
@@ -961,6 +994,36 @@ local function startClock(r,spell,unit,guid,bar,a,b,estimated,source)
     end
     local s=clock.Start(r,m,a,b,nil,estimated)
     if s and not s.unit then s.unit,s.guid,s.bar,s.spell,s.source=unit,guid,bar,spell,source end
+end
+-- Shared by a public event and an already paired completion.
+local function successPhase(e,r,spell,unit,guid,bar,now)
+    local old=clock.Current(r.slot)
+    if r.cancel then
+        if old and old.enc==e and old.rule.key==r.cancel then clock.Stop(r.slot,old) end
+        if not r.key then return end
+    end
+    e.phaseSeen=e.phaseSeen or {}
+    local last=e.phaseSeen[spell]
+    if last and now-last<r.lock then return end
+    e.phaseSeen[spell]=now
+    startClock(r,spell,unit,guid,bar,now,now+r.duration,false,"success")
+end
+local function phaseReady(boss)
+    local e=ns.enc
+    if e and e.boss==boss and not e.closing and ns.db.enabled and ns.TrialOn("recast") then return e end
+end
+function ns.PhaseConfirmed(boss,spell,unit,at)
+    local e=phaseReady(boss)
+    local r=e and boss.phaseTimers and boss.phaseTimers[spell]
+    if not r or r.event~="SUCCEEDED" or not r.duration or at<0 or at>ns.Now()+.1 or at+r.duration<=ns.Now() then return end
+    successPhase(e,r,spell,unit,nil,nil,e.t0+at)
+end
+function ns.PhaseFromCast(boss,key,unit,guid,bar,at,finish,estimated)
+    local e=phaseReady(boss)
+    local m=e and boss.byKey[key]
+    local r=m and boss.phaseTimers and boss.phaseTimers[m.spell]
+    if not r or r.key~=key or r.event~="START" or not owner(unit,r) or at<0 or finish<=ns.Now() then return end
+    startClock(r,m.spell,unit,guid,bar,e.t0+at,e.t0+finish,estimated,"paired")
 end
 -- Forward just this CHANNEL_START result to the subsequent phase handler.
 function ns.AcceptPhase(boss,unit,guid,t,trusted)
@@ -1037,7 +1100,12 @@ local function phase(event,unit,guid,spell,rawBar,interruptedBar)
                     end
                 elseif (short=="STOP" and not channel) or (short=="CHANNEL_STOP" and channel)
                     or (success and not channel) or short=="FAILED" or short=="INTERRUPTED" then
-                    if match or (s.unit==unit and owner(unit,s.rule) and empty(pcall(timeAPI(channel),unit))) then clock.Stop(slot,s) end
+                    if match then clock.Stop(slot,s)
+                    elseif s.unit==unit and owner(unit,s.rule) then
+                        local ended,why=empty(pcall(timeAPI(channel),unit))
+                        if ended then clock.Stop(slot,s) end
+                        if ns.ClockNote then pcall(ns.ClockNote,s.rule.key,why) end
+                    end
                 end
             end
         end
@@ -1059,16 +1127,7 @@ local function phase(event,unit,guid,spell,rawBar,interruptedBar)
     if not r or short~=r.event then return end
     if not owner(unit,r) then reject(r,"denied");return end
     if success then
-        local old=clock.Current(r.slot)
-        if r.cancel then
-            if old and old.enc==e and old.rule.key==r.cancel then clock.Stop(r.slot,old) end
-            if not r.key then return end
-        end
-        e.phaseSeen=e.phaseSeen or {}
-        local last=e.phaseSeen[spell]
-        if last and now-last<r.lock then return end
-        e.phaseSeen[spell]=now
-        startClock(r,spell,unit,guid,bar,now,now+r.duration,false,"success")
+        successPhase(e,r,spell,unit,guid,bar,now)
         return
     end
     if spec and spec.check and inferred then
@@ -1096,7 +1155,7 @@ local function failed(_, unit, rawGuid, rawSpell,rawBar)
         local ok,level=pcall(UnitLevel,unit)
         pcall(ns.ClockCast,"FAILED",unit,guid,hostile,ok and ns.pub(level) or nil,spell,nil,nil,nil,barKey(rawBar))
     end
-    if ns.RecogFailure then ns.RecogFailure(boss,unit,guid,spell) end
+    if ns.RecogFailure then ns.RecogFailure(boss,unit,guid,spell,barKey(rawBar)) end
 end
 local function event(...)
     if ns.enc and ns.enc.boss and ns.enc.boss.phaseTimers then

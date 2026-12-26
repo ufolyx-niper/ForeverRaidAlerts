@@ -180,10 +180,19 @@ local function castSample(s,ms,short,unit,guid,hostile,level,spell,read,detail,d
     rows[#rows+1]=table.concat(row,"|")
 end
 local reasons = { next=true, duplicate=true, unverified=true, longhold=true, longkeep=true, longsource=true,
+    tranqFocus=true,tranqBoss=true,tranqBar=true,tranqOther=true,
+    phaseEmpty=true,phaseNoReturn=true,phaseInactive=true,
     longexpire=true, longabort=true, longrestore=true, longnewer=true }
 local function noteSample(s,ms,key,reason)
-    if not reasons[reason] or type(key)~="string" or not s.encounter.boss.byKey[key]
+    if isSecret(reason) or isSecret(key) or not reasons[reason] or type(key)~="string" or not s.encounter.boss.byKey[key]
         or #key>48 or not key:match("^[%w_]+$") then return end
+    local b=s.encounter.boss
+    if reason:match("^tranq") and (not b.observe or not b.observe.endMatch or b.observe.key~=key) then return end
+    if reason:match("^phase") then
+        local found
+        for _,r in pairs(b.phaseTimers or {}) do if r.key==key then found=true;break end end
+        if not found then return end
+    end
     if s.notes>=48 then bump(s,"noteCut");return end
     s.notes=s.notes+1
     local rows=s.data.rows
@@ -234,6 +243,7 @@ local function reviewRow(s,ms,lane,key,reason,a,b)
         local rc=boss.recog
         if not (targetCodes[reason] and burst and burst.voice and burst[1]==key
             or clockCodes[reason] and rc and rc.compareClocks and rc.compareClocks.key==key
+            or (reason=="plateFirst" or reason=="plateGroup") and rc and rc.plateBatch and rc.plateBatch.key==key
             or floorCodes[reason] and rc and rc.compareFloor and rc.compareFloor.key==key) then return end
     end
     local rows=review[lane]
@@ -260,6 +270,40 @@ local function reviewSample(lane,...)
 end
 function ns.CompareNote(key,reason,a,b)
     reviewSample("compare",key,reason,a,b)
+end
+-- Compare an incoming cluster with the local forecast, never with player
+-- identity. This diagnostic cannot rebase the wave or play the rescue cue.
+local function plateSample(s,ms,spec,unit)
+    if isSecret(unit) or type(unit)~="string" or not unit:match("^nameplate%d+$")
+        or ns.pub(UnitCanAttack("player",unit))~=true or ns.pub(UnitIsPlayer(unit))==true
+        or ns.pub(UnitLevel(unit))~=spec.level or not UnitPowerType
+        or ns.pub(UnitPowerType(unit))~=spec.power then return end
+    local t=ms/1000
+    local group=s.cluster
+    if not group or t-group.at>spec.span then
+        local m=s.encounter.boss.byKey[spec.key]
+        for _,w in ipairs(ns.ListTimes(m)) do
+            if t>=w[1]-spec.margin and t<=w[2]+spec.margin then
+                group={at=t,seen={},n=0,window=w}
+                s.cluster=group
+                break
+            end
+        end
+        if group~=s.cluster or not group or t-group.at>spec.span then return end
+    end
+    if group.seen[unit] or group.n>=spec.min then return end
+    group.seen[unit]=true
+    group.n=group.n+1
+    if group.n==1 or group.n==spec.min then
+        reviewRow(s,ms,"compare",spec.key,group.n==1 and "plateFirst" or "plateGroup",
+            t-group.window[1],t-group.at)
+    end
+end
+function ns.PlateSample(spec,unit)
+    local s=sample
+    if s and not s.data.review.compareError and not pcall(captureSample,s,plateSample,spec,unit) then
+        pcall(markReviewError,s,"compare")
+    end
 end
 function ns.VoiceSample(key,other,why,delta)
     reviewSample("voice",key,why,delta,other)

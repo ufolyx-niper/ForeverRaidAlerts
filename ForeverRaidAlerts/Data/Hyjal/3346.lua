@@ -119,7 +119,11 @@ ns.DefineBoss(3346, function(lib)
         pcall(lib.dropStudy,r,unit)
         if r.s.c then r.s.c.units[unit]=nil end
     end
-    function mod3346.cast(r, short, unit, guid, hostile, level, spell)
+    function mod3346.failure(r,unit,guid,spell,bar)
+        local c=r.s.c
+        if c and c.finished and c.units[unit] and lib.sameCast(c,guid,bar)~=false then r.s.c=nil end
+    end
+    function mod3346.cast(r, short, unit, guid, hostile, level, spell, bar)
         local rc, st = r.rc, r.s
         if short=="INTERRUPTED" then pcall(lib.dropStudy,r,unit,guid) end
         if short ~= "START" and short ~= "CHANNEL_START" and short ~= "STOP" and short ~= "SUCCEEDED" and short ~= "INTERRUPTED" then return end
@@ -135,9 +139,15 @@ ns.DefineBoss(3346, function(lib)
                 st.c.units[unit] = true
                 return
             end
-            st.c = { t = now, s = ns.Now(), units = { [unit] = true }, guid=guid, spell=spell }
+            st.c = { t = now, s = ns.Now(), units = { [unit] = true }, guid=guid, spell=spell,bar=bar }
             pcall(lib.clockStart,r,st.c,unit,guid,spell)
         elseif short == "CHANNEL_START" then
+            local kept=st.c
+            if kept and kept.finished then
+                if not lib.within(now-kept.t,kept.finished) then st.c=nil;return end
+                if not kept.units[unit] or not lib.studySource(unit,rc.compareClocks)
+                    or spell and spell~=kept.expected then return end
+            end
             local c, age = lib.channelAge(st, now, rc.hauntAt, rc.tetherAt)
             if not c then
                 if r.awaitChannel then pcall(lib.clockChannel,r,nil,unit,guid,spell) end
@@ -186,9 +196,12 @@ ns.DefineBoss(3346, function(lib)
             end
         elseif st.c and st.c.units[unit] then
             local c=st.c
-            if guid and c.guid and guid~=c.guid then return end
-            if short=="SUCCEEDED" and (lib.within(now-c.t,rc.hauntAt) or lib.within(now-c.t,rc.tetherAt)) then
-                c.finished=true
+            if lib.sameCast(c,guid,bar)==false then return end
+            local band=lib.within(now-c.t,rc.hauntAt) and rc.hauntAt or lib.within(now-c.t,rc.tetherAt) and rc.tetherAt
+            if short=="SUCCEEDED" and band and lib.studySource(unit,rc.compareClocks) then
+                local id=band==rc.hauntAt and boss.ticks.spell or rc.compareClocks.source
+                if (spell and spell~=id) or (c.spell and c.spell~=id) then st.c=nil;return end
+                c.finished,c.expected=band,id
             elseif short~="STOP" or not c.finished then st.c=nil end
         end
     end

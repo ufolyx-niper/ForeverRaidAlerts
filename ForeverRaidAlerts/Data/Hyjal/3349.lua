@@ -28,9 +28,11 @@ ns.DefineBoss(3349, function(lib)
             slamWindow={first={12,17},gap={8,13.2},duration={2.8,3.2},limit=30},
             earliest=85, longAfter=9, quiet=4.5, cut=41, untilTime=225,
             pool={13.4,16.5}, chain={26.5,32}, yellGap={5.9,6.25}, yellLag=.5,
-            -- Only unambiguous public successes may extend the opening timer.
+            -- The phase may also use a continuous 15s cast. The follow-up
+            -- still requires an actual, publicly identified chain success.
             sampleSpells={1269603,1269624},
             repeatBar={key="chain",phaseSpell=1269150,spell=1269904,phaseAge={12,18},
+                       phaseCast={14.75,15.25},
                        first=10,after=26,limit=180,gap={10,17},label=T("~闪电链","~Chain Lightning")},
             forms={
                 [1268815]={ALL=T("打茧", "Break cocoons")},
@@ -79,9 +81,13 @@ ns.DefineBoss(3349, function(lib)
     local mod = {}
     function mod.tokenGone(r,unit)
         lib.candGone(r,unit)
+        if r.s.sources[4]==unit then r.s.sources[4]=nil end
         if r.s.strikes then lib.candGone(r,unit,r.s.strikes) end
     end
-    local units = {"boss1","target","focus"}
+    function mod.plate(r,unit)
+        if not lib.isSecret(unit) and type(unit)=="string" and unit:match("^nameplate%d+$")
+            and lib.query(ns.PublicCreature,unit)==boss.observe.npc then r.s.sources[4]=unit end
+    end
     local function endForms(r,why,t)
         if r.s.ended then return end
         for _,key in ipairs({"shift","formskill","dreamfall","convoke"}) do
@@ -94,7 +100,7 @@ ns.DefineBoss(3349, function(lib)
     local function sample(r)
         local t=ns.Now()
         if r.s.ended or t>r.rc.untilTime then return end
-        local ok,hp=pcall(lib.readHP,units,boss.observe.npc)
+        local ok,hp=pcall(lib.readHP,r.s.sources,boss.observe.npc)
         if not ok then ns.Monitor("recogError","healthRead");hp=nil end
         if hp and hp<=r.rc.cut and t>=r.rc.earliest and ns.TrialOn(rule.trial) then
             endForms(r,"low",t)
@@ -105,7 +111,7 @@ ns.DefineBoss(3349, function(lib)
         lib.later(r,.4,sample)
     end
     function mod.init(r)
-        r.s={dreamfall={},convoke={}}
+        r.s={dreamfall={},convoke={},sources={"target","focus","boss1"}}
         lib.later(r,.4,sample)
     end
 
@@ -167,7 +173,7 @@ ns.DefineBoss(3349, function(lib)
         if r.s.wild or r.s.c~=c or not ns.TrialOn(rule.trial) then return end
         local id=lib.query(ns.PublicCreature,c.origin)
         if id and id~=boss.observe.npc then r.s.c=nil;return end
-        if why=="public" and id~=boss.observe.npc then return end
+        if why=="public" and not lib.sameSource(r.s.sources,c.origin,boss.observe.npc) then return end
         if not c.units[c.origin] or c.repeated then return end
         local start,failed=currentStart({units={[c.origin]=true},s=c.s,t=c.t})
         if failed then return end -- keep the independent long-cast check
@@ -227,11 +233,23 @@ ns.DefineBoss(3349, function(lib)
                 barLabel="~"..ns.LT({zh="野蛮猛击",en="Savage Slam"})}},"plan",t)
         end
     end
-    function mod.cast(r,short,unit,guid,hostile,level,spell)
+    function mod.failure(r,unit,guid,spell,bar)
+        local c=r.s.c
+        if c and c.units[unit] and (not spell or spell==r.rc.repeatBar.phaseSpell)
+            and lib.sameCast(c,guid,bar)~=false then r.s.c=nil end
+    end
+    function mod.cast(r,short,unit,guid,hostile,level,spell,bar)
         local st=r.s
+        if hostile==true and (short=="START" or short=="SUCCEEDED") then mod.plate(r,unit) end
+        if level==nil and hostile==true and lib.sameSource(st.sources,unit,boss.observe.npc) then level=-1 end
         if st.wild then
+            local c,spec=st.c,r.rc.repeatBar
+            if short=="INTERRUPTED" or short=="STOP" then mod.failure(r,unit,guid,spell,bar) end
+            if short=="START" and c and c.units[unit] and (lib.sameCast(c,guid,bar)==false or spell and spell~=spec.phaseSpell) then st.c=nil end
             if short=="SUCCEEDED" then
-                lib.observedNext(r,rule,r.rc.repeatBar,st.wildStart,boss.observe.npc,unit,hostile,level,spell)
+                local paired=not spell and c and c.units[unit] and lib.sameCast(c,guid,bar)~=false
+                    and lib.within(ns.Now()-st.wildStart,spec.phaseCast)
+                lib.observedNext(r,rule,spec,st.wildStart,boss.observe.npc,unit,hostile,level,spell,paired)
             end
             return
         end
@@ -263,8 +281,8 @@ ns.DefineBoss(3349, function(lib)
         end
         local candidate,new=lib.candStart(r,st,guid,unit,now)
         if new then
-            candidate.origin=unit
-            if spell==1269150 and id==boss.observe.npc then
+            candidate.origin,candidate.bar=unit,bar
+            if spell==1269150 and lib.sameSource(st.sources,unit,boss.observe.npc) then
                 lib.after(r,candidate,3,function(rr,cc) early(rr,cc,"public") end)
             end
             lib.after(r,candidate,r.rc.longAfter,checkLong)

@@ -14,7 +14,10 @@ ns.DefineBoss(3486, function(lib)
         },
         recog = {
             quietGuess = true,
-            drives = { "chain" },
+            drives = { "chain", "totem" },
+            -- Ordinary to ordinary (50 public intervals + local casts);
+            -- revival to ordinary (17 public intervals + 60.644 s local).
+            totemGap = { 42.4, 55.2 }, revivalGap = { 60, 68.6 },
             chainGap = { 12.0, 16.2 },          -- measured: Chain Lightning start to the next start
             chainDedupe = 4.0,                 -- engineering: a second cast start within this is the same cast
             fireSize = 10,                     -- engineering: the prompts from damage are for the 10 player instance only (size of the encounter)
@@ -76,9 +79,37 @@ ns.DefineBoss(3486, function(lib)
             plates = {}, lost = {}, grp = nil, lastGroup = nil, lastTotem = nil, res = nil, resAt = nil }
     end
 
-    function mod3486.cast(r, short, unit, guid, hostile, level)
+    -- A plate cluster can be a camera turn. Only use an ordinary pair
+    -- inside the opening windows, before revival is possible by this rule.
+    local function nextTotem(r,t,revival,plates)
+        local st,rc=r.s,r.rc
+        if plates then
+            if t>=rc.resFrom or st.revivalAt then return end
+            local times=r.boss.byKey.totem.times
+            if not (lib.within(t,times[1]) or lib.within(t,times[2])) then return end
+        end
+        if revival then
+            if st.revivalAt then return end
+            st.revivalAt=t
+        else
+            if st.ordinaryAt and t-st.ordinaryAt<rc.totemDedupe then return end
+            st.ordinaryAt=t
+        end
+        local gap=revival and rc.revivalGap or rc.totemGap
+        st.wave=(st.wave or 0)+1
+        lib.qAppend(r,R3486c,"totem",revival and "revived" or plates and "pair" or "summon",
+            "t"..st.wave,t,{{gap[1],gap[2],barOnly=true}},lib.REPLACE)
+    end
+
+    function mod3486.cast(r, short, unit, guid, hostile, level, spell)
         local rc, st = r.rc, r.s
-        if short == "START" then
+        if short=="SUCCEEDED" and (spell==r.boss.byKey.totem.spell or spell==r.boss.byKey.resurgence.spell) then
+            local npc=query(ns.PublicCreature,unit)
+            if hostile==true and query(UnitIsPlayer,unit)==false
+                and (npc==r.boss.milestones[1].npc or (not npc and level==-1)) then
+                nextTotem(r,ns.Now(),spell==r.boss.byKey.resurgence.spell,false)
+            end
+        elseif short == "START" then
             local t = lib.sourceEvent(r, st, short, hostile, level, true, "lastChain", rc.chainDedupe)
             if not t then return end
             -- 1.6.5: the rolling table: this cast is a round of the fixed table or follows the one before; the next two rounds are projected, the rest stays
@@ -144,6 +175,7 @@ ns.DefineBoss(3486, function(lib)
             st.lastTotem = g.t
             if speaks(r, R3486c, "totemnow") then st.lastPrompt = g.t end
             emit(r, R3486c, "totemnow", "plates", nil, "live", g.t)
+            if n==2 then nextTotem(r,g.t,false,true) end
         end
     end
 

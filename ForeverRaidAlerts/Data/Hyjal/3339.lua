@@ -31,7 +31,11 @@ ns.DefineBoss(3339, function(lib)
             -- of the form from the cast start (the end of the form is a key of its own).
             aegisDedupe = 25.0, aegisCycle = 70.0, aegisAfter = { { 41.2, 55.0 }, { 145.6, 168.0 }, { 129.7, 220.0 } },
             kindDur = { 1.35, 1.7 }, metaDur = { 2.9, 3.15 }, metaAfterKindling = { 10.8, 35.2 }, metaEnd = { 14.4, 23.2 },
-            avalancheNext = { 25.4, 32.8 },
+            -- The Boulder Toss START is not its display/effect ID 1291084.
+            rockNPC = 250080,
+            rockSpells = { [1291080]="boulder", [1291107]="avalanche", [1291138]="avalanche", [1291139]="avalanche" },
+            lastWave = 1291139,
+            avalancheNext = { 25.4, 34.1 },
             boulderAfterAvalanche = { 6.5, 17.4 }, boulderAfterBoulder = { 15.7, 33.1 },
             -- 1.6.5: cast start to the next Mountain's Curse (public: 50 of 61 and 26 of 33 inside); the first curse after the second and later Fel Kindling
             curseAfterBoulder = { 4.2, 13.4 }, curseAfterAvalanche = { 5.1, 14.7 }, curseAfterKindling = { 31.5, 63.1 },
@@ -79,7 +83,7 @@ ns.DefineBoss(3339, function(lib)
             { key = "avalanchenow", spell = 1291107, zh = "雪崩之浪", en = "Avalanche Wave", kind = "live",
               text = true, sound = true, sev = 3, voice = "pushbackincoming", src = COV, n = 14,
               act = { HEALER = T("防击飞，准备群疗", "Knockback soon, prep raid heals"), ALL = T("防击飞", "Knockback soon, hold position") } },
-            -- planned after the avalanche is recognised {25.4, 32.8}
+            -- Same phase: 14 public first-to-second intervals, 25.456 to 34.032 s.
             { key = "avalanche", spell = 1291107, ownName = true, zh = "下一次雪崩", en = "Next avalanche", kind = "list", times = {},
               bar = true, text = false, sound = false, sev = 2, lead = 25, src = COV, n = 14 },
             -- planned after a recognition: after an avalanche {6.5, 17.4}, after a boulder {15.7, 33.1}
@@ -109,7 +113,7 @@ ns.DefineBoss(3339, function(lib)
     end
 
     local function named3339(r, c, kind, why)
-        if c.kind then return end
+        if c.kind or c.rockConflict then return end
         local rc = r.rc
         c.kind = kind
         if why ~= "fallback" then r.s.rockAt = c.s end
@@ -119,7 +123,8 @@ ns.DefineBoss(3339, function(lib)
             plan1(r, R3339, "curse", why, c, rc.curseAfterBoulder)
         else
             emit(r, R3339, "avalanchenow", why, nil, "live", c.s)
-            plan1(r, R3339, "avalanche", why, c, rc.avalancheNext)
+            if c.rockID==rc.lastWave then qClear(r, R3339, "avalanche", "last", c.s)
+            else plan1(r, R3339, "avalanche", why, c, rc.avalancheNext) end
             plan1(r, R3339, "boulder", why, c, rc.boulderAfterAvalanche)
             plan1(r, R3339, "curse", why, c, rc.curseAfterAvalanche)
         end
@@ -155,15 +160,25 @@ ns.DefineBoss(3339, function(lib)
         qAppend(r, R3339, "aegis", first and "first" or "second", "g" .. st.aegisN, t, offs)
     end
 
-    function mod3339.cast(r, short, unit, guid, hostile, level)
+    function mod3339.cast(r, short, unit, guid, hostile, level, spell)
         local st, rc = r.s, r.rc
         if short == "CHANNEL_START" then aegis3339(r, short, hostile, level); return end
         if not isCastEvent(short) then return end
-        if not bossLevel(r, short, hostile, level) then return end
+        local rock=short=="START" and rc.rockSpells[spell]
+        local npc=short=="START" and lib.query(ns.PublicCreature,unit)
+        if not (rock and npc==rc.rockNPC and hostile==true and level==nil)
+            and not bossLevel(r, short, hostile, level) then return end
         local now = GetTime()
         if short == "START" then
             local c = lib.startCandidate(r, st, guid, unit, now)
+            if rock and not c then c=st.c end
             if not c then return end
+            if (npc and npc~=rc.rockNPC) or (spell and not rock) then c.rockConflict=true; return end
+            if rock then
+                c.rockID=spell
+                named3339(r,c,rock,"public")
+                return
+            end
             if lib.yellCast(st.yells, now, rc.yellBefore) then
                 named3339(r, c, "boulder", "yell_before")
                 return

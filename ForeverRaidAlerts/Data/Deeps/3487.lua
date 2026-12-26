@@ -24,6 +24,7 @@ ns.DefineBoss(3487, function(lib)
             quietGuess = true,
             drives = { "orb", "advance", "tempest", "cascade" },
             orbDur = { 3.2, 3.9 }, orbDedupe = 8.0,          -- measured: cast time 3.48 to 3.52 s
+            pairedGap = { 19.5, 22.5 }, pairedCheck = 0.3, orbEstimate = 3.5,
             -- engineering, from the measured gaps: { orb before ("pull": the start of the fight, "x": not known), from, to, this orb }
             gaps = { { "pull", 0, 30, "1" }, { "pull", 38, 45, "2" }, { "1", 19.5, 30, "2" }, { "1", 48, 66, "1" }, { "2", 30, 47, "1" }, { "2", 53.5, 66, "2" }, { "x", 19.5, 30, "2" }, { "x", 30, 47, "1" } },
             after = {          -- measured: the starts after the first and the second orb of a pair
@@ -65,21 +66,56 @@ ns.DefineBoss(3487, function(lib)
 
     function mod3487.init(r) r.s = { c = nil, last = nil, kind = "pull", n = 0 } end
 
-    function mod3487.cast(r, short, unit, guid, hostile, level)
+    -- The exit portal can also start 21 s after an orb. A running cast
+    -- needs its own evidence; never start a fresh bar on completion.
+    local function pairedBar(r,c,spell)
+        if not ns.TrialOn(R3487.trial) or r.suppressed.orb then return end
+        local id=r.boss.byKey.orb.spell
+        if spell and spell~=id then return false end
+        local conflict=false
+        for u in pairs(c.units) do
+            local q=ns.ReadPhaseTimes(u,false)
+            local same=lib.sameCast(c,q.guid,q.bar)
+            if same==false or (q.id and q.id~=id) or (q.start and not within(q.finish-q.start,r.rc.orbDur)) then
+                conflict=true
+            elseif not q.invalid then
+                if q.start then
+                    if math.abs(q.start-c.t)<.15 then
+                        ns.PhaseFromCast(r.boss,"orb",u,c.guid or q.guid,c.bar or q.bar,
+                            q.start-ns.enc.t0,q.finish-ns.enc.t0,false)
+                        return
+                    end
+                elseif same and (spell==id or q.id==id or lib.query(UnitShouldDisplaySpellTargetName,u)==true) then
+                    ns.PhaseFromCast(r.boss,"orb",u,c.guid or q.guid,c.bar or q.bar,c.s,c.s+r.rc.orbEstimate,true)
+                    return
+                end
+            end
+        end
+        -- An unavailable query is not negative evidence. Preserve the old
+        -- paired warning unless a readable field actually contradicts it.
+        if conflict then return false end
+    end
+
+    function mod3487.cast(r, short, unit, guid, hostile, level, spell, bar)
         local rc, st = r.rc, r.s
         if not isCastEvent(short) or not bossLevel(r, short, hostile, level) then return end
         local c, what, d = castStep(r, short, unit, guid)
         -- Near +23s a five-second portal cast looks the same at START.
         -- In that overlap wait for the measured orb duration.
-        if what == "start" and st.pending and within(c.s - st.pending, { 19.5, 22.5 }) then
+        if what == "start" and st.pending and within(c.s - st.pending, rc.pairedGap) then
             local anchor = st.pending
-            lib.later(r, 0.3, function(rr)
+            c.bar=bar
+            lib.later(r, rc.pairedCheck, function(rr)
                 if rr.s.pending ~= anchor or rr.s.c ~= c then return end
                 rr.s.pending = nil
+                local ok,result=pcall(pairedBar,rr,c,spell)
+                if not ok then ns.Monitor("phaseError","handler")
+                elseif result==false then c.notOrb=true;return end
                 lib.emit(rr, R3487, "orb", "paired", nil, "live", c.s)
             end)
         end
         if what ~= "done" then return end
+        if c.notOrb then return end
         if not within(d, rc.orbDur) then
             if d > rc.orbDur[2] then st.pending = nil end
             return

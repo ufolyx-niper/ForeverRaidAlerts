@@ -130,6 +130,7 @@ local function showText(m, round, basis, msg, slot, action, rng)
         ns.Out(m.key, round, "text", "skipped", basis, "priority")
         return "blocked"
     end
+    if m.off and m.oncePerRound then st[m.key].shownRound=round end
     ns.Out(m.key, round, "text", action, basis, rng)
     return true
 end
@@ -205,7 +206,9 @@ local function present(boss, m, round, basis, e, l, mark)
     report(boss, m, mark, "text"); report(boss, m, mark, "sound")
     if not ns.db.enabled or not ns.RoleOK(m) then return end
     local rng = e and string.format("%.1f-%.1f", e, l) or nil
-    local shown = false
+    -- A re-anchored follower keeps its parent's round. The corrected bar
+    -- is independent of the text and of any previously accepted sound.
+    local shown = m.off and m.oncePerRound and st[m.key].shownRound==round or false
     local pair = (m.merge or m.textSlot or m.onSignal) and st[textKey(m)]
     if pair and pair.confirmed and ns.Now() - pair.confirmed <= 5 then shown = true end
     if quiet and quiet.text then shown = true end          -- the large text of this round was shown before: no text now, and none as a fallback of the voice
@@ -549,6 +552,7 @@ function ns.RetireForecast(boss,rule,at,reason)
                 return
             end
             it.retired,it.ended=true,true
+            ns.enc.retiredAt=at
             ns.Rec("rule","forecastEnd",rule.key,it.round,reason)
             if not ns.db.enabled then return end
             if ns.BarStop(rule.key,"recog",it) then

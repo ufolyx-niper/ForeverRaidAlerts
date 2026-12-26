@@ -20,6 +20,8 @@ ns.DefineBoss(3348, function()
         -- 1.6.4: a boss level cast still running 3.3 s after its start is Unstable Dream: the prompt now, and the Dreamless Waking comes 34.9 to
         -- 35.1 s after the cast start. A boss level thorn or huntress with a long cast would be taken for the dream too.
         recog = {
+            -- Local evidence only. A cluster never confirms a trapped player.
+            plateBatch={key="bramble",level=60,power=1,span=.35,min=3,margin=10},
             drives = { "waking", "lightning", "decay" },
             -- 1.6.5: Emerald Lightning (2.0 s cast) and Breath of Decay (3.0 s) are named at their success and roll their tables (advance); the dream
             -- (a 5.0 s cast, taken at 3.3 s) clears both tables and plans every round counted from the start of the dream (public fights, not cut).
@@ -29,7 +31,7 @@ ns.DefineBoss(3348, function()
                 { key = "decay", dur = { 2.8, 3.2 }, gap = { 13.5, 22.4 } },
             },
             long = { { key = "dreamnow", after = 3.3, dedupe = 5.0,
-                       rollback = { spell = 1270643, npc = 250078, ttl = 6 },
+                       rollback = { spell = 1270643, npc = 250078, ttl = 6, duration={4.75,5.25} },
                        plan = { { key = "waking", off = { 34.9, 35.1 } } },
                        reset = { { key = "lightning", phase = "dream", offs = { { 8.4, 13.4 }, { 21.8, 29.2 }, { 45.0, 49.8 }, { 58.6, 67.6 }, { 75.3, 87.4 }, { 89.7, 106.9 }, { 105.5, 119.9 } } },
                                  { key = "decay", phase = "dream", offs = { { 13.3, 16.2 }, { 31.5, 48.6 }, { 45.0, 66.0 }, { 63.0, 84.2 }, { 80.9, 103.6 }, { 98.2, 110.3 }, { 116.1, 119.5 } } } } } },
