@@ -71,16 +71,6 @@ ns.DefineBoss(3349, function(lib)
     local rule = {name="3349",trial="recast"}
     local mod = {tokenGone=lib.candGone}
     local units = {"boss1","target","focus"}
-    local function health()
-        if not (CurveConstants and CurveConstants.ScaleTo100 and UnitHealthPercent) then return end
-        for _,u in ipairs(units) do
-            if lib.query(UnitExists,u)==true and lib.query(UnitCanAttack,"player",u)==true
-                and lib.query(ns.PublicCreature,u)==boss.observe.npc then
-                local hp=lib.query(UnitHealthPercent,u,false,CurveConstants.ScaleTo100)
-                if type(hp)=="number" and hp>0 and hp<=100 then return hp end
-            end
-        end
-    end
     local function endForms(r,why,t)
         if r.s.ended then return end
         for _,key in ipairs({"shift","formskill","dreamfall","convoke"}) do
@@ -89,53 +79,17 @@ ns.DefineBoss(3349, function(lib)
         ns.enc.formAction=nil;ns.enc.pendingForm=nil
         r.s.ended=true
     end
-    local function prepare(r,key,hp,t)
-        local st=r.s[key]
-        if st.done then return end
-        local m=boss.byKey[key]
-        local clock=m.times[1][1]
-        if not st.held and t>=clock then st.done=true;return end
-        if not ns.TrialOn(rule.trial) or r.suppressed[key] then
-            if st.held then st.done=true end
-            return
-        end
-        if hp then
-            st.missing=nil
-            if hp<m.threshold then
-                -- Do not replay a preparation after a jump past its phase.
-                lib.emit(r,rule,key,"passed",nil,"void",t)
-                st.done=true
-                return
-            end
-            if hp>m.threshold+3 then
-                if not st.held and t>=clock-1 then
-                    lib.emit(r,rule,key,"hold",nil,"void",t)
-                    st.held=true
-                end
-                return
-            end
-        elseif not st.held then
-            return
-        else
-            st.missing=st.missing or t
-            if t-st.missing<.8-lib.EPS then return end
-            if t+.1>=m.lostUntil then st.done=true;return end
-        end
-        -- listCue requires a future start. Both are barless preparations.
-        lib.emit(r,rule,key,hp and "prepare" or "fallback",{{t+.1,t+4.1}},"plan",t)
-        st.done=true
-    end
     local function sample(r)
         local t=ns.Now()
         if r.s.ended or t>r.rc.untilTime then return end
-        local ok,hp=pcall(health)
+        local ok,hp=pcall(lib.readHP,units,boss.observe.npc)
         if not ok then ns.Monitor("recogError","healthRead");hp=nil end
         if hp and hp<=r.rc.cut and t>=r.rc.earliest and ns.TrialOn(rule.trial) then
             endForms(r,"low",t)
             return
         end
-        prepare(r,"dreamfall",hp,t)
-        prepare(r,"convoke",hp,t)
+        lib.prepareHealth(r,rule,"dreamfall",hp,t,3,.8)
+        lib.prepareHealth(r,rule,"convoke",hp,t,3,.8)
         lib.later(r,.4,sample)
     end
     function mod.init(r)
@@ -222,27 +176,15 @@ ns.DefineBoss(3349, function(lib)
             ns.enc.pendingForm={mech=boss.byKey.formskill,untilTime=ns.Now()+gap[2]+.1}
         end
     end
-    local function form(r,spell,unit,hostile,level)
-        local act=spell and r.rc.forms[spell]
-        if not act or r.s.ended or hostile~=true or level~=-1 or not ns.TrialOn(rule.trial)
-            or lib.query(ns.PublicCreature,unit)~=boss.observe.npc then return end
-        local t=ns.Now()
-        for i,w in ipairs(ns.ListTimes(boss.byKey.shift)) do
-            if t>=w[1] and t<w[1]+8 and r.s.formRound~=i then
-                r.s.formRound=i
-                ns.enc.formAction={mech=boss.byKey.formskill,act=act,expires=t+12,round=i}
-                lib.note(r,rule,"formskill","form"..spell,t)
-                return
-            end
-        end
-    end
     function mod.cast(r,short,unit,guid,hostile,level,spell)
         local st=r.s
         if st.wild or not lib.isCastEvent(short) then return end
         if st.c and r.reopened and r.reopened.recast and st.c.s<=r.reopened.recast then st.c=nil end
         local now=GetTime()
         if short~="START" then
-            if short=="SUCCEEDED" then form(r,spell,unit,hostile,level) end
+            if short=="SUCCEEDED" then
+                lib.recordForm(r,rule,spell,unit,hostile,level,boss.observe.npc,"shift","formskill",8,12)
+            end
             lib.candEnd(st,short,guid,unit,now,false)
             return
         end

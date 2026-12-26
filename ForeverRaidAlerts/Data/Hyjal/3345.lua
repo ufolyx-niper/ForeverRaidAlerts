@@ -57,9 +57,9 @@ ns.DefineBoss(3345, function(lib)
               act = { TANK = T("提前开减伤", "Use defensive early"), HEALER = T("眩晕前抬满", "Top raid before stun"), ALL = T("准备自保", "Stun soon, prep defensives") } },
         },
     }
-    local EPS, bossLevel, emit, friendlyToken, isSecret = lib.EPS, lib.bossLevel, lib.emit, lib.friendlyToken, lib.isSecret
+    local EPS, bossLevel, emit = lib.EPS, lib.bossLevel, lib.emit
     local newPair, note, pairStep, qAdvance, qAppend = lib.newPair, lib.note, lib.pairStep, lib.qAdvance, lib.qAppend
-    local qClear, query = lib.qClear, lib.query
+    local qClear = lib.qClear
 
     -- 3345 Gharalis the Abyssal. Rotting Spit (long) and Boiling Scream (short) by duration. Before the first exit a spit plans the next spit; the
     -- boss leaves twice (targetable changes and it cannot be attacked). 1.6.5: the first exit clears the four repeating keys and plans every round
@@ -94,11 +94,7 @@ ns.DefineBoss(3345, function(lib)
     -- (another unit token).
     function mod3345.targetable(r, unit)
         local rc, st = r.rc, r.s
-        if st.exited >= 2 then return end
-        if isSecret(unit) or type(unit) ~= "string" or friendlyToken(unit) then return end
-        local level = query(UnitLevel, unit)
-        local attackable = query(UnitCanAttack, "player", unit)
-        if level ~= -1 or attackable ~= false then return end
+        if st.exited >= 2 or not lib.bossExit(unit) then return end
         local t = ns.Now()
         if st.lastExit ~= nil and t - st.lastExit < (rc.exitGap or 10.0) - EPS then return end
         st.lastExit = t

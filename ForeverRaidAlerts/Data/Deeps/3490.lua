@@ -273,17 +273,12 @@ ns.DefineBoss(3490, function(lib)
             end
             return
         end
-        local c = st.tok[unit]
+        local c = lib.tokenFinish(st, short, unit, guid, now)
         if not c then return end
-        if short == "SUCCEEDED" then
-            if guid ~= nil and c.guid ~= nil and guid ~= c.guid then return end
-            local s = duration(c, now, rc.halfDur)
-            if now - c.t < rc.halfDur[1] then return end
-            st.tok[unit] = nil
-            if s then half3490(r, unit, s) end
-        elseif now - c.t >= STOP_GRACE then
-            st.tok[unit] = nil
-        end
+        local s = duration(c, now, rc.halfDur)
+        if now - c.t < rc.halfDur[1] then return end
+        st.tok[unit] = nil
+        if s then half3490(r, unit, s) end
     end
 
     function mod3490.tokenGone(r, unit)
@@ -296,25 +291,7 @@ ns.DefineBoss(3490, function(lib)
     -- Let the game handle the independent personal sound, including in combat.
     local contact = { spell=1310753, zh="渡鸦印记", en="Mark of the Raven" }
     local function checkBeam(e)
-        local data = C_UnitAuras.GetPlayerAuraBySpellID(1310753)
-        if issecretvalue and issecretvalue(data) then return end
-        if data == nil then
-            if C_Secrets and C_Secrets.ShouldAurasBeSecret and ns.pub(C_Secrets.ShouldAurasBeSecret()) == false
-                and C_Secrets.ShouldSpellAuraBeSecret and ns.pub(C_Secrets.ShouldSpellAuraBeSecret(1310753)) == false then
-                e.beamContact = nil
-            end
-            return
-        end
-        if type(data) ~= "table" or not canaccesstable or ns.pub(canaccesstable(data)) ~= true then return end
-        if ns.pub(data.spellId) ~= 1310753 or ns.pub(data.isHarmful) ~= true then return end
-        local id = ns.pub(data.auraInstanceID)
-        local current = type(id) == "number" and id > 0 and id or true
-        local prev = e.beamContact
-        e.beamContact = current
-        if prev and (prev == current or prev == true or current == true) then return end
-        local now = ns.Now()
-        if now < (e.beamNext or 0) then return end
-        e.beamNext = now + 3
+        if not lib.harmfulContact(e,contact.spell,3) then return end
         ns.Text(ns.SpellName(contact), 3, "raven", nil, contact.spell)
         ns.Out("raven", 0, "text", "show", "contact")
     end

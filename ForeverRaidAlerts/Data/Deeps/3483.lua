@@ -47,7 +47,7 @@ ns.DefineBoss(3483, function(lib)
               act = { ALL = T("提前击杀", "Kill boss before this") } },
         },
     }
-    local EPS, memberOf, note, qAdvance = lib.EPS, lib.memberOf, lib.note, lib.qAdvance
+    local EPS, note, qAdvance = lib.EPS, lib.note, lib.qAdvance
 
     -- 3483 Well of Sorrow. Merciless Flood hits `need` or more group members with frost damage in one frame (a frame is one GetTime value).
 
@@ -60,14 +60,7 @@ ns.DefineBoss(3483, function(lib)
 
     function mod3483.combat(r, unit, school)
         local rc, st = r.rc, r.s
-        local now = GetTime()
-        local idx = memberOf(r, unit, now)
-        if idx == nil then return end
-        if now ~= st.frameT then st.frameT = now; st.frameId = st.frameId + 1; st.frameN = 0 end
-        if st.seen[idx] == st.frameId then return end
-        st.seen[idx] = st.frameId
-        st.frameN = st.frameN + 1
-        if st.frameN ~= rc.floodNeed then return end
+        if not lib.frameHit(r, st, unit, rc.floodNeed) then return end
         local h = ns.Now()
         if h < rc.floodEarliest - EPS then return end
         if st.lastFlood ~= nil and h - st.lastFlood < rc.floodDedupe - EPS then return end

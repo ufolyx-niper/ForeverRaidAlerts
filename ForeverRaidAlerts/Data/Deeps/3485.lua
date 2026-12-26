@@ -48,7 +48,7 @@ ns.DefineBoss(3485, function(lib)
               act = { TANK = T("开减伤", "Use defensive"), HEALER = T("抬满坦克", "Top tank") } },
         },
     }
-    local DEF_MIN_DUR, EPS, STOP_GRACE, bossLevel, duration = lib.DEF_MIN_DUR, lib.EPS, lib.STOP_GRACE, lib.bossLevel, lib.duration
+    local DEF_MIN_DUR, EPS, bossLevel, duration = lib.DEF_MIN_DUR, lib.EPS, lib.bossLevel, lib.duration
     local isCastEvent, later, note, qAdvance, qGet = lib.isCastEvent, lib.later, lib.note, lib.qAdvance, lib.qGet
     local tokenOK, tokenStart = lib.tokenOK, lib.tokenStart
 
@@ -122,18 +122,14 @@ ns.DefineBoss(3485, function(lib)
         local rc, st = r.rc, r.s
         if not isCastEvent(short) or not tokenOK(unit) or not bossLevel(r, short, hostile, level) then return end
         if short == "START" then tokenStart(r, unit, guid, rc.novaDur[2] + DEF_MIN_DUR); return end
-        local c, now = st.tok[unit], GetTime()
+        local now = GetTime()
+        local c = lib.tokenFinish(st, short, unit, guid, now)
         if not c then return end
-        if short == "SUCCEEDED" then
-            if guid ~= nil and c.guid ~= nil and guid ~= c.guid then return end
-            local nova, ravish = duration(c, now, rc.novaDur), duration(c, now, rc.ravishDur)
-            if not nova and not ravish then return end
-            st.tok[unit] = nil
-            local id = guid or c.guid
-            if nova then hit3485(r, "nova", unit, nova, id) else hit3485(r, "ravish", unit, ravish, id) end
-        elseif now - c.t >= STOP_GRACE then
-            st.tok[unit] = nil
-        end
+        local nova, ravish = duration(c, now, rc.novaDur), duration(c, now, rc.ravishDur)
+        if not nova and not ravish then return end
+        st.tok[unit] = nil
+        local id = guid or c.guid
+        if nova then hit3485(r, "nova", unit, nova, id) else hit3485(r, "ravish", unit, ravish, id) end
     end
 
     function mod3485.tokenGone(r, unit)

@@ -39,35 +39,7 @@ ns.DefineBoss(3344, function(lib)
               act = { TANK = T("背对人群，准备换坦", "Face away, prep swap"), HEALER = T("抬满高层坦", "Top stacked tank"), ALL = T("躲正面", "Avoid frontal") } },
         },
     }
-    local EPS, bossLevel, qAppend = lib.EPS, lib.bossLevel, lib.qAppend
-
-    -- 3344 Ancient of Decay (1.6.5). The putrefaction cycle and the spore follow-up stay as they are. Three small adds that begin a cast within
-    -- burst.window seconds of each other are one wave of spores: the corruption it belongs to is told by the cycle windows of Putrefaction (when it
-    -- cannot be told, the time is only recorded), and the rounds of Putrid Strike, Mycosis and Rotting Breath of that corruption are added by offset
-    -- from the first start (burst.lead seconds earlier at the lower edge). The first corruption takes over the fixed rounds of the keys by index.
-
-    local R3344 = { name = "3344", trial = "recast" }
-    local mod3344 = {}
-    local KEYS3344 = { "strike", "mycosis", "breath" }
-
-    function mod3344.init(r) r.s = { last = nil, n = 0 } end
-
-    -- 1.6.5: the boss itself channels at the start of every Putrefaction (the first channel of the boss in the records, 4 of 4 fights). The first boss
-    -- level CHANNEL_START (30 s dedupe over all unit tokens) plans the rounds of strike, mycosis and breath of that corruption by offset. Putrefaction
-    -- and the spores are not touched here: the cycle and the resync keep them.
-    function mod3344.cast(r, short, unit, guid, hostile, level)
-        local st, rc = r.s, r.rc
-        if short ~= "CHANNEL_START" then return end
-        if not bossLevel(r, short, hostile, level) then return end
-        local t = ns.Now()
-        if st.last ~= nil and t - st.last < rc.anchorDedupe - EPS then return end
-        st.last = t
-        st.n = st.n + 1
-        local ph = "c" .. st.n
-        for _, key in ipairs(KEYS3344) do
-            qAppend(r, R3344, key, "anchor", ph, t, rc.rounds[key] or {}, { adopt = (st.n == 1) and "0" or nil, drop = "c" })
-        end
-    end
-
-    return boss, mod3344
+    -- First boss channel anchors the phase. The cycle still owns Putrefaction
+    -- and its spore follow-up; shared round planning only drives the other three.
+    return boss, lib.channelRounds({ name="3344", trial="recast" }, { "strike", "mycosis", "breath" }, "c")
 end)

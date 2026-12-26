@@ -770,9 +770,9 @@ local function isCastEvent(short)
 end
 
 -- Runs fn(r, c) after `delay` seconds when the candidate is still the live one. The callback is guarded and checks the fight generation.
-local function after(r, c, delay, fn)
+local function after(r, c, delay, fn, state)
     ns.After(delay, function()
-        if R ~= r or r.dead or r.s.c ~= c then return end
+        if R ~= r or r.dead or (state or r.s).c ~= c then return end
         guarded(r, "timer", fn, c)
     end)
 end
@@ -857,7 +857,259 @@ ns.RecogLib = {
 }
 
 -- ---------------------------------------------------------------------------------------------
--- The generic rules (any boss whose recog table has one of long, casts, hit, burst, emote, twin; each field is checked on its own). Four states
+do
+    local lib = ns.RecogLib
+
+    -- Only the first arrival of a cast can trigger an immediate decision.
+    -- A joined token may still be needed when pairing the later success.
+    function lib.startCandidate(r, st, guid, unit, now)
+        local c, fresh = candStart(r, st, guid, unit, now)
+        if fresh then return c end
+    end
+
+    -- No chat strings: keep a bounded history of arrival times on the same
+    -- clock as the cast. A shout by itself does not establish a phase.
+    function lib.rememberYell(history, t, capacity)
+        history[#history+1] = t
+        assert(type(capacity) == "number" and capacity >= 1 and capacity % 1 == 0)
+        while #history > capacity do table.remove(history, 1) end
+    end
+
+    function lib.yellCast(history, start, before)
+        for _, t in ipairs(history) do
+            if within(start-t, before) then return true end
+        end
+        return false
+    end
+
+    -- The client can repeat START while the first cast is active. Prefer
+    -- the original start unless only the alternative matches an allowed band.
+    function lib.channelAge(st, now, first, second)
+        local c = st.c
+        if not c then return end
+        local function fits(age)
+            return within(age, first) or (second and within(age, second))
+        end
+        if c.alt and not fits(now-c.t) and fits(now-c.alt.t) then
+            c = c.alt
+            st.c = c
+        end
+        return c, now-c.t
+    end
+
+    -- A successful cast and the cast-to-channel path must share castLast.
+    -- Return handled even for a duplicate to consume the paired candidate.
+    function lib.channelAdvance(r, c, now, spec, dedupe)
+        if not within(now-c.t, spec.dur) then return false end
+        local st = r.gen
+        local last = st.castLast[spec.key]
+        if last and c.s-last < dedupe then return true end
+        st.castLast[spec.key] = c.s
+        qAdvance(r, st.rule, spec.key, "channel", c.s, spec.gap)
+        return true, c.s
+    end
+
+    -- A repeating channel can own several schedules. Adopt opening slots
+    -- only once; later rounds replace only this family's phase prefix.
+    function lib.channelRounds(rule, keys, prefix)
+        local function init(r) r.s = { n=0 } end
+        local function cast(r, short, unit, guid, hostile, level)
+            if short~="CHANNEL_START" or not bossLevel(r,short,hostile,level) then return end
+            local st,rc,t = r.s,r.rc,ns.Now()
+            if not counts(st,"last",t,rc.anchorDedupe) then return end
+            st.n=st.n+1
+            for _,key in ipairs(keys) do
+                qAppend(r,rule,key,"anchor",prefix..st.n,t,rc.rounds[key] or {},
+                    {adopt=st.n==1 and "0" or nil,drop=prefix})
+            end
+        end
+        return {init=init,cast=cast}
+    end
+end
+
+do
+    local lib = ns.RecogLib
+
+    -- The caller owns the ordered unit list and cadence. Protected and missing
+    -- fields are inconclusive, so another token may still supply the percentage.
+    function lib.readHP(units,npc)
+        if not (CurveConstants and CurveConstants.ScaleTo100 and UnitHealthPercent) then return end
+        for _,u in ipairs(units) do
+            if lib.query(UnitExists,u)==true and lib.query(UnitCanAttack,"player",u)==true
+                and lib.query(ns.PublicCreature,u)==npc then
+                local hp=lib.query(UnitHealthPercent,u,false,CurveConstants.ScaleTo100)
+                if type(hp)=="number" and hp>0 and hp<=100 then return hp end
+            end
+        end
+    end
+
+    -- One barless, threshold-driven preparation per key. Do not replace a
+    -- consumed clock or keep a deferred preparation beyond its useful window.
+    function lib.prepareHealth(r,rule,key,hp,t,margin,grace)
+        local st=r.s[key]
+        if st.done then return end
+        local m=r.boss.byKey[key]
+        local clock=m.times[1][1]
+        if not st.held and t>=clock then st.done=true;return end
+        if not ns.TrialOn(rule.trial) or r.suppressed[key] then
+            if st.held then st.done=true end
+            return
+        end
+        if hp then
+            st.missing=nil
+            if hp<m.threshold then
+                lib.emit(r,rule,key,"passed",nil,"void",t)
+                st.done=true
+                return
+            end
+            if hp>m.threshold+margin then
+                if not st.held and t>=clock-1 then
+                    lib.emit(r,rule,key,"hold",nil,"void",t)
+                    st.held=true
+                end
+                return
+            end
+        elseif not st.held then
+            return
+        else
+            st.missing=st.missing or t
+            if t-st.missing<grace-lib.EPS then return end
+            if t+.1>=m.lostUntil then st.done=true;return end
+        end
+        lib.emit(r,rule,key,hp and "prepare" or "fallback",{{t+.1,t+4.1}},"plan",t)
+        st.done=true
+    end
+
+    -- Called on SUCCEEDED with already-public event fields. Only record the
+    -- first eligible form in the round. This does not request text or sound.
+    function lib.recordForm(r,rule,spell,unit,hostile,level,npc,window,key,span,ttl)
+        local act=spell and r.rc.forms[spell]
+        if not act or r.s.ended or hostile~=true or level~=-1 or not ns.TrialOn(rule.trial)
+            or lib.query(ns.PublicCreature,unit)~=npc then return end
+        local t=ns.Now()
+        for i,w in ipairs(ns.ListTimes(r.boss.byKey[window])) do
+            if t>=w[1] and t<w[1]+span and r.s.formRound~=i then
+                r.s.formRound=i
+                ns.enc.formAction={mech=r.boss.byKey[key],act=act,expires=t+ttl,round=i}
+                lib.note(r,rule,key,"form"..spell,t)
+                return
+            end
+        end
+    end
+
+    -- Called only on UNIT_TARGETABLE_CHANGED. Unknown is not a negative.
+    function lib.bossExit(unit)
+        if lib.isSecret(unit) or type(unit)~="string" or lib.friendlyToken(unit) then return false end
+        local level=lib.query(UnitLevel,unit)
+        local attackable=lib.query(UnitCanAttack,"player",unit)
+        return level==-1 and attackable==false
+    end
+
+    -- nil: unknown, false: confirmed absence, positive instance or true:
+    -- confirmed harmful contact. API errors stay under the caller's ns.Checked.
+    local function harmfulState(spell)
+        local data=C_UnitAuras.GetPlayerAuraBySpellID(spell)
+        if lib.isSecret(data) then return end
+        if data==nil then
+            if C_Secrets and C_Secrets.ShouldAurasBeSecret and ns.pub(C_Secrets.ShouldAurasBeSecret())==false
+                and C_Secrets.ShouldSpellAuraBeSecret and ns.pub(C_Secrets.ShouldSpellAuraBeSecret(spell))==false then
+                return false
+            end
+            return
+        end
+        if type(data)~="table" or not canaccesstable or ns.pub(canaccesstable(data))~=true then return end
+        if ns.pub(data.spellId)~=spell or ns.pub(data.isHarmful)~=true then return end
+        local id=ns.pub(data.auraInstanceID)
+        return type(id)=="number" and id>0 and id or true
+    end
+
+    function lib.harmfulContact(e,spell,gap)
+        local current=harmfulState(spell)
+        if current==nil then return false end
+        local st=e.harmfulContacts and e.harmfulContacts[spell]
+        if not current then
+            if st then st.instance=nil end
+            return false
+        end
+        if not st then
+            e.harmfulContacts=e.harmfulContacts or {}
+            st={nextAt=0}
+            e.harmfulContacts[spell]=st
+        end
+        local prev=st.instance
+        st.instance=current
+        if prev and (prev==current or prev==true or current==true) then return false end
+        local now=ns.Now()
+        if now<st.nextAt then return false end
+        st.nextAt=now+gap
+        return true
+    end
+end
+
+do
+    local lib = ns.RecogLib
+
+    -- One independent counter per rule. The caller selects school, clock and
+    -- post-threshold suppression. Never carry members across GetTime frames.
+    function lib.frameHit(r, st, unit, need)
+        local now = GetTime()
+        local idx = memberOf(r, unit, now)
+        if idx == nil then return false end
+        if now ~= st.frameT then st.frameT = now; st.frameId = st.frameId + 1; st.frameN = 0 end
+        if st.seen[idx] == st.frameId then return false end
+        st.seen[idx] = st.frameId
+        st.frameN = st.frameN + 1
+        return st.frameN == need
+    end
+
+    -- For a per-unit candidate after START only. A matching success may still
+    -- be instantaneous or belong to another ability. The caller consumes it.
+    function lib.tokenFinish(st, short, unit, guid, now)
+        local c = st.tok[unit]
+        if not c then return end
+        if short == "SUCCEEDED" then
+            if guid ~= nil and c.guid ~= nil and guid ~= c.guid then return end
+            return c
+        elseif (short == "STOP" or short == "INTERRUPTED") and now - c.t >= STOP_GRACE then
+            st.tok[unit] = nil
+        end
+    end
+
+    -- Eligible boss/non-boss source and a shared dedupe across its tokens.
+    -- A later prompt filter may decline without releasing this event stamp.
+    function lib.sourceEvent(r, st, short, hostile, level, boss, stamp, gap)
+        if hostile == nil or level == nil then unreadable(r, short); return end
+        if hostile ~= true then return end
+        local t = ns.Now()
+        if (level == -1) ~= boss then return end
+        if st[stamp] ~= nil and t - st[stamp] < gap - EPS then return end
+        st[stamp] = t
+        return t
+    end
+
+    -- Caller filters the plates. Count different tokens in a wave, subtract
+    -- recent losses (camera turns), and let each encounter interpret the group.
+    function lib.plateAdd(r, st, unit, t, rc, settle)
+        st.plates[unit] = true
+        local g = st.grp
+        if g and t - g.t <= rc.plateWindow + EPS then
+            if not g.seen[unit] then g.seen[unit] = true; g.n = g.n + 1 end
+            return
+        end
+        local lost = 0
+        for _, x in ipairs(st.lost) do if t - x <= rc.plateLost + EPS then lost = lost + 1 end end
+        st.lost = {}
+        g = { t = t, n = 1, seen = { [unit] = true }, lost = lost }
+        st.grp = g
+        later(r, rc.plateSettle, function(rr) settle(rr, g) end)
+    end
+
+    function lib.plateGone(st, unit)
+        if st.plates[unit] then st.plates[unit] = nil; st.lost[#st.lost + 1] = ns.Now() end
+    end
+end
+
+-- The generic rules (any boss whose recog table has one of long, casts, hit, emote, twin; each field is checked on its own). Four states
 -- are kept apart: the candidate of a boss level cast (st.c), the small add casts (st.burst), the group damage frame (st.frame*) and the boss level
 -- nameplates (st.plates). Nothing here reads a cast id, a name, a spell or a text.
 --   long    a boss level cast still running `after` seconds after its start is the named ability: a prompt (`live`), plan entries from the start
@@ -871,16 +1123,17 @@ ns.RecogLib = {
 local GEN = {}
 
 function GEN.init(r)
-    r.s = { c = nil, last = {}, done = {}, plates = {}, burst = {}, castLast = {}, lastHit = nil,
+    r.gen = { c = nil, last = {}, done = {}, plates = {}, burst = {}, castLast = {}, lastHit = nil,
         frameT = nil, frameId = 0, frameN = 0, seen = {}, twinDone = false, bursts = 0 }
-    r.rule = { name = tostring(r.boss.id), trial = "recast" }
-    r.ruleHit = { name = tostring(r.boss.id), trial = "reraid" }
+    r.s = r.mod.usesGeneric and {} or r.gen
+    r.gen.rule = { name = tostring(r.boss.id), trial = "recast" }
+    r.gen.ruleHit = { name = tostring(r.boss.id), trial = "reraid" }
     GEN.scanPlates(r)
     local T = r.rc.twin
     if type(T) == "table" and type(T.from) == "number" and T.from > 0 then
         ns.After(T.from, function()
             if R ~= r or r.dead then return end
-            guarded(r, "timer", function(rr) rr.mod.scanPlates(rr); rr.mod.twinCheck(rr) end)
+            guarded(r, "timer", function(rr) GEN.scanPlates(rr); GEN.twinCheck(rr) end)
         end)
     end
 end
@@ -906,7 +1159,7 @@ local function genAppend(r, rule, A, verdict, s, reset)
 end
 
 local function genFire(r, c, L)
-    local st = r.s
+    local st = r.gen
     if c.fired and c.fired[L.key] then return end
     c.fired = c.fired or {}
     c.fired[L.key] = true
@@ -914,11 +1167,11 @@ local function genFire(r, c, L)
     if st.last[L.key] ~= nil and c.s - st.last[L.key] < (L.dedupe or 5.0) - EPS then return end
     st.last[L.key] = c.s
     st.done[L.key] = true
-    emit(r, r.rule, L.key, "long", nil, "live", c.s)
-    for _, p in ipairs(L.plan or {}) do plan1(r, r.rule, p.key, "long", c, p.off) end
+    emit(r, r.gen.rule, L.key, "long", nil, "live", c.s)
+    for _, p in ipairs(L.plan or {}) do plan1(r, r.gen.rule, p.key, "long", c, p.off) end
     -- 1.6.5: the rounds of a phase that this cast starts: the earlier table of the key is cleared first, then every round is planned
     for _, A in ipairs(L.reset or {}) do
-        genAppend(r, r.rule, A, "long", c.s, true)
+        genAppend(r, r.gen.rule, A, "long", c.s, true)
     end
 end
 
@@ -932,7 +1185,7 @@ end
 
 -- A cast of a known unit succeeded with the duration d: the cast that has such a duration is named at once.
 local function genCasts(r, c, now, again)
-    local st, rc = r.s, r.rc
+    local st, rc = r.gen, r.rc
     local d = now - c.t
     for _, E in ipairs(rc.casts) do
         if d >= E.dur[1] - EPS and d <= E.dur[2] + EPS and castFits(st, E, c.s) then
@@ -940,7 +1193,7 @@ local function genCasts(r, c, now, again)
             local id = "c:" .. (E.id or E.key)
             if E.once and st.done[id] then return end
             st.done[id] = true
-            if E.live then emit(r, r.rule, E.live, "cast", nil, "live", c.s) end
+            if E.live then emit(r, r.gen.rule, E.live, "cast", nil, "live", c.s) end
             if E.gap then
                 local q = qGet(r, E.key)
                 local last = st.castLast[E.key]
@@ -952,12 +1205,12 @@ local function genCasts(r, c, now, again)
                     init = true
                 end
                 st.castLast[E.key] = c.s
-                qAdvance(r, r.rule, E.key, "cast", c.s, E.gap, { init = init, rounds = (q.ph == "0") and E.openRounds or nil })
+                qAdvance(r, r.gen.rule, E.key, "cast", c.s, E.gap, { init = init, rounds = (q.ph == "0") and E.openRounds or nil })
             end
-            for _, k in ipairs(E.clear or {}) do qClear(r, r.rule, k, "cast", c.s) end      -- this cast ends the phase of these keys
-            for _, p in ipairs(E.plan or {}) do plan1(r, r.rule, p.key, "cast", c, p.off) end
+            for _, k in ipairs(E.clear or {}) do qClear(r, r.gen.rule, k, "cast", c.s) end      -- this cast ends the phase of these keys
+            for _, p in ipairs(E.plan or {}) do plan1(r, r.gen.rule, p.key, "cast", c, p.off) end
             for _, A in ipairs(E.append or {}) do
-                genAppend(r, r.rule, A, "cast", c.s, A.reset)
+                genAppend(r, r.gen.rule, A, "cast", c.s, A.reset)
             end
             return
         end
@@ -974,24 +1227,25 @@ end
 
 -- Two timed arrivals, without reading the speaker or the protected chat text.
 function GEN.yell(r)
-    local rule, st = r.rc.yellPair, r.s
+    local rule, st = r.rc.yellPair, r.gen
     if not rule or not st.twinAt or st.yellDone then return end
     local t = ns.Now()
     if not st.yellAt and within(t - st.twinAt, rule.afterTwin) then st.yellAt = t
     elseif st.yellAt and within(t, rule.second) and within(t - st.yellAt, rule.gap) then
         st.yellDone = true
         -- A single-use hint completes its own forecast, even when it lands before the estimated range.
-        emit(r, r.rule, rule.key, "yell_end", nil, "void", t)
-        emit(r, r.rule, rule.key, "yell_pair", nil, "live", t)
+        emit(r, r.gen.rule, rule.key, "yell_end", nil, "void", t)
+        emit(r, r.gen.rule, rule.key, "yell_pair", nil, "live", t)
     end
 end
 
 function GEN.cast(r, short, unit, guid, hostile, level)
-    local st, rc = r.s, r.rc
-    if short == "CHANNEL_START" and rc.channel then
+    local st, rc = r.gen, r.rc
+    local channel = r.mod.channel or rc.channel
+    if short == "CHANNEL_START" and channel then
         local c = st.c
         if c and c.units[unit] and tokenOK(unit) and bossLevel(r, short, hostile, level)
-            and (not guid or not c.guid or guid == c.guid) and rc.channel(r, c, GetTime()) then
+            and (not guid or not c.guid or guid == c.guid) and channel(r, c, GetTime()) then
             st.c = nil
         end
         return
@@ -1002,7 +1256,7 @@ function GEN.cast(r, short, unit, guid, hostile, level)
     if short == "START" then
         local c, new = candStart(r, st, guid, unit, now)
         if new then
-            for _, L in ipairs(rc.long or {}) do after(r, c, L.after, function(rr, cc) genFire(rr, cc, L) end) end
+            for _, L in ipairs(rc.long or {}) do after(r, c, L.after, function(rr, cc) genFire(rr, cc, L) end, st) end
         end
     else
         local c0 = st.c
@@ -1014,27 +1268,20 @@ function GEN.cast(r, short, unit, guid, hostile, level)
 end
 
 function GEN.combat(r, unit, school)
-    local st, rc = r.s, r.rc
+    local st, rc = r.gen, r.rc
     local H = rc.hit
     if type(H) ~= "table" or school ~= H.school then return end
-    local now = GetTime()
-    local idx = memberOf(r, unit, now)
-    if idx == nil then return end
-    if now ~= st.frameT then st.frameT = now; st.frameId = st.frameId + 1; st.frameN = 0 end
-    if st.seen[idx] == st.frameId then return end
-    st.seen[idx] = st.frameId
-    st.frameN = st.frameN + 1
-    if st.frameN ~= H.need then return end
+    if not ns.RecogLib.frameHit(r, st, unit, H.need) then return end
     local h = ns.Now()
     if st.lastHit ~= nil and h - st.lastHit < (H.dedupe or 10.0) - EPS then return end
     st.lastHit = h
-    if H.live then emit(r, r.ruleHit, H.live, "hit", nil, "live", h) end
-    if H.gap then qAdvance(r, r.ruleHit, H.key, "hit", h, H.gap, { init = H.init }) end
+    if H.live then emit(r, r.gen.ruleHit, H.live, "hit", nil, "live", h) end
+    if H.gap then qAdvance(r, r.gen.ruleHit, H.key, "hit", h, H.gap, { init = H.init }) end
 end
 
 -- ns.RecogEmote: the line arrived (nothing of it is read).
 function GEN.emote(r)
-    local st, E = r.s, r.rc.emote
+    local st, E = r.gen, r.rc.emote
     if type(E) ~= "table" then return end
     if st.c and st.c.named then return end                  -- a candidate that is already named (a fireball) is not a breath
     local t = ns.Now()
@@ -1042,12 +1289,12 @@ function GEN.emote(r)
     if last ~= nil and math.abs(t - last) < (E.dedupe or 30.0) - EPS then return end      -- the same cast as a long rule of the same key: once
     st.last[E.key] = t
     st.done[E.key] = true
-    emit(r, r.rule, E.key, "emote", nil, "live", t)
+    emit(r, r.gen.rule, E.key, "emote", nil, "live", t)
 end
 
 -- The plates that are there already (the boss plates of the start of the fight give no NAME_PLATE_UNIT_ADDED later): every token is read once.
 function GEN.scanPlates(r)
-    local st = r.s
+    local st = r.gen
     if type(r.rc.twin) ~= "table" then return end
     for i = 1, 40 do
         local u = "nameplate" .. i
@@ -1059,7 +1306,7 @@ function GEN.scanPlates(r)
 end
 
 function GEN.twinCheck(r)
-    local st, T = r.s, r.rc.twin
+    local st, T = r.gen, r.rc.twin
     if type(T) ~= "table" or st.twinDone then return end
     local t = ns.Now()
     if T.from and t < T.from - EPS then return end
@@ -1069,17 +1316,17 @@ function GEN.twinCheck(r)
     if n < 2 then return end
     st.twinDone, st.twinAt = true, t       -- locked at once: the second plate exists for as little as 0.6 s, nothing is checked later
     for _, k in ipairs(T.clear or {}) do
-        qClear(r, r.rule, k, "twin", t)
+        qClear(r, r.gen.rule, k, "twin", t)
         qGet(r, k).mute = true
     end
     -- the second boss appears 0.8 s before the Blessing of Elune that the table rounds are counted from (measured: 0.75 and 0.91 s)
     local a = t + (T.anchorAfter or 0)
-    for _, A in ipairs(T.append or {}) do genAppend(r, r.rule, A, "twin", a) end
-    note(r, r.rule, "twin", "two", t)
+    for _, A in ipairs(T.append or {}) do genAppend(r, r.gen.rule, A, "twin", a) end
+    note(r, r.gen.rule, "twin", "two", t)
 end
 
 function GEN.plate(r, unit)
-    local st = r.s
+    local st = r.gen
     if type(r.rc.twin) ~= "table" then return end
     if isSecret(unit) or type(unit) ~= "string" then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
     local hostile = query(UnitCanAttack, "player", unit)
@@ -1091,7 +1338,7 @@ end
 
 -- A token that no longer points at the unit (plate removed, target or focus changed) leaves every set and the candidate.
 function GEN.tokenGone(r, unit)
-    local st = r.s
+    local st = r.gen
     st.plates[unit] = nil
     local c = st.c
     if c and c.units[unit] then
@@ -1100,6 +1347,32 @@ function GEN.tokenGone(r, unit)
     end
 end
 MODS.generic = GEN
+
+-- A custom boss explicitly opts in by returning lib.withGeneric(hooks).
+-- GEN owns r.gen, hooks own r.s. They share only the encounter lifecycle,
+-- queue and diagnostic budget. A key must have a single owner per operation.
+-- Custom consumers run after GEN. No second event registration or clock.
+function ns.RecogLib.withGeneric(hooks)
+    local function combine(generic, hook)
+        if not hook then return generic end
+        return function(r,...)
+            generic(r,...)
+            if not r.dead and R==r then hook(r,...) end
+        end
+    end
+    return {
+        usesGeneric=true,
+        init=combine(GEN.init,hooks.init),
+        cast=combine(GEN.cast,hooks.cast),
+        combat=combine(GEN.combat,hooks.combat),
+        yell=combine(GEN.yell,hooks.yell),
+        emote=combine(GEN.emote,hooks.emote),
+        plate=combine(GEN.plate,hooks.plate),
+        tokenGone=combine(GEN.tokenGone,hooks.tokenGone),
+        channel=hooks.channel, targetable=hooks.targetable, finish=hooks.finish,
+    }
+end
+
 
 -- ---------------------------------------------------------------------------------------------
 -- Entry points

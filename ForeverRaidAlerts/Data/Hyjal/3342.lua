@@ -195,8 +195,8 @@ ns.DefineBoss(3342, function(lib)
         if not bossLevel(r, short, hostile, level) then return end
         local now = GetTime()
         if short == "START" then
-            local c, new = candStart(r, st, guid, unit, now)
-            if new and st.anchor and classify(st, rc, c.s)=="cyclone" then
+            local c = lib.startCandidate(r, st, guid, unit, now)
+            if c and st.anchor and classify(st, rc, c.s)=="cyclone" then
                 c.cyc = true
                 emit(r, R3342, "cyclonenow", "start", nil, "live", c.s)
             end

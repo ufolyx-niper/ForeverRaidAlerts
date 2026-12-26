@@ -8,18 +8,15 @@ ns.DefineBoss(3488, function(lib)
     -- START and CHANNEL_START must share a live boss token (checked by GEN).
     local rain = { key = "rain", dur = { 0.4, 0.8 }, gap = { 30.6, 35.3 } }
     local function channel(r, c, now)
-        if not lib.within(now-c.t, rain.dur) then return false end
-        local s, last = c.s, r.s.castLast.rain
-        if last and s-last < 20 then return true end
-        r.s.castLast.rain = s
-        lib.qAdvance(r, r.rule, "rain", "channel", s, rain.gap)
+        local handled, s = lib.channelAdvance(r, c, now, rain, 20)
+        if not s then return handled end
         -- Only narrow an already announced bar. If the earlier slash happened
         -- but its confirmation was lost, never issue a second instruction.
         local q = r.q.slash
         if s>=29 and s<=33 and q and q.rec and q.rec.n==1 and q.rec.s<=12 then
             for _,it in ipairs(q.items) do
                 if it.n==2 and it.ph=="0" and it.done.text and it.done.sound then
-                    lib.qRefine(r, r.rule, "slash", "afterRain", "0:2", s+6.7, s+8.4, s)
+                    lib.qRefine(r, r.gen.rule, "slash", "afterRain", "0:2", s+6.7, s+8.4, s)
                     break
                 end
             end
@@ -42,7 +39,7 @@ ns.DefineBoss(3488, function(lib)
                 { 20, "legion", T("留意多门", "Rifts soon") } },
         },
         recog = {
-            quietGuess = true, channel = channel,
+            quietGuess = true,
             drives = { "slash", "rain", "imps" },
             casts = {
                 rain,
@@ -95,5 +92,5 @@ ns.DefineBoss(3488, function(lib)
               bar = true, text = true, sound = true, sev = 2, say = { TANK = "killmob", DAMAGER = "killmob" }, src = WIN, n = 12,
               act = { TANK = T("收拢小鬼", "Gather imps"), HEALER = T("盯被追者", "Heal chased players"), DAMAGER = T("打小鬼，断爆炸", "Kill imps, interrupt Phase Explosion") } },
         },
-    }
+    }, lib.withGeneric({channel=channel})
 end)

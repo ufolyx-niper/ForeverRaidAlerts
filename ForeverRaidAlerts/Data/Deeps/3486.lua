@@ -54,7 +54,7 @@ ns.DefineBoss(3486, function(lib)
               act = { TANK = T("开减伤", "Use defensive"), HEALER = T("盯住坦克", "Watch tank"), DAMAGER = T("打风图腾", "Swap to Wind Totem") } },
         },
     }
-    local EPS, emit, isSecret, later, memberOf = lib.EPS, lib.emit, lib.isSecret, lib.later, lib.memberOf
+    local EPS, emit, isSecret, memberOf = lib.EPS, lib.emit, lib.isSecret, lib.memberOf
     local note, qAdvance, query, unreadable = lib.note, lib.qAdvance, lib.query, lib.unreadable
 
     -- 3486 Elder Tangleclaw. Chain Lightning (the only cast of the boss body) plans the next one. Prompts: the Fire Totem from the fire damage members take, the Water
@@ -78,19 +78,14 @@ ns.DefineBoss(3486, function(lib)
 
     function mod3486.cast(r, short, unit, guid, hostile, level)
         local rc, st = r.rc, r.s
-        if short ~= "START" and short ~= "CHANNEL_START" then return end
-        if hostile == nil or level == nil then unreadable(r, short); return end
-        if hostile ~= true then return end
-        local t = ns.Now()
-        if level == -1 then
-            if short ~= "START" then return end
-            if st.lastChain ~= nil and t - st.lastChain < rc.chainDedupe - EPS then return end
-            st.lastChain = t
+        if short == "START" then
+            local t = lib.sourceEvent(r, st, short, hostile, level, true, "lastChain", rc.chainDedupe)
+            if not t then return end
             -- 1.6.5: the rolling table: this cast is a round of the fixed table or follows the one before; the next two rounds are projected, the rest stays
             qAdvance(r, R3486c, "chain", "cast", t, rc.chainGap, { free = true, maxFirst = rc.maxWidth, maxW = rc.maxWidth })
         elseif short == "CHANNEL_START" then
-            if st.lastWind ~= nil and t - st.lastWind < rc.windDedupe - EPS then return end
-            st.lastWind = t
+            local t = lib.sourceEvent(r, st, short, hostile, level, false, "lastWind", rc.windDedupe)
+            if not t then return end
             if st.windPrompt ~= nil and t - st.windPrompt < rc.windPrompt - EPS then return end
             st.windPrompt = t
             emit(r, R3486c, "windtotem", "channel", nil, "live", t)
@@ -161,24 +156,11 @@ ns.DefineBoss(3486, function(lib)
         st.plates[unit] = nil
         if hostile == nil or type(level) ~= "number" or fighting == nil then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
         if hostile ~= true or level == -1 or fighting ~= false then return end
-        local t = ns.Now()
-        st.plates[unit] = true
-        local g = st.grp
-        if g and t - g.t <= rc.plateWindow + EPS then
-            if not g.seen[unit] then g.seen[unit] = true; g.n = g.n + 1 end
-            return
-        end
-        local lost = 0
-        for _, x in ipairs(st.lost) do if t - x <= rc.plateLost + EPS then lost = lost + 1 end end
-        st.lost = {}
-        g = { t = t, n = 1, seen = { [unit] = true }, lost = lost }
-        st.grp = g
-        later(r, rc.plateSettle, function(rr) settle3486(rr, g) end)
+        lib.plateAdd(r, st, unit, ns.Now(), rc, settle3486)
     end
 
     function mod3486.tokenGone(r, unit)
-        local st = r.s
-        if st.plates[unit] then st.plates[unit] = nil; st.lost[#st.lost + 1] = ns.Now() end
+        lib.plateGone(r.s, unit)
     end
     return boss, mod3486
 end)

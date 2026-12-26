@@ -127,9 +127,7 @@ ns.DefineBoss(3339, function(lib)
 
     function mod3339.yell(r, now)
         local st, rc = r.s, r.rc
-        local y = st.yells
-        y[#y + 1] = now
-        while #y > 4 do table.remove(y, 1) end
+        lib.rememberYell(st.yells, now, 4)
         local c = st.c
         if c and not c.kind then
             local d = now - c.t
@@ -164,11 +162,11 @@ ns.DefineBoss(3339, function(lib)
         if not bossLevel(r, short, hostile, level) then return end
         local now = GetTime()
         if short == "START" then
-            local c, new = candStart(r, st, guid, unit, now)
-            if not new then return end
-            for _, t in ipairs(st.yells) do
-                local d = now - t
-                if d >= rc.yellBefore[1] - EPS and d <= rc.yellBefore[2] + EPS then named3339(r, c, "boulder", "yell_before"); return end
+            local c = lib.startCandidate(r, st, guid, unit, now)
+            if not c then return end
+            if lib.yellCast(st.yells, now, rc.yellBefore) then
+                named3339(r, c, "boulder", "yell_before")
+                return
             end
             -- A stale token after Metamorphosis is not evidence of a four-second cast.
             -- A fallback never extends the phase proof by itself.

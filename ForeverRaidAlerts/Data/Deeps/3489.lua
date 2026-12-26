@@ -41,7 +41,7 @@ ns.DefineBoss(3489, function(lib)
               act = { TANK = T("留意被困者", "Watch for webbed ally"), HEALER = T("抬被困者", "Heal webbed ally"), DAMAGER = T("打网", "Break web now") } },
         },
     }
-    local DEF_MIN_DUR, EPS, STOP_GRACE, duration, emit = lib.DEF_MIN_DUR, lib.EPS, lib.STOP_GRACE, lib.duration, lib.emit
+    local DEF_MIN_DUR, EPS, duration, emit = lib.DEF_MIN_DUR, lib.EPS, lib.duration, lib.emit
     local isCastEvent, note, qAdvance, tokenOK, tokenStart = lib.isCastEvent, lib.note, lib.qAdvance, lib.tokenOK, lib.tokenStart
     local unreadable = lib.unreadable
 
@@ -62,8 +62,8 @@ ns.DefineBoss(3489, function(lib)
         if hostile ~= true then return end
         local now = GetTime()
         if short == "START" then tokenStart(r, unit, guid, rc.gallowsDur[2] + DEF_MIN_DUR); return end
-        local c = st.tok[unit]
         if short == "CHANNEL_START" then
+            local c = st.tok[unit]
             local f = st.fix[unit]
             local s = c and duration(c, now, rc.fixateDur) or f and now - f.t <= 0.3 and f.s or nil
             st.tok[unit], st.fix[unit] = nil, nil
@@ -77,29 +77,25 @@ ns.DefineBoss(3489, function(lib)
             end
             return
         end
+        local c = lib.tokenFinish(st, short, unit, guid, now)
         if not c then return end
-        if short == "SUCCEEDED" then
-            if guid ~= nil and c.guid ~= nil and guid ~= c.guid then return end
-            if now - c.t < (rc.minDur or DEF_MIN_DUR) then return end
-            st.tok[unit] = nil
-            local s = duration(c, now, rc.fixateDur)
-            if s then st.fix[unit] = { s = s, t = now } end
-            s = duration(c, now, rc.pierceDur)
-            if s then
-                if st.lastPierce ~= nil and math.abs(s - st.lastPierce) < rc.pierceDedupe - EPS then note(r, R3489, "pierce", "dup", s)
-                else
-                    st.lastPierce = s
-                    qAdvance(r, R3489, "pierce", "cast", s, rc.pierceGap)
-                end
-                return
+        if now - c.t < (rc.minDur or DEF_MIN_DUR) then return end
+        st.tok[unit] = nil
+        local s = duration(c, now, rc.fixateDur)
+        if s then st.fix[unit] = { s = s, t = now } end
+        s = duration(c, now, rc.pierceDur)
+        if s then
+            if st.lastPierce ~= nil and math.abs(s - st.lastPierce) < rc.pierceDedupe - EPS then note(r, R3489, "pierce", "dup", s)
+            else
+                st.lastPierce = s
+                qAdvance(r, R3489, "pierce", "cast", s, rc.pierceGap)
             end
-            s = duration(c, now, rc.gallowsDur)
-            if s and (st.lastGallows == nil or s - st.lastGallows >= rc.gallowsDedupe - EPS) then
-                st.lastGallows = s
-                emit(r, R3489, "gallows", "cast", nil, "live", s)
-            end
-        elseif now - c.t >= STOP_GRACE then
-            st.tok[unit] = nil
+            return
+        end
+        s = duration(c, now, rc.gallowsDur)
+        if s and (st.lastGallows == nil or s - st.lastGallows >= rc.gallowsDedupe - EPS) then
+            st.lastGallows = s
+            emit(r, R3489, "gallows", "cast", nil, "live", s)
         end
     end
 

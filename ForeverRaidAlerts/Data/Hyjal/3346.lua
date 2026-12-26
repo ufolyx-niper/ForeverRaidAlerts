@@ -125,11 +125,8 @@ ns.DefineBoss(3346, function(lib)
             end
             st.c = { t = now, s = ns.Now(), units = { [unit] = true } }
         elseif short == "CHANNEL_START" then
-            local c = st.c
+            local c, age = lib.channelAge(st, now, rc.hauntAt, rc.tetherAt)
             if not c then return end
-            local age = now - c.t
-            local function fits(a) return (a >= rc.hauntAt[1] - EPS and a <= rc.hauntAt[2] + EPS) or (a >= rc.tetherAt[1] - EPS and a <= rc.tetherAt[2] + EPS) end
-            if c.alt and not fits(age) and fits(now - c.alt.t) then st.c = c.alt; c = st.c; age = now - c.t end      -- the first start belongs to a cast that was given up
             if age < rc.hauntAt[1] - EPS then
                 note(r, R3346, "haunt", string.format("channel_early;%.2f", age), c.s)
             elseif age <= rc.hauntAt[2] + EPS then

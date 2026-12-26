@@ -128,8 +128,7 @@ ns.DefineBoss(3491, function(lib)
                 else qAdvance(r, R3491, "rime", "named", c.s, rc.rimeGap) end
             end
         end
-        if short == "CHANNEL_START" and (st.lastRecog == nil or t - st.lastRecog >= rc.dedupe - EPS) then
-            st.lastRecog = t
+        if short == "CHANNEL_START" and lib.counts(st, "lastRecog", t, rc.dedupe) then
             squall3491(r, t)
         end
         st.lastBossCast = t       -- after the decision: "seen before" means before this event
