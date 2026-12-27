@@ -37,6 +37,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 **缺少技能编号时的提醒**　寒嚎的寒冷风暴和静风的呼嚎之风有可靠的引导或持续读条依据时，仍可显示圆环。~ 表示预计。风暴开始就向外跑，不要等倒数结束。荒野之王的形态和读条时序符合时，下一次野蛮猛击只显示预计条，不提前喊躲避。确认本次猛击时仍按原设置提醒。
 
+在海加尔山、深穴和奥妮克希亚的巢穴首领战中，研究采集还会限量记录施法变化、能否打断、单位状态、特殊能量条和采样表外的技能编号。只保存可读信息，受限项标记为未知。可在「记录与试用功能」关闭研究采集。战后输入 `/reload` 再复制 `ForeverRaidAlerts.lua`。
+
 **声音与计时复盘**　开启研究采集后，团本摘要另存两组本地记录，每组每场最多 32 条。一组记录 FRA 的声音请求因间隔被跳过或发生优先级抢占，另一组记录首领计时对照。记录不能证明玩家实际听到了哪句话。两组数据都不改变现有计时和播报。
 
 **首领计时与采集**　缚梦者尼苏斯的入梦预警照常显示。读条失败或被打断时，若能核对同一次施法和来源，闪电、吐息和苏醒会恢复仍有效的旧预计时间，已更新的计时不受影响，过期语音不补播。无法核对时保留原有预估。荒野之王保留首次闪电链提示。识别野性形态后，游戏还需提供可确认的野性形态成功和随后闪电链成功事件，才会显示下一次闪电链的预计条。后续条沿用首次闪电链的计时条开关，不加语音。
@@ -89,6 +91,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **團隊副本提示**　同一目標的增益查詢暫時失敗後會自動重試。焦點的寧靜結束時，符合當輪條件就撤下預估條，不代表確認了誰中斷施法。腐朽古樹同一輪孢子不重複播報。尼蘇斯入夢施法約五秒並確認同次施法成功後，可顯示預估出夢圓環。歌木配對的第二顆寶珠仍在施法時，可顯示剩餘進度。荊棘名條只用於研究採集，不會觸發救援指令。
 
 **缺少技能編號時的提醒**　寒嚎的寒冷風暴和靜風的呼嚎之風有可靠的引導或持續施法依據時，仍可顯示倒數圓環。~ 代表預估。風暴開始就向外跑，不要等倒數結束。荒野之王的形態和施法時序吻合時，下一次野蠻猛擊只顯示預估條，不提前喊躲避。確認本次猛擊時仍依原設定提醒。
+
+在海加爾山、深穴和奧妮克希亞的巢穴首領戰中，研究採集也會限量記錄施法變化、能否中斷、單位狀態、特殊能量條和取樣表以外的法術編號。只儲存可讀資訊，受限項目標為未知。可在設定中關閉研究採集。戰後輸入 `/reload` 再複製 `ForeverRaidAlerts.lua`。
 
 **音效與計時回顧**　開啟研究採集後，團隊副本摘要會在本機多保留兩組記錄，每組每場最多 32 筆。一組記錄 FRA 的音效請求因間隔被略過，或由較高優先順序的請求取代。另一組記錄首領計時對照。記錄無法證明玩家實際聽到了哪句話。兩組資料都不改變現有計時與語音提醒。
 
@@ -144,6 +148,8 @@ Default settings are unchanged. After a failed cast that cannot be matched, Wild
 Buff alerts can recover on the same target after a temporary lookup failure. On an eligible focus, the estimated Tranquility bar can clear when the cast ends or is interrupted. Other alerts may still show, and a cleared bar does not tell you who interrupted. The Unstable Dream exit ring only appears if the same cast finishes. The second paired Arcane Orb timer only stays up while the cast can be tracked. Totem times are estimates. The next one is adjusted based on whether the totem was normal or revived. Research collection is on by default, and you can turn it off. Bramble nameplate clusters are only recorded as data and do not trigger a rescue alert on their own. No setup is needed for normal alerts.
 
 A ~ means the time is an estimate. When a storm begins, run right away and do not wait for the countdown. Some rings can appear without a readable ID when reliable timing or channel evidence supports them. The next Savage Slam appears only as an estimated bar. Optional research capture stays on your computer and is never uploaded.
+
+Research capture is on by default. During boss fights in Mount Hyjal, The Barrow Deeps and Onyxia's Lair, it also saves a limited local record of cast changes, interrupt eligibility changes, unit states, special power bars and unlisted spell IDs when readable. Turning it off stops new records. Alerts stay the same and nothing is uploaded. After the fight, type /reload before sharing ForeverRaidAlerts.lua.
 
 Research capture summaries now include two more groups of up to 32 entries each, stored locally and never uploaded. One logs FRA sound requests skipped for spacing or involved in priority preemption. The other holds selected boss timing comparisons. A sound entry does not prove that audio was cut off or show what you heard. Neither group changes alerts, voice playback or timing.
 

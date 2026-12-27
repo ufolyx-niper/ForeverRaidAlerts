@@ -37,6 +37,129 @@ end
 local function validID(id)
     return type(id)=="number" and id>=1 and id<=99999999 and id%1==0
 end
+-- Raid observations are independent of combat routing and of all existing row budgets.
+-- Registration is confined to a pull. Don't use the shared dispatcher for optional events.
+local observeFrame, observing
+local observations = {
+    UNIT_SPELLCAST_FAILED_QUIET="quiet", UNIT_SPELLCAST_INTERRUPTIBLE="yeskick",
+    UNIT_SPELLCAST_NOT_INTERRUPTIBLE="nokick", UNIT_SPELLCAST_DELAYED="delay",
+    UNIT_SPELLCAST_CHANNEL_UPDATE="update", UNIT_SPELLCAST_FAILED="failed",
+    UNIT_MODEL_CHANGED="model", UNIT_FACTION="faction", UNIT_FLAGS="flags",
+    UNIT_TARGETABLE_CHANGED="select", UNIT_DISPLAYPOWER="power",
+    UNIT_POWER_BAR_SHOW="show", UNIT_POWER_BAR_HIDE="hide",
+    UNIT_SPELLCAST_START="cast", UNIT_SPELLCAST_CHANNEL_START="channel",
+    UNIT_SPELLCAST_SUCCEEDED="success",
+}
+local discover = {cast=true,channel=true,success=true}
+local castID = {failed=true,quiet=true,delay=true,update=true}
+local classes = {normal=1,elite=2,rare=3,rareelite=4,worldboss=5,trivial=6,minus=7}
+local function observationEnd(reason)
+    local o = observing
+    observing = nil
+    if o then o.data.stop = reason end
+    if observeFrame then pcall(observeFrame.UnregisterAllEvents,observeFrame) end
+end
+local function field(v,kind)
+    if isSecret(v) then return "?" end
+    if v==nil then return "-" end
+    if kind=="bool" then
+        if v==true then return 1 elseif v==false then return 0 end
+    elseif kind=="class" then
+        if type(v)=="string" then return classes[v] or "x" end
+    elseif kind=="spell" then
+        if validID(v) then return v end
+    elseif type(v)=="number" and v>=-1 and v<=2147483647 and v%1==0 then return v end
+    return "x"
+end
+local function readField(kind,fn,...)
+    if not fn then return "na" end
+    local ok,value=pcall(fn,...)
+    if not ok then return "err" end
+    return field(value,kind)
+end
+local function addCount(c,k)
+    c[k]=math.min(999999,(c[k] or 0)+1)
+end
+local function observe(o,code,c,u,_,rawSpell)
+    if isSecret(u) then addCount(c,"secret");return end
+    if type(u)~="string" or not (u=="target" or u=="focus" or
+        u:match("^boss[1-9]%d?$") or u:match("^nameplate[1-9]%d?$")) then
+        addCount(c,"skip");return
+    end
+    local exploratory=discover[code]
+    local spell="-"
+    if exploratory or castID[code] then
+        spell=field(rawSpell,"spell")
+        if spell=="?" then addCount(c,"hiddenID") end
+        if exploratory then
+            if type(spell)~="number" then addCount(c,"noID");return end
+            if o.known[spell] then addCount(c,"listed");return end
+        end
+    end
+    if c.saved >= (exploratory and 24 or 12) then addCount(c,"cut");return end
+    local player=readField("bool",UnitIsPlayer,u)
+    if player~=0 then o.last[u]=nil; addCount(c,player==1 and "skip" or "identity");return end
+    local exists=readField("bool",UnitExists,u)
+    if exists~=1 then o.last[u]=nil; addCount(c,exists==0 and "gone" or "identity");return end
+    local hostile=readField("bool",UnitCanAttack,"player",u)
+    if hostile==0 and (exploratory or castID[code] or code=="yeskick" or code=="nokick") then
+        addCount(c,"skip");return
+    end
+    if exploratory and o.seen[spell] and o.seen[spell]>=3 then addCount(c,"repeatID");return end
+    local ms=math.floor(ns.Now()*1000+.5)
+    local key=u
+    local bar=code=="power" or code=="show" or code=="hide"
+    -- Codes are fixed. Bar fields are read only on power events.
+    local body=table.concat({u,spell,exists,hostile,readField("bool",UnitIsVisible,u),
+        readField("bool",UnitIsDead,u),readField("num",UnitLevel,u),readField("class",UnitClassification,u),
+        readField("num",UnitPowerType,u),bar and readField("num",UnitPowerBarID,u) or "-",
+        bar and readField("num",UnitPower,u,10) or "-",bar and readField("num",UnitPowerMax,u,10) or "-"},"|")
+    local last=o.last[key]
+    if last and last.code==code and last.body==body and ms>=last.ms and ms-last.ms<100 then addCount(c,"dup");return end
+    o.last[key]={ms=ms,body=body,code=code}
+    if exploratory then addCount(o.seen,spell) end
+    local rows=o.data.rows
+    rows[#rows+1]=ms.."|"..code.."|"..body
+    addCount(c,"saved")
+end
+local function receive(_,event,...)
+    local o=observing
+    if not o or not S or S.dead or ns.enc~=o.encounter or ns.db.xcap==false then return end
+    local code=observations[event]
+    local c=o.data.events[code]
+    if not c then return end
+    addCount(c,"received")
+    if not pcall(observe,o,code,c,...) then addCount(c,"fault") end
+end
+local function observationStart(session)
+    local e=ns.enc
+    local b=e.boss
+    if not b or b.hidden or b.shared or b.dungeon or b.map~=e.map or b.id~=e.id or b.map==229 then return end
+    local data={v=1,events={},rows={},stop="error"}
+    session.observations=data
+    local o={data=data,encounter=e,known={},seen={},last={}}
+    local function declare(id) if validID(id) then o.known[id]=true end end
+    for _,m in pairs(b.byKey) do declare(m.spell) end
+    for id in pairs(b.recog and b.recog.rockSpells or {}) do declare(id) end
+    local repeatBar=b.recog and b.recog.repeatBar
+    if repeatBar then declare(repeatBar.spell);declare(repeatBar.phaseSpell) end
+    for id in pairs(b.extraObservations or {}) do declare(id) end
+    if b.observe then declare(b.observe.spell) end
+    if b.phaseEvidence then declare(b.phaseEvidence.spell) end
+    for id in pairs(b.phaseTimers or {}) do declare(id) end
+    for _,id in ipairs(b.recog and b.recog.sampleSpells or {}) do declare(id) end
+    if not observeFrame then observeFrame=CreateFrame("Frame") end
+    observeFrame:SetScript("OnEvent",receive)
+    for event,code in pairs(observations) do
+        local ok,result=pcall(observeFrame.RegisterEvent,observeFrame,event)
+        local state=readField("bool",observeFrame.IsEventRegistered,observeFrame,event)
+        if not ok then state="err" elseif ns.pub(result)==false then state=0 end
+        data.events[code]={reg=state,received=0,saved=0}
+    end
+    data.stop="active"
+    observing=o
+end
+
 local function startSample(session)
     local e = ns.enc
     local b = e.boss
@@ -421,6 +544,7 @@ local function flush()
 end
 
 local function die(reason)
+    observationEnd(reason=="off" and "off" or "error")
     pcall(closeSample,reason=="off" and "off" or "error")
     if not S or S.dead then return end
     ns.Monitor("capture",reason)
@@ -554,6 +678,7 @@ end
 local function otherFull() return S.x.other >= MAX_OTHER end
 
 local function onPlateAdded(_, unit)
+    if observing and not isSecret(unit) and type(unit)=="string" then observing.last[unit]=nil end
     if otherFull() then return other("np+") end
     unit = unitToken(unit)
     if not unit then return end
@@ -561,6 +686,7 @@ local function onPlateAdded(_, unit)
 end
 
 local function forget(unit)
+    if observing and not isSecret(unit) and type(unit)=="string" then observing.last[unit]=nil end
     if not sample or isSecret(unit) or type(unit)~="string" then return end
     sample.anon[unit]=nil
     if sample.last and sample.last.unit==unit then sample.last=nil end
@@ -607,6 +733,7 @@ register("GROUP_ROSTER_UPDATE", onRoster)
 -- Called by the recorder when a session starts (the new session is already in ns.db.sessions). Prepares the capture, then trims
 -- the xrows of the oldest sessions: only the newest KEEP_SESSIONS sessions that have xrows keep them.
 function ns.CaptureStart(session)
+    observationEnd("error")
     S = nil
     sample = nil
     local map = ns.enc and ns.enc.map
@@ -619,6 +746,7 @@ function ns.CaptureStart(session)
             session.xrows = {}
             S = { session = session, x = x, xrows = session.xrows, seq = 0 }
             pcall(startSample,session)
+            if not pcall(observationStart,session) then observationEnd("error") end
         end
     end
     local kept = 0
@@ -634,6 +762,7 @@ end
 
 -- Called by the recorder before the session closes: the frame in memory is written, then the capture stops.
 function ns.CaptureEnd()
+    observationEnd("closed")
     pcall(closeSample,"closed")
     local st = S
     if not st then return end
