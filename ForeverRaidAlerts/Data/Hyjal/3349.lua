@@ -8,6 +8,9 @@ ns.DefineBoss(3349, function(lib)
     -- Keep the original window provenance and widen for 62 additional WCL
     -- pulls (December 17-21). The opening timers are conditional fallbacks.
     local boss = {
+        study={limit=48,aggregate={hiddenSuccess=true},codes={beforePhase=true,hiddenSuccess=true,disabled=true,
+            suppressed=true,stale=true,badUnit=true,sourceMissing=true,sourceConflict=true,phaseAge=true,
+            duplicate=true,anchor=true,noAnchor=true,early=true,late=true,scheduled=true,declined=true}},
         -- Local casts and sources, 2026-12-11 to 17. Public signals only.
         observe={spell=1269868,npc=250079,key="slam",lock=5,span=3},
         teamRoute="team",
@@ -285,6 +288,9 @@ ns.DefineBoss(3349, function(lib)
         local st=r.s
         if hostile==true and (short=="START" or short=="SUCCEEDED") then mod.plate(r,unit) end
         if level==nil and hostile==true and lib.sameSource(st.sources,unit,boss.observe.npc) then level=-1 end
+        if not st.wild and short=="SUCCEEDED" and spell==r.rc.repeatBar.spell then
+            pcall(ns.StudyReason,"beforePhase")
+        end
         if st.wild then
             local c,spec=st.c,r.rc.repeatBar
             if short=="INTERRUPTED" or short=="STOP" then mod.failure(r,unit,guid,spell,bar,true) end

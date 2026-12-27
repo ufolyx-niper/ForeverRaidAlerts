@@ -7,6 +7,7 @@ ns.DefineBoss(3342, function(lib)
 
     -- 3342 Elder Minderel. Phase 1 is planned from the pull; phase 2 from the first Cyclone, recognised below (empty lists until then).
     local boss = {
+        study={target=true,groups=32,opening=10,reserveAfter=90000},
         phaseTimers = {
             [1293889]={key="crystal",npc=253861,event="SUCCEEDED",slot="ring",label="fire",role="DAMAGER",duration=10,lock=12,color={1,.52,.19}},
         },
@@ -189,14 +190,20 @@ ns.DefineBoss(3342, function(lib)
     end
 
     function mod3342.cast(r, short, unit, guid, hostile, level)
-        if not r.s.anchor then return opening(r, short, unit, guid, hostile, level) end
+        if not r.s.anchor then
+            if short=="START" then pcall(ns.StudyDecision,unit,ns.Now(),"opening","opening") end
+            return opening(r, short, unit, guid, hostile, level)
+        end
         local st, rc = r.s, r.rc
         if not isCastEvent(short) then return end
         if not bossLevel(r, short, hostile, level) then return end
         local now = GetTime()
         if short == "START" then
             local c = lib.startCandidate(r, st, guid, unit, now)
-            if c and st.anchor and classify(st, rc, c.s)=="cyclone" then
+            local kind=c and st.anchor and classify(st, rc, c.s)
+            pcall(ns.StudyDecision,unit,ns.Now(),kind or "joined",st.long and "long" or "short",
+                c and st.lastCyc and c.s-st.lastCyc)
+            if kind=="cyclone" then
                 c.cyc = true
                 emit(r, R3342, "cyclonenow", "start", nil, "live", c.s)
             end

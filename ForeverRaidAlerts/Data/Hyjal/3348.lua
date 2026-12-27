@@ -7,6 +7,8 @@ ns.DefineBoss(3348, function()
 
     -- 3348 Nythus the Dreambound. Windows come from the coverage file; the dream and the waking are live prompts from the long cast recognition.
     return {
+        study={limit=32,codes={noHandle=true,wrongSpell=true,sourceMissing=true,sourceConflict=true,qualified=true,
+            unrelated=true,longhold=true,longkeep=true,longsource=true,longexpire=true,longabort=true,longrestore=true,longnewer=true,disabled=true}},
         -- 12/23: the fourth bramble landed 57.131 s after the third. Preserve earlier windows and cover late waves.
         observe={spell=1334278,npc=257210,key="bramble",lock=35,instant=true,interval={50,57.3},confirmAction=true},
         phaseTimers = {

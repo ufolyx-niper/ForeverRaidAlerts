@@ -353,7 +353,236 @@ local function captureSample(s,fn,...)
     if not S or S.dead or ns.enc~=s.encounter or not ns.Recording() or ns.enc.closing then return end
     fn(s, math.min(86400000,math.max(0,math.floor(ns.Now()*1000+.5))), ...)
 end
+-- Optional research is not an input to recognition. No unit token, target identity
+-- or cast handle is persisted. Transient watches belong to exactly one encounter.
+local study, studyFrame
+local function stampStudy()
+    return math.max(0,math.min(86400000,math.floor(ns.Now()*1000+.5)))
+end
+local function limited(s,k)
+    addCount(s.data,"cut")
+    if not s.data.firstCut then s.data.firstCut=stampStudy() end
+    addCount(s.data.counts,k)
+end
+local function current(s)
+    return s and s==study and ns.enc==s.enc and not s.enc.closing and ns.db.xcap~=false
+end
+local function finishWatch(s,u,why)
+    local c=s.live[u]
+    if not c then return end
+    s.live[u]=nil
+    c.row.stop,c.row.ended=why,stampStudy()
+    if c.timer then pcall(function() c.timer:Cancel() end) end
+end
+local function endStudy(reason)
+    local s=study
+    study=nil
+    if not s then return end
+    if studyFrame then
+        pcall(studyFrame.UnregisterAllEvents,studyFrame)
+        pcall(studyFrame.SetScript,studyFrame,"OnEvent",nil)
+    end
+    s.data.stop=reason
+    for u in pairs(s.live) do finishWatch(s,u,reason) end
+end
+local function entry(u)
+    if isSecret(u) or type(u)~="string" then return end
+    if u=="target" or u=="focus" then return u end
+    if u:match("^nameplate[1-9]%d?$") then return "plate" end
+    if u:match("^boss[1-9]%d?$") then return "boss" end
+end
+local function presence(u)
+    local ex=readField("bool",UnitExists,u)
+    if ex~=1 then return ex==0 and "gone" or ex end
+    return readField("bool",UnitExists,u.."target")
+end
+local function point(c,u,ms,check)
+    local value=presence(u)
+    local r=c.row
+    if check then
+        r.at,r.check=ms,value
+    else
+        addCount(r,"events")
+    end
+    if value~=c.last then
+        r.change=r.change or ms
+        if value==0 then r.absent=r.absent or ms end
+        if value==1 and r.absent then r.back=r.back or ms end
+        if value~=1 and value~=0 then r.unclear=r.unclear or ms end
+        c.last=value
+    end
+    if value=="gone" then finishWatch(c.study,u,"gone") end
+end
+local function checkTarget(s,u,c)
+    if not current(s) or s.live[u]~=c then return end
+    c.timer=nil
+    local ms=stampStudy()
+    if ms-c.row.ms>750 then
+        c.row.at=ms
+        finishWatch(s,u,"late")
+    else
+        point(c,u,ms,true)
+    end
+end
+local function studyEvent(s,event,u,rawGuid,_,rawBar)
+    local kind=entry(u)
+    if event=="INSTANCE_ENCOUNTER_ENGAGE_UNIT" then
+        for token,c in pairs(s.live) do if c.row.kind=="boss" then finishWatch(s,token,"changed") end end
+    elseif event=="PLAYER_TARGET_CHANGED" then finishWatch(s,"target","changed")
+    elseif event=="PLAYER_FOCUS_CHANGED" then finishWatch(s,"focus","changed")
+    elseif not kind then
+        if isSecret(u) then addCount(s.data.counts,"hiddenUnit") end
+    elseif event=="NAME_PLATE_UNIT_REMOVED" or event=="NAME_PLATE_UNIT_ADDED" then
+        finishWatch(s,u,"changed")
+    elseif event=="UNIT_SPELLCAST_FAILED_QUIET" then
+        local c=s.live[u]
+        local g,b=ns.pub(rawGuid),publicBar(rawBar)
+        if c and not (c.guid and g and g~=c.guid or b and c.bar and b~=c.bar) then finishWatch(s,u,"quiet") end
+    elseif event=="UNIT_TARGET" then
+        local c=s.live[u]
+        if not c or c.row.at then return end
+        local ms=stampStudy()
+        if ms-c.row.ms<=500 then point(c,u,ms,false) end
+    end
+end
+local function startStudy(session)
+    local boss=ns.enc.boss
+    local cfg=boss and boss.study
+    if not cfg or boss.map~=ns.enc.map or boss.id~=ns.enc.id then return end
+    local data={v=1,stop="active",counts={},rows={}}
+    session.study=data
+    local s={data=data,enc=ns.enc,cfg=cfg,live={},plates={},seq=0,groups=0}
+    study=s
+    if not cfg.target then return end
+    if not studyFrame then studyFrame=CreateFrame("Frame") end
+    studyFrame:SetScript("OnEvent",function(_,event,...)
+        if current(s) and not pcall(studyEvent,s,event,...) then addCount(data.counts,"fault") end
+    end)
+    data.reg={}
+    for _,event in ipairs({"UNIT_TARGET","PLAYER_TARGET_CHANGED","PLAYER_FOCUS_CHANGED",
+            "NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","INSTANCE_ENCOUNTER_ENGAGE_UNIT","UNIT_SPELLCAST_FAILED_QUIET"}) do
+        local ok,res=pcall(studyFrame.RegisterEvent,studyFrame,event)
+        local state=readField("bool",studyFrame.IsEventRegistered,studyFrame,event)
+        if not ok then state="err" elseif ns.pub(res)==false then state=0 end
+        data.reg[event]=state
+        if state=="err" or state==0 then addCount(data.counts,"regFail") end
+    end
+end
+local function watch(s,short,u,guid,hostile,level,spell,read,detail,dur,bar)
+    local kind=entry(u)
+    if not kind then return end
+    bar=publicBar(bar)
+    local old=s.live[u]
+    local mismatch=old and (guid and old.guid and guid~=old.guid or bar and old.bar and bar~=old.bar)
+    if short~="START" then
+        if old and not mismatch and events[short] then
+            if not (guid and old.guid or bar and old.bar) then old.row.unpaired=true end
+            finishWatch(s,u,short)
+        end
+        return
+    end
+    if old and not mismatch and (guid and old.guid or bar and old.bar) and stampStudy()-old.row.ms<500 then
+        addCount(s.data.counts,"repeatStart")
+        return
+    end
+    finishWatch(s,u,"replaced")
+    if hostile~=true or level~=-1 then
+        if hostile==nil or level==nil then addCount(s.data.counts,"unknownSource") end
+        return
+    end
+    local ms=stampStudy()
+    -- A short batch bounds storage only. Even simultaneous, unrelated tokens
+    -- get distinct serials; only a shared public cast GUID proves an alias.
+    if not s.batch or ms-s.batch>80 then
+        if s.groups>=s.cfg.groups or (ms<s.cfg.reserveAfter and s.groups>=s.cfg.opening) then
+            limited(s,"groupCut");return
+        end
+        s.groups=s.groups+1
+        s.batch,s.members=ms,0
+    end
+    if s.members>=4 then limited(s,"entryCut");return end
+    s.members=s.members+1
+    local rows=s.data.rows
+    local r={ms=ms,kind=kind,group=s.groups,first=presence(u),events=0}
+    if guid then
+        for _,v in pairs(s.live) do
+            if v.guid==guid and ms-v.row.ms<=80 then r.link=v.row.link or v.index;break end
+        end
+    end
+    rows[#rows+1]=r
+    local c={study=s,row=r,index=#rows,guid=guid,bar=bar,last=r.first}
+    s.live[u]=c
+    if r.first=="gone" then finishWatch(s,u,"gone");return end
+    local ok,timer=pcall(C_Timer.NewTimer,.5,function()
+        if not pcall(checkTarget,s,u,c) then addCount(s.data.counts,"fault") end
+    end)
+    if ok and timer then c.timer=timer else finishWatch(s,u,"timer") end
+end
+
+-- Only fixed codes selected in the encounter declaration can be persisted.
+function ns.StudyReason(code)
+    local s=study
+    if not current(s) or not s.cfg.codes or isSecret(code) or not s.cfg.codes[code] then return end
+    addCount(s.data.counts,code)
+    if s.cfg.aggregate and s.cfg.aggregate[code] then return end
+    local rows=s.data.rows
+    if #rows>=s.cfg.limit then limited(s,"reasonCut");return end
+    rows[#rows+1]={ms=stampStudy(),code=code}
+end
+function ns.StudyDecision(unit,start,decision,phase,gap)
+    local s=study
+    if not current(s) or not s.cfg.target or not entry(unit) then return end
+    local c=s.live[unit]
+    if not c or math.abs(c.row.ms-start*1000)>2 then addCount(s.data.counts,"unlinked");return end
+    c.row.decision=decision
+    c.row.phase=phase
+    if gap then c.row.gap=math.floor(gap*1000+.5) end
+end
+
+-- Use the actual recognition inputs, even when the generic xrows budget is full.
+function ns.StudyPlate(action,u,hostile,level)
+    local s=study
+    if not current(s) or not s.cfg.plates then return end
+    local d=s.data
+    local ms=stampStudy()
+    if action=="lock" then d.lock=ms;return end
+    if d.lock then return end
+    if action=="scan" then d.scan=ms;return end
+    if entry(u)~="plate" then return end
+    local p=s.plates
+    local id=p[u]
+    local eligible=hostile==true and level==-1
+    if action=="remove" or not eligible then
+        if not id then
+            if action=="add" and (hostile==nil or level==nil) then addCount(d.counts,"unknownSource") end
+            return
+        end
+        if action~="remove" then
+            action=(hostile==false or level and level~=-1) and "disqualified" or "uncertain"
+        end
+        p[u]=nil
+    else
+        if id and action~="add" then return end
+        if id then ns.StudyPlate("remove",u) end
+        s.seq=s.seq+1
+        id=s.seq
+        p[u]=id
+    end
+    local n=0
+    for _ in pairs(p) do n=n+1 end
+    if n<2 then s.since=nil
+    elseif not s.since then
+        s.since=ms
+        d.first=d.first or ms
+    end
+    if not d.lock then d.since=s.since end
+    if #d.rows>=s.cfg.plates then limited(s,"plateCut");return end
+    d.rows[#d.rows+1]={ms=ms,code=action,id=id,n=n}
+end
+
 function ns.ClockCast(...)
+    local s=study
+    if current(s) and s.cfg.target and not pcall(watch,s,...) then addCount(s.data.counts,"fault") end
     if sample and not pcall(captureSample,sample,castSample,...) then pcall(closeSample,"error") end
 end
 function ns.ClockNote(...)
@@ -544,6 +773,7 @@ local function flush()
 end
 
 local function die(reason)
+    pcall(endStudy,reason=="off" and "off" or "error")
     observationEnd(reason=="off" and "off" or "error")
     pcall(closeSample,reason=="off" and "off" or "error")
     if not S or S.dead then return end
@@ -733,6 +963,7 @@ register("GROUP_ROSTER_UPDATE", onRoster)
 -- Called by the recorder when a session starts (the new session is already in ns.db.sessions). Prepares the capture, then trims
 -- the xrows of the oldest sessions: only the newest KEEP_SESSIONS sessions that have xrows keep them.
 function ns.CaptureStart(session)
+    pcall(endStudy,"error")
     observationEnd("error")
     S = nil
     sample = nil
@@ -746,6 +977,7 @@ function ns.CaptureStart(session)
             session.xrows = {}
             S = { session = session, x = x, xrows = session.xrows, seq = 0 }
             pcall(startSample,session)
+            if not pcall(startStudy,session) then pcall(endStudy,"error") end
             if not pcall(observationStart,session) then observationEnd("error") end
         end
     end
@@ -762,6 +994,7 @@ end
 
 -- Called by the recorder before the session closes: the frame in memory is written, then the capture stops.
 function ns.CaptureEnd()
+    pcall(endStudy,"closed")
     observationEnd("closed")
     pcall(closeSample,"closed")
     local st = S

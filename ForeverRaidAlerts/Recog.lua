@@ -942,11 +942,11 @@ do
     -- Resolve again on each observation. Never cache the identity of a token.
     function lib.sameSource(units,u,npc)
         local id=query(ns.PublicCreature,u)
-        if id then return id==npc end
+        if id then return id==npc,"sourceConflict" end
         for _,other in ipairs(units or {}) do
             if other~=u and query(ns.PublicCreature,other)==npc and query(UnitIsUnit,other,u)==true then return true end
         end
-        return false
+        return false,"sourceMissing"
     end
     -- The caller owns the ordered unit list and cadence. Protected and missing
     -- fields are inconclusive, so another token may still supply the percentage.
@@ -1146,7 +1146,7 @@ function GEN.init(r)
     r.s = r.mod.usesGeneric and {} or r.gen
     r.gen.rule = { name = tostring(r.boss.id), trial = "recast" }
     r.gen.ruleHit = { name = tostring(r.boss.id), trial = "reraid" }
-    GEN.scanPlates(r)
+    GEN.scanPlates(r,"initial")
     local T = r.rc.twin
     if type(T) == "table" and type(T.from) == "number" and T.from > 0 then
         ns.After(T.from, function()
@@ -1179,12 +1179,21 @@ end
 -- A long cast can provisionally replace several plans. A STOP is not a
 -- verdict. Keep a short-lived ticket independent of the current candidate.
 local function longNote(key, reason)
+    pcall(ns.StudyReason,reason)
     if ns.ClockNote then pcall(ns.ClockNote,key,reason) end
 end
 
-local function longOwner(unit, spec)
-    return type(unit)=="string" and not friendlyToken(unit) and query(UnitCanAttack,"player",unit)==true
-       and query(UnitIsPlayer,unit)==false and query(ns.PublicCreature,unit)==spec.npc
+local function longOwner(unit, spec, trace)
+    if type(unit)~="string" or friendlyToken(unit) then return false end
+    local hostile=query(UnitCanAttack,"player",unit)
+    local player
+    if hostile==true then player=query(UnitIsPlayer,unit) end
+    local npc
+    if player==false then npc=query(ns.PublicCreature,unit) end
+    if trace and npc~=spec.npc then
+        pcall(ns.StudyReason,(hostile==false or player==true or npc~=nil) and "sourceConflict" or "sourceMissing")
+    end
+    return npc==spec.npc
 end
 
 -- Optional, encounter-local comparisons. No queue writes or alert ownership.
@@ -1356,14 +1365,17 @@ local function longResult(r, unit, guid, spell, success, bar)
     local spec = rule.rollback
     if GetTime()>=hold.expires then r.longHold=nil;longNote(rule.key,"longexpire");return end
     local match=ns.RecogLib.sameCast(hold,guid,bar)
-    if match==false then return end
+    if match==false then pcall(ns.StudyReason,"unrelated");return end
     if success and (match or (spell==spec.spell and longOwner(unit,spec))) then
         r.longHold=nil
         longNote(rule.key,"longkeep")
         return
     end
     if success or not match or not (guid and hold.guid or hold.units[unit]) then return end
-    if (spell and spell~=spec.spell) or not longOwner(unit,spec) then longNote(rule.key,"longsource");return end
+    if spell and spell~=spec.spell then
+        pcall(ns.StudyReason,"wrongSpell");longNote(rule.key,"longsource");return
+    end
+    if not longOwner(unit,spec,true) then longNote(rule.key,"longsource");return end
     r.longHold=nil
     if not ns.TrialOn(st.rule.trial) then return end
     if st.last[rule.key]==hold.start then st.last[rule.key],st.done[rule.key]=nil,nil end
@@ -1526,8 +1538,14 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell, bar)
                 pcall(ns.RecogLib.floorStart,r,c,unit,spell)
             end
             for _, L in ipairs(rc.long or {}) do
-                if L.rollback and (guid and guid~="" or bar) and (not spell or spell==L.rollback.spell)
-                    and longOwner(unit,L.rollback) then c.allowUndo=L.rollback end
+                if L.rollback then
+                    if not (guid and guid~="" or bar) then pcall(ns.StudyReason,"noHandle")
+                    elseif spell and spell~=L.rollback.spell then pcall(ns.StudyReason,"wrongSpell")
+                    elseif longOwner(unit,L.rollback,true) then
+                        c.allowUndo=L.rollback
+                        pcall(ns.StudyReason,"qualified")
+                    end
+                end
                 after(r, c, L.after, function(rr, cc) genFire(rr, cc, L) end, st)
             end
         end
@@ -1583,13 +1601,15 @@ function GEN.emote(r)
 end
 
 -- The plates that are there already (the boss plates of the start of the fight give no NAME_PLATE_UNIT_ADDED later): every token is read once.
-function GEN.scanPlates(r)
+function GEN.scanPlates(r,origin)
     local st = r.gen
     if type(r.rc.twin) ~= "table" then return end
+    if not origin then pcall(ns.StudyPlate,"scan") end
     for i = 1, 40 do
         local u = "nameplate" .. i
         local hostile = query(UnitCanAttack, "player", u)
         local level = query(UnitLevel, u)
+        pcall(ns.StudyPlate,origin or "rescan",u,hostile,level)
         if hostile == true and level == -1 then st.plates[u] = true
         elseif hostile == false or (level ~= nil and level ~= -1) or query(UnitExists, u) == false then st.plates[u] = nil end      -- gone while its removal could not be read
     end
@@ -1604,6 +1624,7 @@ function GEN.twinCheck(r)
     local n = 0
     for _ in pairs(st.plates) do n = n + 1 end
     if n < 2 then return end
+    pcall(ns.StudyPlate,"lock")
     st.twinDone, st.twinAt = true, t       -- locked at once: the second plate exists for as little as 0.6 s, nothing is checked later
     for _, k in ipairs(T.clear or {}) do
         qClear(r, r.gen.rule, k, "twin", t)
@@ -1622,6 +1643,7 @@ function GEN.plate(r, unit)
     if isSecret(unit) or type(unit) ~= "string" then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
     local hostile = query(UnitCanAttack, "player", unit)
     local level = query(UnitLevel, unit)
+    pcall(ns.StudyPlate,"add",unit,hostile,level)
     if hostile == nil or level == nil then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
     if hostile == true and level == -1 then st.plates[unit] = true else st.plates[unit] = nil end
     GEN.twinCheck(r)
@@ -1629,6 +1651,7 @@ end
 
 -- A token that no longer points at the unit (plate removed, target or focus changed) leaves every set and the candidate.
 function GEN.tokenGone(r, unit)
+    if r.rc.twin then pcall(ns.StudyPlate,"remove",unit) end
     if r.longHold then r.longHold.units[unit]=nil end
     if r.rc.compareFloor then pcall(ns.RecogLib.dropStudy,r,unit) end
     local st = r.gen
@@ -1847,32 +1870,45 @@ end)
 -- A public phase anchor can qualify a subsequent success. Only that
 -- observation arms the next silent bar. No extrapolation from the bar.
 function ns.RecogLib.observedNext(r,rule,spec,start,npc,unit,hostile,level,spell,pairedPhase)
-    if not pairedPhase and spell~=spec.phaseSpell and spell~=spec.spell then return end
-    local function mark(reason)
-        if ns.ClockNote then pcall(ns.ClockNote,spec.key,reason) end
-    end
-    if not start or not ns.TrialOn(rule.trial) or r.suppressed[spec.key]
-        or (r.reopened and r.reopened[rule.trial] and start<=r.reopened[rule.trial])
-        or hostile~=true or level and level~=-1 or query(UnitIsPlayer,unit)==true
-        or not ns.RecogLib.sameSource(r.s.sources,unit,npc) then
-        mark("unverified")
+    if not pairedPhase and spell~=spec.phaseSpell and spell~=spec.spell then
+        if not spell and hostile==true and level==-1 then pcall(ns.StudyReason,"hiddenSuccess") end
         return
     end
+    local function mark(reason)
+        if reason=="duplicate" then pcall(ns.StudyReason,"duplicate") end
+        if ns.ClockNote then pcall(ns.ClockNote,spec.key,reason) end
+    end
+    local function reject(reason)
+        pcall(ns.StudyReason,reason)
+        mark("unverified")
+    end
+    if not start then return reject("beforePhase") end
+    if not ns.TrialOn(rule.trial) then return reject("disabled") end
+    if r.suppressed[spec.key] then return reject("suppressed") end
+    if r.reopened and r.reopened[rule.trial] and start<=r.reopened[rule.trial] then return reject("stale") end
+    if hostile~=true or level and level~=-1 or query(UnitIsPlayer,unit)==true then return reject("badUnit") end
+    local valid,why=ns.RecogLib.sameSource(r.s.sources,unit,npc)
+    if not valid then return reject(why) end
     local t=ns.Now()
     r.nextBars=r.nextBars or {}
     local st=r.nextBars[spec.key]
     if not st or st.start~=start then st={start=start};r.nextBars[spec.key]=st end
     if pairedPhase or spell==spec.phaseSpell then
-        if not within(t-start,spec.phaseAge) then mark("unverified");return end
+        if not within(t-start,spec.phaseAge) then return reject("phaseAge") end
         if st.nextAnchor then mark("duplicate");return end
+        pcall(ns.StudyReason,"anchor")
         st.nextAnchor=t
         return
     end
     local anchor=st.nextAnchor
-    if not anchor or t-start<spec.after or t-anchor<spec.first or t-anchor>spec.limit then mark("unverified");return end
+    if not anchor then return reject("noAnchor") end
+    if t-start<spec.after or t-anchor<spec.first then return reject("early") end
+    if t-anchor>spec.limit then return reject("late") end
     if st.nextSeen and t-st.nextSeen<spec.gap[1]-EPS then mark("duplicate");return end
     st.nextSeen=t
     local window={t+spec.gap[1], t+spec.gap[2], id="next:"..spec.key,
         quiet={text=true,sound=true}, nofollow=true, barOnly=true, barLabel=ns.LT(spec.label)}
-    if emit(r,rule,spec.key,"observedNext",{window},"plan",t) then mark("next") end
+    if emit(r,rule,spec.key,"observedNext",{window},"plan",t) then
+        pcall(ns.StudyReason,"scheduled");mark("next")
+    else pcall(ns.StudyReason,"declined") end
 end
