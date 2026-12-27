@@ -249,14 +249,14 @@ end
 local function castTimes(unit, channel)
     local fn = channel and UnitChannelInfo or UnitCastingInfo
     if not fn then return nil,"noapi" end
-    local ok, _, _, _, startMS, endMS, _, _, eighth, ninth, tenth, eleventh = pcall(fn, unit)
+    local ok, _, _, _, startMS, endMS, _, queryGuid, eighth, ninth, tenth, eleventh = pcall(fn, unit)
     if not ok then return nil,"error" end
     startMS, endMS = ns.pub(startMS), ns.pub(endMS)
     -- Keep the API observation separate from the raw event.
     local dur
     if startMS and endMS and endMS > startMS then dur=(endMS-startMS)/1000 end
     if channel then return dur,"read",eighth,barKey(eleventh) end
-    return dur,"read",ninth,barKey(tenth),startMS
+    return dur,"read",ninth,barKey(tenth),startMS,barKey(queryGuid)
 end
 
 -- Diagnostics (1.0.1): which kind of unit token an event arrived on.
@@ -699,6 +699,32 @@ local function matchEnd(e,r,u,short,guid,spell,hostile,level,bar)
     end
 end
 
+-- Preserve the raw level in Recorder. Only this encounter's declared cast
+-- owners may substitute for a missing level. A known mismatch is not missing.
+function ns.CastQualification(boss,u,hostile,level)
+    local rule=boss and boss.castSource
+    if not rule then return level end
+    local npc=ns.PublicCreature(u)
+    if npc and npc~=rule.main and not (rule.others and rule.others[npc]) then
+        return nil,npc,"foreign"
+    end
+    if level==nil and hostile==true and npc and UnitIsPlayer and ns.pub(UnitIsPlayer(u))==false then
+        return -1,npc,"owner"
+    end
+    return level,npc
+end
+
+-- A query can describe a different cast already visible on the same token.
+-- Only a matching handle without counterevidence can supply a missing id.
+local function castEvidence(rule,spell,detail,bar,queryBar,guid,queryGuid)
+    if not rule then return spell end
+    local q=ns.pub(detail)
+    if type(q)~="number" or q<=0 then return spell end
+    if bar and queryBar and bar~=queryBar or guid and queryGuid and guid~=queryGuid then return spell end
+    if not (bar and queryBar or guid and queryGuid) then return spell end
+    if spell and q~=spell then return false end
+    return spell or q
+end
 local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     local e = ns.enc
     if not e then return end
@@ -734,12 +760,15 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     if hostile == false then ns.Count("drop:nothostile"); return end
     local level = ns.pub(rawLevel)
     local spell = ns.pub(spellID)
-    local dur, read, detail, queryBar, startMS
-    if short=="START" or short=="CHANNEL_START" then dur,read,detail,queryBar,startMS=castTimes(unit,short=="CHANNEL_START") end
+    local dur, read, detail, queryBar, startMS,queryGuid
+    if short=="START" or short=="CHANNEL_START" then dur,read,detail,queryBar,startMS,queryGuid=castTimes(unit,short=="CHANNEL_START") end
     -- 1. raw record, no pairing
     ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
     local bar=eventBar(short,rawBar,interruptedBar)
-    if ns.ClockCast then pcall(ns.ClockCast,short,unit,guid,hostile,level,spell,read,detail,dur,bar,queryBar) end
+    local eligible,npc,basis=ns.CastQualification(e.boss,unit,hostile,level)
+    local policy=e.boss and e.boss.castSource
+    local evidence=castEvidence(policy,spell,detail,bar,queryBar,guid,queryGuid)
+    if ns.ClockCast then pcall(ns.ClockCast,short,unit,guid,hostile,level,spell,read,detail,dur,bar,queryBar,eligible,basis,npc) end
     -- Same observation as the roster scan, without polling again.
     if rule and not rule.instant and short=="START" and not spell and ns.pub(detail)==rule.spell
         and not (bar and queryBar and bar~=queryBar) then
@@ -763,19 +792,21 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     -- 1.6.0: in-fight recognition (Recog.lua) sees every cast event once the raw row is written; it isolates its own errors
     -- A module may need to re-plan only after the shape rule voids its pending reminders.
     local lateRecog = e.boss and e.boss.lateRecog
-    if ns.RecogCast and not lateRecog then ns.Checked("recogError","cast",ns.RecogCast, e.boss, short, unit, guid, hostile, level, spell, bar) end      -- nothing of the recognition may reach this handler
+    if ns.RecogCast and not lateRecog then ns.Checked("recogError","cast",ns.RecogCast, e.boss, short, unit, guid, hostile, eligible, evidence, bar,npc) end      -- nothing of the recognition may reach this handler
 
     -- 1.3.8: with the master switch off only the two parts that keep the timeline state (shape recognition and the resync
     -- below) run; everything that shows or plays something waits for the switch. With it on the order is the one of 1.3.7.
     local on = ns.db.enabled
     -- raid first display (trial "raidcast"): before the boss check, so encounters without a script are covered
     if on and raidMap(e.map) and (short == "START" or short == "CHANNEL_START") then
-        raidCastStart(unit, spellID, short == "CHANNEL_START", guid, hostile, level,ns.pub(detail))
+        raidCastStart(unit, spellID, short == "CHANNEL_START", guid, hostile, level or eligible,ns.pub(detail))
     end
     local boss = e.boss
     if not boss then return end
-    if boss.pattern then patternEvent(boss, short, hostile, level) end
-    if lateRecog and ns.RecogCast then ns.Checked("recogError","cast",ns.RecogCast, boss, short, unit, guid, hostile, level, spell, bar) end
+    if boss.pattern and (not boss.pattern.spell or evidence==nil or evidence==boss.pattern.spell) then
+        patternEvent(boss, short, hostile, eligible)
+    end
+    if lateRecog and ns.RecogCast then ns.Checked("recogError","cast",ns.RecogCast, boss, short, unit, guid, hostile, eligible, evidence, bar,npc) end
 
     if on then
         local handled = false

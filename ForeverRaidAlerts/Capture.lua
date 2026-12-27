@@ -396,7 +396,19 @@ local function presence(u)
     if ex~=1 then return ex==0 and "gone" or ex end
     return readField("bool",UnitExists,u.."target")
 end
+local function continuous(c,u)
+    local q=ns.ReadPhaseTimes(u,false)
+    if q.invalid or (q.id and c.spell and q.id~=c.spell)
+        or (q.bar and c.bar and q.bar~=c.bar) or (q.guid and c.guid and q.guid~=c.guid) then return false end
+    if q.start and math.abs(q.start-c.start)>.05 then return false end
+    return q.start~=nil or q.bar and q.bar==c.bar or q.guid and q.guid==c.guid
+end
 local function point(c,u,ms,check)
+    if c.uncertain and not continuous(c,u) then
+        c.row.unclear=c.row.unclear or ms
+        if check then finishWatch(c.study,u,"uncertain") end
+        return
+    end
     local value=presence(u)
     local r=c.row
     if check then
@@ -468,7 +480,7 @@ local function startStudy(session)
         if state=="err" or state==0 then addCount(data.counts,"regFail") end
     end
 end
-local function watch(s,short,u,guid,hostile,level,spell,read,detail,dur,bar)
+local function watch(s,short,u,guid,hostile,level,spell,read,detail,dur,bar,queryBar,eligible,basis,npc)
     local kind=entry(u)
     if not kind then return end
     bar=publicBar(bar)
@@ -476,17 +488,31 @@ local function watch(s,short,u,guid,hostile,level,spell,read,detail,dur,bar)
     local mismatch=old and (guid and old.guid and guid~=old.guid or bar and old.bar and bar~=old.bar)
     if short~="START" then
         if old and not mismatch and events[short] then
-            if not (guid and old.guid or bar and old.bar) then old.row.unpaired=true end
+            local linked=guid and old.guid or bar and old.bar
+            if short=="SUCCEEDED" and spell and old.spell and spell~=old.spell then
+                addCount(s.data.counts,"differentSuccess");return
+            end
+            if not linked then
+                old.row.unpaired=true
+                if short=="SUCCEEDED" and not old.row.at and stampStudy()-old.row.ms<500 then
+                    old.uncertain=true
+                    old.row.doubt=old.row.doubt or stampStudy()
+                    return
+                end
+            end
             finishWatch(s,u,short)
         end
         return
     end
-    if old and not mismatch and (guid and old.guid or bar and old.bar) and stampStudy()-old.row.ms<500 then
+    if old and not mismatch and not (old.spell and spell and old.spell~=spell) and (guid and old.guid or bar and old.bar) and stampStudy()-old.row.ms<500 then
         addCount(s.data.counts,"repeatStart")
         return
     end
     finishWatch(s,u,"replaced")
-    if hostile~=true or level~=-1 then
+    if basis=="foreign" or npc and npc~=s.enc.boss.castSource.main then
+        addCount(s.data.counts,"differentSource");return
+    end
+    if hostile~=true or (eligible or level)~=-1 then
         if hostile==nil or level==nil then addCount(s.data.counts,"unknownSource") end
         return
     end
@@ -503,14 +529,14 @@ local function watch(s,short,u,guid,hostile,level,spell,read,detail,dur,bar)
     if s.members>=4 then limited(s,"entryCut");return end
     s.members=s.members+1
     local rows=s.data.rows
-    local r={ms=ms,kind=kind,group=s.groups,first=presence(u),events=0}
+    local r={ms=ms,kind=kind,group=s.groups,first=presence(u),events=0,owner=basis=="owner"}
     if guid then
         for _,v in pairs(s.live) do
             if v.guid==guid and ms-v.row.ms<=80 then r.link=v.row.link or v.index;break end
         end
     end
     rows[#rows+1]=r
-    local c={study=s,row=r,index=#rows,guid=guid,bar=bar,last=r.first}
+    local c={study=s,row=r,index=#rows,guid=guid,bar=bar,last=r.first,spell=spell,start=GetTime()}
     s.live[u]=c
     if r.first=="gone" then finishWatch(s,u,"gone");return end
     local ok,timer=pcall(C_Timer.NewTimer,.5,function()
@@ -526,14 +552,17 @@ function ns.StudyReason(code)
     addCount(s.data.counts,code)
     if s.cfg.aggregate and s.cfg.aggregate[code] then return end
     local rows=s.data.rows
-    if #rows>=s.cfg.limit then limited(s,"reasonCut");return end
+    if #rows>=s.cfg.limit or (s.cfg.earlyCode==code and s.data.counts[code]>s.cfg.earlyLimit) then
+        limited(s,"reasonCut");return
+    end
     rows[#rows+1]={ms=stampStudy(),code=code}
 end
 function ns.StudyDecision(unit,start,decision,phase,gap)
     local s=study
     if not current(s) or not s.cfg.target or not entry(unit) then return end
     local c=s.live[unit]
-    if not c or math.abs(c.row.ms-start*1000)>2 then addCount(s.data.counts,"unlinked");return end
+    if not c then addCount(s.data.counts,"notWatching");return end
+    if math.abs(c.row.ms-start*1000)>2 then addCount(s.data.counts,"unlinked");return end
     c.row.decision=decision
     c.row.phase=phase
     if gap then c.row.gap=math.floor(gap*1000+.5) end

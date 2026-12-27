@@ -11,6 +11,7 @@ ns.DefineBoss(3342, function(lib)
         phaseTimers = {
             [1293889]={key="crystal",npc=253861,event="SUCCEEDED",slot="ring",label="fire",role="DAMAGER",duration=10,lock=12,color={1,.52,.19}},
         },
+        castSource={main=253861,others={[254160]=true,[254161]=true}},
         teamRoute="team",
         raidList={ids={1300821}},
         id = 3342, map = MAP, zh = "长者敏德雷尔", en = "Elder Minderel",
@@ -24,6 +25,7 @@ ns.DefineBoss(3342, function(lib)
         -- Cyclone is Prismatic Affliction (prismnow), long-cycle conflicts remain uncertain.
         recog = {
             drives = { "rage", "cyclone", "ffire", "moonfire", "crystal" },
+            cycleSpell=1289916,prismSpell=1286043,overlap=23.3,
             castDur = { 1.85, 2.15 }, minDur = 0.5, cycloneMin = 21.9, longCycle = {40,44.5},
             -- offsets from the start of the anchor (the first Cyclone) in the 14 public fights (tools/cover_check.py data, WCL 2026-12-15)
             ffire = { { 3.2, 4.1 }, { 40.4, 41.4 }, { 71.5, 73.8 }, { 101.8, 104.2 }, { 132.1, 134.5 }, { 162.4, 165.2 }, { 194.0, 196.0 }, { 224.1, 226.1 } },
@@ -83,8 +85,8 @@ ns.DefineBoss(3342, function(lib)
     local isCastEvent = lib.isCastEvent
 
     -- 3342 Elder Minderel (1.6.4, WCL 2026-12-15). The anchor is the first boss level cast of castDur seconds that ends with a success (the first Cyclone of phase 2
-    -- in the public fights); everything of phase 2 is planned from its start. Cyclone and Prismatic Affliction are both 2 s casts. Two Cyclones
-    -- are never closer than 22 s (103 public gaps), so a cast less than cycloneMin after the last Cyclone is Prismatic Affliction and a later
+    -- in the public fights); both casts take 2 s. Public identity can override the timing estimate. Two Cyclones
+    -- were never closer than 22 s (103 public gaps). Anonymous starts in the overlap keep the previous clock until settled. A later
     -- one can be ambiguous. 12/22: two 42-44s gaps then a Prism at +23.29.
     -- Never infer a dispel from merely failing the longer Cyclone test.
 
@@ -92,7 +94,15 @@ ns.DefineBoss(3342, function(lib)
     local mod3342 = {}
 
     function mod3342.init(r) r.s = { tok = {}, rages = 0 } end
-    function mod3342.tokenGone(r, unit) r.s.tok[unit] = nil end
+    function mod3342.tokenGone(r,unit)
+        r.s.tok[unit]=nil
+        if r.s.c and r.s.c.keys then r.s.c.keys[unit]=nil end
+        lib.candGone(r,unit)
+    end
+    function mod3342.discardPending(r)
+        r.s.pendingCyc,r.s.otherCyc,r.s.c=nil,nil,nil
+        r.s.tok={}
+    end
 
     local function barOnly(a, b, id)
         return { a, b, id = id, quiet = { text = true, sound = true } }
@@ -118,12 +128,83 @@ ns.DefineBoss(3342, function(lib)
         emit(r, R3342, "rage", "consume", nextBars, "plan", t)
     end
 
-    -- Is a 2 s cast that started at s a Cyclone? (after the anchor only)
-    local function classify(st, rc, s)
-        local gap = s - st.lastCyc
+    -- Public identity, when attributable, takes precedence over cadence.
+    -- Nothing here reads the optional research history.
+    local function classify(st,rc,s,spell)
+        if spell==rc.cycleSpell then return "cyclone" end
+        if spell==rc.prismSpell then return "prism" end
+        if spell then return "conflict" end
+        local pending=st.pendingCyc
+        if pending and s<=pending.deadline+EPS then return "overlap" end
+        local gap=s-st.lastCyc
+        if st.otherCyc and gap<rc.cycloneMin-EPS and s-st.otherCyc>=rc.cycloneMin-EPS then return "unknown" end
         if gap < rc.cycloneMin - EPS then return "prism" end
         if st.long and gap < rc.longCycle[1] then return "unknown" end
+        if not st.long and (gap<=rc.overlap+EPS or gap>rc.cycloneNext[2] and gap<rc.longCycle[1]) then
+            return "overlap"
+        end
         return "cyclone"
+    end
+
+    local function schedule(r,first,last,why)
+        local st,rc=r.s,r.rc
+        local g=rc.cycloneNext
+        local w={{first+g[1],last+g[2]}}
+        for _,b in ipairs(st.base) do if b[1]>w[1][2]+1 then w[#w+1]=b end end
+        emit(r,R3342,"cyclone",why,w,"plan",first)
+    end
+
+    -- An anonymous 2 s completion inside the overlap must not evict the
+    -- previous anchor until the remainder of this forecast has been seen.
+    local function resolve(r,p)
+        local st=r.s
+        if st.pendingCyc~=p then return end
+        local wait=p.waitUntil and p.waitUntil-ns.Now()
+        if wait and wait>EPS then
+            lib.later(r,wait,function(rr) resolve(rr,p) end)
+            return
+        end
+        st.pendingCyc=nil
+        if r.reopened and r.reopened.recast and p.first<=r.reopened.recast then return end
+        -- An unresolved second start can widen the forecast, never
+        -- commit a second success or establish a long cadence.
+        local last=p.last
+        if st.c and st.c==p.second and not st.c.conflict and not st.c.spell then
+            last=math.max(last,st.c.s)
+        end
+        st.otherCyc=last~=p.first and p.first or nil
+        st.lastCyc=last
+        schedule(r,p.first,last,st.otherCyc and "range" or "provisional")
+    end
+    local function pending(r,start)
+        local st=r.s
+        local p=st.pendingCyc
+        if p then
+            p.last=math.max(p.last,start)
+            return
+        end
+        p={first=start,last=start,deadline=math.max(start,st.lastCyc+r.rc.cycloneNext[2])+r.rc.castDur[2]+.05}
+        st.pendingCyc=p
+        lib.later(r,math.max(.01,p.deadline-ns.Now()),function(rr) resolve(rr,p) end)
+    end
+
+    local function spellOf(rc,spell)
+        if spell==rc.cycleSpell or spell==rc.prismSpell then return spell end
+    end
+    -- A late public alias can disambiguate the existing candidate. Never
+    -- combine unrelated handles; bar numbers are local to each token.
+    local function remember(c,unit,spell,bar)
+        c.keys=c.keys or {}
+        if spell==false or c.spell and spell and spell~=c.spell then c.conflict=true end
+        c.spell=c.spell or spell
+        c.keys[unit]=bar or c.keys[unit]
+    end
+    local function matches(c,unit,guid,bar)
+        if not c then return false end
+        if c.guid and guid and c.guid~=guid then return false end
+        local prev=c.keys and c.keys[unit]
+        if prev and bar and prev~=bar then return false end
+        return c.units and c.units[unit] or c.guid and guid==c.guid
     end
 
     local function setAnchor3342(r, c)
@@ -150,33 +231,49 @@ ns.DefineBoss(3342, function(lib)
     end
 
     -- Two huntresses can overlap. Pair starts and ends on the same token, never across enemies.
-    local function opening(r, short, unit, guid, hostile, level)
+    local function opening(r, short, unit, guid, hostile, level,spell,bar,other)
         local st, t = r.s, ns.Now()
         local c = st.tok[unit]
         if short == "STOP" or short == "INTERRUPTED" then
-            if c and (not guid or not c.guid or c.guid == guid) then st.tok[unit] = nil end
+            if c and (not guid or not c.guid or c.guid == guid)
+                and not (bar and c.keys and c.keys[unit] and c.keys[unit]~=bar) then st.tok[unit] = nil end
             return
         end
         if not bossLevel(r, short, hostile, level) then return end
+        if spell==false then
+            if c and (not guid or not c.guid or c.guid==guid) then c.conflict=true end
+            return
+        end
         if short == "CHANNEL_START" then
+            if spell and spell~=r.boss.byKey.rage.spell then return end
             if (st.rages == 0 and t >= 27 and t <= 51) or (c and math.abs(t - c.s - 5) <= 0.3) then rage(r, t, t - 5) end
             st.tok[unit] = nil
         elseif short == "START" then
+            if spell and not spellOf(r.rc,spell) and spell~=r.boss.byKey.rage.spell and spell~=r.boss.byKey.beam.spell then
+                if c and (not guid or not c.guid or c.guid==guid) then c.conflict=true end
+                return
+            end
+            if c and c.keys and c.keys[unit] and bar and c.keys[unit]~=bar then st.tok[unit]=nil end
             c = lib.tokenStart(r, unit, guid, 5.4)
-            if not c then return end
+            if not c then remember(st.tok[unit],unit,spell,bar);return end
+            remember(c,unit,spell,bar)
+            c.other=other
+            if spell==r.rc.prismSpell then return end
             if st.hint then
-                if not st.first and t - st.hint >= 12 and t - st.hint <= 16 then
+                if not other and (not spell or spell==r.rc.cycleSpell) and not st.first and t - st.hint >= 12 and t - st.hint <= 16 then
                     st.first = true
                     emit(r, R3342, "cyclone", "first", nil, "live", t)
                 end
-            elseif t >= 22 and t <= 135 then
+            elseif (not spell or spell==r.boss.byKey.rage.spell) and t >= 22 and t <= 135 then
                 -- Before 45 s the only other boss cast in the pulls was a one-second beam.
                 -- One plate disappeared after 1.47 s. Later, also wait out the two-second phase anchor.
                 lib.later(r, t <= 45 and 1.35 or 2.4, function(rr)
-                    if rr.s.tok[unit] == c and ns.Now() - t < 5.3 then rage(rr, ns.Now(), t) end
+                    if rr.s.tok[unit] == c and not c.conflict and ns.Now() - t < 5.3 then rage(rr, ns.Now(), t) end
                 end)
             end
         elseif short == "SUCCEEDED" and c and (not guid or not c.guid or c.guid == guid) then
+            if c.keys and bar and c.keys[unit] and c.keys[unit]~=bar then return end
+            if spell and spell~=r.rc.cycleSpell and spell~=c.spell then return end
             local elapsed = GetTime() - c.t
             if elapsed < r.rc.castDur[1] - EPS then
                 if math.abs(elapsed - 1) <= 0.12 then st.tok[unit] = nil end -- beam
@@ -185,61 +282,83 @@ ns.DefineBoss(3342, function(lib)
             st.tok[unit] = nil
             -- Never use a repeated start as the anchor. Five seconds minus a repeat at three also looks like two.
             -- The earliest first Cyclone in the 14 recorded fights is 109.5 s. A partial Rage must not start phase two early.
-            if c.s >= 90 and lib.within(elapsed, r.rc.castDur) then setAnchor3342(r, c) end
+            if c.s >= 90 and not other and not c.other and not c.conflict
+                and (not c.spell or c.spell==r.rc.cycleSpell) and (not spell or spell==r.rc.cycleSpell)
+                and lib.within(elapsed, r.rc.castDur) then setAnchor3342(r, c) end
         end
     end
 
-    function mod3342.cast(r, short, unit, guid, hostile, level)
-        if not r.s.anchor then
-            if short=="START" then pcall(ns.StudyDecision,unit,ns.Now(),"opening","opening") end
-            return opening(r, short, unit, guid, hostile, level)
-        end
-        local st, rc = r.s, r.rc
-        if not isCastEvent(short) then return end
-        if not bossLevel(r, short, hostile, level) then return end
-        local now = GetTime()
-        if short == "START" then
-            local c = lib.startCandidate(r, st, guid, unit, now)
-            local kind=c and st.anchor and classify(st, rc, c.s)
-            pcall(ns.StudyDecision,unit,ns.Now(),kind or "joined",st.long and "long" or "short",
-                c and st.lastCyc and c.s-st.lastCyc)
-            if kind=="cyclone" then
-                c.cyc = true
-                emit(r, R3342, "cyclonenow", "start", nil, "live", c.s)
+    function mod3342.cast(r,short,unit,guid,hostile,level,spell,bar,npc)
+        local st,rc=r.s,r.rc
+        local other=npc and npc~=boss.castSource.main
+        if not st.anchor then
+            if short=="START" and hostile==true and level==-1 and not other then
+                pcall(ns.StudyDecision,unit,ns.Now(),"opening","opening")
             end
-        else
-            -- with unreadable ids a success before the cast can be over is an instant ability of the same unit: the candidate stays
-            local p = st.c
-            if p and short == "SUCCEEDED" and (guid == nil or p.guid == nil) and now - p.t < rc.castDur[1] - EPS then return end
-            local c = candEnd(st, short, guid, unit, now, true)
-            if c and short == "SUCCEEDED" then
-                local d = now - c.t
-                if d >= rc.castDur[1] - EPS and d <= rc.castDur[2] + EPS then
-                    local kind = classify(st,rc,c.s)
-                    if kind == "unknown" then return end
-                    if kind == "cyclone" then
-                        local gap = c.s-st.lastCyc
-                        if st.lastCyc==st.anchor and lib.within(gap,rc.longCycle) then st.long=true end
-                        st.lastCyc = c.s
-                        if st.long then
-                            -- Do not carry the short-cycle tail forward, even after another success.
-                            local g=rc.longCycle
-                            emit(r,R3342,"cyclone","long",{barOnly(c.s+g[1],c.s+g[2],"long")},"plan",c.s)
-                            return
-                        end
-                        if not c.cyc then emit(r, R3342, "cyclonenow", "success", nil, "live", c.s) end
-                        -- re-plan the next Cyclone from this cast; the windows planned from the anchor that lie later stay, and every
-                        -- window planned so far keeps counting for the test above (a later Cyclone must not be taken for Prismatic Affliction)
-                        local g = rc.cycloneNext
-                        local w = { { c.s + g[1], c.s + g[2] } }
-                        for _, b in ipairs(st.base) do if b[1] > w[1][2] + 1.0 then w[#w + 1] = b end end
-                        emit(r, R3342, "cyclone", "cyclone", w, "plan", c.s)
-                    else
-                        emit(r, R3342, "prismnow", "success", nil, "live", c.s)
-                    end
-                end
-            end
+            return opening(r,short,unit,guid,hostile,level,spell,bar,other)
         end
+        if other or not isCastEvent(short) or not bossLevel(r,short,hostile,level) then return end
+        local now=GetTime()
+        if short=="START" then
+            local prev=st.c
+            if spell and not spellOf(rc,spell) then
+                if prev and matches(prev,unit,guid,bar) then prev.conflict=true end
+                return
+            end
+            if prev and prev.units[unit] and not matches(prev,unit,guid,bar) then
+                lib.candGone(r,unit)
+            end
+            local c=lib.startCandidate(r,st,guid,unit,now)
+            local active=c or st.c
+            if not active then return end
+            remember(active,unit,spell,bar)
+            local kind=active.conflict and "conflict" or classify(st,rc,active.s,active.spell)
+            pcall(ns.StudyDecision,unit,ns.Now(),kind,st.long and "long" or "short",active.s-st.lastCyc)
+            if kind=="overlap" and st.pendingCyc then
+                st.pendingCyc.second=active
+                st.pendingCyc.waitUntil=active.s+rc.castDur[2]+.05
+            end
+            if kind=="cyclone" and not active.cyc then
+                active.cyc=true
+                emit(r,R3342,"cyclonenow","start",nil,"live",active.s)
+            elseif kind=="overlap" and not active.caution then
+                active.caution=true
+                -- The timeline can retry a skipped forecast voice without
+                -- confirming the cast or repeating an accepted warning.
+                emit(r,R3342,"cyclone","possible",nil,"estimate",active.s,rc.castDur[2])
+            end
+            return
+        end
+        local p=st.c
+        if short=="SUCCEEDED" and spell and not spellOf(rc,spell) then
+            if matches(p,unit,guid,bar) and (guid and p.guid or bar and p.keys[unit]) then p.conflict=true end
+            return
+        end
+        if not matches(p,unit,guid,bar) then return end
+        if short=="SUCCEEDED" and now-p.t<rc.castDur[1]-EPS then return end
+        local c=candEnd(st,short,guid,unit,now,true)
+        if not c or short~="SUCCEEDED" or not lib.within(now-c.t,rc.castDur) then return end
+        remember(c,unit,spell,bar)
+        if c.conflict then return end
+        local kind=classify(st,rc,c.s,c.spell)
+        if kind=="overlap" then pending(r,c.s);return end
+        if kind=="prism" then
+            emit(r,R3342,"prismnow","success",nil,"live",c.s)
+            return
+        end
+        if kind~="cyclone" then return end
+        local gap=c.s-st.lastCyc
+        if not st.pendingCyc and not st.otherCyc and st.lastCyc==st.anchor and lib.within(gap,rc.longCycle) then st.long=true end
+        if c.spell==rc.cycleSpell and gap<rc.longCycle[1] then st.long=nil end
+        st.pendingCyc,st.otherCyc=nil,nil
+        st.lastCyc=c.s
+        if st.long then
+            local g=rc.longCycle
+            emit(r,R3342,"cyclone","long",{barOnly(c.s+g[1],c.s+g[2],"long")},"plan",c.s)
+            return
+        end
+        if not c.cyc then emit(r,R3342,"cyclonenow","success",nil,"live",c.s) end
+        schedule(r,c.s,c.s,"cyclone")
     end
     return boss, mod3342
 end)

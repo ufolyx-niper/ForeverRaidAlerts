@@ -7,7 +7,7 @@ ns.DefineBoss(3348, function()
 
     -- 3348 Nythus the Dreambound. Windows come from the coverage file; the dream and the waking are live prompts from the long cast recognition.
     return {
-        study={limit=32,codes={noHandle=true,wrongSpell=true,sourceMissing=true,sourceConflict=true,qualified=true,
+        study={limit=32,codes={unpairedEnd=true,noHandle=true,wrongSpell=true,sourceMissing=true,sourceConflict=true,qualified=true,
             unrelated=true,longhold=true,longkeep=true,longsource=true,longexpire=true,longabort=true,longrestore=true,longnewer=true,disabled=true}},
         -- 12/23: the fourth bramble landed 57.131 s after the third. Preserve earlier windows and cover late waves.
         observe={spell=1334278,npc=257210,key="bramble",lock=35,instant=true,interval={50,57.3},confirmAction=true},
@@ -15,6 +15,7 @@ ns.DefineBoss(3348, function()
             [1270643]={key="dream",npc=250078,event="SUCCEEDED",slot="ring",label="dream",duration=30,lock=32,color={.32,.91,.72}},
             [1270648]={key="waking",npc=250078,event="SUCCEEDED",slot="ring",label="burst",cancel="dream",role="DAMAGER",duration=10,lock=12,color={1,.78,.27}},
         },
+        castSource={main=250078},
         teamRoute="team",
         raidList={ids={1271000}, possible={isFromPlayerOrPlayerPet=false,maxDuration=3.1}},
         id = 3348, map = MAP, zh = "缚梦者尼苏斯", en = "Nythus the Dreambound",

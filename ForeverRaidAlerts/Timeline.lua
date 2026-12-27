@@ -130,6 +130,7 @@ local function showText(m, round, basis, msg, slot, action, rng)
         ns.Out(m.key, round, "text", "skipped", basis, "priority")
         return "blocked"
     end
+    if rng and m.merge==m.key then st[m.key].forecastTextAt=ns.Now() end
     if m.off and m.oncePerRound then st[m.key].shownRound=round end
     ns.Out(m.key, round, "text", action, basis, rng)
     return true
@@ -887,6 +888,20 @@ end
 -- A mechanism that was just recognised (any kind): large text and voice now, nothing predicted.
 -- With m.liveVoice the voice is that key, played when the "live" switch is not off
 -- and the player has not switched the sound of the mechanism off explicitly; without it the voice follows the sound switch.
+-- A timing-only warning must not confirm, retire or move a forecast.
+function ns.TimelineCaution(boss,key,at,span)
+    local s=st and st[key]
+    local m=boss.byKey[key]
+    if not (s and m and ns.enc and ns.enc.boss==boss and ns.db.enabled) then return end
+    if ns.Now()>=at+span then return end
+    s.live=(s.live or 0)+1
+    -- Reuse accepted text and sound independently. A forecast blocked by
+    -- the voice gap can still play here under the normal priority rules.
+    local recent=s.forecastTextAt and ns.Now()-s.forecastTextAt<=5
+    if recent and s.played and ns.Now()-s.played<=5 then return end
+    alert(boss,m,s.live,"recog",at,at+span,{quiet={text=recent}})
+end
+
 function ns.TimelineLive(boss, key, nextKey)
     local s = st and st[key]
     local m = boss and boss.byKey and boss.byKey[key]

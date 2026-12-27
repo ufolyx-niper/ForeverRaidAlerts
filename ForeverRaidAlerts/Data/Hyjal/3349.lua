@@ -8,7 +8,7 @@ ns.DefineBoss(3349, function(lib)
     -- Keep the original window provenance and widen for 62 additional WCL
     -- pulls (December 17-21). The opening timers are conditional fallbacks.
     local boss = {
-        study={limit=48,aggregate={hiddenSuccess=true},codes={beforePhase=true,hiddenSuccess=true,disabled=true,
+        study={limit=48,earlyCode="beforePhase",earlyLimit=8,aggregate={hiddenSuccess=true},codes={beforePhase=true,hiddenSuccess=true,disabled=true,
             suppressed=true,stale=true,badUnit=true,sourceMissing=true,sourceConflict=true,phaseAge=true,
             duplicate=true,anchor=true,noAnchor=true,early=true,late=true,scheduled=true,declined=true}},
         -- Local casts and sources, 2026-12-11 to 17. Public signals only.

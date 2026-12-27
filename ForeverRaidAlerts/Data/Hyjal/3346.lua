@@ -12,6 +12,7 @@ ns.DefineBoss(3346, function(lib)
     local boss = {
         -- Local casts and sources, 2026-12-11 to 17. Public signals only.
         ticks={spell=1269872,npc=250077,remaining={4/5,3/5,2/5,1/5}},
+        castSource={main=250077},
         teamRoute="team",
         raidList={ids={1269555,1286298,1286299,1289435}, possible={isFromPlayerOrPlayerPet=false,maxDuration=5.1}},
         id = 3346, map = MAP, zh = "鬼影缠身的卡斯里斯", en = "Kathris the Haunted",
@@ -22,7 +23,7 @@ ns.DefineBoss(3346, function(lib)
         },
         roster = { { zh = "卡斯里斯", en = "Kathris" } },
         lateRecog = true,
-        pattern = { expire = 3.5, lock = 20, cancelAt = "hauntAt", key = "tether", yell = { -0.3, 0.6 }, channelAt = { 2.7, 3.3 } },
+        pattern = { spell=1270498, expire = 3.5, lock = 20, cancelAt = "hauntAt", key = "tether", yell = { -0.3, 0.6 }, channelAt = { 2.7, 3.3 } },
         -- 1.6.3: Haunt (a 1.5 s cast that turns into a channel) and Soul Tether (a 3.0 s cast that turns into a channel) are told apart by how old the
         -- cast is when the channel starts (证据/调查/识别数值-1.6.3.md, tools/recog_fit.py --check). Haunt: a prompt now and the next Haunt is planned;
         -- Soul Tether: the next Haunt is planned (the tether itself is shown by the shape recognition above).
@@ -117,7 +118,7 @@ ns.DefineBoss(3346, function(lib)
 
     function mod3346.tokenGone(r,unit)
         pcall(lib.dropStudy,r,unit)
-        if r.s.c then r.s.c.units[unit]=nil end
+        lib.candGone(r,unit)
     end
     function mod3346.failure(r,unit,guid,spell,bar)
         local c=r.s.c
@@ -133,7 +134,7 @@ ns.DefineBoss(3346, function(lib)
             if st.c and not st.c.finished and (now - st.c.t < JOIN_WINDOW or (st.c.units[unit] and now - st.c.t < rc.tetherAt[2])) then      -- the same cast (see REPEAT_MAX)
                 -- the repeat arrives on every token the unit has: the first of them is the alternative
                 if now - st.c.t >= STOP_GRACE and not (st.c.alt and now - st.c.alt.t < JOIN_WINDOW) then
-                    st.c.alt = { t = now, s = ns.Now(), units = st.c.units }
+                    st.c.alt = { t = now, s = ns.Now(), units = st.c.units, spell=spell }
                     pcall(lib.clockStart,r,st.c.alt,unit,guid,spell)
                 end
                 st.c.units[unit] = true
@@ -143,12 +144,14 @@ ns.DefineBoss(3346, function(lib)
             pcall(lib.clockStart,r,st.c,unit,guid,spell)
         elseif short == "CHANNEL_START" then
             local kept=st.c
+            if spell==false or kept and kept.spell==false then return end
             if kept and kept.finished then
                 if not lib.within(now-kept.t,kept.finished) then st.c=nil;return end
                 if not kept.units[unit] or not lib.studySource(unit,rc.compareClocks)
                     or spell and spell~=kept.expected then return end
             end
             local c, age = lib.channelAge(st, now, rc.hauntAt, rc.tetherAt)
+            if c and c.spell==false then return end
             if not c then
                 if r.awaitChannel then pcall(lib.clockChannel,r,nil,unit,guid,spell) end
                 return
@@ -156,6 +159,7 @@ ns.DefineBoss(3346, function(lib)
             if age < rc.hauntAt[1] - EPS then
                 note(r, R3346, "haunt", string.format("channel_early;%.2f", age), c.s)
             elseif age <= rc.hauntAt[2] + EPS then
+                if (c.spell and c.spell~=boss.ticks.spell) or (spell and spell~=boss.ticks.spell) then return end
                 st.c = nil
                 if counts(st, "lastHaunt", c.s, rc.hauntDedupe) then
                     local ticks=r.boss.ticks
@@ -171,6 +175,7 @@ ns.DefineBoss(3346, function(lib)
             elseif age < rc.tetherAt[1] - EPS then
                 return
             elseif age <= rc.tetherAt[2] + EPS then
+                if (c.spell and c.spell~=rc.compareClocks.source) or (spell and spell~=rc.compareClocks.source) then return end
                 st.c = nil
                 if counts(st, "lastTether", c.s, rc.tetherDedupe) then
                     st.tethers = st.tethers + 1

@@ -39,6 +39,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 在海加尔山、深穴和奥妮克希亚的巢穴首领战中，研究采集还会限量记录施法变化、能否打断、单位状态、特殊能量条和采样表外的技能编号。只保存可读信息，受限项标记为未知。可在「记录与试用功能」关闭研究采集。战后输入 `/reload` 再复制 `ForeverRaidAlerts.lua`。
 
+海加尔山的旋风与棱彩苦痛优先采用能归属本次施法的明确信息。编号不可读且时序重叠时，保留预警，延后校时，可能显示预计范围。部分首领的等级不可读时，可依据已核实的施法者身份判断。研究采集单独标记未能配对的成功事件，不改变现有设置。
+
 海加尔山的研究采集还会限量记录旋风候选读条前半秒内施法者是否有目标、双首领的姓名板变化，以及梦境计时恢复和闪电链续条的判断原因。只记录可读状态，不保存目标姓名，不据此确认技能或点名。可在「记录与试用功能」关闭研究采集。长时间开荒建议分段保存，每次脱战后输入 `/reload`，载入后将 `ForeverRaidAlerts.lua` 另存一份。
 
 **声音与计时复盘**　开启研究采集后，团本摘要另存两组本地记录，每组每场最多 32 条。一组记录 FRA 的声音请求因间隔被跳过或发生优先级抢占，另一组记录首领计时对照。记录不能证明玩家实际听到了哪句话。两组数据都不改变现有计时和播报。
@@ -95,6 +97,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **缺少技能編號時的提醒**　寒嚎的寒冷風暴和靜風的呼嚎之風有可靠的引導或持續施法依據時，仍可顯示倒數圓環。~ 代表預估。風暴開始就向外跑，不要等倒數結束。荒野之王的形態和施法時序吻合時，下一次野蠻猛擊只顯示預估條，不提前喊躲避。確認本次猛擊時仍依原設定提醒。
 
 在海加爾山、深穴和奧妮克希亞的巢穴首領戰中，研究採集也會限量記錄施法變化、能否中斷、單位狀態、特殊能量條和取樣表以外的法術編號。只儲存可讀資訊，受限項目標為未知。可在設定中關閉研究採集。戰後輸入 `/reload` 再複製 `ForeverRaidAlerts.lua`。
+
+海加爾山的旋風與稜彩苦痛優先採用能對應本次施法的明確資訊。編號無法讀取且時序重疊時，保留預警，延後校時，可能顯示預估範圍。部分首領的等級無法讀取時，可依據已核實的施法者身分判斷。研究採集另行標示未能配對的成功事件，不變更現有設定。
 
 海加爾山的研究採集也會限量記錄旋風候選施法開始後半秒內施法者是否有目標、雙首領的名條變化，以及夢境計時恢復和閃電鏈後續計時的判斷原因。僅記錄可讀狀態，不儲存目標姓名，不據此確認法術或點名。可在設定中關閉研究採集。長時間拓荒建議分段儲存，每次脫離戰鬥後輸入 `/reload`，載入後將 `ForeverRaidAlerts.lua` 另存一份。
 
@@ -154,6 +158,8 @@ Buff alerts can recover on the same target after a temporary lookup failure. On 
 A ~ means the time is an estimate. When a storm begins, run right away and do not wait for the countdown. Some rings can appear without a readable ID when reliable timing or channel evidence supports them. The next Savage Slam appears only as an estimated bar. Optional research capture stays on your computer and is never uploaded.
 
 Research capture is on by default. During boss fights in Mount Hyjal, The Barrow Deeps and Onyxia's Lair, it also saves a limited local record of cast changes, interrupt eligibility changes, unit states, special power bars and unlisted spell IDs when readable. Turning it off stops new records. Alerts stay the same and nothing is uploaded. After the fight, type /reload before sharing ForeverRaidAlerts.lua.
+
+In Mount Hyjal, clear spell information takes priority when telling Cyclone and Prismatic Affliction apart. If their timings overlap and the spell ID cannot be read, the warning remains, timer correction is deferred and an estimated range may appear. Exact identification cannot be guaranteed. For some bosses whose level is unknown, a verified cast source may be used, but known conflicts are still rejected. Research capture distinguishes unpaired success events and does not change existing settings.
 
 Research capture is on by default and can be turned off without changing alerts or timers. In Mount Hyjal boss fights it keeps limited local records of whether the caster has a target in the first half second of a possible cyclone cast, when readable and without names. It also logs nameplate changes with two bosses and diagnostic reasons for dream timer recovery and Chain Lightning bar continuation. Records do not confirm spells or targets. Nothing is uploaded. After combat, use /reload and copy ForeverRaidAlerts.lua elsewhere. Save long raids in segments.
 

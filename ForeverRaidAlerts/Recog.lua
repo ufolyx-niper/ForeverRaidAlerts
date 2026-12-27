@@ -186,6 +186,8 @@ local function emit(r, rule, key, verdict, windows, action, at, detail)
     elseif action == "void" then
         r.taken[rule.trial][key] = true
         ns.TimelineVoid(r.boss, key, detail)
+    elseif action=="estimate" then
+        if not r.suppressed[key] then ns.TimelineCaution(r.boss,key,at,detail) end
     elseif action == "live" then
         ns.TimelineLive(r.boss, key, detail)
     end
@@ -935,9 +937,13 @@ do
     local lib = ns.RecogLib
 
     -- Optional event handles. A readable mismatch wins over another match.
-    function lib.sameCast(c,guid,bar)
-        if c.guid and guid and c.guid~=guid or c.bar and bar and c.bar~=bar then return false end
-        if c.guid and guid or c.bar and bar then return true end
+    function lib.sameCast(c,guid,bar,unit)
+        local known=c.bar
+        -- A cast GUID is shared, but cast bar IDs are local to each token.
+        -- An unobserved alias cannot borrow another token's bar.
+        if c.bars then known=c.bars[unit] end
+        if c.guid and guid and c.guid~=guid or known and bar and known~=bar then return false end
+        if c.guid and guid or known and bar then return true end
     end
     -- Resolve again on each observation. Never cache the identity of a token.
     function lib.sameSource(units,u,npc)
@@ -1328,11 +1334,12 @@ end
 
 local function reserveLong(r, c, L)
     local spec = L.rollback
-    if not spec or not (c.guid and c.guid~="" or c.bar) or not ns.TrialOn(r.gen.rule.trial) then return end
+    if not spec or not (c.guid and c.guid~="" or c.bars and next(c.bars)) then return end
+    if not ns.TrialOn(r.gen.rule.trial) then pcall(ns.StudyReason,"disabled");return end
     local remaining = c.t+spec.ttl-GetTime()
     if remaining<=0 then return end
     if c.allowUndo~=spec then longNote(L.key,"longsource");return end
-    local hold = {rule=L, guid=c.guid, bar=c.bar, units=c.units, start=c.s, expires=c.t+spec.ttl, saved={}}
+    local hold = {rule=L, guid=c.guid, bars=c.bars, units=c.units, start=c.s, expires=c.t+spec.ttl, saved={}}
     for _,p in ipairs(L.plan or {}) do
         -- Direct plans do not have a queue. Copy only the live windows,
         -- never retain or resurrect a timer handle or generation.
@@ -1364,14 +1371,17 @@ local function longResult(r, unit, guid, spell, success, bar)
     local rule, st = hold.rule,r.gen
     local spec = rule.rollback
     if GetTime()>=hold.expires then r.longHold=nil;longNote(rule.key,"longexpire");return end
-    local match=ns.RecogLib.sameCast(hold,guid,bar)
+    local match=ns.RecogLib.sameCast(hold,guid,bar,unit)
     if match==false then pcall(ns.StudyReason,"unrelated");return end
     if success and (match or (spell==spec.spell and longOwner(unit,spec))) then
         r.longHold=nil
         longNote(rule.key,"longkeep")
         return
     end
-    if success or not match or not (guid and hold.guid or hold.units[unit]) then return end
+    if success or not match or not (guid and hold.guid or hold.units[unit]) then
+        if not success then pcall(ns.StudyReason,"unpairedEnd") end
+        return
+    end
     if spell and spell~=spec.spell then
         pcall(ns.StudyReason,"wrongSpell");longNote(rule.key,"longsource");return
     end
@@ -1400,7 +1410,7 @@ end
 -- FAILED is not a normal cast end for other recognisers.
 local function failedLong(r,unit,guid,spell,bar)
     local c=r.gen.c
-    if c and c.allowUndo and ns.RecogLib.sameCast(c,guid,bar) and (guid and c.guid or c.units[unit]) and (not spell or spell==c.allowUndo.spell)
+    if c and c.allowUndo and ns.RecogLib.sameCast(c,guid,bar,unit) and (guid and c.guid or c.units[unit]) and (not spell or spell==c.allowUndo.spell)
         and longOwner(unit,c.allowUndo) then r.gen.c=nil end
     longResult(r,unit,guid,spell,false,bar)
 end
@@ -1419,6 +1429,15 @@ end
 
 local function genFire(r, c, L)
     local st = r.gen
+    if r.boss.castSource then
+        if c.conflict or c.startID and c.startID~=r.boss.byKey[L.key].spell then return end
+        local valid=false
+        for u in pairs(c.units) do
+            local npc=query(ns.PublicCreature,u)
+            if not npc or npc==r.boss.castSource.main then valid=true;break end
+        end
+        if not valid then return end
+    end
     if c.fired and c.fired[L.key] then return end
     c.fired = c.fired or {}
     c.fired[L.key] = true
@@ -1451,7 +1470,8 @@ local function genCasts(r, c, now, again)
     local st, rc = r.gen, r.rc
     local d = now - c.t
     for _, E in ipairs(rc.casts) do
-        if d >= E.dur[1] - EPS and d <= E.dur[2] + EPS and castFits(st, E, c.s) and E.key~=c.excludeKey then
+        if d >= E.dur[1] - EPS and d <= E.dur[2] + EPS and castFits(st, E, c.s) and E.key~=c.excludeKey
+            and (not r.boss.castSource or not c.conflict and (not c.startID or c.startID==r.boss.byKey[E.key].spell)) then
             c.named = E.key
             local id = "c:" .. (E.id or E.key)
             if E.once and st.done[id] then return end
@@ -1502,7 +1522,7 @@ function GEN.yell(r)
     end
 end
 
-function GEN.cast(r, short, unit, guid, hostile, level, spell, bar)
+function GEN.cast(r, short, unit, guid, hostile, level, spell, bar,npc)
     local st, rc = r.gen, r.rc
     if r.longHold and (short=="INTERRUPTED" or short=="SUCCEEDED") then
         longResult(r,unit,guid,spell,short=="SUCCEEDED",bar)
@@ -1519,15 +1539,24 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell, bar)
     end
     if not isCastEvent(short) then return end
     local evidence=rc.long and rc.long[1] and rc.long[1].rollback
-    if evidence and not level and hostile==true and longOwner(unit,evidence) then level=-1 end
+    local owner=r.boss.castSource
+    if owner and npc and npc~=owner.main then return end
+    if evidence and not owner and not level and hostile==true and longOwner(unit,evidence) then level=-1 end
     if not bossLevel(r, short, hostile, level) then return end
     local now = GetTime()
     if short == "START" then
         st.toChannel=nil
-        if evidence and st.c and st.c.bar and bar and st.c.bar~=bar then st.c=nil end
+        local prior=owner and st.c and st.c.bars and st.c.bars[unit]
+        if prior and bar and prior~=bar then st.c=nil end
         local c, new = candStart(r, st, guid, unit, now)
+        if owner then
+            c.bars=c.bars or {}
+            if bar then c.bars[unit]=bar end
+        end
+        if owner and (spell==false or c.startID and spell and c.startID~=spell) then c.conflict=true end
+        if owner and not new and spell then c.startID=c.startID or spell end
         if new then
-            c.bar,c.startID=bar,spell
+            c.startID=spell
             if evidence then c.qualifiedLong=ns.RecogLib.studySource(unit,evidence) end
             if rc.compareFloor then
                 local spec=rc.compareFloor
@@ -1539,7 +1568,8 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell, bar)
             end
             for _, L in ipairs(rc.long or {}) do
                 if L.rollback then
-                    if not (guid and guid~="" or bar) then pcall(ns.StudyReason,"noHandle")
+                    if c.conflict then pcall(ns.StudyReason,"wrongSpell")
+                    elseif not (guid and guid~="" or bar) then pcall(ns.StudyReason,"noHandle")
                     elseif spell and spell~=L.rollback.spell then pcall(ns.StudyReason,"wrongSpell")
                     elseif longOwner(unit,L.rollback,true) then
                         c.allowUndo=L.rollback
@@ -1551,15 +1581,17 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell, bar)
         end
     else
         local c0 = st.c
-        if evidence and c0 and ns.RecogLib.sameCast(c0,guid,bar)==false then return end
+        if evidence and c0 and ns.RecogLib.sameCast(c0,guid,bar,unit)==false then return end
         -- with unreadable ids a success earlier than any named duration is an instant ability of the same unit: the candidate stays
         if short == "SUCCEEDED" and rc.casts and c0 and (guid == nil or c0.guid == nil) and now - c0.t < castMin(rc) - EPS then return end
+        if owner and c0 and short=="SUCCEEDED" and spell and c0.startID and c0.startID~=spell then return end
         local c = candEnd(st, short, guid, unit, now, rc.casts ~= nil)
+        if owner and c and short=="SUCCEEDED" and spell then c.startID=spell end
         if c and short=="SUCCEEDED" and evidence and c.fired and c.fired[rc.long[1].key]
             and within(now-c.t,evidence.duration) then
             -- A repeat START can be 2 or 3 seconds before this success.
             -- It cannot turn a completed long cast into a short one.
-            if c.qualifiedLong and c.units[unit] and ns.TrialOn(st.rule.trial) and (not spell or spell==evidence.spell)
+            if not c.conflict and c.qualifiedLong and c.units[unit] and ns.TrialOn(st.rule.trial) and (not spell or spell==evidence.spell)
                 and (not c.startID or c.startID==evidence.spell) and ns.RecogLib.studySource(unit,evidence)
                 and ns.PhaseConfirmed then
                 ns.Checked("recogError","phase",ns.PhaseConfirmed,r.boss,evidence.spell,unit,ns.Now())
@@ -1609,6 +1641,7 @@ function GEN.scanPlates(r,origin)
         local u = "nameplate" .. i
         local hostile = query(UnitCanAttack, "player", u)
         local level = query(UnitLevel, u)
+        level=ns.CastQualification(r.boss,u,hostile,level)
         pcall(ns.StudyPlate,origin or "rescan",u,hostile,level)
         if hostile == true and level == -1 then st.plates[u] = true
         elseif hostile == false or (level ~= nil and level ~= -1) or query(UnitExists, u) == false then st.plates[u] = nil end      -- gone while its removal could not be read
@@ -1643,6 +1676,7 @@ function GEN.plate(r, unit)
     if isSecret(unit) or type(unit) ~= "string" then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
     local hostile = query(UnitCanAttack, "player", unit)
     local level = query(UnitLevel, unit)
+    level=ns.CastQualification(r.boss,unit,hostile,level)
     pcall(ns.StudyPlate,"add",unit,hostile,level)
     if hostile == nil or level == nil then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
     if hostile == true and level == -1 then st.plates[unit] = true else st.plates[unit] = nil end
@@ -1652,12 +1686,16 @@ end
 -- A token that no longer points at the unit (plate removed, target or focus changed) leaves every set and the candidate.
 function GEN.tokenGone(r, unit)
     if r.rc.twin then pcall(ns.StudyPlate,"remove",unit) end
-    if r.longHold then r.longHold.units[unit]=nil end
+    if r.longHold then
+        r.longHold.units[unit]=nil
+        if r.longHold.bars then r.longHold.bars[unit]=nil end
+    end
     if r.rc.compareFloor then pcall(ns.RecogLib.dropStudy,r,unit) end
     local st = r.gen
     if st.toChannel then st.toChannel.units[unit]=nil end
     st.plates[unit] = nil
     local c = st.c
+    if c and c.bars then c.bars[unit]=nil end
     if c and c.units[unit] then
         c.units[unit] = nil
         if next(c.units) == nil then st.c = nil end
@@ -1696,12 +1734,12 @@ end
 
 -- Called by Signals.lua after the raw row of a cast event is written; independent of the master switch. The arguments have been
 -- through ns.pub already: unit is a string, guid a string or nil, hostile and level a value or nil (unreadable).
-function ns.RecogCast(boss, short, unit, guid, hostile, level, spell, bar)
+function ns.RecogCast(boss, short, unit, guid, hostile, level, spell, bar,npc)
     local r = R
     if not r or r.dead or r.boss ~= boss then return end
     local fn = r.mod.cast
     if not fn then return end
-    guarded(r, "cast", fn, short, unit, guid, hostile, level, spell, bar)
+    guarded(r, "cast", fn, short, unit, guid, hostile, level, spell, bar,npc)
 end
 
 -- Called by Signals.lua when a monster yell arrives: the arrival time only, the text and the name are never passed. 1.6.4.
@@ -1777,6 +1815,7 @@ function ns.RecogTrialOff(trial)
     if not r or not r.taken[trial] then return end
     if trial=="recast" then
         r.longHold=nil
+        if r.mod.discardPending then r.mod.discardPending(r) end
         if r.rc.compareClocks or r.rc.compareFloor then
             r.dual,r.awaitChannel=nil,nil
             if r.gen then r.gen.toChannel=nil end
@@ -1850,7 +1889,7 @@ end)
 
 ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function()
     local r=R
-    if not r or r.dead or not r.mod.tokenGone or not (r.rc.plateBatch or r.rc.repeatBar or r.rc.compareClocks) then return end
+    if not r or r.dead or not r.mod.tokenGone or not (r.rc.plateBatch or r.rc.repeatBar or r.rc.compareClocks or r.boss.castSource) then return end
     for i=1,4 do guarded(r,"bossSlot",r.mod.tokenGone,"boss"..i) end
 end)
 
