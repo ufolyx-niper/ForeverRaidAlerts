@@ -175,6 +175,173 @@ local function bindTime(b,time)
     binding:SetFormatter(fmt)
     b:SetDurationText(time,{binding=binding})
 end
+-- Keep the public label only in this live UI, never in the recorder.
+local generation,rosterChanged,namesChanged=0,0,{}
+local function stamp(r) return math.max(rosterChanged,namesChanged[r.unit] or 0) end
+local function identity(u)
+    local name,realm=UnitName(u)
+    if not ns.readable(name) or type(name)~="string" or name=="" then return end
+    if issecretvalue and issecretvalue(realm) then return end
+    if realm~=nil and type(realm)~="string" then return end
+    return name,realm or ""
+end
+local function writeLabel(f,name)
+    f.name:SetText(name)
+    tint(f.name,f.unit)
+end
+local function guarded(fn,...)
+    local prev=ns.raidConfiguring
+    ns.raidConfiguring=true
+    local ok=pcall(fn,...)
+    local denied=ns.raidConfiguring=="denied"
+    ns.raidConfiguring=prev
+    return ok and not denied
+end
+local function report(g,key,value)
+    if ns.enc and ns.enc.boss and ns.enc.boss.raidList==g.rule then ns.Diag(key,value) end
+end
+local function debt(t)
+    t.delay=math.min(8,(t.delay or .5)*2)
+    t.retry=GetTime()+t.delay
+end
+local function panel(g,on)
+    if (g.visible==true)==on and not g.uncertain then return true end
+    if on and g.retry then
+        if GetTime()<g.retry then return false end
+        report(g,"listRetry","retrying")
+    end
+    local requested=on
+    local p=g.panel
+    local ok=guarded(p.SetAlpha,p,on and 1 or 0)
+    if not ok then
+        record(g,on and "panelShowFailed" or "panelHideFailed")
+        debt(g)
+        g.uncertain=true
+        if not guarded(p.Hide,p) then
+            record(g,"panelMaskFailed");report(g,"listPanel","unknown");return false
+        end
+        g.masked=true
+        on=false
+    elseif on and g.masked then
+        if not guarded(p.Show,p) then
+            record(g,"panelRestoreFailed");debt(g);g.uncertain=true;return false
+        end
+        g.masked=nil
+    end
+    g.visible,g.uncertain=on,nil
+    report(g,"listPanel",on and "show" or "hidden")
+    if not ok then report(g,"listRetry","waiting") end
+    if ok and on and g.retry then
+        g.delay,g.retry=nil,nil
+        report(g,"listRetry","recovered")
+    end
+    return ok or not requested
+end
+local function hideOthers(keep)
+    local ok=true
+    for _,pool in ipairs({groups,personal}) do
+        for _,g in pairs(pool) do
+            if g~=keep and not panel(g,false) then ok=false end
+        end
+    end
+    return ok
+end
+local function eligible(r,tanks)
+    local exists=ns.pub(UnitExists(r.unit))
+    if exists~=true or not tanks then return exists end
+    local role=ns.pub(UnitGroupRolesAssigned(r.unit))
+    if type(role)=="string" then return role=="TANK" end
+end
+local function gate(g,r,on)
+    if r.paused==(not on) and not r.uncertain then return true end
+    local ok=guarded(r.host.SetAuraGroupEnabled,r.host,"Targets",on)
+    if not ok then
+        record(g,on and "groupStartFailed" or "groupStopFailed")
+        r.uncertain=true
+        return false
+    end
+    r.paused,r.uncertain=not on,nil
+    return true
+end
+local function pause(g,r,reason)
+    if reason~="changed" and reason~="waitingIdentity" and (reason~="staleRoster" or reason~=r.reason) then
+        record(g,reason)
+    end
+    r.reason=reason
+    if not gate(g,r,false) then
+        if not r.retry or GetTime()>=r.retry then debt(r) end
+        return false,false
+    end
+    return false,true
+end
+local function syncRow(g,r,writable)
+    local tick=stamp(r)
+    if r.retry and GetTime()<r.retry and tick==r.attempt then return false,r.paused and not r.uncertain end
+    if r.retry and not r.tried then r.tried=true;report(g,"listRetry","retrying") end
+    r.attempt=tick
+    local ok,exists=pcall(eligible,r,g.tanks)
+    if not ok then debt(r);return pause(g,r,"memberFailed") end
+    if exists==false then return pause(g,r,"staleRoster") end
+    local got,name,realm=pcall(identity,r.unit)
+    if not got then debt(r);return pause(g,r,"identityFailed") end
+    local dirty=r.stamp~=tick
+    if name and (r.title~=name or r.realm~=realm) and exists~=true then
+        return pause(g,r,"changed")
+    end
+    if exists~=true or not name then
+        if dirty or r.invalid or r.paused or not r.title or r.reason then return pause(g,r,"waitingIdentity") end
+        return true,true,"unknown"
+    end
+    local changed=r.title~=name or r.realm~=realm
+    local restyle=dirty and (namesChanged[r.unit] or 0)>(r.stamp or 0)
+    if changed or r.invalid or (restyle and writable) then
+        if not writable then return pause(g,r,r.invalid and "waitingIdentity" or "changed") end
+        if #r.faces>0 then
+            r.invalid=true
+            for _,f in ipairs(r.faces) do
+                if not guarded(writeLabel,f,name) then debt(r);return pause(g,r,"nameFailed") end
+            end
+        end
+        r.invalid=nil
+        r.title,r.realm=name,realm
+    end
+    r.stamp=tick
+    if r.paused or r.uncertain then
+        if not gate(g,r,true) then debt(r);return false,false end
+    end
+    local recovered=r.reason or r.retry
+    r.retry,r.delay,r.reason,r.tried=nil,nil,nil,nil
+    return true,true,recovered and "recovered" or (changed and "rebind" or "unchanged")
+end
+local function syncRows(g,preparing)
+    local ok,secret=pcall(C_Secrets and C_Secrets.ShouldAurasBeSecret)
+    local writable=ok and ns.pub(secret)==false
+    local any,safe,paused,missing,changed,recovered,rebind=false,true,false,false,false,false,false
+    for _,r in pairs(g.rows) do
+        if r.active then
+            local active,isolated,status=syncRow(g,r,writable)
+            any=any or active
+            safe=safe and isolated
+            paused=paused or not active
+            missing=missing or status=="unknown" or r.reason=="waitingIdentity"
+            changed=changed or r.reason=="changed"
+            recovered=recovered or status=="recovered"
+            rebind=rebind or status=="rebind"
+        end
+    end
+    if not preparing then
+        if any and not paused and g.hadPause then recovered=true end
+        g.hadPause=paused
+        report(g,"listRoster",changed and "changed" or missing and "waitingIdentity" or paused and "partial" or "ready")
+        report(g,"listLabels",not writable and "restricted" or rebind and "rebind" or "prebound")
+        report(g,"listGroup",not safe and "failed" or paused and (any and "partial" or "paused") or "ready")
+        if recovered and not paused then report(g,"listRetry","recovered")
+        elseif paused then report(g,"listRetry","waiting") end
+    end
+    return safe and any
+end
+
+
 local function bind(g,r,b)
     b:SetMouseClickEnabled(false)
     b:SetMouseMotionEnabled(false)
@@ -191,7 +358,13 @@ local function bind(g,r,b)
     if g.personal then
         row.name:SetText(ns.L.rl_self)
     else
-        if not pcall(displayMember,row) then record(g,"nameFailed") end
+        local ok,name,realm=pcall(identity,r.unit)
+        if not ok or not name or not guarded(writeLabel,row,name) then
+            r.invalid=true
+            record(g,not ok and "identityFailed" or not name and "waitingIdentity" or "nameFailed")
+        elseif #r.faces==0 then
+            r.title,r.realm,r.stamp=name,realm,stamp(r)
+        elseif r.title~=name or r.realm~=realm then r.invalid=true end
     end
     r.faces[#r.faces+1]=row
 end
@@ -233,6 +406,7 @@ end
 local function makeHost(g,r)
     local c=CreateFrame("AuraContainer",nil,g.panel,"CustomAuraContainerTemplate, DisableUntrustedLayoutScriptsTemplate")
     r.host=c
+    g.initializing=true
     c:SetEnabled(false)
     c:EnableMouse(false)
     c:SetSize(W,1) -- empty stride until native flow takes over
@@ -242,24 +416,26 @@ local function makeHost(g,r)
     c:SetFlowLayoutAnchorPoint("TOPLEFT")
     c:SetFlowLayoutGrowthDirection(AnchorUtil.FlowDirection.Right,AnchorUtil.FlowDirection.Down)
     c:SetFlowLayoutMaximumLineSize(1000)
+    g.initializing=nil
     return c
 end
 local function retire(g)
-    g.panel:SetAlpha(0)
+    local clean=panel(g,false)
     g.ready=false
     for _,r in pairs(g.rows) do
         if r.host then
-            local off=pcall(r.host.SetEnabled,r.host,false)
-            local hidden=pcall(r.host.Hide,r.host)
-            if not off or not hidden then g.failed=true end
+            if not guarded(r.host.SetEnabled,r.host,false) then record(g,"hostStopFailed");clean=false end
+            if not guarded(r.host.Hide,r.host) then record(g,"hostHideFailed");clean=false end
         end
         r.active=false
     end
+    g.retiring=not clean
+    return clean
 end
 local function setup(g,filters,possible)
     if filters and not loadNative() then
-        record(g,"nativeMissing")
-        g.panel:SetAlpha(0)
+        g.prep="nativeMissing";record(g,"nativeMissing")
+        panel(g,false)
         g.ready=false
         return
     end
@@ -273,13 +449,16 @@ local function setup(g,filters,possible)
     if g.personal then slots[1]=1
     else
         for i=1,40 do
-            if member("raid"..i,tanks) then slots[#slots+1]=i end
+            local ok,present=pcall(member,"raid"..i,tanks)
+            if not ok then record(g,"memberFailed")
+            elseif present then slots[#slots+1]=i end
         end
     end
     local gap=ns.db.raidGap
     local key=table.concat(slots,",").."/"..gap.."/"..tostring(possible).."/"..tostring(g.rule.stackControl and ns.db.raidWellMin or 0)
-    if g.ready and g.key==key then return end
-    retire(g)
+    g.prep=not filters and "noFilter" or #slots==0 and "noMembers" or nil
+    if g.ready and g.key==key and filters then return end
+    if not retire(g) then return end
     if g.failed or not filters or #slots==0 then return end
     g.tanks=tanks
     g.possible=possible
@@ -297,14 +476,16 @@ local function setup(g,filters,possible)
         prev=c
         local layout={elementWidth=W,elementHeight=H+gap+1,elementSpacing=-1,lineSpacing=0}
         if not r.added then
+            g.initializing=true
             c:AddAuraGroup("Targets","HARMFUL",{candidateFilters=filters,maxFrameCount=capacity,layout=layout,
                 initializeFrame=function(b)
                     if not pcall(bind,g,r,b) then
                         g.failed=true
-                        pcall(g.panel.SetAlpha,g.panel,0)
+                        panel(g,false)
                         record(g,"bindFailed")
                     end
                 end})
+            g.initializing=nil
             if g.failed then error("native bind failed") end
             r.added=true
         else
@@ -319,8 +500,9 @@ local function setup(g,filters,possible)
             end
         end
         r.possible,r.capacity=possible,capacity
-        c:Show()
-        c:SetEnabled(true)
+        if not guarded(c.Show,c) or not guarded(c.SetEnabled,c,true) then
+            record(g,"hostStartFailed");retire(g);return
+        end
         if g.failed or ns.raidConfiguring=="denied" then error("raid list unavailable") end
         r.active=true
     end
@@ -335,15 +517,19 @@ local function configure(b,selfOnly)
     if g and g.failed then
         if g.rebuilt or not loadNative() then return end
         ns.raidConfiguring=true
-        retire(g)
+        local clean=retire(g)
         local denied=ns.raidConfiguring=="denied"
         ns.raidConfiguring=nil
         if denied then record(g,"denied");return end
+        if not clean then return end
         g.rebuilt=true
     end
     if not g or g.failed then
         local panel=CreateFrame("Frame",nil,ns.Anchor("raidlist"))
-        panel:SetAlpha(0)
+        if not guarded(panel.SetAlpha,panel,0) then
+            ns.Diag(selfOnly and "wellError" or "listError","panelHideFailed")
+            return
+        end
         panel:EnableMouse(false)
         panel:SetPoint("TOPLEFT")
         panel:SetClipsChildren(true)
@@ -356,24 +542,35 @@ local function configure(b,selfOnly)
             -- The Well fallback may overlap an all-source personal bar. Let the client
             -- show actual names; never label a generic effect as the boss spell.
             setup(g,{isFromPlayerOrPlayerPet=true},true)
-        else setup(g,selected(g.rule)) end
+        else
+            setup(g,selected(g.rule))
+            if g.ready then syncRows(g,true) end
+        end
     end)
     if not ok or ns.raidConfiguring=="denied" then
         if ns.raidConfiguring=="denied" then record(g,"denied")
         elseif not g.failed then record(g,"setupFailed") end
-        g.failed=true;pcall(retire,g)
+        if g.initializing then g.failed=true;g.initializing=nil end
+        pcall(retire,g)
     end
     ns.raidConfiguring=nil
 end
-local function dim()
-    mode=nil
+local function clearPlain()
     if plain then
         plain:Hide()
         plain.ranks:Hide()
         for _,c in ipairs(plain.items) do c.frame:Hide();c.unit=nil;c.name:SetText("") end
     end
-    for _,g in pairs(groups) do g.panel:SetAlpha(0) end
-    for _,g in pairs(personal) do g.panel:SetAlpha(0) end
+end
+local function dim()
+    mode=nil
+    hideOthers(nil)
+    clearPlain()
+end
+
+-- While the recorder is still attached, capture any failed final mask.
+function ns.RaidListClose()
+    hideOthers(nil)
 end
 
 local function selfWanted()
@@ -604,6 +801,7 @@ local function drawPublic(rows,how)
             b:Show()
         end
     end
+    if not hideOthers(nil) then return false end
     mode=how
     plain:Show()
     return true
@@ -631,23 +829,23 @@ local function trySelf(rule)
     return drawPublic({item},"self")
 end
 local function showGroup(g)
-    if not g or g.failed or not g.ready or (g.possible and not ns.db.raidCandidates) then return false end
-    if g.rule.stackControl and g.minimum~=ns.db.raidWellMin then return false end
-    for _,r in pairs(g.rows) do
-        if r.active then
-            if not member(r.unit,g.tanks) then ns.Diag("listError","staleRoster");ns.Count("list:staleRoster");return false end
-            for _,f in ipairs(r.faces) do
-                f.name:SetText("")
-                if not pcall(displayMember,f) then record(g,"nameFailed");return false end
-            end
-        end
+    if not g or g.failed or not g.ready or (g.possible and not ns.db.raidCandidates) then
+        ns.Diag("listPrep",not g and (locked() and "restricted" or "absent") or g.failed and "failed"
+            or not g.ready and (g.prep or g.issue or "inactive") or "disabled")
+        return false
     end
-    g.panel:SetAlpha(1)
+    if g.rule.stackControl and g.minimum~=ns.db.raidWellMin then ns.Diag("listPrep","changed");return false end
+    ns.Diag("listPrep","ready")
+    if not syncRows(g,false) or not hideOthers(g) or not panel(g,true) then
+        mode=nil
+        return false
+    end
     mode=g.possible and "candidate" or "ordered"
     return true
 end
-local function present()
-    dim()
+local function choose()
+    mode=nil
+    clearPlain()
     publicEmpty=false
     local e=ns.enc
     local rule=e and e.boss and e.boss.raidList
@@ -660,7 +858,7 @@ local function present()
         if ok and done then return end
         if not ok then ns.Diag("listError","scanFailed");ns.Count("list:scanFailed") end
         local ready,shown=pcall(showGroup,groups[e.id])
-        if not ready then ns.Diag("listError","panelFailed");ns.Count("list:panelFailed") end
+        if not ready then mode=nil;ns.Diag("listError","panelFailed");ns.Count("list:panelFailed") end
         if ready and shown then return end
     else
         ns.Diag("scan",rule.stackControl and minimum<=0 and "thresholdOff" or "notRaid")
@@ -671,12 +869,15 @@ local function present()
         if ok and done then return end
         local g=personal[e.id]
         if g and g.ready and not g.failed and g.minimum==ns.db.raidWellMin then
-            g.panel:SetAlpha(1)
-            mode="personalCandidate"
+            if hideOthers(g) and panel(g,true) then mode="personalCandidate" end
         end
     end
 end
 
+local function present()
+    choose()
+    if not mode or mode=="empty" or mode=="selfEmpty" then hideOthers(nil) end
+end
 local function prepare(b,pool,want,selfOnly)
     if want then
         local ok=pcall(configure,b,selfOnly)
@@ -684,7 +885,7 @@ local function prepare(b,pool,want,selfOnly)
             ns.raidConfiguring=nil
             if pool[b.id] then pool[b.id].ready=false end
         end
-    elseif pool[b.id] and pool[b.id].ready then
+    elseif pool[b.id] and (pool[b.id].ready or pool[b.id].retiring) then
         ns.raidConfiguring=true
         pcall(retire,pool[b.id])
         ns.raidConfiguring=nil
@@ -886,13 +1087,17 @@ for _,event in ipairs({"ENCOUNTER_START","PLAYER_REGEN_DISABLED","PLAYER_REGEN_E
         end
         if event=="UNIT_NAME_UPDATE" then
             unit=ns.pub(unit)
-            if not ns.enc or type(unit)~="string" or not unit:match("^raid%d+$") then return end
+            if type(unit)~="string" or not unit:match("^raid%d+$") then return end
+            namesChanged[unit]=generation+1
+            generation=generation+1
+        elseif event=="GROUP_ROSTER_UPDATE" then
+            generation=generation+1
+            rosterChanged=generation
         end
         ns.RaidListRefresh(event)
         if event=="ENCOUNTER_START" then
             local encounter=ns.enc
-            if not (encounter and encounter.boss and encounter.boss.raidList
-                and C_UnitAuras and C_UnitAuras.GetUnitAuras) then return end
+            if not (encounter and encounter.boss and encounter.boss.raidList) then return end
             listen(true)
             local function poll()
                 if ns.enc~=encounter then return end
@@ -903,7 +1108,7 @@ for _,event in ipairs({"ENCOUNTER_START","PLAYER_REGEN_DISABLED","PLAYER_REGEN_E
                     if not ok then ns.Diag("access","unknown") end
                     if publicEmpty and ok and allowed and not dirty and idle<2 and encounter.listListening then
                         idle=idle+1
-                    elseif publicEmpty or not mode or (ok and allowed) or mode=="ranked" or mode=="public" or mode=="self"
+                    elseif mode=="candidate" or mode=="ordered" or publicEmpty or not mode or (ok and allowed) or mode=="ranked" or mode=="public" or mode=="self"
                         or mode=="empty" or mode=="selfEmpty" then
                         ns.RaidListRefresh("sample")
                     end

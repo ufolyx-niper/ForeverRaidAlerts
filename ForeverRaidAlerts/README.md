@@ -48,6 +48,8 @@
 
 默认倒数 10 秒、休息 5 分钟。`/pull`、`/break` 仅在没有其他插件占用时注册。本地预览演示 FRA 的备用数字动画，不启动游戏倒数。
 
+战斗中减益信息受限时，团队点名列表保留已绑定的队员姓名。队伍位置换人后，如果暂时无法更新姓名，该位置会暂停显示。记录器会分别记录成员核验、姓名更新、各位置的停用与恢复、面板显隐请求。记录不含队员姓名。
+
 FRA 在本地自动记录首领框架、目标建议、读条、计时条、技能图标和声音登记的异常及回退情况。无需额外设置。战后输入 `/fra log` 查看，记录不会自动上传。实际画面和声音仍需对照录像。另有个人减益、团队点名与 DBM 个人图标接管的诊断时间线。
 
 **永恒团本警报（FRA）** 适用于《魔兽世界》无限服，支持海加尔山、深穴和奥妮克希亚的巢穴。插件按职责显示技能计时条、技能名称和图标、个人减益和换坦提醒。**无需安装 DBM 或额外语音包。**
@@ -111,6 +113,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 預設倒數 10 秒、休息 5 分鐘。`/pull` 與 `/break` 僅在沒有其他插件使用時註冊。本機預覽示範 FRA 的備用數字動畫，不會啟動遊戲倒數。
 
+戰鬥中減益資訊受限時，團隊點名清單保留已綁定的隊員姓名。隊伍位置換人後，若暫時無法更新姓名，該位置會暫停顯示。記錄器會分別記錄成員核對、姓名更新、各位置的停用與恢復、面板顯示與隱藏請求。記錄不含隊員姓名。
+
 FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條、技能圖示與音效註冊的異常和備用方式。無須額外設定。戰後輸入 `/fra log` 查看，紀錄不會自動上傳。實際畫面與聲音仍須比對錄影。另有自身減益、團隊點名與 DBM 個人圖示接管的診斷時間軸。
 
 
@@ -169,6 +173,8 @@ Forever Raid Alerts now saves pull and break timer diagnostics locally and autom
 Open /fra and go to Overview, then Group timers. Use /fra pull 10 for a 10-second pull timer or /fra break 5 for a 5-minute break. Enter 0 with either command to cancel. Only the group leader or an assistant can start timers. If another boss mod is loaded, FRA automatically yields group timers to it. Pull timers show the native game countdown numbers, with an FRA countdown as a fallback. Break timers appear only for players with a compatible addon and are not restored after a reload. This feature does not change any game settings.
 
 The /pull and /break shortcuts are registered only when no other addon is using them, with defaults of 10 seconds for pulls and 5 minutes for breaks. Local preview uses the FRA fallback animation and does not show the game countdown.
+
+Under restrictions, Team debuff targets reuses already bound labels for unchanged members. A member replaced in the same slot may pause until recovery if a safe refresh is not possible. Local diagnostics record each step, including panel display requests, but cannot confirm what actually appears on screen. Player names are not saved.
 
 WoW FRA records diagnostics automatically on your own computer, with no setup and no uploads. The log covers personal debuff icons, the team list, DBM handover, boss frames, target advice, cast bars, timers, skill icons and sound registration and fallback. Type /fra log after combat to review it. The log shows what the addon did, but it cannot prove that an alert was seen or heard.
 

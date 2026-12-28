@@ -55,8 +55,8 @@ end
 
 -- Diagnostic v1: only fixed codes. boss_report.py reads these two lists.
 -- State repeats cost no rows. Faults keep per-step totals even after truncation.
-local diagKeys = "master requested selfSwitch bridgeSwitch personal extra co1 co2 filter supplement bridge bridgeAction ownership team candidates well wellSelf native fallback access scan route selfError extraError co1Error co2Error auraError listError wellError bridgeError"
-local diagValues = "on off away strict standard inclusive all inactive ready waiting failed suspended degraded noapi nounit held free none unknown missing disabled blocked unhooked unready preview foreignOff capacity ineligible combat protected hidden unsupported taken restored changed restorePending restoreFailed hideFailed syncFailed absent unavailable candidate exact ordered public ranked self personalCandidate empty selfEmpty incomplete matched restricted globalSecret spellSecret globalUnknown spellUnknown apiMissing noRule review separate exclude thresholdOff staleRoster scanFailed panelFailed refreshFailed setupFailed denied bindFailed nameFailed timerFailed countFailed iconFailed spellFailed unitFailed create deactivate timer disable place unit group show size icon cooldown layer count time fallback motion redo_icon redo_size redo_cooldown row cleanup targets options cotanks event refresh enabled notRaid mapMismatch nativeMissing rebuilt rejected"
+local diagKeys = "master requested selfSwitch bridgeSwitch personal extra co1 co2 filter supplement bridge bridgeAction ownership team candidates well wellSelf native fallback access scan route listRoster listLabels listGroup listPanel listRetry listPrep selfError extraError co1Error co2Error auraError listError wellError bridgeError"
+local diagValues = "on off away strict standard inclusive all inactive ready waiting failed suspended degraded noapi nounit held free none unknown missing disabled blocked unhooked unready preview foreignOff capacity ineligible combat protected hidden unsupported taken restored changed restorePending restoreFailed hideFailed syncFailed absent unavailable candidate exact ordered public ranked self personalCandidate empty selfEmpty incomplete matched restricted globalSecret spellSecret globalUnknown spellUnknown apiMissing noRule review separate exclude thresholdOff staleRoster scanFailed panelFailed refreshFailed setupFailed denied bindFailed nameFailed timerFailed countFailed iconFailed spellFailed unitFailed create deactivate timer disable place unit group show size icon cooldown layer count time fallback motion redo_icon redo_size redo_cooldown row cleanup targets options cotanks event refresh enabled notRaid mapMismatch nativeMissing rebuilt rejected memberFailed identityFailed groupStopFailed groupStartFailed panelShowFailed panelHideFailed panelMaskFailed panelRestoreFailed hostHideFailed hostStopFailed hostStartFailed waitingIdentity unchanged partial paused retrying recovered rebind noMembers noFilter prebound"
 local function dictionary(words)
     local t={}
     for word in words:gmatch("%S+") do t[word]=true end
@@ -78,6 +78,7 @@ local function trace(key,value,prior)
         local code=key.."."..value
         d.faults[code]=(d.faults[code] or 0)+1
         d.faultLast[code]=math.max(0,math.floor(ns.Now()*1000+.5))
+        d.faultFirst[code]=d.faultFirst[code] or d.faultLast[code]
     end
     if previous[key]==value then return end
     local ms=math.max(0,math.floor(ns.Now()*1000+.5))
@@ -177,7 +178,7 @@ end
 
 local function startTrace(e)
     previous={}
-    local d={v=1,events={},last={},faults={},faultLast={},prior=pending,dropped=0,ids={}}
+    local d={v=1,events={},last={},faults={},faultFirst={},faultLast={},prior=pending,dropped=0,ids={}}
     pending={}
     cur.diag=d
     pcall(beginModules,e,d)
@@ -240,6 +241,7 @@ end
 -- Detach first, even if finalizing the header fails. The saved rows stay in sessions.
 function ns.ReleaseRecording(reason, success)
     local s = cur
+    if s and ns.enc and ns.enc.closing and ns.RaidListClose then pcall(ns.RaidListClose) end
     cur, lastRole = nil, nil
     if activeModules then pcall(function() activeModules.ended=moduleTime() end) end
     ns.Try("capture-end", nil, ns.CaptureEnd)
@@ -472,7 +474,7 @@ function ns.SessionText(s, includePerf)
             lines[#lines+1]="--- diag v1 (ms) ---"
             for _,item in ipairs(d.events or {}) do if type(item)=="string" then lines[#lines+1]=item:gsub("|"," ") end end
             lines[#lines+1]="dropped="..tostring(d.dropped).." firstDroppedMs="..tostring(d.cut or "-").." closed="..tostring(d.closed==true)
-            for _,name in ipairs({"prior","faults","faultLast","last"}) do
+            for _,name in ipairs({"prior","faults","faultFirst","faultLast","last"}) do
                 local fields={}
                 for k,v in pairs(d[name] or {}) do fields[#fields+1]=k.."="..tostring(v):gsub("|"," ") end
                 table.sort(fields)
