@@ -526,12 +526,24 @@ end
 -- clocks discard player units first, cast observers reject friendly units first.
 -- Anonymous end matching is deliberately separate.
 local function publicCaster(unit,rule,playerFirst,allowBoss)
-    if playerFirst and ns.pub(UnitIsPlayer(unit))~=false then return false end
-    if ns.pub(UnitCanAttack("player",unit))~=true then return false end
-    if not playerFirst and ns.pub(UnitIsPlayer(unit))~=false then return false end
+    local value
+    if playerFirst then
+        value=ns.pub(UnitIsPlayer(unit))
+        if value~=false then return false,value==nil and "unitUnknown" or "unitRejected" end
+    end
+    value=ns.pub(UnitCanAttack("player",unit))
+    if value~=true then return false,value==nil and "unitUnknown" or "unitRejected" end
+    if not playerFirst then
+        value=ns.pub(UnitIsPlayer(unit))
+        if value~=false then return false,value==nil and "unitUnknown" or "unitRejected" end
+    end
     local npc=ns.PublicCreature(unit)
-    if npc then return npc==rule.npc end
-    return allowBoss and ns.pub(UnitLevel(unit))==-1
+    if npc then
+        if npc==rule.npc then return true end
+        return false,"sourceConflict"
+    end
+    if allowBoss and ns.pub(UnitLevel(unit))==-1 then return true end
+    return false,"sourceUnknown"
 end
 
 -- No inference from cast length. A protected identifier is not a match.
@@ -979,6 +991,9 @@ end)
 -- is restricted. A readable contradiction takes precedence over inference.
 do
 local clock=ns.PhaseClock
+local function tracePhase(why)
+    pcall(ns.Monitor,"phaseEvent",why)
+end
 local function reject(r,why)
     ns.Monitor(r.slot=="ring" and "ringEvent" or "waveEvent",why)
 end
@@ -1067,8 +1082,14 @@ local function successPhase(e,r,spell,unit,guid,bar,now)
     end
     e.phaseSeen=e.phaseSeen or {}
     local last=e.phaseSeen[spell]
-    if last and now-last<r.lock then return end
+    if last and now-last<r.lock then tracePhase("duplicate");return end
     e.phaseSeen[spell]=now
+    local link=e.boss.phaseFollow
+    if link and spell==link.from then
+        clock.Arm(e,r,link.to,now)
+    elseif link and spell==link.to and clock.Resolve(e,r,now,unit,guid,bar) then
+        return
+    end
     startClock(r,spell,unit,guid,bar,now,now+r.duration,false,"success")
 end
 local function phaseReady(boss)
@@ -1078,7 +1099,12 @@ end
 function ns.PhaseConfirmed(boss,spell,unit,at)
     local e=phaseReady(boss)
     local r=e and boss.phaseTimers and boss.phaseTimers[spell]
-    if not r or r.event~="SUCCEEDED" or not r.duration or at<0 or at>ns.Now()+.1 or at+r.duration<=ns.Now() then return end
+    if not r or r.event~="SUCCEEDED" or not r.duration then return end
+    if at<0 or at>ns.Now()+.1 or at+r.duration<=ns.Now() then tracePhase("expired");return end
+    -- This path already passed the recognizer's source and completion checks.
+    -- A diagnostic lookup must not authorize or veto the paired completion.
+    local ok,id=pcall(ns.PublicCreature,unit)
+    tracePhase(ok and id==r.npc and "paired" or "pairedUnknown")
     successPhase(e,r,spell,unit,nil,nil,e.t0+at)
 end
 function ns.PhaseFromCast(boss,key,unit,guid,bar,at,finish,estimated)
@@ -1185,22 +1211,24 @@ local function phase(event,unit,guid,spell,rawBar,interruptedBar)
     end
     local inferred=not spell
     if inferred and start and spec and (channel and spec.channel or not channel and spec.check) then spell=spec.spell end
-    if not spell then ns.Monitor("phaseError","restricted");return end
+    if not spell then tracePhase("noSpell");return end
     local r=rules[spell]
     if not r or short~=r.event then return end
-    if not owner(unit,r) then reject(r,"denied");return end
+    local eligible,why=owner(unit,r)
+    if not eligible then tracePhase(why);reject(r,"denied");return end
     if success then
+        tracePhase("direct")
         successPhase(e,r,spell,unit,guid,bar,now)
         return
     end
     if spec and spec.check and inferred then
         checkWind(e,spec,r,unit,guid,bar,q)
     elseif q.start then
-        if inferred and not (anchor and anchor.unit==unit) then return end
+        if inferred and not (anchor and anchor.unit==unit) then tracePhase("noAnchor");return end
         startClock(r,spell,unit,guid,bar,q.start,q.finish,false,inferred and "channel" or "public")
     elseif spec and spec.channel and anchor and anchor.trusted and anchor.unit==unit then
         startClock(r,spell,unit,guid,bar,anchor.start,anchor.start+spec.estimate,true,"anchor")
-    else reject(r,"restricted") end
+    else tracePhase("noAnchor");reject(r,"restricted") end
 end
 -- FAILED already reaches the phase timer. Do not send it to normal cast
 -- dispatch: several legacy handlers interpret any end event as a stop.

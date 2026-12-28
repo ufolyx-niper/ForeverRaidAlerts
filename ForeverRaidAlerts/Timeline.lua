@@ -1009,7 +1009,7 @@ local function permitted(slot,s)
         and ns.MechOn(e.boss,s.m,s.rule.channel or "text")
 end
 local function canPlay(s)
-    if s.preview then return false end
+    if s.preview or s.derived then return false end
     if s.m.liveVoice then return ns.db.mech[s.enc.id..":"..s.m.key..":sound"]~=false and ns.LiveVoiceOn(s.enc.boss,s.m) end
     return ns.MechOn(s.enc.boss,s.m,"sound")
 end
@@ -1022,8 +1022,17 @@ function Clock.Stop(slot,owner,why)
     if not slots.ring and not slots.wave then update:Hide() end
     if not s.preview then note(slot,why or "cancelled") end
 end
+local function phaseNote(why)
+    pcall(ns.Monitor,"phaseEvent",why)
+end
 function Clock.Clear()
-    if ns.enc then ns.enc.phaseCheck=nil end
+    if ns.enc then
+        ns.enc.phaseCheck=nil
+        if ns.enc.phaseFollow then
+            ns.enc.phaseFollow=nil
+            phaseNote("invalidated")
+        end
+    end
     ns.Checked("targetError","preview",ns.AdvicePreview,false)
     ns.Checked("phaseError","cleanup",Clock.Stop,"wave")
     ns.Checked("phaseError","cleanup",Clock.Stop,"ring")
@@ -1062,11 +1071,65 @@ local function safeTick(slot,s,now)
         ns.Monitor("phaseError","failed");Clock.Stop(slot,s,"error")
     end
 end
+-- A pending phase belongs to the encounter, not to a particular widget.
+-- Identity of the pending table is its generation, including across resets.
+local function refreshFollow(now)
+    local e=ns.enc
+    local p=e and e.phaseFollow
+    if not p or now<p.start or p.closed then return end
+    if now>=p.finish then e.phaseFollow=nil;phaseNote("elapsed");return end
+    if slots[p.rule.slot] then return end
+    if not permitted(p.rule.slot,p) then
+        if not p.masked then phaseNote("masked");p.masked=true end
+        return
+    end
+    p.masked=nil
+    local s=Clock.Start(p.rule,p.m,p.start,p.finish,false,true,p)
+    if s then phaseNote("derived") else p.closed=true end
+end
+function Clock.Arm(e,parent,to,at)
+    local r=e.boss.phaseTimers[to]
+    if not r or not r.duration or not e.boss.byKey[r.key] then return end
+    if r.slot~=parent.slot or r.cancel~=parent.key or r.npc~=parent.npc then return end
+    local due=at+parent.duration
+    local p={enc=e,rule=r,m=e.boss.byKey[r.key],start=due,finish=due+r.duration}
+    e.phaseFollow=p
+    phaseNote("armed")
+    ns.After(due-GetTime(),function()
+        -- Refresh expires the previous display (including its own end tone)
+        -- before it considers the silent successor, in either timer order.
+        if ns.enc==e and e.phaseFollow==p and not e.closing then Clock.Refresh() end
+    end,"phaseFollow")
+end
+function Clock.Resolve(e,r,at,unit,guid,bar)
+    local p=e.phaseFollow
+    if not p or p.rule~=r then return false end
+    e.phaseFollow=nil
+    -- A stale estimate cannot veto a new independent public success.
+    if at>=p.finish then phaseNote("elapsed");return false end
+    phaseNote("corrected")
+    local s=slots[r.slot]
+    if s and s.derived==p then
+        s.start,s.finish=at,math.min(p.finish,at+r.duration)
+        s.duration=s.finish-s.start
+        s.derived,s.estimated,s.source=nil,nil,"success"
+        s.unit,s.guid,s.bar=unit,guid,bar
+        Clock.Refresh()
+        return true
+    end
+    if at>p.start then
+        local actual=Clock.Start(r,p.m,at,p.finish,false,false)
+        if actual then actual.source,actual.unit,actual.guid,actual.bar="success",unit,guid,bar end
+        return true
+    end
+    return false
+end
 function Clock.Refresh()
     if slots.ring and (not ns.db.ringCount or not ns.db.timerVoice or ns.db.voice=="none" or not canPlay(slots.ring)) then ns.StopPhaseVoice() end
     local now=GetTime()
     if slots.ring then safeTick("ring",slots.ring,now) end
     if slots.wave then safeTick("wave",slots.wave,now) end
+    if ns.enc and ns.enc.phaseFollow then ns.Checked("phaseError","handler",refreshFollow,now) end
 end
 local nextTick=0
 update:SetScript("OnUpdate",function()
@@ -1076,11 +1139,11 @@ update:SetScript("OnUpdate",function()
     Clock.Refresh()
 end)
 function Clock.Current(slot) return slots[slot] end
-function Clock.Start(r,m,start,finish,preview,estimated)
+function Clock.Start(r,m,start,finish,preview,estimated,derived)
     local now=GetTime()
     local slot=r.slot
     if not display[slot] or not (start<=now+.1 and finish>now and finish>start) then return end
-    local s={enc=ns.enc,rule=r,m=m,start=start,finish=finish,duration=finish-start,preview=preview,
+    local s={enc=ns.enc,derived=derived,rule=r,m=m,start=start,finish=finish,duration=finish-start,preview=preview,
         nextDigit=4,passed=0,color=r.color or {.23,.85,1},
         estimated=estimated,label=((r.duration or estimated) and "~" or "")..ns.L.phase[r.label]}
     if not permitted(slot,s) then note(slot,"disabled");return end

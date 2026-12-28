@@ -11,6 +11,8 @@ ns.DefineBoss(3348, function()
             unrelated=true,longhold=true,longkeep=true,longsource=true,longexpire=true,longabort=true,longrestore=true,longnewer=true,disabled=true}},
         -- 12/23: the fourth bramble landed 57.131 s after the third. Preserve earlier windows and cover late waves.
         observe={spell=1334278,npc=257210,key="bramble",lock=35,instant=true,interval={50,57.3},confirmAction=true},
+        -- A completed dream can time the estimated window even without a waking event.
+        phaseFollow={from=1270643,to=1270648},
         phaseTimers = {
             [1270643]={key="dream",npc=250078,event="SUCCEEDED",slot="ring",label="dream",duration=30,lock=32,color={.32,.91,.72}},
             [1270648]={key="waking",npc=250078,event="SUCCEEDED",slot="ring",label="burst",cancel="dream",role="DAMAGER",duration=10,lock=12,color={1,.78,.27}},

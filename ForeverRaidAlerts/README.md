@@ -36,7 +36,9 @@
 
 **倒计时圆环和分段进度条**　默认开启。在 /fra 的「外观与位置」分别调整显隐和缩放，输入 /fra unlock 拖动，/fra test 脱战预览。读条圆环最后三秒语音、预计阶段结束音、每波提示音默认关闭。额外声音跟随相应技能的声音设置。
 
-寒嚎的寒冷风暴、静风的呼嚎之风和奥妮克希亚的深呼吸按可读的引导或读条时间显示圆环。风暴中要持续向外跑，别等倒数到零。歌木的奥术宝珠显示施法进度，无情推进确认后用四个刻度指示预计冲击。尼苏斯的出梦、索尼娅的黑夜及输出职责的火易伤、熊昏迷和苏醒易伤，均从相应施法成功起估算。~ 表示预计，不证明效果仍在。
+寒嚎的寒冷风暴、静风的呼嚎之风和奥妮克希亚的深呼吸按可读的引导或读条时间显示圆环。风暴中要持续向外跑，别等倒数到零。歌木的奥术宝珠显示施法进度，无情推进确认后用四个刻度指示预计冲击。尼苏斯的出梦、索尼娅的黑夜及输出职责的火易伤、熊昏迷，均从相应施法成功起估算。~ 表示预计，不证明效果仍在。
+
+确认缚梦者尼苏斯完成入梦后，如果未收到无梦苏醒的成功信号，输出玩家会在入梦完成 30 秒后看到约 10 秒的预计易伤圆环。它标有 ~，不表示已获得增益，也不触发爆发建议。即使开启阶段结束音，这个预计环也不会额外出声。若收到苏醒成功信号，以该信号为准，同一轮不重开、不延长。
 
 显示需要开启读条识别试用和该技能的大字。数据不足时可能不显示，原有计时继续。未收到结束信号时可能显示到预计终点。新装默认关闭寒嚎「暴风雪」本人音效，保留「积雪」提醒。旧配置保留原选择，在声音页可逐项调整。
 
@@ -101,7 +103,9 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 **倒數圓環與分段進度條**　預設開啟。在 /fra 的「外觀與位置」分別調整顯示和縮放，輸入 /fra unlock 拖曳，/fra test 在離開戰鬥後預覽。施法圓環最後三秒語音、預估階段結束音和每波提示音預設關閉。額外聲音沿用技能聲音設定。
 
-寒嚎、靜風和奧妮克希亞的圓環依可讀的引導或施法時間顯示。風暴中要持續向外跑，別等倒數歸零。歌木的寶珠顯示施法進度，無情推進確認後標記四波預估衝擊。出夢、黑夜及輸出職責的易傷和熊昏迷從施法成功起估算。~ 代表預估，不能證明效果仍在。
+寒嚎、靜風和奧妮克希亞的圓環依可讀的引導或施法時間顯示。風暴中要持續向外跑，別等倒數歸零。歌木的寶珠顯示施法進度，無情推進確認後標記四波預估衝擊。出夢、黑夜及輸出職責的火焰易傷和熊昏迷從施法成功起估算。~ 代表預估，不能證明效果仍在。
+
+確認縛夢者尼蘇斯完成入夢後，若未收到無夢甦醒的成功訊號，輸出玩家會在入夢完成 30 秒後看到約 10 秒的預估易傷圓環。圓環標有 ~，不代表已獲得增益，也不會觸發爆發建議。即使開啟階段結束音，這個預估環也不會額外出聲。若收到甦醒成功訊號，以該訊號為準，同一輪不重新開始或延長。
 
 需要開啟施法辨識試用和該技能的大字。依據不足時可能不顯示，原有計時繼續。沒有收到結束訊號時可能顯示到預估終點。新安裝預設關閉寒嚎「暴風雪」個人音效，保留「積雪」提醒。舊設定沿用原選擇。
 
@@ -165,6 +169,8 @@ Crushing Brambles is still identified by a readable caster and spell ID, and the
 New installs using the shared raid layout place Segmented Bar above the boss cast bar and Countdown Ring below it. The two work independently and Emphasized bars stay put. Saved positions and sizes are kept. To realign both, leave combat, open Appearance in /fra and turn on Use shared raid layout and Solid boss cast bar. Click Move countdowns near boss cast, then choose Done or Cancel. Damage target suggestions now appear above the icon. Use /fra test to preview.
 
 /fra Appearance includes two modules, Countdown Ring and Segmented Bar, both on by default. Use /fra unlock to move them and /fra test to preview them out of combat. Each one can be scaled and reset separately. The four wall segments mark expected impacts, while the orb bar shows cast progress. A ~ means the time is estimated and does not mean the aura is still active. The ring and bar follow the centre text setting for each ability. Extra sounds are off by default, and turning them off does not affect your existing warnings. A display normally requires a publicly available caster, ability ID and timing, but some rings can appear without a readable ID when reliable timing or channel evidence supports them. If no cancel event is received, an estimated display may stay up until its expected end. Your original timers remain in place.
+
+On Nythus the Dreambound, DPS players may see a ten second vulnerability ring starting 30 seconds after Unstable Dream is confirmed complete. It appears when Dreamless Waking success is not available. This ring is an estimate, so it does not confirm a buff or suggest when to burst. The estimate plays no additional end sound, even with the phase end sound enabled. Use /fra Appearance, Countdown Ring and per ability centre text to adjust it.
 
 Open /fra > Appearance > Team debuff targets to configure the team list. The /fra list command is for diagnostics only. The list covers selected debuffs on 17 encounters and shows up to 6 rows. It normally follows roster order, and a member with multiple icons may take up more than one row. If the game restricts one tracked spell, the whole encounter may fall back to Possible rows or show no list, even for effects that were previously visible. Possible rows are available only on selected encounters in Hyjal and Deeps. They are candidates, not confirmed matches, and can include unrelated effects such as secondary curses. A root candidate may disappear after 3 seconds, before the player is released. On The Wild King, the fixate effect is shown only when the spell is identified exactly. A listed debuff does not mean an immediate dispel is needed.
 
