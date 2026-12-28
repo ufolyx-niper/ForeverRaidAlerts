@@ -35,6 +35,7 @@ local function prepare(m, e, l)
     return m.caution and e and l and l - e >= m.caution - 1e-6 and (not m.prepareRole or ns.ActionRole(m) == m.prepareRole)
 end
 local function selectKey(m, e, l)
+    if e and m.castOnly then return nil,false,nil,true end
     local raw, hasSay = roleKey(m)
     local key = raw
     if e and key and m.forecastTone==key then return nil,true,raw,false end
@@ -115,7 +116,7 @@ end
 -- Sound plus the large-text fallback. shown: the large text was already shown for this alert.
 -- "blocked" is a completed attempt, not an on-screen confirmation. It
 -- prevents retrying the very same rejected line as a sound fallback.
-local function showText(m, round, basis, msg, slot, action, rng)
+local function showText(m, round, basis, msg, slot, action, rng, owner)
     -- Replanned windows can also have basis "recog". Only a live entry has no range.
     local id = m.onCue
     if rng then id = m.preCue end
@@ -125,7 +126,7 @@ local function showText(m, round, basis, msg, slot, action, rng)
         cue=ns.ResponseText(id)
         ns.Monitor("textEvent",cue and "request" or "missing")
     end
-    local visible=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or nil, not m.noAlertIcon and m.spell or nil, cue)
+    local visible=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or owner, not m.noAlertIcon and m.spell or nil, cue)
     if visible==false then
         ns.Out(m.key, round, "text", "skipped", basis, "priority")
         return "blocked"
@@ -143,7 +144,7 @@ local function withdraw(key)
     if removed or stopped then ns.Rec("rule","withdraw",key,removed and 1 or 0,stopped and 1 or 0) end
 end
 
-local function soundAndFallback(boss, m, round, basis, e, l, shown)
+local function soundAndFallback(boss, m, round, basis, e, l, shown, owner)
     -- Only explicitly paired forecast/live rows share a stamp. A rejected or skipped request cannot mute its partner.
     local own = m.oncePerRound and st[m.key]
     if own and own.heardRound == round then
@@ -168,7 +169,7 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown)
     if shown or raw == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
     local msg=title(m,e)
-    return showText(m,round,basis,msg,textKey(m),"fallback",e and string.format("%.1f-%.1f",e,l) or nil)
+    return showText(m,round,basis,msg,textKey(m),"fallback",e and string.format("%.1f-%.1f",e,l) or nil,owner)
 end
 
 -- Range of round n for a cycle mechanism, in seconds since pull.
@@ -504,6 +505,7 @@ end
 -- An early cue never moves the bar or its followers. A replacement plan
 -- cannot replay a cue whose deadline has already passed.
 local function listCue(boss, m, round, basis, e, l, mark, nofollow, item)
+    if m.castOnly then return end
     local cue = e - (m.warnBefore or 0)
     local follow = m.follow and not nofollow
     if basis == "clock" or cue > ns.Now() then
@@ -999,7 +1001,25 @@ function ns.TimelineCaution(boss,key,at,span)
     alert(boss,m,s.live,"recog",at,at+span,{quiet={text=recent}})
 end
 
-function ns.TimelineLive(boss, key, nextKey)
+-- Consume at most one matching window. Do not re-open the pull
+-- schedule or displace the rest of a phase-corrected list.
+function ns.TimelineCastOnly(boss,key,at,owner,span)
+    local s=st and st[key]
+    local m=boss.byKey[key]
+    if not s or not m or not m.castOnly or not ns.enc or ns.enc.boss~=boss then return end
+    local best
+    for _,it in ipairs(s.pending or {}) do
+        if it.gen==s.gen and not it.ended and at>=it.e-.5 and at<=it.l then
+            if not best or it.e<best.e then best=it end
+        end
+    end
+    if best then expire(m,best) end
+    if not ns.db.enabled then return end
+    ns.After(span,function() ns.WithdrawForecast(owner) end)
+    ns.TimelineLive(boss,key,nil,owner)
+end
+
+function ns.TimelineLive(boss, key, nextKey, owner)
     local s = st and st[key]
     local m = boss and boss.byKey and boss.byKey[key]
     if not ns.enc or ns.enc.boss ~= boss or not s or not m then return false end
@@ -1014,7 +1034,7 @@ function ns.TimelineLive(boss, key, nextKey)
     local shown = false
     if ns.MechOn(boss, m, "text") then
         local msg=name(m)
-        shown=showText(m,round,"recog",msg,m.liveVoice and m.key or textKey(m),"show")
+        shown=showText(m,round,"recog",msg,m.liveVoice and m.key or textKey(m),"show",nil,owner)
         if shown==true and (m.merge or m.textSlot or m.onSignal) then st[textKey(m)].confirmed=ns.Now() end
     end
     -- A preparation-only cue never spends the live voice gap or requests
@@ -1035,7 +1055,7 @@ function ns.TimelineLive(boss, key, nextKey)
             ns.Out(key,round,"sound","skipped","recog","next")
             ns.Rec("snd",key,round,"recog","-","skipped","next","none/none")
         else
-            soundAndFallback(boss, view, round, "recog", nil, nil, shown)
+            soundAndFallback(boss, view, round, "recog", nil, nil, shown, owner)
         end
     end
     return true

@@ -56,7 +56,7 @@ ns.DefineBoss(3346, function(lib)
               act = { TANK = T("开减伤", "Use defensive"), HEALER = T("抬满坦克", "Top tank") } },
             -- round 4 added by hand (before the first tether); widened to 36.0 to 44.8 s because two local casts (36.1 and 44.6 s) lay outside 36.3 to 41.3
             { key = "shriek", spell = 1269546, zh = "尖啸", en = "Shriek", kind = "list", times = { { 6.6, 8.2 }, { 14.3, 19.1 }, { 27.1, 34.8 }, { 36.0, 44.8 } },
-              bar = true, text = true, sound = true, sev = 2, voice = "interruptsoon", src = FIT, n = 20,
+              bar = true, text = true, sound = true, sev = 2, castOnly = true, voice = "kickcast", src = FIT, n = 20,
               act = { HEALER = T("准备群疗", "Prep raid heals"), ALL = T("见读条再打断", "Kick on cast") } },
             -- keep
             { key = "haunt", spell = 1269872, zh = "鬼影缠身", en = "Haunt", kind = "list", times = { { 20.3, 26.4 } },
@@ -116,21 +116,58 @@ ns.DefineBoss(3346, function(lib)
 
     function mod3346.init(r) r.s = { c = nil, lastHaunt = nil, lastTether = nil, tethers = 0 } end
 
+    -- The cast cue has its own identity. It never claims a Tether or
+    -- Haunt candidate. Bar ids are local to a unit, GUIDs can span aliases.
+    local function finishShriek(r,u,g,spell,bar)
+        local c=r.s.shriek
+        if not c or c.ended or spell==false or spell and spell~=boss.byKey.shriek.spell then return end
+        if lib.sameCast(c,g,bar,u) then
+            c.ended=true
+            ns.WithdrawForecast(c)
+        end
+    end
+
+    local function startShriek(r,u,g,bar)
+        if not lib.studyToken(u) or lib.query(UnitIsPlayer,u)~=false then return end
+        local npc=lib.query(ns.PublicCreature,u)
+        if npc and npc~=boss.castSource.main then return end
+        local now=ns.Now()
+        local prior=r.s.shriek
+        if prior and (now-prior.at<2 or g and prior.guid==g) then
+            if not prior.ended and now-prior.at<JOIN_WINDOW and lib.sameCast(prior,g,bar,u)~=false then
+                prior.guid=prior.guid or g
+                if bar then prior.bars[u]=bar end
+            end
+            return
+        end
+        local c={at=now,guid=g,bars={[u]=bar}}
+        r.s.shriek=c
+        if not ns.TrialOn("recast") then note(r,R3346,"shriek","public",now);return end
+        ns.Rec("rule","public","shriek","confirmed")
+        ns.TimelineCastOnly(boss,"shriek",now,c,2)
+    end
+
     function mod3346.tokenGone(r,unit)
+        if r.s.shriek then r.s.shriek.bars[unit]=nil end
         pcall(lib.dropStudy,r,unit)
         lib.candGone(r,unit)
     end
     function mod3346.failure(r,unit,guid,spell,bar)
+        finishShriek(r,unit,guid,spell,bar)
         local c=r.s.c
         if c and c.finished and c.units[unit] and lib.sameCast(c,guid,bar)~=false then r.s.c=nil end
     end
     function mod3346.cast(r, short, unit, guid, hostile, level, spell, bar)
         local rc, st = r.rc, r.s
+        if short=="INTERRUPTED" or short=="STOP" or short=="SUCCEEDED" then
+            finishShriek(r,unit,guid,spell,bar)
+        end
         if short=="INTERRUPTED" then pcall(lib.dropStudy,r,unit,guid) end
         if short ~= "START" and short ~= "CHANNEL_START" and short ~= "STOP" and short ~= "SUCCEEDED" and short ~= "INTERRUPTED" then return end
         if not bossLevel(r, short, hostile, level) then return end
         local now = GetTime()
         if short == "START" then
+            if spell==boss.byKey.shriek.spell then startShriek(r,unit,guid,bar) end
             if st.c and not st.c.finished and (now - st.c.t < JOIN_WINDOW or (st.c.units[unit] and now - st.c.t < rc.tetherAt[2])) then      -- the same cast (see REPEAT_MAX)
                 -- the repeat arrives on every token the unit has: the first of them is the alternative
                 if now - st.c.t >= STOP_GRACE and not (st.c.alt and now - st.c.alt.t < JOIN_WINDOW) then
