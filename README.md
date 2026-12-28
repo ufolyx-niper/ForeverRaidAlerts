@@ -31,6 +31,10 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+海加尔山的缚梦者尼苏斯进入梦境后，翡翠闪电和凋零吐息会重新计时。新计时条替换旧条。如果入梦后首个时间窗与原来已预警的时间窗重叠，插件不会再报一次预计提醒。原窗口结束后，若新窗口仍有效，且能通过公开编号和首领来源确认技能起手，插件可按现有设置提示一次实际施法。读不到编号时保留新条。
+
+迷时军团再次施放邪能薪火时，即使早于原定的第二轮时间，只要插件读到匹配的起手和成功编号，且施法来源与时长符合条件，就会撤下过时的预计条并提示本轮。读不到编号时，仍沿用原有时间和读条时长判断。设置不变。
+
 **读条与重复提醒**　野性形态遇到无法配对的失败事件，会复核原读条。若仍能确认原起点，迟到的重复起手不会重置计时。宁静预计条撤下后，能确认的新施法仍可提醒，同一条的迟到消息不重播。一个敌方增益暂时查不到，不影响查询其他增益。歌木的奥术宝珠优先显示可信原条的剩余进度，确认时间停止或开门后会清掉过期预计，不补喊推进。
 
 **团本提示**　同一目标的增益查询临时失败后会自动重试。宁静从焦点结束时，符合本轮条件就撤掉预计条，不代表确认了谁打断。腐朽古树同一轮孢子不重复喊。尼苏斯入梦读条约五秒并确认同次施法成功后，可以显示预计出梦圆环。歌木配对的第二颗宝珠仍在施法时，可显示剩余进度。荆棘姓名板只用于研究采集，不会触发救援指令。
@@ -95,6 +99,10 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ### 繁體中文 · FRA
+
+海加爾山的縛夢者尼蘇斯進入夢境後，翡翠閃電和凋零吐息會重新計時。新計時條取代舊條。若入夢後首個時間窗與先前已預警的時間窗重疊，插件不會再播一次預估提醒。原時間窗結束後，若新時間窗仍有效，且能透過公開編號和首領來源確認技能起手，插件可依現有設定提示一次實際施法。讀不到編號時保留新條。
+
+迷時軍團再次施放邪能薪火時，即使早於原定的第二輪時間，只要插件讀到相符的起手和成功編號，且施法來源與時間長度符合條件，就會撤下過時的預估條並提示本輪。讀不到編號時，仍沿用原有時間和讀條長度判斷。設定不變。
 
 **施法與重複提醒**　野性形態遇到無法配對的失敗事件，會再次核對原施法條。若仍能確認原起點，延遲的重複施法訊息不會重設計時。寧靜預估條撤下後，能確認的新施法仍可提醒，同一條的延遲訊息不重播。一個敵方增益暫時查不到，不影響查詢其他增益。歌木的奧術寶珠優先顯示可信原條的剩餘進度，確認時間停止或開門後會清除過期預估，不補喊推進。
 
@@ -162,6 +170,10 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ### English · FRA
+
+On Nythus the Dreambound in Hyjal, a new timer bar replaces the old one when Unstable Dream reschedules abilities. If the windows overlap, the new bar inherits the already warned status so you do not get a second expected alert. For the first new window after entering the dream, one live alert may be attempted under your existing settings if the old window has ended, the new one is still valid, and a public cast ID and an eligible boss source confirm that Emerald Lightning or Breath of Decay has started. Without a cast ID, the new timer bar stays in place.
+
+On Time-Lost Battalion, later Fel Kindling casts can occur before the old time window. When the start and success cast IDs are recognized and the source and duration conditions are met, the outdated second round forecast is removed and you are alerted to the current round. Without those IDs, recognition by time and duration still applies.
 
 Default settings are unchanged. After a failed cast that cannot be matched, Wild Form keeps the original start time for a late duplicate start event only if the client can still verify when the original cast bar began. After a predicted timer is withdrawn, a new Tranquility with independent evidence can alert, while late reports of the same bar do not repeat it. One failed enemy buff query does not block others. When several units report Arcane Orb, the original bar takes priority while it remains valid. A confirmed Time Stop or Open Portal clears outdated predictions without an extra charge callout. New local research records can help investigate all these issues and are not uploaded.
 

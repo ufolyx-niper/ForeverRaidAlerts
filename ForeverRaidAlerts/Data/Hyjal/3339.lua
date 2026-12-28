@@ -33,6 +33,8 @@ ns.DefineBoss(3339, function(lib)
             kindDur = { 1.35, 1.7 }, metaDur = { 2.9, 3.15 }, metaAfterKindling = { 10.8, 35.2 }, metaEnd = { 14.4, 23.2 },
             -- The Boulder Toss START is not its display/effect ID 1291084.
             rockNPC = 250080,
+            -- Opening casts through 20.312; repeat casts from 65.266 in local logs.
+            kindNPC = 250081, repeatKindFrom = 65,
             rockSpells = { [1291080]="boulder", [1291107]="avalanche", [1291138]="avalanche", [1291139]="avalanche" },
             lastWave = 1291139,
             avalancheNext = { 25.4, 34.1 },
@@ -171,6 +173,16 @@ ns.DefineBoss(3339, function(lib)
         local now = GetTime()
         if short == "START" then
             local c = lib.startCandidate(r, st, guid, unit, now)
+            local owner = c or st.c
+            if owner and owner.units[unit] then
+                if spell == boss.byKey.kindling.spell then
+                    owner.felStart=true
+                    owner.rockConflict=true
+                end
+                if (spell and spell ~= boss.byKey.kindling.spell) or (npc and npc ~= rc.kindNPC) then
+                    owner.felConflict=true
+                end
+            end
             if rock and not c then c=st.c end
             if not c then return end
             if (npc and npc~=rc.rockNPC) or (spell and not rock) then c.rockConflict=true; return end
@@ -202,12 +214,22 @@ ns.DefineBoss(3339, function(lib)
                     if c then
                         c.kind = kind
                         st.rockAt = nil
-                        -- Only the later Kindling needs a second signal. Early Kindling already has a narrow opening estimate.
-                        if (kind == "kindling" and c.s >= 150 and c.s <= 250)
+                        -- A known later cast can precede the entire remaining forecast.
+                        -- Unknown IDs retain the existing duration-only window.
+                        local exact = kind=="kindling" and c.s>=rc.repeatKindFrom and c.felStart
+                            and not c.felConflict and spell==boss.byKey.kindling.spell
+                            and c.units[unit] and hostile==true and level==-1
+                        if exact then
+                            local id=lib.query(ns.PublicCreature,unit)
+                            exact=not id or id==rc.kindNPC
+                        end
+                        if (kind == "kindling" and (exact or (c.s >= 150 and c.s <= 250)))
                             or (kind == "meta" and (lib.within(c.s, { 29, 54 }) or lib.within(c.s, { 175, 268 }))) then
                             if not st[kind] or c.s - st[kind] > 5 then
                                 st[kind] = c.s
-                                if kind == "kindling" then qConsume(r, R3339, kind, "cast_end", c.s) end
+                                if kind == "kindling" then
+                                    qConsume(r,R3339,kind,"cast_end",c.s,exact and 2 or nil)
+                                end
                                 emit(r, R3339, kind, "cast", nil, "live", c.s)
                             end
                         end

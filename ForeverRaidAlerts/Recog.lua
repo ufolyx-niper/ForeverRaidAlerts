@@ -293,7 +293,7 @@ local function qWindows(r, key)
     local out = {}
     for _, w in ipairs(ns.CutOverlaps(live)) do
         local it = w.src
-        local win = { w[1], w[2], id = itemId(it) }
+        local win = { w[1], w[2], id = itemId(it), expiredAfter = it.expiredAfter }
         it.hushed = isQuiet(r, it) or nil
         local low = it.lowRate or it.hushed
         if it.done.text or it.done.sound or low then win.quiet = { text = it.done.text or low, sound = it.done.sound or low } end
@@ -309,6 +309,9 @@ local MORE_CHUNK = 4
 -- refresh with a minimum five-second gap, unless the key was planned again meanwhile.
 local function qSubmit(r, rule, key, verdict, at)
     local list = qWindows(r, key)
+    -- A transfer belongs only to this exact submission. Later calibration,
+    -- rollback or a new generation must never arm it again.
+    for _, it in ipairs(r.q[key].items) do it.expiredAfter=nil end
     local hz = r.rc.horizon
     if hz~=nil and not (type(hz)=="number" and hz>60 and hz<math.huge) then
         ns.Count("recog:invalid-horizon")
@@ -551,14 +554,26 @@ local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
                         else clash = true; break end
                     end
                 end
-                local done = {}
+                local done, expiredAfter = {}
                 for k, o2 in ipairs(opt.carry or {}) do      -- the table was replaced: a round that was announced and means the same cast is not announced again
-                    if o2.l >= e and o2.e <= l then done = o2.done; table.remove(opt.carry, k); break end
+                    if o2.l >= e and o2.e <= l then
+                        done = o2.done
+                        -- Keep both predictive channels quiet. Only an actual new
+                        -- cast outside the raw old window can supersede the silence.
+                        if opt.freshPhase and i==1 and o2.ph~=ph and o2.l<l
+                            and done.textAt and done.soundAt and done.textAt<=now and done.soundAt<=now then
+                            expiredAfter=o2.l
+                        end
+                        table.remove(opt.carry, k)
+                        break
+                    end
                 end
                 if match and not clash then
                     q.items[match] = offset(i, o, e, l, q.items[match].done, q.items[match])
                 elseif not clash then
-                    q.items[#q.items + 1] = offset(i, o, e, l, done)
+                    local nextItem=offset(i, o, e, l, done)
+                    nextItem.expiredAfter=expiredAfter
+                    q.items[#q.items + 1] = nextItem
                 end
             end
         end
@@ -583,10 +598,14 @@ local function qRefine(r, rule, key, verdict, id, e, l, at)
 end
 
 -- A cast of the key was confirmed at s and nothing follows from it: its round (and the earlier ones) is over, the later ones stay.
-local function qConsume(r, rule, key, verdict, s)
+local function qConsume(r, rule, key, verdict, s, openingThrough)
     local q = qGet(r, key)
     local keep = {}
-    for _, it in ipairs(q.items) do if it.e - ADV_FIND > s then keep[#keep + 1] = it end end
+    for _, it in ipairs(q.items) do
+        if it.e - ADV_FIND > s and not (openingThrough and it.ph=="0" and it.n<=openingThrough) then
+            keep[#keep + 1] = it
+        end
+    end
     if #keep == #q.items then return end
     q.items = keep
     qSubmit(r, rule, key, verdict, s)
@@ -606,7 +625,12 @@ function ns.RecogMark(boss, key, id, channel)
     local q = r.q[key]
     if not q then return end
     local it = qFind(q, id)
-    if it and (channel == "bar" or not it.hushed) then it.done[channel] = true end      -- a round that showed its bar only was not announced
+    if it and (channel == "bar" or not it.hushed) then
+        it.done[channel] = true
+        -- Observed channel decisions only. qGet's inferred flags have no timestamp.
+        if channel == "text" then it.done.textAt = ns.Now()
+        elseif channel == "sound" then it.done.soundAt = ns.Now() end
+    end
 end
 
 -- TimelineEvent has voided every list of the boss: the remaining windows of these lists are void in the table too.
@@ -1184,7 +1208,9 @@ local function genAppend(r, rule, A, verdict, s, reset)
         local now = ns.Now()
         carry = {}
         for _, it in ipairs(qSorted(qGet(r, A.key))) do
-            if it.l > now and (it.done.text or it.done.sound) then carry[#carry + 1] = it end
+            if it.l > now and (it.done.text or it.done.sound) then
+                carry[#carry + 1] = it
+            end
         end
         local keepNotice=false
         for _,it in ipairs(carry) do
@@ -1195,7 +1221,7 @@ local function genAppend(r, rule, A, verdict, s, reset)
         end
         qClear(r, rule, A.key, verdict, s, keepNotice)
     end
-    qAppend(r, rule, A.key, verdict, A.phase or "g", s, A.offs, { adopt = A.adopt, drop = A.drop, carry = carry })
+    qAppend(r, rule, A.key, verdict, A.phase or "g", s, A.offs, { adopt = A.adopt, drop = A.drop, carry = carry, freshPhase = reset and A.freshPhase })
 end
 
 -- A long cast can provisionally replace several plans. A STOP is not a
@@ -1572,6 +1598,16 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell, bar,npc)
         end
         if owner and (spell==false or c.startID and spell and c.startID~=spell) then c.conflict=true end
         if owner and not new and spell then c.startID=c.startID or spell end
+        if owner and spell and not c.conflict and now-c.t < JOIN_WINDOW
+            and ns.RecogLib.studyToken(unit) and query(UnitIsPlayer,unit)==false then
+            for _, spec in ipairs(rc.casts or {}) do
+                local m=spec.key and r.boss.byKey[spec.key]
+                if m and spell==m.spell and not r.suppressed[spec.key] and ns.TrialOn(st.rule.trial)
+                    and ns.TimelineTakeInherited(r.boss,spec.key,c.s) then
+                    emit(r,st.rule,spec.key,"public",nil,"live",c.s)
+                end
+            end
+        end
         if new then
             c.startID=spell
             if evidence then c.qualifiedLong=ns.RecogLib.studySource(unit,evidence) end

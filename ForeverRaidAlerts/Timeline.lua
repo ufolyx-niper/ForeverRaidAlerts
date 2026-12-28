@@ -831,7 +831,7 @@ local function plan(boss, key, windows)
         -- 1.6.5: id (stable round), quiet (channels done for this round) and nofollow (no follow-up mechanisms) are optional;
         -- a window without them behaves as in 1.6.4
         if type(e) == "number" and type(l) == "number" and l >= e and l > now then
-            items[#items + 1] = { e, l, id = w.id, quiet = w.quiet, nofollow = w.nofollow, barLabel = w.barLabel, barOnly = w.barOnly }
+            items[#items + 1] = { e, l, id = w.id, quiet = w.quiet, expiredAfter=w.expiredAfter, nofollow = w.nofollow, barLabel = w.barLabel, barOnly = w.barOnly }
         end
     end
     table.sort(items, function(a, b) return a[1] < b[1] end)
@@ -844,6 +844,7 @@ local function plan(boss, key, windows)
         local nofollow = w.nofollow
         -- one bar at a time: the next item may show only when the one before it is over
         local item = bar(boss, m, round, from, e, l, "recog", mark)
+        item.expiredAfter=w.expiredAfter
         item.audible=not (mark and mark.quiet and mark.quiet.sound)
         if not item.barOnly then
             listCue(boss, m, round, "recog", e, l, mark, nofollow)
@@ -854,6 +855,22 @@ local function plan(boss, key, windows)
     return true
 end
 ns.TimelinePlan = plan
+
+-- No new clock. The public start consumes the inherited first item even
+-- if it is already covered, the player is muted or a toggle is disabled.
+function ns.TimelineTakeInherited(boss,key,start)
+    local s=st and st[key]
+    if not s or not ns.enc or ns.enc.boss~=boss then return end
+    for _,it in ipairs(s.pending or {}) do
+        if it.expiredAfter and it.gen==s.gen and not it.ended then
+            local cutoff=it.expiredAfter
+            it.expiredAfter=nil
+            if start<it.e or start>=it.l or ns.Now()>=it.l then return end
+            expire(boss.byKey[key],it)
+            return start>cutoff and ns.db.enabled
+        end
+    end
+end
 
 -- Attach to exactly one accepted ordinary window. No listCue, follow,
 -- delivery marks or new generations. Ranks are local to this generation.
