@@ -31,9 +31,11 @@ ns.DefineBoss(3348, function()
             -- 1.6.5: Emerald Lightning (2.0 s cast) and Breath of Decay (3.0 s) are named at their success and roll their tables (advance); the dream
             -- (a 5.0 s cast, taken at 3.3 s) clears both tables and plans every round counted from the start of the dream (public fights, not cut).
             casts = {
-                { key = "lightning", dur = { 1.8, 2.2 }, gap = { 13.3, 25.1 } },
+                { key = "lightning", dur = { 1.8, 2.2 }, gap = { 13.3, 25.1 },
+                  reserve={phase="dreamnow",after=120,offsets={{27,38}},label=T("~翡翠闪电","~Emerald Lightning")} },
                 -- A 31-34 s gap can span two breaths. Count by the ordinary rhythm; the dream has its own reset.
-                { key = "decay", dur = { 2.8, 3.2 }, gap = { 13.5, 22.4 } },
+                { key = "decay", dur = { 2.8, 3.2 }, gap = { 13.5, 22.4 },
+                  reserve={phase="dreamnow",after=120,offsets={{33,42}},label=T("~凋零吐息","~Breath of Decay")} },
             },
             long = { { key = "dreamnow", after = 3.3, dedupe = 5.0,
                        rollback = { spell = 1270643, npc = 250078, ttl = 6, duration={4.75,5.25} },

@@ -18,7 +18,7 @@
 
 **声音与计时复盘**　开启研究采集后，团本摘要另存两组本地记录，每组每场最多 32 条。一组记录 FRA 的声音请求因间隔被跳过或发生优先级抢占，另一组记录首领计时对照。记录不能证明玩家实际听到了哪句话。两组数据都不改变现有计时和播报。
 
-**首领计时与采集**　缚梦者尼苏斯的入梦预警照常显示。读条失败或被打断时，若能核对同一次施法和来源，闪电、吐息和苏醒会恢复仍有效的旧预计时间，已更新的计时不受影响，过期语音不补播。无法核对时保留原有预估。荒野之王保留首次闪电链提示。识别野性形态后，游戏还需提供可确认的野性形态成功和随后闪电链成功事件，才会显示下一次闪电链的预计条。后续条沿用首次闪电链的计时条开关，不加语音。
+**首领计时与采集**　缚梦者尼苏斯的入梦预警照常显示。读条失败或被打断时，若能核对同一次施法和来源，闪电、吐息和苏醒会恢复仍有效的旧预计时间，已更新的计时不受影响，过期语音不补播。无法核对时保留原有预估。确认入梦完成至少 120 秒后，若只剩下一轮校准时间，漏读一次翡翠闪电或凋零吐息时可再显示一轮预计条。荒野之王保留首次闪电链提示。确认野性形态完成后，可依次预计第 2 至第 4 次闪电链。识别到实际闪电链成功后，只按这次成功校准下一条。带 ~ 的新增条只表示预计，沿用对应技能的计时条开关，不加大字或声音。
 
 研究采集默认开启，在本机另存最近 40 场团本的施法摘要。可在设置里关闭，关闭后停止新增，已有摘要保留。不存玩家姓名或伤害数值，不上传。采样本身不会触发提示。
 
@@ -87,7 +87,7 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 **音效與計時回顧**　開啟研究採集後，團隊副本摘要會在本機多保留兩組記錄，每組每場最多 32 筆。一組記錄 FRA 的音效請求因間隔被略過，或由較高優先順序的請求取代。另一組記錄首領計時對照。記錄無法證明玩家實際聽到了哪句話。兩組資料都不改變現有計時與語音提醒。
 
-**首領計時與採集**　縛夢者尼蘇斯的入夢預警照常顯示。施法失敗或遭中斷時，若能核對同一次施法和來源，閃電、吐息和甦醒會恢復仍有效的原預估時間，已更新的計時不受影響，過期語音不補播。無法核對時保留原有預估。荒野之王保留首次閃電鏈提示。辨識野性形態後，遊戲還需提供可確認的野性形態成功和隨後閃電鏈成功事件，才會顯示下一次閃電鏈的預估計時條。後續沿用首次閃電鏈的計時條開關，不增加語音。
+**首領計時與採集**　縛夢者尼蘇斯的入夢預警照常顯示。施法失敗或遭中斷時，若能核對同一次施法和來源，閃電、吐息和甦醒會恢復仍有效的原預估時間，已更新的計時不受影響，過期語音不補播。無法核對時保留原有預估。確認入夢完成至少 120 秒後，若只剩下一輪校準時間，漏讀一次翡翠閃電或凋零吐息時可再顯示一輪預估計時條。荒野之王保留首次閃電鏈提示。確認野性形態完成後，可依序預估第 2 至第 4 次閃電鏈。辨識到實際閃電鏈成功後，僅依這次成功校準下一條。帶 ~ 的新增計時條僅供預估，沿用對應技能的計時條開關，不增加大字或聲音。
 
 研究採集預設開啟，另在本機保留最近 40 場團隊副本的施法摘要。可在設定中關閉，關閉後停止新增，保留已有摘要。不記錄玩家姓名或傷害數值，不上傳。採集本身不會觸發提示。
 
@@ -158,7 +158,7 @@ Research capture is on by default and can be turned off without changing alerts 
 
 Research capture summaries now include two more groups of up to 32 entries each, stored locally and never uploaded. One logs FRA sound requests skipped for spacing or involved in priority preemption. The other holds selected boss timing comparisons. A sound entry does not prove that audio was cut off or show what you heard. Neither group changes alerts, voice playback or timing.
 
-If Unstable Dream fails or is interrupted on Nythus the Dreambound, a match on the same cast and source restores lightning, breath and awakening estimates that are still valid and not replaced by newer observations. Without a match, projections stay. Expired alerts never replay. For The Wild King, the next-round ~ bar appears only after form recognition and successful Wild Form then Chain Lightning casts. It adds no voice and uses the First Chain Lightning soon bar toggle. Research capture, on by default, locally stores cast summaries from the latest 40 raid encounters without player names, damage values or uploads. Turning it off stops capture but keeps old summaries. Extra sampling triggers no alerts. Some abilities may not be readable.
+If Unstable Dream fails or is interrupted on Nythus the Dreambound, a match on the same cast and source restores lightning, breath and awakening estimates that are still valid and not replaced by newer observations. Without a match, projections stay. Expired alerts never replay. For Nythus the Dreambound, at least 120 seconds after a confirmed Unstable Dream completion, when only the next calibrated window remains, one extra bar can appear if a cast of Emerald Lightning or Breath of Decay is missed. For The Wild King, the first Chain Lightning warning works as before. After Wild Form is confirmed as completed, estimated Chain Lightning bars for casts two through four may appear one at a time until an actual Chain Lightning success recalibrates the next bar. The three extra bars added here for Nythus and The Wild King are marked with ~ to show that they are estimates, and they have no text alerts or sounds. These extra bars can be early or late, so treat them as a guide only. The extra Emerald Lightning, Breath of Decay and Chain Lightning bars use the existing Emerald Lightning, Breath of Decay and First Chain Lightning soon bar switches respectively. Research capture, on by default, locally stores cast summaries from the latest 40 raid encounters without player names, damage values or uploads. Turning it off stops capture but keeps old summaries. Extra sampling triggers no alerts. Some abilities may not be readable.
 
 Four voices are built in and there are no new settings. Infernal Slash calls the ability name. Your current toggles and alert timing still apply. The game's own debuff alerts on you and the group callouts can play at the same time. Alerts depend on signals from the game, so some may not play every time. An alert may also give way to another one in the same round. Target and focus vulnerability text describes status only.
 

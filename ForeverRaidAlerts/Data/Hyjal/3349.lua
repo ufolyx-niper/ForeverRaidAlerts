@@ -31,11 +31,11 @@ ns.DefineBoss(3349, function(lib)
             slamWindow={first={12,17},gap={8,13.2},duration={2.8,3.2},limit=30},
             earliest=85, longAfter=9, quiet=4.5, cut=41, untilTime=225,
             pool={13.4,16.5}, chain={26.5,32}, yellGap={5.9,6.25}, yellLag=.5,
-            -- The phase may also use a continuous 15s cast. The follow-up
-            -- still requires an actual, publicly identified chain success.
+            -- A confirmed phase can supply three silent estimates.
+            -- Only an identified chain success can recalibrate the next bar.
             sampleSpells={1269603,1269624},
             repeatBar={key="chain",phaseSpell=1269150,spell=1269904,phaseAge={12,18},
-                       phaseCast={14.75,15.25},
+                       phaseCast={14.75,15.25},reserve={{23,32},{35.9,45.8},{47.9,56.7}},
                        first=10,after=26,limit=180,gap={10,17},label=T("~闪电链","~Chain Lightning")},
             forms={
                 [1268815]={ALL=T("打茧", "Break cocoons")},

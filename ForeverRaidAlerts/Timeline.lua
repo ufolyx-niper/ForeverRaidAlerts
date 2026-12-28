@@ -231,9 +231,26 @@ end
 -- and for the resume after the master switch came back on, so both write the same row.
 -- Timers due in one frame can run in either order. Only the owner
 -- of the displayed window can expire it, even if the frame is reused.
+local function reserveNote(key,why)
+    pcall(ns.Monitor,key.."ReserveEvent",why)
+end
+
 local function expire(m, it)
+    if it.reserve and not it.ended then reserveNote(m.key,"elapsed") end
     it.ended = true
     if ns.BarStop(m.key, "elapsed", it) then ns.Out(m.key, it.round, "bar", "end", it.basis) end
+end
+
+local function discardReserve(s,key,why)
+    if not s.reserve then return end
+    s.reserve=nil
+    for _,it in ipairs(s.pending or {}) do
+        if it.reserve and not it.ended then
+            it.ended=true
+            reserveNote(key,why)
+            if ns.BarStop(key,"recog",it) then ns.Out(key,it.round,"bar","cancel","recog","recog") end
+        end
+    end
 end
 
 local function startBar(m, it)
@@ -242,6 +259,7 @@ local function startBar(m, it)
     local active = ns.BarActive(m.key)
     if active and active.owner and active.owner ~= it then expire(m, active.owner) end
     s.latest = it
+    if it.reserve then reserveNote(m.key,"request") end
     ns.BarStart({ id = m.key, owner = it, windowCountdown = m.windowCountdown and it.l > it.e, label = it.barLabel or name(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
     ns.Out(m.key, it.round, "bar", "start", it.basis, string.format("%.1f-%.1f", it.e, it.l))
 end
@@ -284,8 +302,10 @@ local function bar(boss, m, round, from, e, l, basis, mark)
     local at = from
     if lead > 0 and e - lead > from then at = e - lead end
     local it = { round = round, at = at, e = e, l = l, basis = basis, gen = gen, fired = false, barLabel = mark and mark.barLabel, barOnly = mark and mark.barOnly }
+    it.reserve=mark and mark.reserve
     addPending(s, it)
     local function show()
+        if it.reserve and (it.ended or ns.Now()>=l) then return end
         if st[m.key] ~= s or s.gen ~= gen then return end
         it.fired = not (mark and mark.quiet and mark.quiet.bar)
         report(boss, m, mark, "bar")
@@ -303,6 +323,9 @@ end
 -- shown again with its original range. Large texts and sounds that are past are not repeated, and a bar that is not due yet is
 -- left to its own scheduled call. Per key only the item with the earliest e (list mechanisms can have several).
 function ns.TimelineResume(onlyKey)
+    if ns.enc and ns.enc.reservePaused and ns.db.enabled then
+        ns.enc.reserveSince,ns.enc.reservePaused=ns.Now(),nil
+    end
     local boss = ns.enc and ns.enc.boss
     if not st or not boss then return end
     local now = ns.Now()
@@ -626,6 +649,7 @@ function ns.TimelineEnd()
 end
 
 function ns.TimelineStart(boss)
+    if ns.enc then ns.enc.reservePaused=not ns.db.enabled end
     st = {}
     for _, m in ipairs(boss.mechs or {}) do
         st[m.key] = { gen = 0 }
@@ -643,6 +667,7 @@ end
 local function invalidate(m, reason, basis, keepNotice)
     local s=st[m.key]
     if not s then return end
+    discardReserve(s,m.key,"invalidated")
     s.gen=s.gen+1
     s.pending=nil
     if not keepNotice then withdraw(m.key) end
@@ -794,6 +819,7 @@ local function plan(boss, key, windows)
     local m = boss and boss.byKey and boss.byKey[key]
     local s = st and st[key]
     if not ns.enc or ns.enc.boss ~= boss or not m or not s or m.kind == "live" then return false end
+    discardReserve(s,key,"replaced")
     s.gen = s.gen + 1
     s.driven = true
     s.pending = nil
@@ -829,6 +855,43 @@ local function plan(boss, key, windows)
 end
 ns.TimelinePlan = plan
 
+-- Attach to exactly one accepted ordinary window. No listCue, follow,
+-- delivery marks or new generations. Ranks are local to this generation.
+function ns.TimelineReserve(boss,key,epoch,t,offsets,label,expected)
+    local enc=ns.enc
+    local s=enc and enc.boss==boss and st and st[key]
+    local m=s and boss.byKey[key]
+    local now=ns.Now()
+    if not m or not ns.db.enabled or not ns.TrialOn("recast") or s.stopped or s.reserve
+        or not epoch or epoch<=(enc.reserveSince or -1) or epoch>t or t>now
+        or not expected or not offsets or #offsets<1 or #offsets>3 then return reserveNote(key,"noAnchor") end
+    local parent
+    for _,it in ipairs(s.pending or {}) do
+        if it.gen==s.gen and not it.ended and not it.retired and it.l>now then
+            if parent or it.basis~="recog" or it.barOnly or it.e~=expected then return reserveNote(key,"refused") end
+            parent=it
+        end
+    end
+    if not parent then return reserveNote(key,"refused") end
+    local edge=parent.l
+    for _,w in ipairs(offsets) do
+        if not (t+w[1]>edge and w[2]>w[1] and w[2]-w[1]<=12 and w[2]<math.huge) then
+            return reserveNote(key,"refused")
+        end
+        edge=t+w[2]
+    end
+    s.reserve=true
+    local from=parent.l
+    for i,w in ipairs(offsets) do
+        local l=t+w[2]
+        local item=bar(boss,m,parent.round+i,from,t+w[1],l,"recog",
+            {reserve=true,barOnly=true,barLabel=ns.LT(label)})
+        later(m,l,function() expire(m,item) end)
+        from=l
+    end
+    reserveNote(key,"armed")
+end
+
 -- Only compare generations in the current encounter. Callers must copy
 -- selected fields immediately; pending items belong to the scheduler.
 function ns.TimelineGeneration(boss, key)
@@ -841,7 +904,7 @@ function ns.PhaseWindow(boss,key,t,slack)
     local s=ns.enc and ns.enc.boss==boss and st and st[key]
     if not s or s.stopped then return end
     local function match(it)
-        return it and it.gen==s.gen and not it.retired and t>=it.e-slack and t<=it.l+slack
+        return it and not it.reserve and it.gen==s.gen and not it.retired and t>=it.e-slack and t<=it.l+slack
     end
     if match(s.previous) then return s.previous.round,s.previous.e,s.previous.l end
     for _,it in ipairs(s.pending or {}) do
@@ -1047,6 +1110,8 @@ local function phaseNote(why)
 end
 function Clock.Clear()
     if ns.enc then
+        ns.enc.reserveSince,ns.enc.reservePaused=ns.Now(),not ns.db.enabled
+        for key,s in pairs(st or {}) do discardReserve(s,key,"invalidated") end
         ns.enc.phaseCheck=nil
         ns.enc.phaseModels=nil
         if ns.enc.phaseFollow then

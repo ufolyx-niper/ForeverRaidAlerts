@@ -326,7 +326,7 @@ local function qSubmit(r, rule, key, verdict, at)
         end
         list = keep
     end
-    emit(r, rule, key, verdict, list, "plan", at)
+    local applied=emit(r, rule, key, verdict, list, "plan", at)
     if #list > MORE_CHUNK then
         for i = MORE_CHUNK + 1, #list, MORE_CHUNK do
             local part = {}
@@ -334,7 +334,7 @@ local function qSubmit(r, rule, key, verdict, at)
             row(r, "more", key, tostring(#list), tostring(i), windowText(part))
         end
     end
-    return list
+    return list,applied
 end
 
 local function mid(g) return (g[1] + g[2]) / 2 end
@@ -447,7 +447,23 @@ local function qAdvance(r, rule, key, verdict, s, gap, opt)
         local e, l = s + gap[1] * j, s + gap[2] * j
         if l - e <= maxW + 1e-9 then put(cur + j, e, l, false, true) end
     end
-    qSubmit(r, rule, key, verdict, s)
+    local windows,applied=qSubmit(r, rule, key, verdict, s)
+    local extra=opt.reserve
+    if extra and applied then
+        local epoch=r.gen.last[extra.phase]
+        local phase=r.boss.byKey[extra.phase].spell
+        local seen=ns.enc.phaseSeen and ns.enc.phaseSeen[phase]
+        local finished=seen and seen-ns.enc.t0
+        local cal=qFindN(q,q.ph,cur+1)
+        local valid=epoch and finished and finished>epoch and s-finished>=extra.after-EPS
+            and r.gen.reserveUntil and finished<=r.gen.reserveUntil
+            and not (r.reopened and r.reopened[rule.trial] and epoch<=r.reopened[rule.trial])
+        if not valid or #windows~=1 or not cal or windows[1].id~=itemId(cal) then
+            pcall(ns.Monitor,key.."ReserveEvent",valid and "refused" or "noAnchor")
+        else
+            ns.TimelineReserve(r.boss,key,epoch,s,extra.offsets,extra.label,s+gap[1])
+        end
+    end
     return cur
 end
 
@@ -548,7 +564,7 @@ local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
         end
     end
     q.ph, q.rec, q.last = ph, nil, nil
-    return qSubmit(r, rule, key, verdict, start)
+    return (qSubmit(r, rule, key, verdict, start))
 end
 
 -- Another ability corrects the round `id` (or, with id nil, the first round that is still to come): only the range changes.
@@ -1444,6 +1460,7 @@ local function genFire(r, c, L)
     if L.once and st.done[L.key] then return end
     if st.last[L.key] ~= nil and c.s - st.last[L.key] < (L.dedupe or 5.0) - EPS then return end
     st.last[L.key] = c.s
+    if L.rollback then st.reserveUntil=c.s+L.rollback.ttl end
     st.done[L.key] = true
     local hold = reserveLong(r,c,L)
     emit(r, r.gen.rule, L.key, "long", nil, "live", c.s)
@@ -1488,7 +1505,7 @@ local function genCasts(r, c, now, again)
                     init = true
                 end
                 st.castLast[E.key] = c.s
-                qAdvance(r, r.gen.rule, E.key, "cast", c.s, E.gap, { init = init, rounds = (q.ph == "0") and E.openRounds or nil })
+                qAdvance(r, r.gen.rule, E.key, "cast", c.s, E.gap, { reserve=E.reserve, init = init, rounds = (q.ph == "0") and E.openRounds or nil })
             end
             for _, k in ipairs(E.clear or {}) do qClear(r, r.gen.rule, k, "cast", c.s) end      -- this cast ends the phase of these keys
             for _, p in ipairs(E.plan or {}) do plan1(r, r.gen.rule, p.key, "cast", c, p.off) end
@@ -1937,6 +1954,9 @@ function ns.RecogLib.observedNext(r,rule,spec,start,npc,unit,hostile,level,spell
         if st.nextAnchor then mark("duplicate");return end
         pcall(ns.StudyReason,"anchor")
         st.nextAnchor=t
+        if spec.reserve then
+            ns.TimelineReserve(r.boss,spec.key,start,t,spec.reserve,spec.label,start+r.rc.chain[1])
+        end
         return
     end
     local anchor=st.nextAnchor
