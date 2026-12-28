@@ -366,6 +366,10 @@ end
 scheduleRound = function(boss, m, n, from)
     local s = st[m.key]
     local e, l = range(m, s, n)
+    local watch=boss.phaseModel
+    if watch and m.spell==watch.spell and s.n and s.n+1==n and s.e and s.l then
+        s.previous={round=s.n,e=s.e,l=s.l,gen=s.gen}
+    end
     s.n, s.e, s.l = n, e, l
     if tooWide(m, e, l) then
         s.stopped = true
@@ -832,6 +836,19 @@ function ns.TimelineGeneration(boss, key)
     if s then return s.gen, s.pending end
 end
 
+-- Read the scheduler, not a visible bar. Return immutable values only.
+function ns.PhaseWindow(boss,key,t,slack)
+    local s=ns.enc and ns.enc.boss==boss and st and st[key]
+    if not s or s.stopped then return end
+    local function match(it)
+        return it and it.gen==s.gen and not it.retired and t>=it.e-slack and t<=it.l+slack
+    end
+    if match(s.previous) then return s.previous.round,s.previous.e,s.previous.l end
+    for _,it in ipairs(s.pending or {}) do
+        if match(it) then return it.round,it.e,it.l end
+    end
+end
+
 -- Same as a plan with no window: the bar goes, nothing later shows, the mechanism counts as driven.
 function ns.TimelineVoid(boss, key, keepNotice)
     if not ns.enc or ns.enc.boss~=boss or not st or not st[key] then return false end
@@ -920,6 +937,9 @@ function ns.TimelineLive(boss, key, nextKey)
         shown=showText(m,round,"recog",msg,m.liveVoice and m.key or textKey(m),"show")
         if shown==true and (m.merge or m.textSlot or m.onSignal) then st[textKey(m)].confirmed=ns.Now() end
     end
+    -- A preparation-only cue never spends the live voice gap or requests
+    -- an audio fallback. Confirmation and rescheduling already took place.
+    if m.forecastVoiceOnly then return true end
     local playSound, view
     if m.liveVoice then
         local mech = ns.db.mech
@@ -1028,6 +1048,7 @@ end
 function Clock.Clear()
     if ns.enc then
         ns.enc.phaseCheck=nil
+        ns.enc.phaseModels=nil
         if ns.enc.phaseFollow then
             ns.enc.phaseFollow=nil
             phaseNote("invalidated")
@@ -1087,19 +1108,30 @@ local function refreshFollow(now)
     local s=Clock.Start(p.rule,p.m,p.start,p.finish,false,true,p)
     if s then phaseNote("derived") else p.closed=true end
 end
+-- The same absolute deadline survives a masked display or early timer.
+-- One bounded wake-up at a time, including when the display frame is hidden.
+function Clock.Estimate(e,r,due,reason)
+    local p={enc=e,rule=r,m=e.boss.byKey[r.key],start=due,finish=due+r.duration}
+    e.phaseFollow=p
+    phaseNote(reason)
+    local remaining=math.ceil(r.duration*2)+3
+    local function refresh()
+        if ns.enc~=e or e.phaseFollow~=p or e.closing or p.closed then return end
+        Clock.Refresh()
+        local now=GetTime()
+        remaining=remaining-1
+        if e.phaseFollow==p and not p.closed and remaining>0 and now<p.finish then
+            local delay=now<due and math.max(.01,due-now) or math.min(.5,p.finish-now)
+            ns.After(delay,refresh,"phaseFollow")
+        end
+    end
+    if due<=GetTime() then refresh() else ns.After(due-GetTime(),refresh,"phaseFollow") end
+end
 function Clock.Arm(e,parent,to,at)
     local r=e.boss.phaseTimers[to]
     if not r or not r.duration or not e.boss.byKey[r.key] then return end
     if r.slot~=parent.slot or r.cancel~=parent.key or r.npc~=parent.npc then return end
-    local due=at+parent.duration
-    local p={enc=e,rule=r,m=e.boss.byKey[r.key],start=due,finish=due+r.duration}
-    e.phaseFollow=p
-    phaseNote("armed")
-    ns.After(due-GetTime(),function()
-        -- Refresh expires the previous display (including its own end tone)
-        -- before it considers the silent successor, in either timer order.
-        if ns.enc==e and e.phaseFollow==p and not e.closing then Clock.Refresh() end
-    end,"phaseFollow")
+    Clock.Estimate(e,r,at+parent.duration,"armed")
 end
 function Clock.Resolve(e,r,at,unit,guid,bar)
     local p=e.phaseFollow

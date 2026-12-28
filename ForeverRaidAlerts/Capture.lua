@@ -107,11 +107,30 @@ local function observe(o,code,c,u,_,rawSpell)
     end
     if exploratory and o.seen[spell] and o.seen[spell]>=3 then addCount(c,"repeatID");return end
     local ms=math.floor(ns.Now()*1000+.5)
+    -- Partition the existing twelve slots, even when a phase has not yet
+    -- been anchored. Ambient units cannot use the late boss reserve.
+    local boss=o.encounter.boss
+    local spec=boss.phaseStudy
+    local bucket,round
+    local level=readField("num",UnitLevel,u)
+    if spec and spec.code==code then
+        local rule=boss.phaseTimers[spec.spell]
+        local npc=ns.PublicCreature(u)
+        if hostile==1 and (npc==rule.npc or (not npc and level==-1)) then
+            round=ns.PhaseWindow(boss,rule.key,ms/1000,spec.slack)
+            bucket=round and "window" or "control"
+            -- Multiple unit aliases during one hit must leave room for later hits.
+            if round and round==o.lastRound and o.thisRound>=2 then addCount(c,"windowCut");return end
+        else bucket="other" end
+        if (c[bucket] or 0)>=(bucket=="window" and 6 or 3) then
+            addCount(c,bucket.."Cut");return
+        end
+    end
     local key=u
     local bar=code=="power" or code=="show" or code=="hide"
     -- Codes are fixed. Bar fields are read only on power events.
     local body=table.concat({u,spell,exists,hostile,readField("bool",UnitIsVisible,u),
-        readField("bool",UnitIsDead,u),readField("num",UnitLevel,u),readField("class",UnitClassification,u),
+        readField("bool",UnitIsDead,u),level,readField("class",UnitClassification,u),
         readField("num",UnitPowerType,u),bar and readField("num",UnitPowerBarID,u) or "-",
         bar and readField("num",UnitPower,u,10) or "-",bar and readField("num",UnitPowerMax,u,10) or "-"},"|")
     local last=o.last[key]
@@ -120,6 +139,11 @@ local function observe(o,code,c,u,_,rawSpell)
     if exploratory then addCount(o.seen,spell) end
     local rows=o.data.rows
     rows[#rows+1]=ms.."|"..code.."|"..body
+    if round then
+        o.thisRound=round==o.lastRound and o.thisRound+1 or 1
+        o.lastRound=round
+    end
+    if bucket then addCount(c,bucket) end
     addCount(c,"saved")
 end
 local function receive(_,event,...)
@@ -681,25 +705,61 @@ function ns.CompareNote(key,reason,a,b)
 end
 -- Compare an incoming cluster with the local forecast, never with player
 -- identity. This diagnostic cannot rebase the wave or play the rescue cue.
+-- Isolated from recognition and from the 32 comparison rows. Track the
+-- same recent-loss counterexample as plateGone/plateAdd without sharing
+-- their mutable tables or their action-producing callbacks.
+local function plateNote(code) pcall(ns.Monitor,"plateEvent",code) end
+local function plateLost(unit)
+    local s=sample
+    if not s or not s.presence or ns.db.xcap==false then return end
+    if isSecret(unit) or type(unit)~="string" then
+        s.uncertain=GetTime();plateNote("unknown");return
+    end
+    if s.presence[unit] then
+        s.presence[unit]=nil
+        s.losses[unit]=GetTime()
+        if s.cluster and s.cluster.seen[unit] then s.cluster.loss=true end
+    elseif unit:match("^nameplate%d+$") then plateNote("unmatched") end
+end
+local function finishBatch(s,g,spec)
+    if s~=sample or not S or S.dead or ns.enc~=s.encounter or ns.db.xcap==false then return end
+    if g.unknown then plateNote("unknown")
+    elseif g.n==1 then plateNote("single")
+    elseif g.n<spec.min then plateNote("partial")
+    elseif g.loss or g.lost>=g.n then plateNote("returned")
+    elseif g.lost>0 then plateNote("mixed")
+    else plateNote("cluster") end
+end
 local function plateSample(s,ms,spec,unit)
-    if isSecret(unit) or type(unit)~="string" or not unit:match("^nameplate%d+$")
-        or ns.pub(UnitCanAttack("player",unit))~=true or ns.pub(UnitIsPlayer(unit))==true
+    if isSecret(unit) or type(unit)~="string" or not unit:match("^nameplate[1-9]%d?$") then return end
+    if ns.pub(UnitCanAttack("player",unit))~=true or ns.pub(UnitIsPlayer(unit))~=false
         or ns.pub(UnitLevel(unit))~=spec.level or not UnitPowerType
         or ns.pub(UnitPowerType(unit))~=spec.power then return end
+    local now=GetTime()
+    if not s.presence then s.presence,s.losses={},{} end
+    if s.presence[unit] then plateNote("duplicate");return end
+    s.presence[unit]=true
     local t=ms/1000
     local group=s.cluster
     if not group or t-group.at>spec.span then
         local m=s.encounter.boss.byKey[spec.key]
         for _,w in ipairs(ns.ListTimes(m)) do
             if t>=w[1]-spec.margin and t<=w[2]+spec.margin then
-                group={at=t,seen={},n=0,window=w}
+                local lost=0
+                for token,when in pairs(s.losses) do
+                    if now-when<=spec.lostSpan then lost=lost+1 else s.losses[token]=nil end
+                end
+                group={at=t,seen={},n=0,window=w,lost=lost,unknown=s.uncertain and now-s.uncertain<=spec.lostSpan}
                 s.cluster=group
+                ns.After(spec.span+.01,function()
+                    if not pcall(finishBatch,s,group,spec) then plateNote("failed") end
+                end,"plateSample")
                 break
             end
         end
         if group~=s.cluster or not group or t-group.at>spec.span then return end
     end
-    if group.seen[unit] or group.n>=spec.min then return end
+    if group.seen[unit] then plateNote("duplicate");return end
     group.seen[unit]=true
     group.n=group.n+1
     if group.n==1 or group.n==spec.min then
@@ -710,6 +770,7 @@ end
 function ns.PlateSample(spec,unit)
     local s=sample
     if s and not s.data.review.compareError and not pcall(captureSample,s,plateSample,spec,unit) then
+        plateNote("failed")
         pcall(markReviewError,s,"compare")
     end
 end
@@ -951,6 +1012,7 @@ local function forget(unit)
     if sample.last and sample.last.unit==unit then sample.last=nil end
 end
 local function onPlateRemoved(_, unit)
+    if not pcall(plateLost,unit) then plateNote("failed") end
     forget(unit)
     if otherFull() then return other("np-") end
     unit = unitToken(unit)

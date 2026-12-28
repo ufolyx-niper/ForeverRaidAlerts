@@ -26,7 +26,7 @@ ns.DefineBoss(3348, function()
         -- 35.1 s after the cast start. A boss level thorn or huntress with a long cast would be taken for the dream too.
         recog = {
             -- Local evidence only. A cluster never confirms a trapped player.
-            plateBatch={key="bramble",level=60,power=1,span=.35,min=3,margin=10},
+            plateBatch={key="bramble",level=60,power=1,span=.35,min=3,margin=10,lostSpan=1.5},
             drives = { "waking", "lightning", "decay" },
             -- 1.6.5: Emerald Lightning (2.0 s cast) and Breath of Decay (3.0 s) are named at their success and roll their tables (advance); the dream
             -- (a 5.0 s cast, taken at 3.3 s) clears both tables and plans every round counted from the start of the dream (public fights, not cut).

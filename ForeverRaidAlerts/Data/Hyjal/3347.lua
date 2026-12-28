@@ -10,6 +10,8 @@ ns.DefineBoss(3347, function()
     return {
         -- 12/16 and 12/23: all 80 logged kicks were Tranquility. Anonymous ends only retire the matching forecast.
         observe={spell=1280634,npc=250085,key="tranq",interrupt=true,lock=15,span=1.5,interval={20.5,23.1},endMatch={slack=.1,channelLimit=4}},
+        -- Only an independent model transition near the stun, never the clock alone.
+        phaseModel={spell=1289143, power=1, advance=30, slack=.15, transformSlack=1.5},
         phaseTimers = {
             [1289143]={key="stun",npc=250084,event="SUCCEEDED",slot="ring",label="bear",role="DAMAGER",duration=10,lock=12,color={1,.79,.29}},
         },
@@ -26,7 +28,7 @@ ns.DefineBoss(3347, function()
         targets = { identity = { 1289136, 1289137, 1289238 }, guard = { "bark", 1289128 }, burst = { "stun", 1289143, voice = "dpshard" } },
         mechs = {
             { key = "tranq", spell = 1280634, zh = "宁静", en = "Tranquility", kind = "list", repeatEvery = 21.8, times = { { 20.2, 20.9 }, { 40.9, 43.8 }, { 61.6, 65.9 }, { 82.3, 88.6 }, { 103.0, 111.6 }, { 124.6, 133.4 }, { 145.2, 155.2 }, { 165.8, 177.1 }, { 186.4, 199.5 }, { 207.0, 221.3 }, { 227.9, 243.2 }, { 248.6, 265.0 }, { 274.1, 286.8 }, { 294.7, 307.5 }, { 315.3, 325.2 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "kickcast", src = FIELD, n = 22,
+              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "interruptsoon", forecastVoiceOnly = true, src = FIELD, n = 22,
               act = { ALL = T("梅芙读条再打断", "Kick Mave on cast") } },
             -- First cast is unchanged. Subsequent casts are 15 seconds farther apart after the hotfix.
             { key = "hurricane", preCue="windSoon", spell = 1289129, zh = "飓风", en = "Hurricane", kind = "cycle", first = { 30.0, 31.2 }, gap = { 48.5, 48.5 },

@@ -1087,11 +1087,76 @@ local function successPhase(e,r,spell,unit,guid,bar,now)
     local link=e.boss.phaseFollow
     if link and spell==link.from then
         clock.Arm(e,r,link.to,now)
-    elseif link and spell==link.to and clock.Resolve(e,r,now,unit,guid,bar) then
+    elseif clock.Resolve(e,r,now,unit,guid,bar) then
         return
     end
     startClock(r,spell,unit,guid,bar,now,now+r.duration,false,"success")
 end
+-- A model change is not a cast. The public timer rule still has its own
+-- independent success path. Anonymous plates need the same, uninterrupted
+-- transformation token as well as the encounter's timing and public traits.
+local function modelChange(e,spec,u)
+    local boss=e.boss
+    local r=boss.phaseTimers[spec.spell]
+    local now=ns.Now()
+    local round,_,hi=ns.PhaseWindow(boss,r.key,now,spec.slack)
+    local future=not round and ns.PhaseWindow(boss,r.key,now+spec.advance,spec.transformSlack)
+    u=ns.pub(u)
+    if type(u)~="string" then tracePhase("unitUnknown");return end
+    local plate=u:match("^nameplate[1-9]%d?$")
+    if not plate and u~="target" and u~="focus" and not u:match("^boss[1-5]$") then return end
+    local marks=e.phaseModels
+    if not round and not future then
+        if marks then marks[u]=nil end
+        tracePhase("modelOutside");return
+    end
+    if ns.pub(UnitExists(u))~=true or ns.pub(UnitIsPlayer(u))~=false
+        or ns.pub(UnitCanAttack("player",u))~=true or ns.pub(UnitIsDead(u))~=false then
+        if marks then marks[u]=nil end
+        tracePhase("modelUnit");return
+    end
+    local npc=ns.PublicCreature(u)
+    local level=ns.pub(UnitLevel(u))
+    local power=ns.pub(UnitPowerType(u))
+    if npc and npc~=r.npc or level and level~=-1 or power~=spec.power then
+        if marks then marks[u]=nil end
+        tracePhase(npc and npc~=r.npc and "sourceConflict" or "modelTraits");return
+    end
+    if future then
+        if plate and level==-1 then
+            e.phaseModels=marks or {}
+            e.phaseModels[u]={round=future,at=now}
+            tracePhase("modelAnchor")
+        end
+        return
+    end
+    local anchor=marks and marks[u]
+    if not npc and not (plate and level==-1 and anchor and anchor.round==round
+        and math.abs(now-anchor.at-spec.advance)<=spec.transformSlack) then
+        tracePhase("sourceUnknown");return
+    end
+    if e.modelRound==round or (e.phaseSeen and e.phaseSeen[spec.spell]
+        and GetTime()-e.phaseSeen[spec.spell]<r.lock) then tracePhase("duplicate");return end
+    e.modelRound=round
+    clock.Estimate(e,r,e.t0+math.min(now,hi),"modelEstimate")
+end
+ns.On("UNIT_MODEL_CHANGED",function(_,u)
+    local e=ns.enc
+    local spec=e and e.boss and e.boss.phaseModel
+    if not spec or e.closing or not ns.db.enabled or not ns.TrialOn("recast") then return end
+    if not pcall(modelChange,e,spec,u) then
+        e.phaseModels=nil
+        tracePhase("modelReadFailed")
+    end
+end)
+local function dropModel(_,u)
+    local e=ns.enc
+    if not e or not e.phaseModels then return end
+    u=ns.pub(u)
+    if type(u)=="string" then e.phaseModels[u]=nil else e.phaseModels=nil end
+end
+ns.On("NAME_PLATE_UNIT_REMOVED",dropModel)
+ns.On("NAME_PLATE_UNIT_ADDED",dropModel)
 local function phaseReady(boss)
     local e=ns.enc
     if e and e.boss==boss and not e.closing and ns.db.enabled and ns.TrialOn("recast") then return e end
