@@ -16,6 +16,8 @@ ns.DefineBoss(3347, function()
             [1289143]={key="stun",npc=250084,event="SUCCEEDED",slot="ring",label="bear",role="DAMAGER",duration=10,lock=12,color={1,.79,.29}},
         },
         -- Compare only. Longest of the four vulnerability recordings: 1.12 s.
+        addVoice={key="treants",lead=4.5,avoid={tranq=true,hurricane=true},
+                  pace={key="hurricane",npc=250082,min=48,max=49,slack=.15}},
         voiceWindow={key="stun",avoid="tranq",duration=1.12},
         teamRoute="team",
         raidList={ids={1289133,1280468}, possible={includeDispelTypes={Magic=true,Poison=true},isFromPlayerOrPlayerPet=false}},

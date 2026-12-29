@@ -14,7 +14,7 @@ ns.limits = {
 
 -- Everything on screen goes: cast display, bars (previews included), large text, unlock samples.
 function ns.MasterOff()
-    if ns.enc then ns.enc.formAction=nil end
+    if ns.enc then ns.enc.formAction=nil; ns.enc.screamProof=nil end
     ns.PhaseClock.Clear()
     ns.GroupStop("disabled")
     ns.CancelDelayedVoice()
@@ -100,6 +100,7 @@ end
 function ns.Set(key, v)
     local f = setters[key]
     if not f then return false end
+    if key=="timerVoice" or key=="voice" or key=="role" or key=="channel" then ns.InvalidateAddVoice() end
     f(v)
     if ns.Recording() then ns.Checked("configError","status",ns.MonitorSettings) end
     return true

@@ -25,6 +25,7 @@ ns.DefineBoss(3345, function(lib)
                        miasma = { { 2.3, 10.5 }, { 20.5, 30.8 }, { 38.4, 48.1 }, { 60.9, 61.0, true }, { 83.1, 83.2, true } },
                        bite = { { 2.7, 10.5 }, { 22.1, 31.1 }, { 46.3, 52.1 }, { 71.8, 71.9, true }, { 91.6, 91.7, true } } },
             spitGap = { 15.3, 20.7 },          -- measured (tools/tail_windows.py): Rotting Spit start to the next start (the whole fight; the second part alone gives the same)
+            screamTail = { npc = 250075, margin = .5 },
             screamGap = { 18.1, 43.8 },        -- Boiling Scream start to the next start (second part: one round ahead only, the later rounds stay as they were planned)
             bands = { scream = { 1.7, 2.5 }, spit = { 2.5, 3.5 } },       -- cast duration classes, seconds [lo, hi)
             minDur = 0.5, maxWidth = 6.0,
@@ -75,12 +76,53 @@ ns.DefineBoss(3345, function(lib)
         r.s = { p = newPair(), exited = 0, lastExit = nil }
     end
 
-    function mod3345.cast(r, short, unit, guid, hostile, level)
+    local function tailProof(r,short,u,g,spell,bar,name,start,previous)
+        local st,rule=r.s,r.rc.screamTail
+        if st.exited~=0 or not rule then return end
+        local c=ns.enc.screamProof
+        if short=="START" then
+            if previous==st.p.s then
+                -- Duplicate or competing start. Never replace the original proof with a later alias.
+                if c and c.unit==u and (c.guid~=g or spell~=boss.byKey.scream.spell
+                    or c.bar and bar and c.bar~=bar or lib.query(ns.PublicCreature,u)~=rule.npc) then
+                    ns.enc.screamProof=nil
+                end
+                return
+            end
+            ns.enc.screamProof=nil
+        elseif c and c.unit==u then ns.enc.screamProof=nil end
+        if not ns.db.enabled or not ns.TrialOn("recast") or not g or g==""
+            or spell~=boss.byKey.scream.spell or lib.query(UnitIsPlayer,u)~=false
+            or lib.query(ns.PublicCreature,u)~=rule.npc then return end
+        if short=="START" then
+            if st.p.has and st.p.guid==g then
+                ns.enc.screamProof={unit=u,guid=g,bar=bar,at=st.p.s}
+            end
+            return
+        end
+        if short~="SUCCEEDED" or name~="scream" or not c or c.unit~=u or c.guid~=g or c.at~=start
+            or c.bar and bar and c.bar~=bar then return end
+        local windows=ns.ListTimes(boss.byKey.scream)
+        if #windows~=3 or start<windows[2][1] or start>windows[2][2] then return end
+        local bound=start+r.rc.screamGap[1]-rule.margin
+        if ns.RetireEarlyWindow(boss,"scream",3,bound) then note(r,R3345,"scream","earlyTail",start) end
+    end
+    function mod3345.discardPending(r)
+        if ns.enc then ns.enc.screamProof=nil end
+    end
+    function mod3345.tokenGone(r,u)
+        if ns.enc and ns.enc.screamProof and ns.enc.screamProof.unit==u then ns.enc.screamProof=nil end
+    end
+    mod3345.failure=mod3345.tokenGone
+
+    function mod3345.cast(r, short, unit, guid, hostile, level, spell, bar)
         local rc, st = r.rc, r.s
         if st.exited >= 2 then return end
         if short ~= "START" and short ~= "SUCCEEDED" and short ~= "STOP" and short ~= "INTERRUPTED" then return end
         if not bossLevel(r, short, hostile, level) then return end
+        local previous=st.p.has and st.p.s
         local name, s = pairStep(r, st.p, rc, rc.bands, short, guid)
+        tailProof(r,short,unit,guid,spell,bar,name,s,previous)
         if name == "spit" then
             qAdvance(r, R3345, "spit", "named", s, rc.spitGap, { maxFirst = rc.maxWidth, maxW = rc.maxWidth })
         elseif name == "scream" then
@@ -99,6 +141,7 @@ ns.DefineBoss(3345, function(lib)
         if st.lastExit ~= nil and t - st.lastExit < (rc.exitGap or 10.0) - EPS then return end
         st.lastExit = t
         st.exited = st.exited + 1
+        ns.enc.screamProof=nil
         st.p.has = false
         for _, k in ipairs(KEYS3345) do qClear(r, R3345, k, "exit", t) end
         if st.exited == 1 then

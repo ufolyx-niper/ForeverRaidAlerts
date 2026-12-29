@@ -423,6 +423,64 @@ local function followers(boss, m, round, from, e, l, basis)
     end
 end
 
+-- Look only at scheduled, audible work. Never use a predicted cast as a live event.
+local function addDecision(boss,m,item,spec)
+    local now=ns.Now()
+    local pace=ns.enc.addPace
+    if not ns.TrialOn("recast") or not pace or not pace.paired or now<pace.at or now-pace.at>spec.pace.max then
+        return "unverified"
+    end
+    local untilCue=item.e-now
+    if untilCue<spec.lead-.15 or untilCue>spec.lead+.05 then return "late" end
+    local voice,_,_,silent=selectKey(m,item.e,item.l)
+    if silent or not voice or not ns.db.enabled or not ns.db.timerVoice or ns.db.voice=="none"
+        or not ns.MechOn(boss,m,"sound") or not ns.RoleOK(m) then return "disabled" end
+    if ns.VoiceBlockedFor(0)>0 then return "busy" end
+    local mine=m.voicePriority or ns.VoicePriority(voice,m.sev)
+    local risk=false
+    -- byKey includes followers such as the tank's Bite after Cat Form.
+    for _,other in pairs(boss.byKey) do
+        local s=st[other.key]
+        if other~=m and s and s.pending and ns.MechOn(boss,other,"sound") and ns.RoleOK(other) then
+            for _,it in ipairs(s.pending) do
+                local dt=it.e-(other.warnBefore or 0)-now
+                if it.gen==s.gen and not it.retired and not it.ended and dt>=-.15 and dt<=untilCue
+                    and (it.clockCue or other.kind=="cycle" or other.off or it.audible) then
+                    local key,_,_,quiet=selectKey(other,it.e,it.l)
+                    if not quiet then
+                        if dt<=2.15 then return "near" end
+                        local prio=prepare(other,it.e,it.l) and 0 or other.voicePriority or ns.VoicePriority(key,other.sev)
+                        if spec.avoid[other.key] and untilCue-dt<2 and prio>=mine then risk=true end
+                    end
+                end
+            end
+        end
+    end
+    return risk and "advance" or "normal"
+end
+
+local function planAddVoice(boss,m,item,spec)
+    local state=st[m.key]
+    if not ns.db.enabled or not ns.db.timerVoice or not ns.MechOn(boss,m,"sound") or ns.db.voice=="none" then return end
+    local role=ns.Role()
+    if not m.say or not m.say[role] then return end
+    local revision=state.addRevision
+    later(m,item.e-spec.lead,function()
+        if item.retired or item.ended or ns.enc.boss~=boss then return end
+        local why="changed"
+        if revision==state.addRevision and role==ns.Role() then
+            why=addDecision(boss,m,item,spec)
+            if why=="advance" then
+                -- No fallback text here. The normal callback still owns all text.
+                local result=emitSound(boss,m,item.round,item.basis,item.e,item.l)
+                item.addHeard=result=="voice" or result=="play" or result=="voice_fallback"
+                if not item.addHeard then why="failed" end
+            end
+        end
+        ns.Rec("rule","addVoice",m.key,item.round,why)
+    end)
+end
+
 scheduleRound = function(boss, m, n, from)
     local s = st[m.key]
     local e, l = range(m, s, n)
@@ -439,8 +497,11 @@ scheduleRound = function(boss, m, n, from)
     -- rounds counted from a signal are marked as such, so their accuracy can be told apart offline
     local basis = (s.anchor and n > s.anchor.n) and "signal" or "clock"
     local item = bar(boss, m, n, from, e, l, basis)
+    if boss.addVoice and boss.addVoice.key==m.key then
+        ns.Try("addVoice",m.key,planAddVoice,boss,m,item,boss.addVoice)
+    end
     later(m, e, function()
-        alert(boss, m, n, basis, e, l)
+        alert(boss, m, n, basis, e, l,item.addHeard and {quiet={sound=true}} or nil)
         followers(boss, m, n, e, e, l, basis)
     end)
     later(m, l, function()
@@ -604,6 +665,22 @@ local function scheduleList(boss, m, afterTime, observed, interval)
     end
 end
 
+-- Drop only an unissued clock item, without taking ownership of its mechanism.
+-- The next phase is still free to install a new plan, even after a trial toggle.
+function ns.RetireEarlyWindow(boss,key,round,earliest)
+    local s=st and st[key]
+    if not s or not ns.enc or ns.enc.boss~=boss or not ns.db.enabled or not ns.TrialOn("recast") then return end
+    for _,it in ipairs(s.pending or {}) do
+        if it.gen==s.gen and it.basis=="clock" and it.round==round and not it.ended
+            and ns.Now()<it.e and earliest>it.l+1e-6 then
+            it.retired,it.ended=true,true
+            ns.Rec("rule","forecastEnd",key,round,"tooEarly")
+            if ns.BarStop(key,"recog",it) then ns.Out(key,round,"bar","cancel","recog","tooEarly") end
+            return true
+        end
+    end
+end
+
 -- Infer an end only inside the original round. Keep its expiration callback
 -- (it may own tail scheduling), generation, and all later windows intact.
 function ns.RetireForecast(boss,rule,at,reason)
@@ -717,7 +794,17 @@ local function retire(m,reason,basis,keepNotice)
 end
 
 -- The opening lists of the boss are over from this moment. Returns whether it fired.
+function ns.InvalidateAddVoice(key)
+    local spec=ns.enc and ns.enc.boss and ns.enc.boss.addVoice
+    local s=spec and st and st[spec.key]
+    if spec and (not key or key==spec.key or spec.avoid[key]) then
+        ns.enc.addPace=nil
+        if s then s.addRevision=(s.addRevision or 0)+1 end
+    end
+end
+
 function ns.CancelDelayedVoice(key, trial)
+    if not trial or trial=="recast" then ns.InvalidateAddVoice(key) end
     if not st then return end
     for k,s in pairs(st) do
         if (not key or k==key) and (not trial or s.delayedTrial==trial) then

@@ -78,7 +78,7 @@ ns.DefineBoss(3342, function(lib)
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,
               act = { HEALER = T("持续团伤", "Steady raid damage") } },
             -- anchor + {30.4, 31.4}, {75.4, 76.4}, {120.4, 121.4}, {165.4, 166.4}
-            { key = "crystal", preCue={DAMAGER="vulnSoon"}, spell = 1293889, zh = "晶化", en = "Crystal", kind = "list", times = {},
+            { key = "crystal", preCue={DAMAGER="crystalBurstIf"}, spell = 1293889, zh = "晶化", en = "Crystal", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { DAMAGER = "dpshard" }, src = COV, n = 14,
               act = { HEALER = T("补满全团", "Top raid"), DAMAGER = T("火焰易伤", "Fire vulnerability") } },
         },

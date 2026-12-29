@@ -772,6 +772,34 @@ local function castEvidence(rule,spell,detail,bar,queryBar,guid,queryGuid)
     if spell and q~=spell then return false end
     return spell or q
 end
+-- The same elder casts Hurricane and summons the trees. Confirm the current
+-- cadence before allowing an optional earlier voice. Never change the clocks.
+local function addPace(e,unit,spell,hostile,level,guid,bar,detail,qguid,qbar)
+    local spec=e.boss.addVoice
+    local rule=spec.pace
+    local m=e.boss.byKey[rule.key]
+    if spell~=m.spell or hostile~=true or level~=-1 or not ns.db.enabled or not ns.TrialOn("recast")
+        or not ns.db.timerVoice or ns.db.voice=="none" or not ns.MechOn(e.boss,e.boss.byKey[spec.key],"sound")
+        or not UnitIsPlayer or ns.pub(UnitIsPlayer(unit))~=false or ns.PublicCreature(unit)~=rule.npc then return end
+    local t,prev=ns.Now(),e.addPace
+    local q=ns.pub(detail)
+    if q and q~=spell or guid and qguid and guid~=qguid or bar and qbar and bar~=qbar then
+        e.addPace=nil
+        return
+    end
+    if prev and t-prev.at>=0 and t-prev.at<=.5 then return end
+    e.addPace=nil
+    -- The preceding window may already have rolled at its upper edge.
+    local n=1+math.floor((t-m.first[1])/m.gap[1]+.5)
+    if n<1 then return end
+    local first,last=ns.CycleRange(m,n)
+    if t<first-rule.slack or t>last+rule.slack then return end
+    local pair=prev and prev.round+1==n and t-prev.at>=rule.min and t-prev.at<=rule.max
+        and not (guid and guid~="" and guid==prev.guid)
+    e.addPace={at=t,round=n,guid=guid,paired=pair}
+    ns.Rec("rule","addPace",rule.key,n,pair and "pair" or "sample")
+end
+
 local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     local e = ns.enc
     if not e then return end
@@ -818,7 +846,18 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     local bar=eventBar(short,rawBar,interruptedBar)
     local eligible,npc,basis=ns.CastQualification(e.boss,unit,hostile,level)
     local policy=e.boss and e.boss.castSource
+    if short=="START" and e.boss and e.boss.addVoice and e.boss.addVoice.pace then
+        ns.Try("observe",e.boss.addVoice.key,addPace,e,unit,spell,hostile,level,guid,bar,detail,queryGuid,queryBar)
+    end
     local evidence=castEvidence(policy,spell,detail,bar,queryBar,guid,queryGuid)
+    -- A duration-only handler may also require independent public proof to retire a rare tail.
+    -- Keep anonymous recognition unchanged and never infer an event ID from the query here.
+    if e.boss and e.boss.recog and e.boss.recog.screamTail and short=="START" then
+        local q=ns.pub(detail)
+        if q and spell~=q or bar and queryBar and bar~=queryBar or guid and queryGuid and guid~=queryGuid then
+            evidence=false
+        end
+    end
     if ns.ClockCast then pcall(ns.ClockCast,short,unit,guid,hostile,level,spell,read,detail,dur,bar,queryBar,eligible,basis,npc) end
     -- Same observation as the roster scan, without polling again.
     if rule and not rule.instant and short=="START" and not spell and ns.pub(detail)==rule.spell
