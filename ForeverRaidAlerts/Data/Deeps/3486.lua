@@ -76,7 +76,7 @@ ns.DefineBoss(3486, function(lib)
 
     function mod3486.init(r)
         r.s = { lastChain = nil, lastFire = nil, lastPrompt = nil, lastWater = nil, waterPrompt = nil, lastWind = nil, windPrompt = nil,
-            plates = {}, lost = {}, grp = nil, lastGroup = nil, lastTotem = nil, res = nil, resAt = nil }
+            inView = {}, reported = {}, plates = {}, lost = {}, grp = nil, lastGroup = nil, lastTotem = nil, res = nil, resAt = nil }
     end
 
     -- A plate cluster can be a camera turn. Only use an ordinary pair
@@ -101,6 +101,91 @@ ns.DefineBoss(3486, function(lib)
             "t"..st.wave,t,{{gap[1],gap[2],barOnly=true}},lib.REPLACE)
     end
 
+    -- Only the 10-player capture establishes the in-combat pattern. These
+    -- tokens never enter the ordinary out-of-combat plate counter.
+    local totemIDs = { [267484]=true, [267487]=true, [267488]=true, [267489]=true }
+    local function combatPlate(unit)
+        if query(UnitIsPlayer,unit)~=false or query(UnitCanAttack,"player",unit)~=true
+            or query(UnitLevel,unit)~=60 or query(UnitClassification,unit)~="normal"
+            or query(UnitAffectingCombat,unit)~=true then return false end
+        local id=query(ns.PublicCreature,unit)
+        return not id or totemIDs[id]
+    end
+    local function reject(r,why)
+        local st=r.s
+        st.batch=nil
+        if not st.reported[why] then
+            st.reported[why]=true
+            note(r,R3486c,"resurgence",why,ns.Now())
+        end
+    end
+    function mod3486.discardPending(r) r.s.batch=nil end
+
+    local function track(r,unit)
+        local st,rc,t=r.s,r.rc,ns.Now()
+        if r.size~=10 or st.res or not unit:match("^nameplate%d+$") then return end
+        local seen=st.inView[unit]
+        st.inView[unit]=nil
+        if not combatPlate(unit) then
+            if st.batch and st.batch.units[unit] then reject(r,"changed") end
+            return
+        end
+        st.inView[unit]=true
+        if seen then st.moved=t;reject(r,"duplicate");return end
+        if not ns.db.enabled or not ns.TrialOn("recast") or t<rc.resFrom then return end
+        -- Do not count a camera pan as four fresh spawns. Include returns
+        -- beyond the ordinary 1.5s lost-plate guard.
+        if st.moved and t-st.moved<=5 then reject(r,"returning");return end
+        local g=st.batch
+        if not g or t-g.t>3+EPS then
+            g={t=t,n=0,units={}}
+            st.batch=g
+        end
+        if t-g.t>rc.plateWindow+EPS or g.n>=4 then
+            st.moved=t;reject(r,"mixed");return
+        end
+        g.n=g.n+1
+        g.units[unit]=true
+    end
+
+    local function checkWind(r,unit,spell)
+        local st,rc,t=r.s,r.rc,ns.Now()
+        local g=st.batch
+        if not g or not g.units[unit] then return end
+        if st.res or not ns.db.enabled or not ns.TrialOn("recast")
+            or g.t<=(ns.enc.reserveSince or -1)
+            or g.t<=(r.reopened and r.reopened.recast or -1) then return reject(r,"invalidated") end
+        if g.n~=4 or t-g.t<rc.plateSettle-EPS or t-g.t>3+EPS then return reject(r,"outside") end
+        local id=query(ns.PublicCreature,unit)
+        if (spell and spell~=1298962) or (id and id~=267489) then return reject(r,"conflict") end
+        local kinds={}
+        for u in pairs(g.units) do
+            if not st.inView[u] or not combatPlate(u) then return reject(r,"changed") end
+            local npc=query(ns.PublicCreature,u)
+            if npc then
+                if kinds[npc] then return reject(r,"duplicateNPC") end
+                kinds[npc]=true
+            end
+        end
+        st.batch=nil
+        st.res,st.resAt,st.lastTotem="strong",g.t,g.t
+        nextTotem(r,g.t,true,false)
+        local m=r.boss.byKey.resurgence
+        -- A target or focus notification may already have played the tank
+        -- defensive. Keep the live text without asking for the same clip twice.
+        if ns.Role()=="TANK" and (ns.VoiceGapFrom(0,"windtotem") or 0)>0 then
+            note(r,R3486c,"resurgence","windAlias",g.t)
+            if speaks(r,R3486c,"resurgence") then
+                local cue=ns.db.actionText and ns.ResponseText(m.onCue.TANK) or nil
+                local shown=ns.Text(ns.SpellName(m),m.sev,m.key,nil,m.spell,cue)
+                ns.Out(m.key,1,"text",shown and "show" or "skipped","recog","-")
+            end
+        else
+            emit(r,R3486c,"resurgence","windBatch",nil,"live",g.t)
+        end
+        if speaks(r,R3486c,"resurgence") then st.lastPrompt=t end
+    end
+
     function mod3486.cast(r, short, unit, guid, hostile, level, spell)
         local rc, st = r.rc, r.s
         if short=="SUCCEEDED" and (spell==r.boss.byKey.totem.spell or spell==r.boss.byKey.resurgence.spell) then
@@ -115,6 +200,7 @@ ns.DefineBoss(3486, function(lib)
             -- 1.6.5: the rolling table: this cast is a round of the fixed table or follows the one before; the next two rounds are projected, the rest stays
             qAdvance(r, R3486c, "chain", "cast", t, rc.chainGap, { free = true, maxFirst = rc.maxWidth, maxW = rc.maxWidth })
         elseif short == "CHANNEL_START" then
+            if hostile==true and level==60 then checkWind(r,unit,spell) end
             local t = lib.sourceEvent(r, st, short, hostile, level, false, "lastWind", rc.windDedupe)
             if not t then return end
             if st.windPrompt ~= nil and t - st.windPrompt < rc.windPrompt - EPS then return end
@@ -185,6 +271,7 @@ ns.DefineBoss(3486, function(lib)
         local hostile = query(UnitCanAttack, "player", unit)
         local level = query(UnitLevel, unit)
         local fighting = query(UnitAffectingCombat, unit)
+        track(r,unit)
         st.plates[unit] = nil
         if hostile == nil or type(level) ~= "number" or fighting == nil then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
         if hostile ~= true or level == -1 or fighting ~= false then return end
@@ -192,6 +279,12 @@ ns.DefineBoss(3486, function(lib)
     end
 
     function mod3486.tokenGone(r, unit)
+        local st=r.s
+        if st.inView[unit] then
+            st.inView[unit]=nil
+            st.moved=ns.Now()
+            if st.batch and st.batch.units[unit] then reject(r,"removed") end
+        end
         lib.plateGone(r.s, unit)
     end
     return boss, mod3486

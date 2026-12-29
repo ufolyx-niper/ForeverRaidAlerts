@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+十人深穴的长者纠爪增加了一种图腾复苏试用判断。战斗开始 65 秒后，若 0.3 秒内同时出现四块已进战的敌对 60 级普通姓名板，且其中一个单位在首块出现后 0.4 至 3 秒内开始符合风图腾特征的引导，插件可提示复苏并更新下一次召唤图腾的预计条。沿用施法识别试用开关和原有判断。新判断仅依据一场十人实录的离线回放，技能号不可读时可能误报或漏报，尚待新版实战验证。
+
 深穴的八项中央提示可在技能名旁显示应对动作。例如，无情洪水按职责提示见读条再减伤或读条前抬满，奥术瀑流提示远离幻像。请在插件设置中开启“中央显示应对动作”和相应技能的文字提示。单独关闭语音不会关闭文字。空间不足时只显示技能名。触发条件、计时、声音和识别逻辑不变，实战效果待验证。
 
 海加尔腐朽古树开启施法识别试用并识别到腐化引导后，该阶段少见的第五次真菌感染预计只显示计时条，即使手动打开声音也不弹预计大字或播放预计音。前四个时间窗不变。关闭计时条后看不到这一轮预计。确实出现第五次或第四次很晚时，可能只有计时条。本人疾病提醒和团队名单不变，实战效果待验证。
@@ -92,6 +94,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+十人深穴的長者糾爪增加了一種圖騰復甦試用判斷。戰鬥開始 65 秒後，若 0.3 秒內同時出現四個已進戰的敵對 60 級普通名條，且其中一個單位在首個名條出現後 0.4 至 3 秒內開始符合風圖騰特徵的引導，插件可提示復甦並更新下一次召喚圖騰的預估條。沿用施法辨識試用開關和原有判斷。新判斷僅依據一場十人實錄的離線回放，技能編號無法讀取時可能誤報或漏報，尚待新版實戰驗證。
 
 深穴的八項中央提示可在技能名稱旁顯示應對動作。例如，無情洪水依職責提示見讀條再減傷或讀條前補滿，奧術瀑流提示遠離幻像。請在插件設定中開啟「中央顯示應對動作」和相應技能的文字提示。單獨關閉語音不會關閉文字。空間不足時只顯示技能名稱。觸發條件、計時、聲音和辨識邏輯不變，實戰效果待驗證。
 
@@ -183,6 +187,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+In the ten-player version of The Barrow Deeps, a trial check helps recognize Elder Tangleclaw's Totemic Resurgence when spell IDs are unavailable. After 65 seconds of combat, it looks for exactly four hostile level 60 normal nameplates, already in combat, appearing within 0.3 seconds. If one of that group starts a channel consistent with a wind totem 0.4 to 3 seconds after the first nameplate appears, you may see a Resurgence alert and an updated estimate for the next totem summon. False or missed alerts can occur, so treat the bar as a guide. Existing recognition still works as before.
 
 In Barrow Deeps, eight centre-screen alerts can show a short action beside the title, so you can see what is happening and how to respond at a glance. Examples include "Mitigate on cast", "Kill wind totem" and "8+ yd from images". To use them, turn on "Show response actions at screen centre" and keep text enabled for the ability. Voice is controlled separately, so turning it off does not hide the text. When space is limited, the alert shows only its title.
 
