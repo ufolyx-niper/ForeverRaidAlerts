@@ -21,11 +21,11 @@ ns.DefineBoss(3485, function(lib)
             horizon = 120,                     -- engineering: long tables planned again often: only the rounds of the next two minutes are handed over, the rest follows by itself
         },
         mechs = {
-            { key = "curtain", spell = 1292397, zh = "爆炸谢幕", en = "Out With a Bang", kind = "list",
+            { key = "curtain", preCue={ALL="deepBang",HEALER="deepAfter"}, spell = 1292397, zh = "爆炸谢幕", en = "Out With a Bang", kind = "list",
               times = { { 15.3, 16.2 }, { 45.5, 46.6 }, { 75.7, 77.3 }, { 106.0, 107.7 }, { 136.2, 138.4 }, { 166.4, 169.3 }, { 196.6, 199.7 }, { 227.7, 230.2 }, { 258.0, 260.6 }, { 288.2, 291.0 }, { 318.5, 321.5 }, { 348.8, 352.2 }, { 379.0, 382.3 }, { 409.3, 412.8 }, { 439.4, 443.2 }, { 471.7, 473.6 }, { 504.0, 504.1, true }, { 534.4, 534.5, true }, { 564.9, 565.0, true }, { 595.3, 595.4, true } }, bar = true, text = true, sound = true, sev = 2, voice = "scattersoon",
               src = WIN, n = 18,
               act = { ALL = T("点名跑出15码，其余让开", "Marked out 15 yards, others avoid"), HEALER = T("爆炸后抬血", "Heal players near explosion") } },
-            { key = "attraction", spell = 1292375, zh = "原始吸引", en = "Primal Attraction", kind = "list",
+            { key = "attraction", preCue={TANK="deepPull",HEALER="deepWatch",DAMAGER="deepCharm"}, spell = 1292375, zh = "原始吸引", en = "Primal Attraction", kind = "list",
               times = { { 25.0, 26.0 }, { 65.3, 67.2 }, { 105.3, 108.5 }, { 145.5, 149.1 }, { 185.7, 190.2 }, { 225.8, 230.2 }, { 265.9, 271.4 }, { 306.1, 312.5 }, { 346.2, 353.7 }, { 386.5, 394.9 }, { 426.8, 435.9 }, { 466.8, 468.8 }, { 508.8, 508.9, true }, { 549.1, 549.2, true }, { 589.2, 589.3, true } }, bar = true, text = true, sound = true, sev = 3, say = { TANK = "findmc", DAMAGER = "findmc" },
               src = WIN, n = 18,
               act = { TANK = T("拉离魅惑目标", "Boss away from charmed allies"), HEALER = T("盯魅惑目标", "Watch charmed allies"),

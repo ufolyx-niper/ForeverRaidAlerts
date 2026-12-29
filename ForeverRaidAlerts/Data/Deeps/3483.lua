@@ -20,7 +20,7 @@ ns.DefineBoss(3483, function(lib)
             frostSchool = 16,                  -- damage type of frost in UNIT_COMBAT
         },
         mechs = {
-            { key = "power", spell = 1311134, zh = "势不可挡", en = "Power Overwhelming", kind = "list",
+            { key = "power", preCue={TANK="deepMelee",DAMAGER="deepSpread",HEALER="deepSpread"}, spell = 1311134, zh = "势不可挡", en = "Power Overwhelming", kind = "list",
               times = { { 9.9, 11.3 }, { 39.9, 42.5 }, { 70.3, 72.8 }, { 100.7, 104.2 }, { 131.3, 133.6 }, { 161.5, 164.2 }, { 191.7, 194.6 }, { 222.8, 224.6, true }, { 252.0, 256.0, true }, { 282.0, 287.0, true }, { 312.0, 318.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "scatter",
               src = WIN, n = 24,
               act = { ALL = T("分散8码以上", "Spread 8+ yards"),
@@ -30,7 +30,7 @@ ns.DefineBoss(3483, function(lib)
               role = { TANK = true, DAMAGER = true },
               src = WIN, n = 24,
               act = { TANK = T("拉住眼泪", "Pick up Tears"), DAMAGER = T("顺劈眼泪", "Cleave Tears") } },
-            { key = "flood", spell = 1293569, windowCountdown = true, zh = "无情洪水", en = "Merciless Flood", kind = "list",
+            { key = "flood", preCue={ALL="deepGuard",HEALER="deepTop"}, spell = 1293569, windowCountdown = true, zh = "无情洪水", en = "Merciless Flood", kind = "list",
               times = { { 20.4, 25.6 }, { 44.7, 54.8 }, { 70.1, 85.8, true }, { 95.6, 113.7, true }, { 118.6, 143.9, true }, { 147.7, 174.3, true }, { 171.9, 202.2, true }, { 206.6, 228.7, true }, { 232.0, 254.0, true }, { 255.0, 280.0, true }, { 280.0, 306.0, true }, { 306.0, 332.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "aesoon",
               src = WIN, n = 24,
               act = { ALL = T("见读条再减伤", "Defensive only on cast"),

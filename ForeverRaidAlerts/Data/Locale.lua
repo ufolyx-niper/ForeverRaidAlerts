@@ -647,6 +647,24 @@ ns.L = ns.locales[locale] or en
 zh.actionText = "中央显示应对动作"
 en.actionText = "Show response actions at screen centre"
 zh.actions = {
+    deepSpread = "分散8码以上",
+    deepMelee = "留在近战位",
+    deepGuard = "见读条再减伤",
+    deepTop = "读条前抬满",
+    deepBang = "被点名跑开15码",
+    deepAfter = "爆炸后抬血",
+    deepCharm = "准备打醒队友",
+    deepPull = "准备拉离被控者",
+    deepWatch = "留意被控队友",
+    deepWind = "打风图腾",
+    deepDef = "开减伤",
+    deepTank = "盯住坦克",
+    deepFire = "先打火图腾",
+    deepWall = "开最大减伤",
+    deepRaid = "开团队冷却",
+    deepImages = "离幻像8码以上",
+    deepOrder = "注意接球顺序",
+    deepOrb = "接球前抬满血",
     avoid="易伤别接球",
     vulnSoon = "准备易伤",
     crystalBurstIf = "易伤时爆发",
@@ -671,6 +689,24 @@ zh.actions = {
     preview = "躲开吐息",
 }
 en.actions = {
+    deepSpread = "Spread 8+ yards",
+    deepMelee = "Tank stay in melee",
+    deepGuard = "Mitigate on cast",
+    deepTop = "Top up before cast",
+    deepBang = "If on you, run 15 yd",
+    deepAfter = "Heal after blast",
+    deepCharm = "Ready to break MC",
+    deepPull = "Prep boss away from MC",
+    deepWatch = "Watch MC'd allies",
+    deepWind = "Kill wind totem",
+    deepDef = "Use a defensive",
+    deepTank = "Watch the tank",
+    deepFire = "Fire totem first",
+    deepWall = "Biggest defensive",
+    deepRaid = "Raid or healing CD",
+    deepImages = "8+ yd from images",
+    deepOrder = "Watch orb order",
+    deepOrb = "Full HP before orb",
     avoid="Vulnerable, Skip Orb",
     vulnSoon = "Vulnerable soon",
     crystalBurstIf = "Burst if vulnerable",
@@ -697,6 +733,24 @@ en.actions = {
 if locale == "zhTW" then
     ns.L.actionText = "中央顯示應對動作"
     ns.L.actions = {
+    deepSpread = "分散8碼以上",
+    deepMelee = "留在近戰位",
+    deepGuard = "見讀條再減傷",
+    deepTop = "讀條前補滿",
+    deepBang = "被點名跑開15碼",
+    deepAfter = "爆炸後補血",
+    deepCharm = "準備打醒隊友",
+    deepPull = "準備拉離被控者",
+    deepWatch = "留意被控隊友",
+    deepWind = "打風圖騰",
+    deepDef = "開減傷",
+    deepTank = "留意坦克",
+    deepFire = "先打火圖騰",
+    deepWall = "開最大減傷",
+    deepRaid = "開團隊冷卻",
+    deepImages = "離幻像8碼以上",
+    deepOrder = "注意接球順序",
+    deepOrb = "接球前補滿血",
     avoid="易傷別接球",
     vulnSoon = "準備易傷",
     crystalBurstIf = "易傷時爆發",
@@ -722,7 +776,9 @@ if locale == "zhTW" then
 }
 end
 -- Keep the existing localized cue when a recording reuses its ID.
-local actionFirst = { avoidHuntress=true, breakBrambles=true, healTrapped=true, breakWeb=true }
+local actionFirst = {
+    deepSpread=true, deepMelee=true, deepGuard=true, deepTop=true, deepBang=true, deepAfter=true, deepCharm=true, deepPull=true, deepWatch=true, deepWind=true, deepDef=true, deepTank=true, deepFire=true, deepWall=true, deepRaid=true, deepImages=true, deepOrder=true, deepOrb=true,
+    avoidHuntress=true, breakBrambles=true, healTrapped=true, breakWeb=true }
 function ns.ResponseText(id)
     if actionFirst[id] then return ns.L.actions[id] end
     local pair = ns.callText and ns.callText[id]

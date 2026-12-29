@@ -31,6 +31,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+深穴的八项中央提示可在技能名旁显示应对动作。例如，无情洪水按职责提示见读条再减伤或读条前抬满，奥术瀑流提示远离幻像。请在插件设置中开启“中央显示应对动作”和相应技能的文字提示。单独关闭语音不会关闭文字。空间不足时只显示技能名。触发条件、计时、声音和识别逻辑不变，实战效果待验证。
+
 海加尔腐朽古树开启施法识别试用并识别到腐化引导后，该阶段少见的第五次真菌感染预计只显示计时条，即使手动打开声音也不弹预计大字或播放预计音。前四个时间窗不变。关闭计时条后看不到这一轮预计。确实出现第五次或第四次很晚时，可能只有计时条。本人疾病提醒和团队名单不变，实战效果待验证。
 
 海加尔的班达拉尔第 7 轮狂野挥砍预计文字和坦克声音请求提前半秒，其他轮次和计时条不变。启用施法识别试用后，距追踪者静风 170 秒的原提醒至少还有 5 秒时，如果连续两次读到同一首领的公开血量高于 15% 且不超过 18%，坦克和治疗可提前收到狂怒准备文字和提示音。未送达的文字或声音保留原提醒时点，仍受开关和提示冲突影响。该血量区间能否在实战中读到尚待验证。
@@ -113,6 +115,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ### 繁體中文 · FRA
+
+深穴的八項中央提示可在技能名稱旁顯示應對動作。例如，無情洪水依職責提示見讀條再減傷或讀條前補滿，奧術瀑流提示遠離幻像。請在插件設定中開啟「中央顯示應對動作」和相應技能的文字提示。單獨關閉語音不會關閉文字。空間不足時只顯示技能名稱。觸發條件、計時、聲音和辨識邏輯不變，實戰效果待驗證。
 
 海加爾腐朽古樹開啟施法辨識試用並辨識到腐化引導後，該階段少見的第五次真菌感染預估只顯示計時條，即使手動開啟聲音也不顯示預估大字或播放預估音。前四個時間窗不變。關閉計時條後看不到這一輪預估。確實出現第五次或第四次很晚時，可能只有計時條。本人疾病提醒和團隊名單不變，實戰效果待驗證。
 
@@ -198,6 +202,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ### English · FRA
+
+In Barrow Deeps, eight centre-screen alerts can show a short action beside the title, so you can see what is happening and how to respond at a glance. Examples include "Mitigate on cast", "Kill wind totem" and "8+ yd from images". To use them, turn on "Show response actions at screen centre" and keep text enabled for the ability. Voice is controlled separately, so turning it off does not hide the text. When space is limited, the alert shows only its title.
 
 With the cast recognition trial enabled and a Putrefaction channel recognized on Ancient of Decay in Hyjal, the rare fifth Mycosis predicted for that phase appears only as a timer bar. It has no large forecast text or sound, even if sound is on. Windows one to four behave normally. Keep timer bars on to see the fifth forecast. A real fifth cast or very late fourth may show only a bar. Your own disease alerts and the team list are unaffected. This behaviour still needs raid testing.
 

@@ -36,7 +36,7 @@ ns.DefineBoss(3487, function(lib)
             nextUnknown = { { 20.1, 23.3 }, { 34.1, 46.1 } },      -- the orb that was cast is not known: either of these is next
         },
         mechs = {
-            { key = "orb", onCue={DAMAGER="avoid"}, spell = 1295752, zh = "奥术宝珠", en = "Arcane Orb", kind = "list",
+            { key = "orb", preCue={ALL="deepOrder",HEALER="deepOrb"}, onCue={DAMAGER="avoid"}, spell = 1295752, zh = "奥术宝珠", en = "Arcane Orb", kind = "list",
               times = { { 18.3, 20.7 }, { 39.5, 73.1, true }, { 74.5, 122.9, true }, { 95.2, 144.9, true }, { 129.1, 180.1, true }, { 150.9, 202.1, true }, { 186.6, 238.6, true }, { 207.3, 288.4, true }, { 242.6, 309.1, true }, { 264.3, 344.3, true }, { 302.4, 313.1, true }, { 322.9, 334.3, true } }, bar = true, text = true, sound = true, sev = 3, say = { TANK = "swapsoon", ALL = "watchorb" },
               src = WIN, n = 18,
               act = { TANK = T("接末层，准备换坦", "Take last charge, prep swap"), HEALER = T("落地前抬满", "Top raid before landing"), DAMAGER = T("轮流接，有易伤别接", "Rotate soaks unless vulnerable") } },
@@ -49,7 +49,7 @@ ns.DefineBoss(3487, function(lib)
               times = { { 25.1, 28.1 }, { 48.3, 85.0, true }, { 89.6, 143.4, true }, { 111.5, 199.6, true }, { 154.0, 256.4, true }, { 226.7, 311.9, true }, { 269.0, 319.2, true } }, bar = true, text = true, sound = false, sev = 2,
               src = WIN, n = 18,
               act = { ALL = T("点名离人5码以上", "Marked stay 5+ yards away"), HEALER = T("盯住点名者", "Watch marked players") } },
-            { key = "cascade", spell = 1295636, zh = "奥术瀑流", en = "Arcane Cascade", kind = "list",
+            { key = "cascade", preCue="deepImages", spell = 1295636, zh = "奥术瀑流", en = "Arcane Cascade", kind = "list",
               times = { { 4.0, 5.1 }, { 25.4, 27.8 }, { 47.1, 62.9, true }, { 60.4, 84.9, true }, { 83.1, 119.6, true }, { 104.5, 143.8, true }, { 117.9, 176.4, true }, { 141.0, 198.2, true }, { 171.1, 226.9, true }, { 184.4, 250.1, true }, { 206.3, 282.8, true }, { 228.3, 290.0, true }, { 241.7, 297.2, true }, { 263.6, 320.1, true }, { 285.4, 329.5, true }, { 298.6, 354.8, true } }, bar = true, text = true, sound = true, sev = 1, voice = "watchstep",
               src = WIN, n = 18,
               act = { ALL = T("离幻像8码以上", "Stay 8+ yards from images") } },
