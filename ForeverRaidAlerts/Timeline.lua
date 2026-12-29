@@ -144,7 +144,7 @@ local function withdraw(key)
     if removed or stopped then ns.Rec("rule","withdraw",key,removed and 1 or 0,stopped and 1 or 0) end
 end
 
-local function soundAndFallback(boss, m, round, basis, e, l, shown, owner)
+local function soundAndFallback(boss, m, round, basis, e, l, shown, owner, receipt)
     -- Only explicitly paired forecast/live rows share a stamp. A rejected or skipped request cannot mute its partner.
     local own = m.oncePerRound and st[m.key]
     if own and own.heardRound == round then
@@ -160,6 +160,7 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, owner)
         return
     end
     local res, why, _, _, raw = emitSound(boss, m, round, basis, e, l)
+    if receipt then receipt.sound=res=="play" or res=="voice" or res=="voice_fallback" end
     if own and (res=="voice" or res=="play" or res=="voice_fallback") then own.heardRound=round end
     if pair and (res == "voice" or res == "play" or res == "voice_fallback") then
         pair.played = ns.Now()
@@ -169,7 +170,9 @@ local function soundAndFallback(boss, m, round, basis, e, l, shown, owner)
     if shown or raw == nil or not needsText(res, why) then return end
     if ns.db.mech[boss.id .. ":" .. m.key .. ":text"] == false then return end
     local msg=title(m,e)
-    return showText(m,round,basis,msg,textKey(m),"fallback",e and string.format("%.1f-%.1f",e,l) or nil,owner)
+    local visible=showText(m,round,basis,msg,textKey(m),"fallback",e and string.format("%.1f-%.1f",e,l) or nil,owner)
+    if receipt then receipt.text=visible==true end
+    return visible
 end
 
 -- Range of round n for a cycle mechanism, in seconds since pull.
@@ -227,11 +230,12 @@ local function present(boss, m, round, basis, e, l, mark)
     if not shown and ns.MechOn(boss, m, "text") then
         local txt = title(m,rng)
         shown=showText(m,round,basis,txt,textKey(m),"show",rng)
+        if mark and mark.receipt then mark.receipt.text=shown==true end
     end
     if not (quiet and quiet.sound) and ns.MechOn(boss, m, "sound") then
         if m.kind=="cycle" and e and boss.addWait and boss.addWait.key==m.key
             and deferWave(boss,m,round,basis,e,l,shown) then return end
-        soundAndFallback(boss, m, round, basis, e, l, shown)
+        soundAndFallback(boss, m, round, basis, e, l, shown, nil, mark and mark.receipt)
     end
 end
 
@@ -293,6 +297,11 @@ end
 -- is set when the scheduled call ran (shown or not), which is what ns.TimelineResume goes by.
 -- 1.6.4: how many seconds before its range a bar may appear. The player's setting 0 means no limit, so the mechanism's own `lead`
 -- (if any) applies; two positive values give the smaller. With no `lead` on the mechanism the setting alone decides, as before.
+local function advance(m,round)
+    if m.warnRound and m.warnRound~=round then return 0 end
+    return m.warnBefore or 0
+end
+
 function ns.EffectiveLead(m)
     local user = ns.db.lead or 0
     local own = m.lead
@@ -377,7 +386,7 @@ local function waveConflict(boss,m,untilTime)
         local s=st[other.key]
         if other~=m and s and s.pending and ns.RoleOK(other) and ns.MechOn(boss,other,"sound") then
             for _,it in ipairs(s.pending) do
-                local due=it.e-(other.warnBefore or 0)
+                local due=it.e-advance(other,it.round)
                 if it.gen==s.gen and not it.retired and not it.ended and not it.barOnly
                     and (it.clockCue or it.audible or other.kind=="cycle" or other.off)
                     and due>=now-.15 and due<=untilTime then
@@ -501,7 +510,7 @@ local function addDecision(boss,m,item,spec)
         local s=st[other.key]
         if other~=m and s and s.pending and ns.MechOn(boss,other,"sound") and ns.RoleOK(other) then
             for _,it in ipairs(s.pending) do
-                local dt=it.e-(other.warnBefore or 0)-now
+                local dt=it.e-advance(other,it.round)-now
                 if it.gen==s.gen and not it.retired and not it.ended and dt>=-.15 and dt<=untilCue
                     and (it.clockCue or other.kind=="cycle" or other.off or it.audible) then
                     local key,_,_,quiet=selectKey(other,it.e,it.l)
@@ -661,12 +670,13 @@ end
 -- cannot replay a cue whose deadline has already passed.
 local function listCue(boss, m, round, basis, e, l, mark, nofollow, item)
     if m.castOnly then return end
-    local cue = e - (m.warnBefore or 0)
+    local cue = e - advance(m,round)
     local follow = m.follow and not nofollow
     if basis == "clock" or cue > ns.Now() then
         later(m, cue, function()
             if item and item.retired then return end
-            alert(boss, m, round, basis, e, l, mark)
+            local delivered=item and item.early
+            alert(boss, m, round, basis, e, l, delivered and {quiet=delivered} or mark)
             if follow and cue == e then followers(boss, m, round, e, e, l, basis) end
         end)
     end
@@ -1138,7 +1148,7 @@ function ns.NextVoiceRequest(boss,key,priority,horizon)
         and ns.MechOn(boss,m,"sound") and ns.RoleOK(m)) then return end
     local best,now=nil,ns.Now()
     for _,it in ipairs(s.pending) do
-        local dt=it.e-(m.warnBefore or 0)-now
+        local dt=it.e-advance(m,it.round)-now
         if it.gen==s.gen and not it.ended and not it.retired and dt>0 and dt<=horizon
             and (it.clockCue or (it.basis=="recog" and it.audible)) then
             local voice,_,_,silent=selectKey(m,it.e,it.l)
@@ -1175,6 +1185,25 @@ end
 -- With m.liveVoice the voice is that key, played when the "live" switch is not off
 -- and the player has not switched the sound of the mechanism off explicitly; without it the voice follows the sound switch.
 -- A timing-only warning must not confirm, retire or move a forecast.
+-- A single, barless estimate. Keep the clock for each undelivered channel.
+function ns.EarlyPreparation(boss,m)
+    if not (ns.enc and ns.enc.boss==boss and boss.id==3343 and m==boss.byKey.enrage
+        and m.stage=="prepare" and not m.bar and ns.db.enabled and ns.TrialOn("recast")
+        and ns.RoleOK(m)) then return end
+    local s=st and st[m.key]
+    local it=s and s.pending and s.pending[1]
+    local now=ns.Now()
+    if not it or not it.clockCue or it.basis~="clock" or it.ended or it.retired or it.gen~=s.gen
+        or it.early or now+5>it.e then return end
+    local busy=ns.VoiceBlockedFor(0)>0
+    for _,other in ipairs(boss.mechs) do
+        if other~=m and ns.NextVoiceRequest(boss,other.key,-1,2) then busy=true;break end
+    end
+    it.early={}
+    alert(boss,m,it.round,"recog",now,it.l,{receipt=it.early,quiet={sound=busy}})
+    return true
+end
+
 function ns.TimelineCaution(boss,key,at,span)
     local s=st and st[key]
     local m=boss.byKey[key]

@@ -1,5 +1,5 @@
 local _, ns = ...
-ns.DefineBoss(3343, function()
+ns.DefineBoss(3343, function(lib)
     local function T(zh, en) return { zh = zh, en = en } end
     local FIT = "时间表重算-1.3.4.md"
     local TAIL = "尾项窗口-1.6.5.json"
@@ -7,7 +7,8 @@ ns.DefineBoss(3343, function()
     local MAP = 2981
 
     -- Tracker Stillwind. The cast check never reschedules the pull clock.
-    return {
+    local boss = {
+        recog = {},
         phaseEvidence={spell=1285990,from="frost",to="fire",check=1.8,estimate=3},
         phaseTimers = {
             [1285990]={key="howling",npc=250074,event="START",slot="ring",label="wind",priority=3,danger=true},
@@ -46,4 +47,41 @@ ns.DefineBoss(3343, function()
               act = { TANK = T("轮流减伤", "Rotate defensives"), HEALER = T("留好团队减伤", "Save raid defensives") } },
         },
     }
+    local mod={}
+    local sources={{"boss1"},{"target"},{"focus"}}
+    local function sample(npc,threshold)
+        local token
+        for _,one in ipairs(sources) do
+            local u=one[1]
+            if lib.query(UnitExists,u)==true and lib.query(ns.PublicCreature,u)==npc
+                and lib.query(UnitIsPlayer,u)==false and lib.query(UnitCanAttack,"player",u)==true then
+                if lib.query(UnitIsDeadOrGhost,u)~=false then return end
+                local hp=lib.readHP(one,npc)
+                if hp then
+                    if hp<=threshold or hp>threshold+3 then return end
+                    token=token or u
+                end
+            end
+        end
+        return token
+    end
+    function mod.discardPending(r) r.previous=nil end
+    function mod.init(r)
+        local line=boss.milestones[1]
+        local m=boss.byKey[line[1][2]]
+        local function poll()
+            local now=ns.Now()
+            if now+5>m.times[1][1] then return end
+            local u
+            if ns.db.enabled and ns.TrialOn("recast") and ns.RoleOK(m)
+                and (ns.MechOn(boss,m,"text") or ns.MechOn(boss,m,"sound")) then
+                u=sample(line.npc,line[1][1])
+            end
+            if u and u==r.previous and now-r.lastRead<=1 and ns.EarlyPreparation(boss,m) then return end
+            r.previous,r.lastRead=u,now
+            lib.later(r,.5,poll)
+        end
+        lib.later(r,.5,poll)
+    end
+    return boss,mod
 end)

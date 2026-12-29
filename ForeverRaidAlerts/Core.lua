@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.54.0"
+ns.version = "1.55.0"
 ns.bosses = {}
 ns.zones = {}
 

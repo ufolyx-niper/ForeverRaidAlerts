@@ -25,7 +25,7 @@ ns.DefineBoss(3337, function()
                     bar = true, text = true, sound = true, sev = 2, voice = "scatter", src = LOG, n = "local log",
                     act = { HEALER = T("分散，准备群疗", "Spread, prep raid heals"), ALL = T("分散", "Spread") } },
               } },
-            { key = "slash", spell = 1250494, zh = "狂野挥砍", en = "Wild Slash", kind = "list", times = { { 10.7, 16.0 }, { 31.2, 36.3 }, { 51.0, 56.8 }, { 68.8, 76.6 }, { 91.8, 98.1 }, { 111.8, 118.7 }, { 129.9, 135.7 }, { 152.6, 155.7 }, { 173.1, 175.1 } },
+            { key = "slash", spell = 1250494, zh = "狂野挥砍", en = "Wild Slash", kind = "list", warnBefore = 0.5, warnRound = 7, times = { { 10.7, 16.0 }, { 31.2, 36.3 }, { 51.0, 56.8 }, { 68.8, 76.6 }, { 91.8, 98.1 }, { 111.8, 118.7 }, { 129.9, 135.7 }, { 152.6, 155.7 }, { 173.1, 175.1 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "slamincoming" }, src = COV, n = 14,      -- 1.6.5: Wild Slash hits the tank only: the voice is for the tank
               act = { TANK = T("背对人群，开减伤", "Tank, face away, mitigate"), HEALER = T("抬满坦克", "Top tank"), ALL = T("躲正面", "Avoid frontal") } },
         },
