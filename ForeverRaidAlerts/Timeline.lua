@@ -121,7 +121,7 @@ local function showText(m, round, basis, msg, slot, action, rng, owner)
     local id = m.onCue
     if rng then id = m.preCue end
     if type(id)=="table" then id=id[ns.ActionRole(m)] or id.ALL end
-    local cue
+    local cue=m.formCue and ns.db.actionText and ns.LT(m.formCue) or nil
     if id and ns.db.actionText then
         cue=ns.ResponseText(id)
         ns.Monitor("textEvent",cue and "request" or "missing")
@@ -207,6 +207,15 @@ local function present(boss, m, round, basis, e, l, mark)
     local quiet = mark and mark.quiet
     report(boss, m, mark, "text"); report(boss, m, mark, "sound")
     if not ns.db.enabled or not ns.RoleOK(m) then return end
+    local form=ns.enc and ns.enc.formAction
+    if e and form and form.mech==m and form.round==round and form.hint
+        and ns.Now()<form.expires and ns.TrialOn("recast") then
+        local h,role=form.hint,ns.Role()
+        local voice=role=="TANK" and h.tank or h.voice
+        -- A per-alert view also reaches the sound fallback. Leave the bar and future rounds alone.
+        m=setmetatable({zh=h.zh,en=h.en,ownName=true,voice=voice or m.voice,
+            formCue=h.action and (form.act[role] or form.act.ALL)}, {__index=m})
+    end
     local rng = e and string.format("%.1f-%.1f", e, l) or nil
     -- A re-anchored follower keeps its parent's round. The corrected bar
     -- is independent of the text and of any previously accepted sound.

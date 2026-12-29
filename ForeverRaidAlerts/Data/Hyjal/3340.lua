@@ -32,7 +32,7 @@ ns.DefineBoss(3340, function()
                 { key = "charged", dur = { 3.8, 4.2 }, gap = { 14.5, 20.8 }, quiet = 40, openRounds = 0, phase = "p3" },
                 { key = "ricochet", dur = { 1.8, 2.2 }, gap = { 8.1, 17.1 }, quiet = 40, openRounds = 0, phase = "p3" },
             },
-            twin = { from = 45.0, to = 80.0, anchorAfter = 0.8, clear = { "charged", "ricochet" },
+            twin = { earlyFrom = 30, yellLimit = 2.5, phaseKey = "phase2", from = 45.0, to = 80.0, anchorAfter = 0.8, clear = { "charged", "ricochet" },
                 append = { { key = "ruin", phase = "twin", adopt = true, offs = { { 10.9, 17.1 }, { 35.1, 42.6 }, { 58.2, 70.5 }, { 83.7, 96.0 }, { 106.8, 122.3 }, { 131.0, 146.5 }, { 157.7, 171.2 }, { 181.1, 195.8 }, { 204.2, 220.9 }, { 227.7, 245.1 }, { 254.1, 269.3 } } },
                            { key = "leap", phase = "twin", adopt = true, offs = { { 9.6, 15.8 }, { 25.5, 32.8 }, { 41.2, 49.7 }, { 55.8, 66.8 }, { 72.8, 82.6 }, { 88.6, 100.8 }, { 104.4, 117.8 }, { 120.2, 133.5 }, { 134.7, 149.3 }, { 149.7, 165.1 }, { 165.1, 182.0 }, { 182.1, 196.8 }, { 197.9, 213.8 }, { 213.7, 229.6 }, { 229.5, 245.3 }, { 245.2, 261.0 }, { 261.0, 275.4 }, { 276.8, 291.6 } } } } },
         },

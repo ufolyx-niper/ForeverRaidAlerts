@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.50.0"
+ns.version = "1.51.0"
 ns.bosses = {}
 ns.zones = {}
 
@@ -341,6 +341,7 @@ function ns.ResetAnchor(name)
 end
 
 function ns.ResetAll()
+    if ns.enc then ns.enc.formAction=nil end
     ns.GroupStop("reset")
     ns.PhaseClock.Clear()
     ns.CancelDelayedVoice()

@@ -31,6 +31,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+海加尔团本中，确认宁静起手后，实况读条可替换已识别的普通施法条，宁静声音不变。姓名板消失时，当前目标从起手到移除都能核实为同一施法，才保留原条。暮歌转入双首领阶段有佐证时，撤下弹射、蓄力射击和双首领的旧预计。跃击计时基准不变，较早的首跳仍可能漏报。荒野之王本轮确认变形后，下次预告显示形态名。渡鸦提示准备防恐惧，雷霆蜥蜴提示坦克拉离人群、其他人分散。蜘蛛不提前喊打茧。证据不足时保留通用提示。沿用试用识别、文字、动作短句、语音和实况读条设置。
+
 海加尔山卡斯里斯的尖啸预计只显示计时条。开启试用识别后，插件确认敌对首领开始施放尖啸、技能编号相符时，按原有文字和声音设置尝试提示一次技能名和打断口令。游戏限制或语音间隔可能影响实际播放。读不到编号时不喊打断，预计条和通用读条按原设置显示。灵魂束缚后的计时重排仍依赖试用识别。
 
 海加尔山的缚梦者尼苏斯进入梦境后，翡翠闪电和凋零吐息会重新计时。新计时条替换旧条。如果入梦后首个时间窗与原来已预警的时间窗重叠，插件不会再报一次预计提醒。原窗口结束后，若新窗口仍有效，且能通过公开编号和首领来源确认技能起手，插件可按现有设置提示一次实际施法。读不到编号时保留新条。
@@ -101,6 +103,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ### 繁體中文 · FRA
+
+海加爾團隊副本中，確認寧靜開始施法後，實況施法條可取代已辨識的一般施法條，寧靜音效不變。名條消失時，目前目標從開始施法到名條移除都能確認是同一次施法，才保留原條。暮歌進入雙首領階段有佐證時，撤下彈射、蓄力射擊和雙首領的舊預估。躍擊計時基準不變，較早的首次躍擊仍可能漏報。荒野之王本輪確認變形後，下次預告顯示形態名稱。渡鴉提示準備防恐懼，雷霆蜥蜴提示坦克拉離人群、其他人散開。蜘蛛不提前提示打繭。證據不足時保留一般提示。沿用試用辨識、文字、動作短句、語音和實況施法條設定。
 
 海加爾山卡斯里斯的尖嘯預估只顯示計時條。開啟試用辨識後，插件確認敵對首領開始施放尖嘯、技能編號相符時，依原有文字和音效設定嘗試提示一次技能名稱和打斷口令。遊戲限制或語音間隔可能影響播放。讀不到編號時不喊打斷，預估條與一般施法條依原設定顯示。靈魂束縛後的計時調整仍需開啟試用辨識。
 
@@ -174,6 +178,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ### English · FRA
+
+In Hyjal, a live raid bar can replace the recognized regular cast bar when a Tranquility cast start is reliably detected. If the nameplate disappears, the bar stays only when your current target confirms the same cast from its start through the nameplate's removal. For Sylvestris Dusksong, a phase change supported by evidence clears old predictions for Ricochet, Charged Shot and both bosses. Leap timing is unaffected, and an early first leap may be missed. For The Wild King, a form confirmed in the current pull is named in the next advance warning. Prepare for fear in raven form. In lizard form, the tank pulls the boss away while everyone else spreads out. Spider warnings do not call for cocoon damage early. If evidence is missing, the general warning is used. These features follow your recognition trial, text, short phrase, voice and live bar settings.
 
 For Kathris the Haunted in Hyjal, predicted Shriek casts show only a timer bar. When trial recognition is on and a reliable enemy boss cast start matches the spell ID, the addon tries once to give the actual spell name and an interrupt call, following your text and voice settings. Game or voice intervals may limit sound, so an alert is not guaranteed. If the ID is missing, no interrupt call plays. Existing timers and normal cast bars still follow their own settings. Soul Tether phase realignment relies on trial recognition.
 

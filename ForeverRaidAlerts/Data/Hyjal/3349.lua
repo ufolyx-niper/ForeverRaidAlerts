@@ -37,6 +37,11 @@ ns.DefineBoss(3349, function(lib)
             repeatBar={key="chain",phaseSpell=1269150,spell=1269904,phaseAge={12,18},
                        phaseCast={14.75,15.25},reserve={{23,32},{35.9,45.8},{47.9,56.7}},
                        first=10,after=26,limit=180,gap={10,17},label=T("~闪电链","~Chain Lightning")},
+            formHints={
+                [1268815]={zh="蜘蛛形态",en="Spider Form"},
+                [1268774]={zh="恐惧渡鸦形态",en="Dread Raven Form",voice="fearsoon",action=true},
+                [1268826]={zh="雷霆蜥蜴形态",en="Thunder Lizard Form",voice="scattersoon",tank="moveboss",action=true},
+            },
             forms={
                 [1268815]={ALL=T("打茧", "Break cocoons")},
                 [1268774]={ALL=T("准备防恐惧", "Prep for fear")},

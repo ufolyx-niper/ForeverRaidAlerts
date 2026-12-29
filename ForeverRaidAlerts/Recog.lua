@@ -1048,13 +1048,13 @@ do
     -- first eligible form in the round. This does not request text or sound.
     function lib.recordForm(r,rule,spell,unit,hostile,level,npc,window,key,span,ttl)
         local act=spell and r.rc.forms[spell]
-        if not act or r.s.ended or hostile~=true or level and level~=-1 or not ns.TrialOn(rule.trial)
+        if not act or not ns.db.enabled or r.s.ended or hostile~=true or level and level~=-1 or not ns.TrialOn(rule.trial)
             or not lib.sameSource(r.s.sources,unit,npc) then return end
         local t=ns.Now()
         for i,w in ipairs(ns.ListTimes(r.boss.byKey[window])) do
             if t>=w[1] and t<w[1]+span and r.s.formRound~=i then
                 r.s.formRound=i
-                ns.enc.formAction={mech=r.boss.byKey[key],act=act,expires=t+ttl,round=i}
+                ns.enc.formAction={mech=r.boss.byKey[key],hint=r.rc.formHints[spell],act=act,expires=t+ttl,round=i}
                 lib.note(r,rule,key,"form"..spell,t)
                 return
             end
@@ -1515,6 +1515,7 @@ local function genCasts(r, c, now, again)
     for _, E in ipairs(rc.casts) do
         if d >= E.dur[1] - EPS and d <= E.dur[2] + EPS and castFits(st, E, c.s) and E.key~=c.excludeKey
             and (not r.boss.castSource or not c.conflict and (not c.startID or c.startID==r.boss.byKey[E.key].spell)) then
+            if st.withdrawn and c.s<=st.withdrawn and E.gap then return end
             c.named = E.key
             local id = "c:" .. (E.id or E.key)
             if E.once and st.done[id] then return end
@@ -1552,7 +1553,38 @@ local function castMin(rc)
 end
 
 -- Two timed arrivals, without reading the speaker or the protected chat text.
+-- Early corroboration only withdraws forecasts. The original scan owns the phase clock.
+function GEN.twinEarly(r,yell)
+    local T,st=r.rc.twin,r.gen
+    local candidate=st.twinCandidate
+    if not T or not T.earlyFrom or not candidate or st.withdrawn or st.twinDone
+        or not ns.TrialOn("recast") or not ns.db.enabled then return end
+    local t=ns.Now()
+    if t<T.earlyFrom or t>=T.from or t<candidate.at or t-candidate.at>T.yellLimit then return end
+    local a,b=candidate.a,candidate.b
+    local function active(u)
+        return st.plates[u] and query(UnitExists,u)==true and query(UnitIsPlayer,u)==false
+            and query(UnitCanAttack,"player",u)==true and query(UnitLevel,u)==-1
+    end
+    if not active(a) or not active(b) then return end
+    local same=query(UnitIsUnit,a,b)
+    local x,y=ns.PublicCreature(a),ns.PublicCreature(b)
+    local source=r.boss.castSource
+    local function allowed(n) return not n or n==source.main or source.others[n] end
+    if same or not allowed(x) or not allowed(y) then return end
+    if x and y then
+        if x==y then return end
+    elseif not yell or same~=false then return end
+    st.withdrawn=t
+    for _,key in ipairs(T.clear) do
+        qClear(r,st.rule,key,"early",t)
+        qGet(r,key).mute=true
+    end
+    qClear(r,st.rule,T.phaseKey,"early",t)
+end
+
 function GEN.yell(r)
+    if r.rc.twin then GEN.twinEarly(r,true) end
     local rule, st = r.rc.yellPair, r.gen
     if not rule or not st.twinAt or st.yellDone then return end
     local t = ns.Now()
@@ -1710,6 +1742,14 @@ function GEN.twinCheck(r)
     local n = 0
     for _ in pairs(st.plates) do n = n + 1 end
     if n < 2 then return end
+    if T.phaseKey then
+        -- The plate leads the phase. A forecast due by the original anchor is still timely.
+        local first=ns.ListTimes(r.boss.byKey[T.phaseKey])[1]
+        if not st.withdrawn and first and first[1]>t+(T.anchorAfter or 0)+EPS then
+            qClear(r,st.rule,T.phaseKey,"twin",t)
+        end
+        st.withdrawn=t
+    end
     pcall(ns.StudyPlate,"lock")
     st.twinDone, st.twinAt = true, t       -- locked at once: the second plate exists for as little as 0.6 s, nothing is checked later
     for _, k in ipairs(T.clear or {}) do
@@ -1732,7 +1772,15 @@ function GEN.plate(r, unit)
     level=ns.CastQualification(r.boss,unit,hostile,level)
     pcall(ns.StudyPlate,"add",unit,hostile,level)
     if hostile == nil or level == nil then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
+    local T=r.rc.twin
+    if T.earlyFrom and not st.plates[unit] and hostile==true and level==-1 and ns.Now()>=T.earlyFrom
+        and ns.Now()<T.from and ns.db.enabled and ns.TrialOn("recast") then
+        local first=next(st.plates)
+        st.twinCandidate=nil
+        if first and not next(st.plates,first) then st.twinCandidate={a=first,b=unit,at=ns.Now()} end
+    end
     if hostile == true and level == -1 then st.plates[unit] = true else st.plates[unit] = nil end
+    if T.earlyFrom then GEN.twinEarly(r,false) end
     GEN.twinCheck(r)
 end
 
@@ -1746,6 +1794,8 @@ function GEN.tokenGone(r, unit)
     if r.rc.compareFloor then pcall(ns.RecogLib.dropStudy,r,unit) end
     local st = r.gen
     if st.toChannel then st.toChannel.units[unit]=nil end
+    local twin=st.twinCandidate
+    if twin and (unit==twin.a or unit==twin.b) then st.twinCandidate=nil end
     st.plates[unit] = nil
     local c = st.c
     if c and c.bars then c.bars[unit]=nil end
@@ -1868,6 +1918,7 @@ function ns.RecogTrialOff(trial)
     if not r or not r.taken[trial] then return end
     if trial=="recast" then
         r.longHold=nil
+        if r.gen then r.gen.twinCandidate=nil end
         if r.mod.discardPending then r.mod.discardPending(r) end
         if r.rc.compareClocks or r.rc.compareFloor then
             r.dual,r.awaitChannel=nil,nil

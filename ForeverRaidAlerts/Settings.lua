@@ -14,6 +14,7 @@ ns.limits = {
 
 -- Everything on screen goes: cast display, bars (previews included), large text, unlock samples.
 function ns.MasterOff()
+    if ns.enc then ns.enc.formAction=nil end
     ns.PhaseClock.Clear()
     ns.GroupStop("disabled")
     ns.CancelDelayedVoice()
