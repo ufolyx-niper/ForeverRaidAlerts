@@ -31,6 +31,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+海加尔的追踪者静风施放多重射击时，预计文字和声音比原窗口起点提前 2 秒，后续循环轮也适用。腐朽古树的腐化引导成功校时后，孢子爆炸通常在引导开始 3 秒后提示，比原来早 2.8 秒。未校时或提前提醒可能与已排定的口令冲突时，沿用原提示时点。两项计时条、职责和语音设置不变。实际播放仍受优先级和声音间隔限制。预计不能确认命中或安全位置，游戏内效果待实测。
+
 海加尔团本中，确认宁静起手后，实况读条可替换已识别的普通施法条，宁静声音不变。姓名板消失时，当前目标从起手到移除都能核实为同一施法，才保留原条。暮歌转入双首领阶段有佐证时，撤下弹射、蓄力射击和双首领的旧预计。跃击计时基准不变，较早的首跳仍可能漏报。荒野之王本轮确认变形后，下次预告显示形态名。渡鸦提示准备防恐惧，雷霆蜥蜴提示坦克拉离人群、其他人分散。蜘蛛不提前喊打茧。证据不足时保留通用提示。沿用试用识别、文字、动作短句、语音和实况读条设置。
 
 海加尔山卡斯里斯的尖啸预计只显示计时条。开启试用识别后，插件确认敌对首领开始施放尖啸、技能编号相符时，按原有文字和声音设置尝试提示一次技能名和打断口令。游戏限制或语音间隔可能影响实际播放。读不到编号时不喊打断，预计条和通用读条按原设置显示。灵魂束缚后的计时重排仍依赖试用识别。
@@ -103,6 +105,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ### 繁體中文 · FRA
+
+海加爾的追蹤者靜風施放多重射擊時，預估文字和音效比原時段起點提前 2 秒，後續循環輪也適用。腐朽古樹的腐化引導成功校時後，孢子爆炸通常在引導開始 3 秒後提示，比原來早 2.8 秒。未校時或提早提醒可能與已排定的口令衝突時，沿用原提示時間。兩項計時條、職責與語音設定不變。實際播放仍受優先順序和音效間隔限制。預估無法確認命中或安全位置，遊戲內效果待實測。
 
 海加爾團隊副本中，確認寧靜開始施法後，實況施法條可取代已辨識的一般施法條，寧靜音效不變。名條消失時，目前目標從開始施法到名條移除都能確認是同一次施法，才保留原條。暮歌進入雙首領階段有佐證時，撤下彈射、蓄力射擊和雙首領的舊預估。躍擊計時基準不變，較早的首次躍擊仍可能漏報。荒野之王本輪確認變形後，下次預告顯示形態名稱。渡鴉提示準備防恐懼，雷霆蜥蜴提示坦克拉離人群、其他人散開。蜘蛛不提前提示打繭。證據不足時保留一般提示。沿用試用辨識、文字、動作短句、語音和實況施法條設定。
 
@@ -178,6 +182,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ### English · FRA
+
+Predicted text and voice for Tracker Stillwind's Multi-Shot in Hyjal are set to begin 2 seconds before the predicted window opens, including in repeat cycles. For Ancient of Decay, once a Putrefaction channel has successfully synced the timing, predicted text and voice for Spore Explosion are set for 3 seconds after that channel starts. If timing has not synced, or if the earlier cue could conflict with a callout already scheduled, the original reminder time is used. The 3 second mark is the usual case after syncing, but actual playback is still subject to spacing and priority and is not guaranteed. These cue times do not change timer bars, roles or voice toggles for either ability, and priority and voice spacing still apply. Predictions do not confirm hits or safe positions. In-game behaviour still needs to be tested.
 
 In Hyjal, a live raid bar can replace the recognized regular cast bar when a Tranquility cast start is reliably detected. If the nameplate disappears, the bar stays only when your current target confirms the same cast from its start through the nameplate's removal. For Sylvestris Dusksong, a phase change supported by evidence clears old predictions for Ricochet, Charged Shot and both bosses. Leap timing is unaffected, and an early first leap may be missed. For The Wild King, a form confirmed in the current pull is named in the next advance warning. Prepare for fear in raven form. In lizard form, the tank pulls the boss away while everyone else spreads out. Spider warnings do not call for cocoon damage early. If evidence is missing, the general warning is used. These features follow your recognition trial, text, short phrase, voice and live bar settings.
 

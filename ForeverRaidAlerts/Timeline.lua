@@ -375,7 +375,34 @@ local function follow(boss, f, round, from, e, l, basis)
     if ns.BarStop(f.key, "reschedule") then ns.Out(f.key, round, "bar", "cancel", basis, "reschedule") end
     local fe, fl = e + f.off[1], l + f.off[2]
     local item = bar(boss, f, round, from, fe, fl, basis)
-    later(f, fe, function()
+    -- Signal-based cycles also schedule wide future rounds. Only an exact
+    -- parent anchor permits the early cue, never a range from the prior cycle.
+    local cue=fe
+    if basis=="signal" and e==l and f.warnBefore and fe-f.warnBefore>ns.Now() then
+        cue=fe-f.warnBefore
+    end
+    later(f, cue, function()
+        if cue<fe then
+            if ns.Now()>=fl then return end
+            -- When an independent list still runs on its opening clock,
+            -- protect its voice slot. Keep the original cue on conflict.
+            if ns.Now()<fe and ns.db.enabled and ns.MechOn(boss,f,"sound") then
+                local key=selectKey(f,fe,fl)
+                local busy=ns.VoiceBlockedFor(f.voicePriority or ns.VoicePriority(key,f.sev))>0
+                for _,other in ipairs(boss.mechs) do
+                    if other.kind=="list" and ns.NextVoiceRequest(boss,other.key,-1,2) then
+                        busy=true
+                        break
+                    end
+                end
+                if busy then
+                    later(f,fe,function()
+                        if ns.Now()<fl then alert(boss,f,round,basis,fe,fl) end
+                    end)
+                    return
+                end
+            end
+        end
         local pending=ns.enc and ns.enc.pendingForm
         if pending and pending.mech==f and pending.untilTime>ns.Now() and pending.untilTime<fl
             and ns.TrialOn("recast") and ns.db.enabled then

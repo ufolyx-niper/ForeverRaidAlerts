@@ -22,7 +22,7 @@ ns.DefineBoss(3343, function()
             { key = "barb", spell = 1287976, zh = "锯齿倒刺", en = "Serrated Barb", kind = "list", times = { { 5.6, 16.4 }, { 36.4, 62.2 }, { 67.6, 82.8 }, { 89.5, 108.5 }, { 110.5, 154.3 }, { 153.1, 174.9 }, { 173.7, 200.7 }, { 198.8, 246.3 }, { 244.6, 258.4 } },
               bar = true, text = true, sound = false, sev = 2, lead = 25, role = { HEALER = true }, src = TAIL, n = 14,
               act = { HEALER = T("抬满点名者", "Top marked player") } },
-            { key = "multishot", spell = 1293958, zh = "Multi-Shot", en = "Multi-Shot", kind = "list", times = { { 10.5, 12.2 }, { 31.1, 32.8 }, { 102.6, 104.6 }, { 123.2, 125.2 }, { 193.5, 196.6 }, { 214.2, 217.2 } }, loop = 2,
+            { key = "multishot", warnBefore = 2, spell = 1293958, zh = "Multi-Shot", en = "Multi-Shot", kind = "list", times = { { 10.5, 12.2 }, { 31.1, 32.8 }, { 102.6, 104.6 }, { 123.2, 125.2 }, { 193.5, 196.6 }, { 214.2, 217.2 } }, loop = 2,
               bar = true, text = true, sound = true, sev = 2, voice = "frontal", src = FIT, n = 14,
               act = { ALL = T("横移", "Sidestep"), HEALER = T("抬满中招者", "Top hit players") } },
             { key = "howling", spell = 1285990, zh = "Howling Wind", en = "Howling Wind", kind = "list", times = { { 55.8, 57.2 }, { 84.6, 86.3 }, { 148.0, 149.4 }, { 177.2, 178.5 } }, loop = 2,
