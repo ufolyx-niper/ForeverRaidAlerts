@@ -42,7 +42,7 @@ ns.DefineBoss(3484, function(lib)
               times = { { 60.2, 61.1 }, { 120.9, 121.7 }, { 181.7, 182.4 }, { 242.4, 243.1 }, { 303.3, 303.4, true } }, bar = true, text = true, sound = true, sev = 3, voice = "keepmove",
               src = WIN, n = 24,
               act = { ALL = T("顺时针跑", "Move clockwise") } },
-            { key = "shards", spell = 1306262, zh = "不稳定的紫水晶", en = "Unstable Amethyst", kind = "list",
+            { key = "shards", warnBefore = 2, preCue="deepShards", spell = 1306262, zh = "不稳定的紫水晶", en = "Unstable Amethyst", kind = "list",
               times = { { 36.9, 40.0 }, { 67.1, 68.7 }, { 97.5, 100.8 }, { 127.8, 129.3 }, { 158.3, 161.5 }, { 188.6, 190.0 }, { 219.1, 222.2 }, { 249.3, 250.7 }, { 279.8, 282.8 }, { 310.2, 311.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "watchstep",
               src = WIN, n = 10,
               act = { ALL = T("躲紫水晶", "Leave amethyst") } },
@@ -82,7 +82,7 @@ ns.DefineBoss(3484, function(lib)
     local function submit3484(r, key, verdict, s, list)
         table.sort(list, function(a, b) return a[1] < b[1] end)
         local offs = {}
-        for i, w in ipairs(list) do offs[i] = { w[1] - s, w[2] - s } end
+        for i, w in ipairs(list) do offs[i] = { w[1] - s, w[2] - s, barOnly=w.barOnly } end
         r.s.nph = (r.s.nph or 0) + 1
         qAppend(r, R3484, key, verdict, "p" .. r.s.nph, s, offs, REPLACE)
     end
@@ -114,6 +114,22 @@ ns.DefineBoss(3484, function(lib)
         for _, x in ipairs(exp) do
             for _, o in ipairs(rc.geodeAfter) do geode[#geode + 1] = { x[1] + o[1], x[2] + o[2] } end
             shards[#shards + 1] = { x[1] + rc.shardsAfter[1], x[2] + rc.shardsAfter[2] }
+        end
+        -- The clock may have warned during a late long cast. Its corrected
+        -- shard interval can sit just beyond the old upper bound. Carry
+        -- only this warning, not the later cycles or their old bar times.
+        local first=s+rc.shardsAfter[1]
+        local prior=false
+        for _,it in ipairs(qSorted(qGet(r,"shards"))) do
+            if it.l<first and first-it.l<=rc.slack+EPS and it.l>ns.Now()
+                and it.done.text and it.done.sound and it.e<=ns.Now()+r.boss.byKey.shards.warnBefore then
+                prior=true
+            end
+        end
+        if prior then
+            for _,window in ipairs(shards) do
+                if math.abs(window[1]-first)<=EPS then window.barOnly=true end
+            end
         end
         submit3484(r, "breaker", inA and "attune" or "expulsion", s, breaker)
         submit3484(r, "geode", inA and "attune" or "expulsion", s, geode)
