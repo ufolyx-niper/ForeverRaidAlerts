@@ -370,6 +370,11 @@ function ns.VoiceBlockedFor(priority)
     return math.max(0,lastVoice.t+VOICE_GAP-GetTime())
 end
 
+-- Do not export the sound handle or lend the timestamp to a different cause.
+function ns.VoiceGapFrom(priority,source)
+    if lastVoice and lastVoice.source==source then return ns.VoiceBlockedFor(priority) end
+end
+
 -- One possible slot, never a reservation. 'cancel' rejects a proposed wait,
 -- not the current request. The caller owns the deadline and eligibility.
 function ns.VoiceWindow(priority, earliest, remaining, duration, upcoming)

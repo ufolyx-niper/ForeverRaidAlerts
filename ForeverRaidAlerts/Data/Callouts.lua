@@ -108,6 +108,7 @@ ns.callSpecial = {
     ["2981:3349:chain:*:scatter"] = "chainLightning",
     ["2981:3349:chain:*:scattersoon"] = "chainLightning",
     ["2981:3349:formskill:*:specialsoon"] = "form",
+    ["2981:3349:shift:*:phasechange"] = "form",
     ["3052:0:player:1292387:0:*:debuffyou"] = "shadowStrike",
     ["3052:0:player:1295704:0:*:runout"] = "outFirst",
     ["3052:0:player:1295767:0:*:runout"] = "outFirst",

@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+海加尔荒野之王的内置语音在普通变形前提示「注意形态」，确认野性形态后仍提示「转阶段」。第三方语音包沿用原口令。开启施法识别试用和语音后，迷时军团的小怪波次准备音遇到雪崩预计窗时，可等约 0.1 秒给雪崩让位。长者敏德雷尔的利爪德鲁伊准备音在晶化提示后，若有空档可稍等约半秒。冲突、过期或关闭后不补播。文字和计时条不改时间，实际播放仍受游戏限制，游戏内效果待实测。
+
 海加尔荆棘议会中，只有同一首领连续两次飓风起手符合当前预计节奏，树人准备音又可能与宁静或飓风冲突，且前面有空档，插件会尝试提前约 4.5 秒播放。原计时条和文字时间不变。深渊者加拉里斯首次退场前，只有确认第二次沸腾尖啸，且按已观察到的间隔判断第三次预计过早，才撤下这一条。缺少证据时保留原预计，复活后的安排不变。长者敏德雷尔的晶化提示改为「易伤时爆发」。火焰易伤语音仍是预计，请确认目标出现易伤后再爆发。
 
 海加尔的追踪者静风施放多重射击时，预计文字和声音比原窗口起点提前 2 秒，后续循环轮也适用。腐朽古树的腐化引导成功校时后，孢子爆炸通常在引导开始 3 秒后提示，比原来早 2.8 秒。未校时或提前提醒可能与已排定的口令冲突时，沿用原提示时点。两项计时条、职责和语音设置不变。实际播放仍受优先级和声音间隔限制。预计不能确认命中或安全位置，游戏内效果待实测。
@@ -84,6 +86,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+海加爾荒野之王的內建語音在一般變形前提示「注意形態」，確認野性形態後仍提示「轉階段」。第三方語音包沿用原口令。開啟施法辨識試用與語音後，迷時軍團的小怪波次準備音遇到雪崩預估時段時，可等約 0.1 秒讓雪崩先提示。長者敏德雷爾的利爪德魯伊準備音在晶化提示後，若有空檔可稍等約半秒。衝突、過期或關閉後不補播。文字與計時條的時間不變，實際播放仍受遊戲限制，遊戲內效果待實測。
 
 海加爾荊棘議會中，只有同一首領連續兩次颶風起手符合目前預估節奏，樹人準備音又可能與寧靜或颶風衝突，且前面有空檔，插件會嘗試提前約 4.5 秒播放。原計時條與文字時間不變。深淵者加拉里斯首次退場前，只有確認第二次沸騰尖嘯，且依觀察到的間隔判斷第三次預估過早，才撤下這一條。缺少資料時保留原預估，復活後的安排不變。長者敏德雷爾的晶化提示改為「易傷時爆發」。火焰易傷語音仍為預估，請確認目標出現易傷後再爆發。
 
@@ -167,6 +171,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+For The Wild King in Hyjal, the built-in voice says Check form when a shapeshift is forecast and Phase change when Wild Form is confirmed. Third-party voice packs keep their own cues. With the cast recognition trial and voice enabled, two prep sounds can give way to other cues. Add wave on Time-Lost Battalion may wait about 0.1 seconds for a scheduled Avalanche window. Druid of the Claw on Elder Minderel may wait up to about half a second after Crystal. Cues that expire, conflict or are turned off are not replayed. Text and bars keep their normal timing. Playback is not guaranteed, and in-game testing is pending.
 
 Alerts rely on the information the game provides and on observed ability intervals, so predicted times may differ from the actual fight. On Hyjal Council of Thorns, the treant prep sound may play about 4.5 seconds early to avoid a possible overlap with Tranquility or Hurricane. This requires two consecutive Hurricane cast starts from the same caster that match the predicted timing, plus an open gap beforehand. Bars and text keep their original timing, and an accepted cue does not repeat. For Gharalis the Abyssal, the third Boiling Scream estimate before he leaves is withdrawn only when the second cast is confirmed and observed intervals show that the estimate is too early. If information is missing, the estimate stays. Plans for after he revives are kept. On Elder Minderel, the Crystal text tells assigned players what to do if the target is vulnerable. It does not mean that vulnerability is active. The Fire vulnerability sound is an estimate and cannot confirm a hit. Use the existing toggles to control these alerts.
 

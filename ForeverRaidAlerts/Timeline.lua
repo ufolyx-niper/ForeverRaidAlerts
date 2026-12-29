@@ -196,6 +196,7 @@ local function report(boss, m, mark, channel)
     if mark and mark.id and ns.RecogMark then ns.Checked("recogError","mark",ns.RecogMark, boss, m.key, mark.id, channel) end
 end
 
+local deferWave
 local function present(boss, m, round, basis, e, l, mark)
     -- Phase-only guesses must never turn into timed calls, even after a re-plan.
     -- Keep the range as evidence, without claiming a visible or audible alert.
@@ -228,6 +229,8 @@ local function present(boss, m, round, basis, e, l, mark)
         shown=showText(m,round,basis,txt,textKey(m),"show",rng)
     end
     if not (quiet and quiet.sound) and ns.MechOn(boss, m, "sound") then
+        if m.kind=="cycle" and e and boss.addWait and boss.addWait.key==m.key
+            and deferWave(boss,m,round,basis,e,l,shown) then return end
         soundAndFallback(boss, m, round, basis, e, l, shown)
     end
 end
@@ -364,6 +367,61 @@ local function later(m, at, fn)
     ns.After(at - now, function()
         if st[m.key] == s and s.gen == gen then fn() end
     end, m.key)
+end
+
+-- Like addDecision, inspect real pending items, including merged abilities.
+-- An already-due request in the same frame can still run before the next tick.
+local function waveConflict(boss,m,untilTime)
+    local now=ns.Now()
+    for _,other in pairs(boss.byKey) do
+        local s=st[other.key]
+        if other~=m and s and s.pending and ns.RoleOK(other) and ns.MechOn(boss,other,"sound") then
+            for _,it in ipairs(s.pending) do
+                local due=it.e-(other.warnBefore or 0)
+                if it.gen==s.gen and not it.retired and not it.ended and not it.barOnly
+                    and (it.clockCue or it.audible or other.kind=="cycle" or other.off)
+                    and due>=now-.15 and due<=untilTime then
+                    local _,_,_,silent=selectKey(other,it.e,it.l)
+                    if not silent then return true end
+                end
+            end
+        end
+    end
+end
+
+deferWave=function(boss,m,round,basis,e,l,shown)
+    local rule,before=boss.addWait,ns.Now()
+    local key,_,_,silent=selectKey(m,e,l)
+    if silent or not key or not ns.TrialOn("recast") or not ns.db.timerVoice or ns.db.voice=="none" then return end
+    local priority=m.voicePriority or ns.VoicePriority(key,m.sev)
+    local delay
+    if rule.window then
+        -- Only the current recognition window qualifies (including its estimated portion).
+        if ns.VoiceBlockedFor(priority)>0 or not ns.PhaseWindow(boss,rule.window,e,0) then return end
+        delay=rule.hold
+    elseif rule.source then
+        local gap=ns.VoiceGapFrom(priority,rule.source)
+        if not gap or gap<=0 or gap>rule.maxGap then return end
+        delay=gap+.02
+    else return end
+    local at=before+delay
+    local deadline=math.min(l,e+rule.limit)
+    if at>=deadline or waveConflict(boss,m,at+2) then return end
+    local role,enc,s=ns.Role(),ns.enc,st[m.key]
+    local rev=s.waitRevision
+    local function note(reason) ns.Rec("rule","waveVoice",m.key,round,reason) end
+    later(m,at,function()
+        if ns.enc~=enc or enc.boss~=boss or s.n~=round or ns.Now()>=deadline then note("expired");return end
+        if rev~=s.waitRevision or not ns.db.enabled or not ns.TrialOn("recast") or not ns.db.timerVoice
+            or ns.db.voice=="none" or role~=ns.Role() or not ns.RoleOK(m) or not ns.MechOn(boss,m,"sound") then
+            note("cancelled");return
+        end
+        if ns.VoiceBlockedFor(priority)>0 or waveConflict(boss,m,ns.Now()+2) then note("busy");return end
+        note("request")
+        soundAndFallback(boss,m,round,basis,e,l,shown)
+    end)
+    note("wait")
+    return true
 end
 
 local scheduleRound
@@ -803,8 +861,14 @@ function ns.InvalidateAddVoice(key)
     end
 end
 
+function ns.InvalidateWaveVoice(key)
+    local rule=ns.enc and ns.enc.boss and ns.enc.boss.addWait
+    local s=rule and st and st[rule.key]
+    if s and (not key or key==rule.key) then s.waitRevision=(s.waitRevision or 0)+1 end
+end
+
 function ns.CancelDelayedVoice(key, trial)
-    if not trial or trial=="recast" then ns.InvalidateAddVoice(key) end
+    if not trial or trial=="recast" then ns.InvalidateAddVoice(key); ns.InvalidateWaveVoice(key) end
     if not st then return end
     for k,s in pairs(st) do
         if (not key or k==key) and (not trial or s.delayedTrial==trial) then

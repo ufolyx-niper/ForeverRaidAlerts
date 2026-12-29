@@ -7,6 +7,7 @@ ns.DefineBoss(3342, function(lib)
 
     -- 3342 Elder Minderel. Phase 1 is planned from the pull; phase 2 from the first Cyclone, recognised below (empty lists until then).
     local boss = {
+        addWait={key="claw",source="crystal",maxGap=.5,limit=.6},
         study={target=true,groups=32,opening=10,reserveAfter=90000},
         -- Reserve samples at the real re-planned windows; not a live trigger.
         phaseStudy={spell=1293889, code="flags", slack=.5},

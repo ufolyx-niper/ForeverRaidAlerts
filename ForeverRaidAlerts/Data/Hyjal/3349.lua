@@ -52,7 +52,7 @@ ns.DefineBoss(3349, function(lib)
             { key="slam", spell=1269868, zh="野蛮猛击", en="Savage Slam", kind="list", times={}, bar=true,
               text=true, sound=true, sev=3, voice="watchstep", src=FIELD, n=1,
               act={ ALL=T("躲开", "Dodge Slam") } },
-            { key = "shift", noAlertIcon = true, spell = 1268815, ownName = true, zh = "变形", en = "Shapeshift", kind = "list", warnBefore = 5,
+            { key = "shift", tone = "info", noAlertIcon = true, spell = 1268815, ownName = true, zh = "变形", en = "Shapeshift", kind = "list", warnBefore = 5,
               times = { { 20.1, 22.2 }, { 55.5, 60.5 }, { 100.5, 106.0 }, { 136.4, 142.0 }, { 173.3, 186.4 }, { 217.5, 221.2 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = FIELD, n = 15,
               act = { TANK = T("蜥蜴拉远", "If Lizard, move boss out"), HEALER = T("蜥蜴就分散", "If Lizard, spread"), ALL = T("蜥蜴就分散", "If Lizard, spread") },

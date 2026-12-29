@@ -100,7 +100,7 @@ end
 function ns.Set(key, v)
     local f = setters[key]
     if not f then return false end
-    if key=="timerVoice" or key=="voice" or key=="role" or key=="channel" then ns.InvalidateAddVoice() end
+    if key=="timerVoice" or key=="voice" or key=="role" or key=="channel" then ns.InvalidateAddVoice(); ns.InvalidateWaveVoice() end
     f(v)
     if ns.Recording() then ns.Checked("configError","status",ns.MonitorSettings) end
     return true
