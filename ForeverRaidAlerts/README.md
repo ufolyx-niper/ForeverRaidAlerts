@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+海加尔腐朽古树开启施法识别试用并识别到腐化引导后，该阶段少见的第五次真菌感染预计只显示计时条，即使手动打开声音也不弹预计大字或播放预计音。前四个时间窗不变。关闭计时条后看不到这一轮预计。确实出现第五次或第四次很晚时，可能只有计时条。本人疾病提醒和团队名单不变，实战效果待验证。
+
 海加尔的班达拉尔第 7 轮狂野挥砍预计文字和坦克声音请求提前半秒，其他轮次和计时条不变。启用施法识别试用后，距追踪者静风 170 秒的原提醒至少还有 5 秒时，如果连续两次读到同一首领的公开血量高于 15% 且不超过 18%，坦克和治疗可提前收到狂怒准备文字和提示音。未送达的文字或声音保留原提醒时点，仍受开关和提示冲突影响。该血量区间能否在实战中读到尚待验证。
 
 海加尔荒野之王的内置语音在普通变形前提示「注意形态」，确认野性形态后仍提示「转阶段」。第三方语音包沿用原口令。开启施法识别试用和语音后，迷时军团的小怪波次准备音遇到雪崩预计窗时，可等约 0.1 秒给雪崩让位。长者敏德雷尔的利爪德鲁伊准备音在晶化提示后，若有空档可稍等约半秒。冲突、过期或关闭后不补播。文字和计时条不改时间，实际播放仍受游戏限制，游戏内效果待实测。
@@ -88,6 +90,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+海加爾腐朽古樹開啟施法辨識試用並辨識到腐化引導後，該階段少見的第五次真菌感染預估只顯示計時條，即使手動開啟聲音也不顯示預估大字或播放預估音。前四個時間窗不變。關閉計時條後看不到這一輪預估。確實出現第五次或第四次很晚時，可能只有計時條。本人疾病提醒和團隊名單不變，實戰效果待驗證。
 
 海加爾的班達拉爾第 7 輪狂野揮砍預估文字和坦克聲音請求提前半秒，其他輪次和計時條不變。啟用施法辨識試用後，距追蹤者靜風 170 秒的原提醒至少還有 5 秒時，若連續兩次讀到同一首領的公開血量高於 15% 且不超過 18%，坦克和治療可提前收到狂怒準備文字和提示音。未送達的文字或聲音保留原提醒時間，仍受開關和提示衝突影響。該血量區間能否在實戰中讀到尚待驗證。
 
@@ -175,6 +179,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+With the cast recognition trial enabled and a Putrefaction channel recognized on Ancient of Decay in Hyjal, the rare fifth Mycosis predicted for that phase appears only as a timer bar. It has no large forecast text or sound, even if sound is on. Windows one to four behave normally. Keep timer bars on to see the fifth forecast. A real fifth cast or very late fourth may show only a bar. Your own disease alerts and the team list are unaffected. This behaviour still needs raid testing.
 
 For Bandalar in Hyjal, round 7 Wild Slash requests its predicted text and tank sound half a second early. Other rounds and timer bars follow standard timing. Enable the cast recognition trial for early Enrage preparation on Tracker Stillwind. Tanks and healers may receive text and a sound cue, not speech, if the same boss's public health reads above 15% and up to 18% twice in a row, at least 5 seconds before the 170 second reminder. Undelivered channels keep that time. Toggles and conflicts apply. Live readability of that range is unverified.
 

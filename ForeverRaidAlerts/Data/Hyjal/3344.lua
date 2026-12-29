@@ -16,7 +16,7 @@ ns.DefineBoss(3344, function(lib)
             drives = { "strike", "mycosis", "breath" },
             anchorDedupe = 30.0,
             rounds = { strike = { { 7.9, 10.4 }, { 18.8, 25.4 }, { 30.6, 40.0 }, { 42.6, 48.1 } },
-                       mycosis = { { 8.3, 10.4 }, { 17.2, 23.8 }, { 26.1, 37.0 }, { 37.0, 48.1 }, { 46.8, 47.6, true } },
+                       mycosis = { { 8.3, 10.4 }, { 17.2, 23.8 }, { 26.1, 37.0 }, { 37.0, 48.1 }, { 46.8, 47.6, true, barOnly=true } },
                        breath = { { 7.9, 16.4 }, { 23.7, 34.6 }, { 40.7, 48.0 } } },
         },
         mechs = {
