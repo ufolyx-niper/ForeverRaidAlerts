@@ -647,6 +647,11 @@ ns.L = ns.locales[locale] or en
 zh.actionText = "中央显示应对动作"
 en.actionText = "Show response actions at screen centre"
 zh.actions = {
+    prepKick = "准备打断",
+    shadowMove = "躲落点和黑水",
+    shadowTrap = "跟团留意陷阱",
+    shadowTank = "准备接首领",
+    shadowHeal = "准备群疗",
     deepShards = "准备躲紫水晶",
     deepSpread = "分散8码以上",
     deepMelee = "留在近战位",
@@ -690,6 +695,11 @@ zh.actions = {
     preview = "躲开吐息",
 }
 en.actions = {
+    prepKick = "Prep kick on cast",
+    shadowMove = "Dodge hits, water",
+    shadowTrap = "Group, spot traps",
+    shadowTank = "Prep boss pickup",
+    shadowHeal = "Prep raid heals",
     deepShards = "Get ready to dodge",
     deepSpread = "Spread 8+ yards",
     deepMelee = "Tank stay in melee",
@@ -735,6 +745,11 @@ en.actions = {
 if locale == "zhTW" then
     ns.L.actionText = "中央顯示應對動作"
     ns.L.actions = {
+    prepKick = "準備中斷",
+    shadowMove = "避開落點和黑水",
+    shadowTrap = "跟團留意陷阱",
+    shadowTank = "準備接首領",
+    shadowHeal = "準備團補",
     deepShards = "準備躲紫水晶",
     deepSpread = "分散8碼以上",
     deepMelee = "留在近戰位",
@@ -780,6 +795,7 @@ if locale == "zhTW" then
 end
 -- Keep the existing localized cue when a recording reuses its ID.
 local actionFirst = {
+    prepKick=true, shadowMove=true, shadowTrap=true, shadowTank=true, shadowHeal=true,
     deepShards=true, deepSpread=true, deepMelee=true, deepGuard=true, deepTop=true, deepBang=true, deepAfter=true, deepCharm=true, deepPull=true, deepWatch=true, deepWind=true, deepDef=true, deepTank=true, deepFire=true, deepWall=true, deepRaid=true, deepImages=true, deepOrder=true, deepOrb=true,
     avoidHuntress=true, breakBrambles=true, healTrapped=true, breakWeb=true }
 function ns.ResponseText(id)

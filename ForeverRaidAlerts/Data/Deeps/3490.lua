@@ -43,11 +43,11 @@ ns.DefineBoss(3490, function(lib)
             avatarAfter = { 30.1, 31.3 }, avatarEarly = { 22.4, 31.3 },        -- measured after the third one; the early window holds while the anchor is not confirmed
         },
         mechs = {
-            { key = "shroud", spell = 1292989, zh = "笼罩之影", en = "Enveloping Shadows", kind = "list",
+            { key = "shroud", onCue={ALL="shadowTrap",TANK="shadowTank",HEALER="shadowHeal"}, spell = 1292989, zh = "笼罩之影", en = "Enveloping Shadows", kind = "list",
               times = { { 37.1, 76.3, true }, { 97.7, 165.6, true }, { 154.7, 286.5, true } }, stage = "marker", bar = false, text = true, sound = true, sev = 3, say = { HEALER = "aesoon", ALL = "phasechange" },
               src = WIN, n = 22,
               act = { TANK = T("准备接怪", "Boss hidden, prep pickup"), HEALER = T("开团队冷却", "Use raid cooldowns"), DAMAGER = T("跟团躲三波", "Move with raid, dodge three Barrages") } },
-            { key = "barrage", spell = 1305053, zh = "暗影弹幕", en = "Shadow Barrage", kind = "list", times = {},
+            { key = "barrage", preCue="shadowMove", spell = 1305053, zh = "暗影弹幕", en = "Shadow Barrage", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, voice = "watchstep", src = WIN, n = 22,
               act = { ALL = T("躲落点和黑水", "Leave impact and pool") } },
             { key = "kick", spell = 1292753, zh = "强力踢击", en = "Forceful Kick", kind = "list",
