@@ -126,10 +126,14 @@ local function showText(m, round, basis, msg, slot, action, rng, owner)
         cue=ns.ResponseText(id)
         ns.Monitor("textEvent",cue and "request" or "missing")
     end
-    local visible=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or owner, not m.noAlertIcon and m.spell or nil, cue)
+    local visible,seq=ns.Text(msg, m.sev or 2, slot, rng and st[m.key] or owner, not m.noAlertIcon and m.spell or nil, cue)
     if visible==false then
         ns.Out(m.key, round, "text", "skipped", basis, "priority")
         return "blocked"
+    end
+    local notice=rng and st[m.key].endNotice
+    if notice and basis=="clock" and notice.round==round and notice.gen==st[m.key].gen then
+        notice.seq=seq
     end
     if rng and m.merge==m.key then st[m.key].forecastTextAt=ns.Now() end
     if m.off and m.oncePerRound then st[m.key].shownRound=round end
@@ -207,7 +211,13 @@ local function present(boss, m, round, basis, e, l, mark)
         ns.Rec("rule",m.key,"health",round,basis,string.format("%.1f-%.1f",e,l))
         return
     end
-    if boss.observe and boss.observe.key==m.key then st[m.key].lastCue=ns.Now() end
+    if boss.observe and boss.observe.key==m.key then
+        local s=st[m.key]
+        s.lastCue=ns.Now()
+        if boss.observe.endMatch then
+            s.endNotice=basis=="clock" and e and l and {gen=s.gen,round=round,e=e,l=l} or nil
+        end
+    end
     local quiet = mark and mark.quiet
     report(boss, m, mark, "text"); report(boss, m, mark, "sound")
     if not ns.db.enabled or not ns.RoleOK(m) then return end
@@ -757,7 +767,7 @@ function ns.RetireForecast(boss,rule,at,reason)
     local now=ns.Now()
     for _,it in ipairs(s.pending or {}) do
         if it.gen==s.gen and it.basis=="clock" and not it.ended
-            and at>=it.e-rule.endMatch.slack and now<it.l then
+            and at>=it.e-rule.endMatch.slack and now<it.l and GetTime()<ns.enc.t0+it.l then
             if not ns.TrialOn("recast") then
                 ns.Rec("shadow","forecastEnd",rule.key,it.round,reason)
                 return
@@ -772,6 +782,14 @@ function ns.RetireForecast(boss,rule,at,reason)
             withdraw(rule.key)
             return
         end
+    end
+    -- The next bar may already be running while this preparation is still visible.
+    -- Do not retire a cast or change the recovery clock on a text-only match.
+    local n=s.endNotice
+    if n and n.seq and n.gen==s.gen and GetTime()>=ns.enc.t0+n.l and at>=n.e-rule.endMatch.slack-1e-6
+        and at<=n.l+1e-6 and ns.db.enabled and ns.TrialOn("recast")
+        and ns.WithdrawForecastText(s,n.seq) then
+        ns.Rec("rule","withdraw",rule.key,1,0)
     end
 end
 

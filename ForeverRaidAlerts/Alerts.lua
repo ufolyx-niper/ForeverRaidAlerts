@@ -130,12 +130,12 @@ render = function()
 end
 
 -- The timer of one message claims it by seq; a message that was updated or removed meanwhile has another seq (or none).
-local function expire(seq)
+local function expire(seq, owner)
     for i, e in ipairs(present) do
-        if e.seq == seq then
+        if e.seq == seq and (not owner or e.owner == owner) then
             table.remove(present, i)
             render()
-            return
+            return true
         end
     end
 end
@@ -189,7 +189,12 @@ function ns.Text(msg, sev, key, owner, spell, cue)
     render()
     local seq = textSeq
     C_Timer.After(TEXT_LIFE, function() expire(seq) end)
-    return true
+    return true, seq
+end
+
+-- Same ticket as the natural timeout. Never revoke a voice or a replacement line.
+function ns.WithdrawForecastText(owner, seq)
+    if owner and seq then return expire(seq, owner) end
 end
 
 function ns.TextClear()
