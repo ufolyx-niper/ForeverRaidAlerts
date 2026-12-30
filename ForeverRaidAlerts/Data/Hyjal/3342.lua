@@ -105,19 +105,47 @@ ns.DefineBoss(3342, function(lib)
     function mod3342.discardPending(r)
         r.s.pendingCyc,r.s.otherCyc,r.s.c=nil,nil,nil
         r.s.tok={}
+        r.s.early,r.s.previewAt=nil,nil
     end
 
     local function barOnly(a, b, id)
         return { a, b, id = id, quiet = { text = true, sound = true } }
     end
 
-    -- Only the arrival is observable. This is a hint, never a phase change on its own.
+    local function preview(r,t,why)
+        emit(r, R3342, "crystal", why, { barOnly(t + 3.2, t + 4, "opening") }, "plan", t)
+        emit(r, R3342, "cyclone", why, { barOnly(t + 12, t + 16, "opening") }, "plan", t)
+    end
+
+    -- Dec 29: a yell at 79.100 between two huntresses and a new boss
+    -- plate at 80.482. Never use this estimate to authorize a live cue.
+    function mod3342.plate(r,u)
+        local st=r.s
+        if not st.early or st.hint or st.anchor or st.previewAt or not ns.TrialOn("recast")
+            or lib.isSecret(u) or type(u)~="string" or not u:match("^nameplate%d+$")
+            or not lib.within(ns.Now()-st.early,{.5,2.5}) then return end
+        local npc=lib.query(ns.PublicCreature,u)
+        if npc and npc~=boss.castSource.main or lib.query(UnitLevel,u)~=-1 or lib.query(UnitIsPlayer,u)~=false
+            or lib.query(UnitCanAttack,"player",u)~=true or lib.query(UnitAffectingCombat,u)~=true then return end
+        st.previewAt=st.early
+        preview(r,st.previewAt,"arrival")
+    end
     function mod3342.yell(r)
         local st, t = r.s, ns.Now()
-        if st.anchor or st.hint or t < 90 then return end
+        if st.anchor or st.hint then return end
+        if t<90 then
+            if t>=75 and st.rages==2 and ns.TrialOn("recast") then st.early=t end
+            return
+        end
+        for _,c in pairs(st.tok) do
+            if not c.other and not c.conflict and t>=c.s and t-c.s<=.5 and
+                (c.spell==r.rc.cycleSpell or not c.spell and st.previewAt and lib.within(c.s-st.previewAt,{12,16})) then
+                lib.note(r,R3342,"cyclone","duringCast",t)
+                return
+            end
+        end
         st.hint = t
-        emit(r, R3342, "crystal", "hint", { barOnly(t + 3.2, t + 4, "opening") }, "plan", t)
-        emit(r, R3342, "cyclone", "hint", { barOnly(t + 12, t + 16, "opening") }, "plan", t)
+        preview(r,t,"hint")
     end
 
     local function rage(r, t, start)

@@ -10,6 +10,7 @@ ns.DefineBoss(3339, function(lib)
     local join, leave = { 50, false, T("留意援军", "Boss joining") }, { 40, false, T("即将退场", "Boss leaving") }
     local late = { 10, false, T("或有援军", "Boss joining?") }
     local boss = {
+        queryStart=1290729,
         auditAuras={1290729},
         addWait={key="bear",window="avalanche",hold=.1,limit=.2},
         teamRoute="team",
@@ -164,7 +165,20 @@ ns.DefineBoss(3339, function(lib)
         qAppend(r, R3339, "aegis", first and "first" or "second", "g" .. st.aegisN, t, offs)
     end
 
-    function mod3339.cast(r, short, unit, guid, hostile, level, spell)
+    -- A bar number can be reused after a token change. Only the
+    -- supplemental evidence belongs to this particular token lifetime.
+    function mod3339.tokenGone(r,u)
+        local c=r.s.c
+        if c and c.queried and c.queried.unit==u then c.queried=nil end
+    end
+    function mod3339.discardPending(r)
+        if r.s.c then r.s.c.queried=nil end
+    end
+    function mod3339.failure(r,u)
+        mod3339.tokenGone(r,u)
+    end
+
+    function mod3339.cast(r, short, unit, guid, hostile, level, spell,bar,source,linked)
         local st, rc = r.s, r.rc
         if short == "CHANNEL_START" then aegis3339(r, short, hostile, level); return end
         if not isCastEvent(short) then return end
@@ -177,8 +191,12 @@ ns.DefineBoss(3339, function(lib)
             local c = lib.startCandidate(r, st, guid, unit, now)
             local owner = c or st.c
             if owner and owner.units[unit] then
-                if spell == boss.byKey.kindling.spell then
-                    owner.felStart=true
+                if c and not spell and linked==boss.queryStart and npc==rc.kindNPC and ns.TrialOn(R3339.trial)
+                    and lib.query(UnitIsPlayer,unit)==false then
+                    owner.queried={unit=unit,bar=bar,guid=guid}
+                end
+                if spell == boss.byKey.kindling.spell or owner.queried then
+                    if spell==boss.byKey.kindling.spell then owner.felStart=true end
                     owner.rockConflict=true
                 end
                 if (spell and spell ~= boss.byKey.kindling.spell) or (npc and npc ~= rc.kindNPC) then
@@ -234,10 +252,15 @@ ns.DefineBoss(3339, function(lib)
                         st.rockAt = nil
                         -- A known later cast can precede the entire remaining forecast.
                         -- Unknown IDs retain the existing duration-only window.
-                        local exact = kind=="kindling" and c.s>=rc.repeatKindFrom and c.felStart
+                        local proof=c.queried
+                        local linkedStart=proof and proof.unit==unit and
+                            not (proof.guid and guid and proof.guid~=guid or proof.bar and bar and proof.bar~=bar)
+                            and (proof.guid and proof.guid~="" and guid==proof.guid or proof.bar and proof.bar==bar)
+                        local exact = kind=="kindling" and c.s>=rc.repeatKindFrom and (c.felStart or linkedStart)
                             and spell==boss.byKey.kindling.spell
                             and c.units[unit] and hostile==true and level==-1
                         if kind=="kindling" then
+                            if exact and not c.felStart then lib.note(r,R3339,"kindling","linkedStart",c.s) end
                             pcall(ns.RaidTrace,"kind",exact and "eligible" or (c.s>=150 and c.s<=250) and "window"
                                 or c.s>=rc.repeatKindFrom and "adjusted" or "early",unit,
                                 math.floor(c.s*1000+.5),c.felStart==true,spell~=nil,ns.TrialOn(R3339.trial))

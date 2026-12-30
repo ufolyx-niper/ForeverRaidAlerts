@@ -866,7 +866,7 @@ end
 local function seal(st,why)
     if st and st.trace and not st.trace.closed then
         st.trace.closed=why
-        st.maps,st.previous,st.epoch=nil,nil,nil
+        st.maps,st.previous,st.epoch,st.checks=nil,nil,nil,nil
     end
 end
 local function die(reason)
@@ -1046,14 +1046,23 @@ local function onRoster()
     other("roster", safe(GetNumGroupMembers))
 end
 
+local function register(event, fn)
+    local h = guarded(fn)
+    local ok = pcall(ns.On, event, h)
+    if not ok then regFail = regFail + 1 end
+end
+register("UNIT_HEALTH", onHealth)
+
 do
 -- Small decision receipts, separate from the recorder's ordinary row budget.
 local limits={twin=16,pair=16,slot=128,busy=128,link=144,stop=128,life=12,hp=24,
     begin=240,success=240,finish=240,breaks=96,edge=320,model=80,traits=120,
-    state=48,control=96,self=96,well=120,kind=48,notice=96,match=96,reject=128,foreignPlate=16}
+    state=48,control=96,self=96,well=120,kind=48,notice=96,match=96,reject=128,foreignPlate=16,
+    pctTarget=96,pctFocus=64,pctBoss=96,pctPlate=160}
 local words={}
 for w in ("plate yell yes no unknown absent inactive disabled stale same foreign identical wait accepted locked first second outside paired already before after start replace repeat occupied gone retain noAlias mismatch notTimed noSpell noHandle channel off player friendly level identity npc qualification clock changed error linked cast other target focus dead alive unghost enrage dreamfall convoke missing above near passed halted role closed expired failed notRun timed unproved boss main add skip raid timeout reset ended retarget disabled unit_gone STOP SUCCEEDED INTERRUPTED CHANNEL_STOP encounter"):gmatch("%S+") do words[w]=true end
 for w in ("switched_off START CHANNEL_START FAILED read noapi restricted err na x flags faction select added removed model lostControl gainControl roster member present below observed inaccessible invalid noTicket noMatch removedText window late ignored castConflict endConflict sameCast unpaired adjusted eligible early ordinary expiredAura blocked superseded thresholdOff incomplete empty noScan"):gmatch("%S+") do words[w]=true end
+words.public=true;words.health=true
 local function value(v)
     if isSecret(v) then return "?" end
     if v==nil then return "-" end
@@ -1171,6 +1180,48 @@ local function changed(s,k,key,...)
     s.previous[key]=t
     receipt(s,k,...)
 end
+-- Diagnostic only. Sample public API result types, never the values or
+-- appearance of widgets. A restricted result cannot drive a phase.
+local locales={enUS=true,enGB=true,zhCN=true,zhTW=true}
+local function percentStatus(u,scaled)
+    if not issecretvalue or not UnitHealthPercent then return "noapi" end
+    local ok,v
+    if scaled then
+        local curve=CurveConstants and CurveConstants.ScaleTo100
+        if isSecret(curve) or curve==nil then return "noapi" end
+        ok,v=pcall(UnitHealthPercent,u,false,curve)
+    else
+        ok,v=pcall(UnitHealthPercent,u,false)
+    end
+    if not ok then return "error" end
+    if isSecret(v) then return "restricted" end
+    if v==nil then return "missing" end
+    if type(v)~="number" or not (v>=0 and v<=(scaled and 100 or 1)) then return "invalid" end
+    return "public"
+end
+local function percentage(s,u,why)
+    if not token(u) then return end
+    local lane=u=="target" and "pctTarget" or u=="focus" and "pctFocus"
+        or u:match("^boss") and "pctBoss" or "pctPlate"
+    local epoch=s.epoch[u] or 0
+    local old=s.checks[u]
+    local now=ns.Now()
+    if old and old.epoch==epoch and now-old.at<(why=="cast" and .25 or 2) then return end
+    if not old or old.epoch~=epoch then old={epoch=epoch};s.checks[u]=old end
+    old.at=now
+    if skipFull(s,lane) or readField("bool",UnitExists,u)~=1 or readField("bool",UnitIsPlayer,u)~=0 then return end
+    local level=readField("num",UnitLevel,u)
+    local attack=readField("bool",UnitCanAttack,"player",u)
+    if attack~=1 or type(level)=="number" and level~=-1 then return end
+    local npc=ns.PublicCreature(u)
+    if not npc and level~=-1 then return end
+    local a,b=percentStatus(u,false),percentStatus(u,true)
+    if old.a==a and old.b==b and old.npc==npc and old.level==level
+        and not (why=="cast" and now-old.last>=5) then return end
+    old.a,old.b,old.npc,old.level,old.last=a,b,npc,level,now
+    receipt(s,lane,why,u,epoch,npc,level==-1 and "boss" or "unknown",attack,a,b)
+end
+
 local function castProof(s,short,u,guid,hostile,level,spell,read,detail,dur,bar,qbar,eligible,basis,npc,startMS,qguid)
     if not token(u) or not events[short] or hostile==false then return end
     local begin=short=="START" or short=="CHANNEL_START"
@@ -1199,6 +1250,7 @@ local function unitProof(s,why,u)
     if edge then
         s.maps.bar[u]=nil
         s.epoch[u]=(s.epoch[u] or 0)+1
+        if why~="removed" and not pcall(percentage,s,u,why) then s.trace.fault=true end
     end
     local k=edge and "edge" or why=="model" and "model" or "traits"
     if skipFull(s,k) then return end
@@ -1252,7 +1304,8 @@ local function auraProof(s)
     end
 end
 local function eventProof(s,event,u)
-    if event=="UNIT_AURA" then
+    if event=="UNIT_HEALTH" then percentage(s,u,"health")
+    elseif event=="UNIT_AURA" then
         if ns.pub(u)=="player" then auraProof(s) end
     elseif event=="UNIT_FLAGS" or event=="UNIT_FACTION" then
         controlProof(s,u)
@@ -1275,7 +1328,10 @@ local function attempt(fn,...)
     local s=activeTrace()
     if s and not pcall(fn,s,...) then s.trace.fault=true end
 end
-function ns.CastProof(...) attempt(castProof,...) end
+function ns.CastProof(short,u,...)
+    attempt(castProof,short,u,...)
+    if short=="START" or short=="CHANNEL_START" then attempt(percentage,u,"cast") end
+end
 function ns.WellProof(why,seat,count)
     local s=activeTrace()
     if s and s.traceEncounter.boss.raidList and s.traceEncounter.boss.raidList.stackControl then
@@ -1290,7 +1346,7 @@ local function bind(name)
     local valid,on=pcall(ns.EventRegistered,name)
     eventReg[name]=ok and valid and on==true
 end
-for _,name in ipairs({"UNIT_AURA","UNIT_FLAGS","UNIT_FACTION","UNIT_MODEL_CHANGED","UNIT_TARGETABLE_CHANGED",
+for _,name in ipairs({"UNIT_HEALTH","UNIT_AURA","UNIT_FLAGS","UNIT_FACTION","UNIT_MODEL_CHANGED","UNIT_TARGETABLE_CHANGED",
     "GROUP_ROSTER_UPDATE","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_TARGET_CHANGED",
     "PLAYER_FOCUS_CHANGED","PLAYER_CONTROL_LOST","PLAYER_CONTROL_GAINED","INSTANCE_ENCOUNTER_ENGAGE_UNIT"}) do bind(name) end
 
@@ -1318,10 +1374,17 @@ function ns.BeginRaidTrace(s,e)
     s.traceSeq={guid=0,bar=0,aura=0}
     s.maps={guid={},bar={},aura={}}
     s.epoch,s.previous,s.roster={},{},1
+    s.checks={}
+    local ok,lang=pcall(GetLocale)
+    trace.locale=ok and not isSecret(lang) and locales[lang] and lang or "unknown"
+    trace.pctVersion=1
     for k,v in pairs(eventReg) do trace.events[k]=v end
     for _,name in ipairs({"START","CHANNEL_START","STOP","CHANNEL_STOP","INTERRUPTED","SUCCEEDED","FAILED"}) do
         local ok,on=pcall(ns.EventRegistered,"UNIT_SPELLCAST_"..name)
         trace.events[name]=ok and on==true
+    end
+    for _,u in ipairs({"target","focus","boss1","boss2","boss3","boss4","boss5"}) do
+        attempt(percentage,u,"start")
     end
     attempt(lifeProof,"start")
     attempt(auraProof)
@@ -1333,12 +1396,6 @@ end
 
 end
 
-local function register(event, fn)
-    local h = guarded(fn)
-    local ok = pcall(ns.On, event, h)
-    if not ok then regFail = regFail + 1 end
-end
-register("UNIT_HEALTH", onHealth)
 register("UNIT_COMBAT", onCombat)
 register("NAME_PLATE_UNIT_ADDED", onPlateAdded)
 register("NAME_PLATE_UNIT_REMOVED", onPlateRemoved)

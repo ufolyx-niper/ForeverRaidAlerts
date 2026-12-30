@@ -1056,7 +1056,7 @@ local function plan(boss, key, windows)
         -- 1.6.5: id (stable round), quiet (channels done for this round) and nofollow (no follow-up mechanisms) are optional;
         -- a window without them behaves as in 1.6.4
         if type(e) == "number" and type(l) == "number" and l >= e and l > now then
-            items[#items + 1] = { e, l, id = w.id, quiet = w.quiet, expiredAfter=w.expiredAfter, nofollow = w.nofollow, barLabel = w.barLabel, barOnly = w.barOnly }
+            items[#items + 1] = { e, l, id = w.id, quiet = w.quiet, expiredAfter=w.expiredAfter, showAfter=w.showAfter, nofollow = w.nofollow, barLabel = w.barLabel, barOnly = w.barOnly }
         end
     end
     table.sort(items, function(a, b) return a[1] < b[1] end)
@@ -1068,7 +1068,11 @@ local function plan(boss, key, windows)
         local mark = w.id and { id = w.id, quiet = w.quiet, barLabel = w.barLabel, barOnly = w.barOnly } or nil
         local nofollow = w.nofollow
         -- one bar at a time: the next item may show only when the one before it is over
-        local item = bar(boss, m, round, from, e, l, "recog", mark)
+        -- A phase can be scheduled before its bars are useful. Only gate
+        -- visibility; retain the original window, alert deadline and lead.
+        local earliest=from
+        if type(w.showAfter)=="number" then earliest=math.max(from,w.showAfter) end
+        local item = bar(boss, m, round, earliest, e, l, "recog", mark)
         item.expiredAfter=w.expiredAfter
         item.audible=not (mark and mark.quiet and mark.quiet.sound)
         if not item.barOnly then
@@ -1152,6 +1156,17 @@ function ns.PhaseWindow(boss,key,t,slack)
     for _,it in ipairs(s.pending or {}) do
         if match(it) then return it.round,it.e,it.l end
     end
+end
+
+-- Finish a single forecast bar. Its notice may still be due this frame.
+function ns.FinishPhaseBar(boss,key,gen)
+    local s=ns.enc and ns.enc.boss==boss and st and st[key]
+    if not s or s.gen~=gen or not s.pending or #s.pending~=1 then return end
+    local it=s.pending[1]
+    if it.gen~=gen or it.ended or it.basis~="recog" or ns.Now()>=it.l then return end
+    it.ended=true
+    if ns.BarStop(key,"recog",it) then ns.Out(key,it.round,"bar","cancel","recog","phase") end
+    return true
 end
 
 -- Same as a plan with no window: the bar goes, nothing later shows, the mechanism counts as driven.

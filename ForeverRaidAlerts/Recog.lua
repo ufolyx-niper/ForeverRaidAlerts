@@ -293,7 +293,7 @@ local function qWindows(r, key)
     local out = {}
     for _, w in ipairs(ns.CutOverlaps(live)) do
         local it = w.src
-        local win = { w[1], w[2], id = itemId(it), expiredAfter = it.expiredAfter }
+        local win = { w[1], w[2], id = itemId(it), expiredAfter = it.expiredAfter, showAfter=q.showAfter }
         it.hushed = isQuiet(r, it) or nil
         local low = it.lowRate or it.hushed
         if it.done.text or it.done.sound or low then win.quiet = { text = it.done.text or low, sound = it.done.sound or low } end
@@ -489,6 +489,7 @@ local function qAppend(r, rule, key, verdict, ph, start, offs, opt)
         r.suppressed[key]=nil
         row(r,"resume",rule.trial,key)
     end
+    q.showAfter=opt.showAfter
     local function win(o)
         local e, l = start + o[1], start + o[2]
         if o[3] then e, l = e - GUESS_PAD, l + GUESS_PAD end
@@ -614,7 +615,7 @@ end
 -- The phase of the key is over: table, timeline and callbacks are void.
 local function qClear(r, rule, key, verdict, at, keepNotice)
     local q = qGet(r, key)
-    q.items, q.rec, q.last, q.ph = {}, nil, nil, "0"
+    q.items, q.rec, q.last, q.ph, q.showAfter = {}, nil, nil, "0", nil
     emit(r, rule, key, verdict, nil, "void", at, keepNotice)
 end
 
@@ -1415,6 +1416,27 @@ local function longResult(r, unit, guid, spell, success, bar)
     if GetTime()>=hold.expires then r.longHold=nil;longNote(rule.key,"longexpire");return end
     local match=ns.RecogLib.sameCast(hold,guid,bar,unit)
     if match==false then pcall(ns.StudyReason,"unrelated");return end
+    -- A replacement bar can give a long cast a later origin. Only the
+    -- same public cast GUID across both starts and success can repair it.
+    local c,fix=st.c,spec.finishPlan
+    if fix and success and match and guid and guid~="" and hold.guid==guid and c and c.guid==guid
+        and c.priorStart and c.priorUnit==unit and c.units[unit] and c.s==hold.start
+        and spell==spec.spell and not c.conflict and longOwner(unit,spec)
+        and within(ns.Now()-c.priorStart,spec.duration) and ns.Now()-c.s<spec.duration[1]
+        and ns.TrialOn(st.rule.trial) and not r.suppressed[fix.key] then
+        for _,saved in ipairs(hold.saved) do
+            if saved.key==fix.key and saved.gen and saved.gen~=saved.previous then
+                local gen,items=ns.TimelineGeneration(r.boss,fix.key)
+                local it=items and items[1]
+                if gen==saved.gen and it and it.gen==gen and not it.ended and ns.Now()<it.e then
+                    local t=ns.Now()
+                    r.longHold=nil
+                    emit(r,st.rule,fix.key,"completion",{{t+fix.delay,t+fix.delay+.2}},"plan",t)
+                    return
+                end
+            end
+        end
+    end
     if success and (match or (spell==spec.spell and longOwner(unit,spec))) then
         r.longHold=nil
         longNote(rule.key,"longkeep")
@@ -1632,7 +1654,17 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell, bar,npc)
     if short == "START" then
         st.toChannel=nil
         local prior=owner and st.c and st.c.bars and st.c.bars[unit]
-        if prior and bar and prior~=bar then st.c=nil end
+        local earlier
+        if prior and bar and prior~=bar then
+            local old=st.c
+            if evidence and evidence.finishPlan and guid and guid~="" and guid==old.guid
+                and old.units[unit] and not old.conflict and old.allowUndo==evidence
+                and old.startID==evidence.spell and spell==evidence.spell
+                and now-old.t<rc.long[1].after and not old.fired then
+                earlier=old.s
+            end
+            st.c=nil
+        end
         local c, new = candStart(r, st, guid, unit, now)
         if owner then
             c.bars=c.bars or {}
@@ -1652,6 +1684,7 @@ function GEN.cast(r, short, unit, guid, hostile, level, spell, bar,npc)
         end
         if new then
             c.startID=spell
+            if earlier then c.priorStart,c.priorUnit=earlier,unit end
             if evidence then c.qualifiedLong=ns.RecogLib.studySource(unit,evidence) end
             if rc.compareFloor then
                 local spec=rc.compareFloor
@@ -1812,6 +1845,7 @@ function GEN.tokenGone(r, unit)
     st.plates[unit] = nil
     local c = st.c
     if c and c.bars then c.bars[unit]=nil end
+    if c and c.priorUnit==unit then c.priorStart,c.priorUnit=nil,nil end
     if c and c.units[unit] then
         c.units[unit] = nil
         if next(c.units) == nil then st.c = nil end
@@ -1850,12 +1884,12 @@ end
 
 -- Called by Signals.lua after the raw row of a cast event is written; independent of the master switch. The arguments have been
 -- through ns.pub already: unit is a string, guid a string or nil, hostile and level a value or nil (unreadable).
-function ns.RecogCast(boss, short, unit, guid, hostile, level, spell, bar,npc)
+function ns.RecogCast(boss, short, unit, guid, hostile, level, spell, bar,npc,linked)
     local r = R
     if not r or r.dead or r.boss ~= boss then return end
     local fn = r.mod.cast
     if not fn then return end
-    guarded(r, "cast", fn, short, unit, guid, hostile, level, spell, bar,npc)
+    guarded(r, "cast", fn, short, unit, guid, hostile, level, spell, bar,npc,linked)
 end
 
 -- Called by Signals.lua when a monster yell arrives: the arrival time only, the text and the name are never passed. 1.6.4.
@@ -2006,7 +2040,7 @@ end)
 
 ns.On("INSTANCE_ENCOUNTER_ENGAGE_UNIT",function()
     local r=R
-    if not r or r.dead or not r.mod.tokenGone or not (r.rc.plateBatch or r.rc.repeatBar or r.rc.compareClocks or r.boss.castSource) then return end
+    if not r or r.dead or not r.mod.tokenGone or not (r.rc.plateBatch or r.rc.repeatBar or r.rc.compareClocks or r.boss.castSource or r.boss.queryStart) then return end
     for i=1,4 do guarded(r,"bossSlot",r.mod.tokenGone,"boss"..i) end
 end)
 

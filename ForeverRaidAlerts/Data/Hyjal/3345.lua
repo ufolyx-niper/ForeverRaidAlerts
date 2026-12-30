@@ -76,6 +76,49 @@ ns.DefineBoss(3345, function(lib)
         r.s = { p = newPair(), exited = 0, lastExit = nil }
     end
 
+    -- A single replacement plate is ambiguous. Track the intervening
+    -- banshee and require her actual removal while the new plate is active.
+    local function actor(u,npc)
+        local id=lib.query(ns.PublicCreature,u)
+        return (not id or id==npc) and lib.query(UnitExists,u)==true
+            and lib.query(UnitIsPlayer,u)==false and lib.query(UnitCanAttack,"player",u)==true
+            and lib.query(UnitIsDead,u)~=true and (id==npc or lib.query(UnitLevel,u)==-1)
+    end
+    local function finish(r,why)
+        local st=r.s
+        if st.exited~=1 or not st.ticket or not ns.TrialOn("recast") then return end
+        if ns.FinishPhaseBar(boss,"possess",st.ticket) then
+            note(r,R3345,"possess",why,ns.Now())
+            st.returned=true
+        end
+        st.ticket,st.swap=nil,nil
+    end
+    function mod3345.plate(r,u)
+        local st=r.s
+        if not st.ticket or lib.isSecret(u) or type(u)~="string" or not u:match("^nameplate%d+$") then return end
+        local t=ns.Now()
+        local age=t-st.lastExit
+        if age<=8 and actor(u,254472) then
+            if st.host and st.host~=u then st.ambiguous=true end
+            st.host=u
+        elseif age>=32.5 and age<37 and actor(u,250075) then
+            if lib.query(ns.PublicCreature,u)==250075 then finish(r,"returnPlate");return end
+            if u==st.host or st.swap and st.swap.u~=u then st.ambiguous=true end
+            if st.host and not st.ambiguous and actor(st.host,254472)
+                and lib.query(UnitIsUnit,u,st.host)~=true then st.swap={u=u,at=t} end
+        end
+    end
+    local function removed(r,u)
+        local s=r.s
+        if s.exitUnit==u then s.exitUnit=nil end
+        local x=s.swap
+        if s.host==u then
+            if x and not s.ambiguous and lib.within(ns.Now()-x.at,{.7,1.35})
+                and ns.Now()-s.lastExit>=33 and actor(x.u,250075) then finish(r,"returnPair") end
+            s.host,s.swap=nil,nil
+        elseif x and x.u==u then s.swap=nil end
+    end
+
     local function tailProof(r,short,u,g,spell,bar,name,start,previous)
         local st,rule=r.s,r.rc.screamTail
         if st.exited~=0 or not rule then return end
@@ -108,18 +151,31 @@ ns.DefineBoss(3345, function(lib)
         if ns.RetireEarlyWindow(boss,"scream",3,bound) then note(r,R3345,"scream","earlyTail",start) end
     end
     function mod3345.discardPending(r)
+        r.s.ticket,r.s.host,r.s.swap=nil,nil,nil
         if ns.enc then ns.enc.screamProof=nil end
     end
-    function mod3345.tokenGone(r,u)
+    function mod3345.failure(r,u)
         if ns.enc and ns.enc.screamProof and ns.enc.screamProof.unit==u then ns.enc.screamProof=nil end
     end
-    mod3345.failure=mod3345.tokenGone
+    function mod3345.tokenGone(r,u)
+        mod3345.failure(r,u)
+        if u:match("^nameplate%d+$") then removed(r,u) end
+    end
 
     function mod3345.cast(r, short, unit, guid, hostile, level, spell, bar)
         local rc, st = r.rc, r.s
         if st.exited >= 2 then return end
         if short ~= "START" and short ~= "SUCCEEDED" and short ~= "STOP" and short ~= "INTERRUPTED" then return end
         if not bossLevel(r, short, hostile, level) then return end
+        if st.exited==1 then
+            local source=lib.query(ns.PublicCreature,unit)
+            if source and source~=250075 then return end
+            if short=="SUCCEEDED" and spell==1287664 and lib.query(UnitIsPlayer,unit)==false then
+                finish(r,"returnSpell")
+                return
+            end
+            if not st.returned and ns.Now()-st.lastExit<32 then return end
+        end
         local previous=st.p.has and st.p.s
         local name, s = pairStep(r, st.p, rc, rc.bands, short, guid)
         tailProof(r,short,unit,guid,spell,bar,name,s,previous)
@@ -136,7 +192,16 @@ ns.DefineBoss(3345, function(lib)
     -- (another unit token).
     function mod3345.targetable(r, unit)
         local rc, st = r.rc, r.s
-        if st.exited >= 2 or not lib.bossExit(unit) then return end
+        if st.exited>=2 or lib.isSecret(unit) or type(unit)~="string" or lib.friendlyToken(unit) then return end
+        local id=lib.query(ns.PublicCreature,unit)
+        if id and id~=250075 then return end
+        if not lib.bossExit(unit) then
+            if st.ticket and id==250075 and ns.Now()-st.lastExit>=32 and actor(unit,id) then finish(r,"returnActive") end
+            return
+        end
+        if st.exited==1 and not st.returned and ns.Now()-st.lastExit<32 and st.exitUnit==unit then
+            note(r,R3345,"possess","repeatExit",ns.Now());return
+        end
         local t = ns.Now()
         if st.lastExit ~= nil and t - st.lastExit < (rc.exitGap or 10.0) - EPS then return end
         st.lastExit = t
@@ -148,12 +213,16 @@ ns.DefineBoss(3345, function(lib)
             emit(r, R3345, "kathris", "exit", nil, "live", t)
             local g = rc.possessAfter
             emit(r, R3345, "possess", "exit1", { { t + g[1], t + g[2] } }, "plan", t)
+            st.exitUnit=unit
+            if ns.TrialOn("recast") and not r.suppressed.possess then st.ticket=ns.TimelineGeneration(boss,"possess") end
             for _, k in ipairs(KEYS3345) do
                 local offs = {}
                 for i, o in ipairs(rc.revive[k] or {}) do offs[i] = { g[1] + o[1], g[2] + o[2], o[3] } end
-                qAppend(r, R3345, k, "exit1", "revive", t, offs)
+                qAppend(r, R3345, k, "exit1", "revive", t, offs, {showAfter=t+g[1]-10})
             end
         else
+            st.ticket,st.swap,st.host=nil,nil,nil
+            qClear(r,R3345,"possess","exit2",t)
             local g = rc.wailAfter
             emit(r, R3345, "wail", "exit2", { { t + g[1], t + g[2] } }, "plan", t)
         end

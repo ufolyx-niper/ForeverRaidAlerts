@@ -14,6 +14,7 @@ ns.DefineBoss(3487, function(lib)
                 duration=10.25,lock=14,marks={.22,5.28,7.76,10.25},color={1,.65,.2}},
             [1297966]={npc=259911,event="SUCCEEDED",slot="wave",cancel="advance"},
         },
+        queryStart=1297971,
         teamRoute="team",
         raidList={ids={1295651}},
         id = 3487, map = MAP, zh = "德利纳尔·歌木", en = "Del'lynar Songwood",
@@ -109,13 +110,14 @@ ns.DefineBoss(3487, function(lib)
         return #exact+#estimated>0 or not conflict
     end
 
-    function mod3487.cast(r, short, unit, guid, hostile, level, spell, bar)
+    function mod3487.cast(r, short, unit, guid, hostile, level, spell, bar,npc,linked)
         local rc, st = r.rc, r.s
         if st.finished or not isCastEvent(short) then return end
         -- Time Stop and Open Portal are terminal in all 13 observed kills.
         -- Do not infer the end from a long cast or a missing second orb.
         local success=short=="SUCCEEDED"
-        local terminal=success and spell==1297966 or short=="START" and spell==1297971
+        local terminal=success and spell==1297966 or short=="START" and (spell==1297971
+            or not spell and linked==boss.queryStart and lib.query(ns.PublicCreature,unit)==boss.milestones[1].npc)
         local command=success and spell==r.boss.byKey.advance.spell
         if terminal or command then
             if hostile~=true or not source(r,unit) or not ns.TrialOn(R3487.trial) then return end

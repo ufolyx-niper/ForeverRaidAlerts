@@ -219,6 +219,19 @@ ns.DefineBoss(3349, function(lib)
         confirm(r,start,t,"long")
     end
 
+    -- Distinct from the existing permissive long-cast fallback. A public
+    -- spell alone cannot move a phase before the ordinary confirmation.
+    local function exactStart(r,c)
+        local u=c.origin
+        if r.s.wild or r.s.c~=c or c.repeated or c.uncertain or not c.units[u]
+            or not ns.TrialOn(rule.trial) or lib.query(ns.PublicCreature,u)~=boss.observe.npc
+            or lib.query(UnitIsPlayer,u)~=false or lib.query(UnitCanAttack,"player",u)~=true then return end
+        local q=ns.ReadPhaseTimes(u,false)
+        if q.id==r.rc.repeatBar.phaseSpell and q.start and math.abs(q.start-c.t)<=.15
+            and lib.within(q.finish-q.start,{14.75,15.25}) and lib.sameCast(c,q.guid,q.bar)==true then
+            confirm(r,c.s,ns.Now(),"verified")
+        end
+    end
     local function early(r,c,why)
         if r.s.wild or r.s.c~=c or not ns.TrialOn(rule.trial) then return end
         local id=lib.query(ns.PublicCreature,c.origin)
@@ -376,6 +389,7 @@ ns.DefineBoss(3349, function(lib)
             if anchor then candidate.t,candidate.s=anchor,candidate.s-elapsed end
             candidate.origin,candidate.bar=unit,bar
             if spell==1269150 and lib.sameSource(st.sources,unit,boss.observe.npc) then
+                if not anchor and (guid and guid~="" or bar) then lib.after(r,candidate,.25,exactStart) end
                 lib.after(r,candidate,math.max(0,3-elapsed),function(rr,cc) early(rr,cc,"public") end)
             end
             lib.after(r,candidate,math.max(0,r.rc.longAfter-elapsed),checkLong)

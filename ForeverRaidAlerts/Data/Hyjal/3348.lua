@@ -38,7 +38,7 @@ ns.DefineBoss(3348, function()
                   reserve={phase="dreamnow",after=120,offsets={{33,42}},label=T("~凋零吐息","~Breath of Decay")} },
             },
             long = { { key = "dreamnow", after = 3.3, dedupe = 5.0,
-                       rollback = { spell = 1270643, npc = 250078, ttl = 6, duration={4.75,5.25} },
+                       rollback = { finishPlan={key="waking",delay=30}, spell = 1270643, npc = 250078, ttl = 6, duration={4.75,5.25} },
                        plan = { { key = "waking", off = { 34.9, 35.1 } } },
                        reset = { { key = "lightning", phase = "dream", freshPhase = true, offs = { { 8.4, 13.4 }, { 21.8, 29.2 }, { 45.0, 49.8 }, { 58.6, 67.6 }, { 75.3, 87.4 }, { 89.7, 106.9 }, { 105.5, 119.9 } } },
                                  { key = "decay", phase = "dream", freshPhase = true, offs = { { 13.3, 16.2 }, { 31.5, 48.6 }, { 45.0, 66.0 }, { 63.0, 84.2 }, { 80.9, 103.6 }, { 98.2, 110.3 }, { 116.1, 119.5 } } } } } },

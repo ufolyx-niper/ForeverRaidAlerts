@@ -916,8 +916,17 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     end
     -- 1.6.0: in-fight recognition (Recog.lua) sees every cast event once the raw row is written; it isolates its own errors
     -- A module may need to re-plan only after the shape rule voids its pending reminders.
+    -- Supplemental query for opt-in rules only. Never replace the event ID
+    -- in anonymous pairing, raw recording, cast display or public observation.
+    local linked
+    if short=="START" and spell==nil and e.boss and e.boss.queryStart
+        and hostile==true and level==-1 and ns.pub(detail)==e.boss.queryStart
+        and (not startMS or type(startMS)=="number" and math.abs(startMS/1000-GetTime())<=.15)
+        and (not startMS or dur and dur>0 and startMS/1000+dur>GetTime()) then
+        linked=castEvidence(true,nil,detail,bar,queryBar,guid,queryGuid)
+    end
     local lateRecog = e.boss and e.boss.lateRecog
-    if ns.RecogCast and not lateRecog then ns.Checked("recogError","cast",ns.RecogCast, e.boss, short, unit, guid, hostile, eligible, evidence, bar,npc) end      -- nothing of the recognition may reach this handler
+    if ns.RecogCast and not lateRecog then ns.Checked("recogError","cast",ns.RecogCast, e.boss, short, unit, guid, hostile, eligible, evidence, bar,npc,linked) end      -- nothing of the recognition may reach this handler
 
     -- 1.3.8: with the master switch off only the two parts that keep the timeline state (shape recognition and the resync
     -- below) run; everything that shows or plays something waits for the switch. With it on the order is the one of 1.3.7.
@@ -931,7 +940,7 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     if boss.pattern and (not boss.pattern.spell or evidence==nil or evidence==boss.pattern.spell) then
         patternEvent(boss, short, hostile, eligible)
     end
-    if lateRecog and ns.RecogCast then ns.Checked("recogError","cast",ns.RecogCast, boss, short, unit, guid, hostile, eligible, evidence, bar,npc) end
+    if lateRecog and ns.RecogCast then ns.Checked("recogError","cast",ns.RecogCast, boss, short, unit, guid, hostile, eligible, evidence, bar,npc,linked) end
 
     if on then
         local handled = false

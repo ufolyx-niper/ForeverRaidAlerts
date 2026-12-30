@@ -31,6 +31,8 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 ### 简体中文 · FRA
 
+加拉里斯首次退场后，复活后的技能条在预计复活前约10秒才出现。若设置的提前量更短，按较短时间显示。出现相符的回场信号时，复活条可提前结束，保留原提醒。荒野之王的野性形态可凭可靠读条提前确认。尼苏斯重复起手能对应同一次入梦时，可按施法成功时间校准苏醒。阿拉罗的早期喊话配合新姓名板可显示晶化和旋风预计条。迷时军团的邪能薪火和歌木的开门可核对同次读条的公开编号。这些判断无需读取血量，沿用施法识别试用开关，仍可能误判或漏报。开启研究采集后，20人海山和10人深穴已识别的首领战会在本机记录客户端语言和首领血量百分比是否可读，不保存具体血量，不影响提醒。
+
 开启研究采集后，20人海加尔山和10人深穴已识别的首领战会在本机限量记录施法与交接、单位状态、本人死亡与返回、部分本人减益，以及可读取的队伍控制状态和层数。团员只记队伍位置。新记录不含姓名、聊天内容和具体血量，不上传。记录受限或截断时可能缺失，不能证明实际听见提醒或当时可以操作。可在“记录与试用功能”中关闭研究采集。本场关闭后，下次开战才会按设置恢复。正常登出或脱战重载后写入存档。提醒、语音和计时不变。海加尔山还会记录暮歌双板、喊话到达和既有血量检查的判定。
 
 海加尔山荆棘议会的宁静预报增加“准备打断”，以实际读条为准，不指定打断人员。深穴索尼娅的笼罩之影转阶段提示按职责显示动作，提醒留意陷阱不代表本人已中招。暗影弹幕预报提示躲落点和黑水。沿用“中央显示应对动作”和各技能的文字开关，空间不足时只显示技能名。没有新增提醒，语音和计时不变，实战效果待验证。
@@ -123,6 +125,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ### 繁體中文 · FRA
+
+加拉里斯首次退場後，復活後的技能條在預估復活前約10秒才出現。若設定的提前量較短，依較短時間顯示。有相符的回場訊號時，復活條可提前結束，保留原提醒。荒野之王的野性形態可依可靠施法條提前確認。尼蘇斯重複起手能對應同一次入夢時，可依施法成功時間校準甦醒。阿拉羅的早期喊話配合新名條可顯示晶化和旋風預估條。迷時軍團的邪能薪火和歌木的開門可核對同次施法條的公開編號。這些判斷無需讀取血量，沿用施法識別試用開關，仍可能誤判或漏報。開啟研究採集後，20人海加爾山和10人深穴已識別的首領戰會在本機記錄用戶端語言和首領血量百分比是否可讀，不儲存具體血量，不影響提醒。
 
 開啟研究採集後，20人海加爾山和10人深穴已識別的首領戰會在本機限量記錄施法與交接、單位狀態、自身死亡與返回、部分自身減益，以及可讀取的團隊控制狀態和層數。團員只記隊伍位置。新記錄不含姓名、聊天內容和具體血量，不上傳。記錄受限或截斷時可能缺失，不能證明實際聽見提醒或當時可以操作。可在「記錄與試用功能」中關閉研究採集。本場關閉後，下次開戰才會依設定恢復。正常登出或脫戰重載後寫入存檔。提醒、語音和計時不變。海加爾山還會記錄暮歌雙板、喊話抵達和既有血量檢查的判定。
 
@@ -218,6 +222,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ### English · FRA
+
+After Gharalis first leaves the fight, post revive ability bars appear about 10 seconds before the expected revive, or later if your lead time is shorter. Matching evidence can end the revive bar early without changing spoken warnings. A reliable cast can confirm The Wild King sooner. Once repeated Nythus starts are matched to one cast, successful dream entry can calibrate awakening. An early yell plus new nameplates can start an estimated bar for Restoration of Ala’ro. Time-Lost Battalion Fel Kindling starts and Del’lynar Songwood Open Portal timing can be checked against the same public cast. These new phase checks use the trial recognition toggle, ignore boss health and may be wrong. Diagnostics add client language and health readability. Only during recognized boss fights in 20 player Hyjal and 10 player Barrow Deeps, research capture records the client language category and whether the boss health percentage can be read, without saving health values or affecting bars or spoken warnings.
 
 Research capture adds limited diagnostics during recognized boss fights in 20 player Hyjal and 10 player Barrow Deeps. They can help explain what the addon could read during a fight. They cannot prove that you actually heard an alert or were able to act at that moment. Other raid members appear by group position only, and no names or chat are saved. The diagnostics stay on your computer and are never uploaded. You can turn research capture off in settings at any time. Fields may be missing or truncated. A return event does not prove that you were resurrected. A boss yell entry shows only that a yell arrived, not what it said. To write the data to disk, log out normally or reload your interface while out of combat.
 
