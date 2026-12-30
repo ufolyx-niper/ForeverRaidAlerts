@@ -6,6 +6,8 @@
 
 20人海加尔山首领战开启研究采集时，插件在本机限量记录暮歌双首领姓名板与喊话到达的判定、施法条占用与交接、本人死亡与返回事件，以及已有血量检查的门槛区间。返回事件不代表已经复活。新记录不含玩家姓名、聊天内容和具体血量，不上传。受限或截断时部分信息可能缺失。在“记录与试用功能”中可关闭研究采集。正常登出或脱战重载后写入存档。提醒、语音和计时不变。
 
+迷时军团的邪能薪火若与起手时可辨认的技能或施法者不符，插件不会按施法时长确认薪火或调整后续计时。单独收到不匹配的施法成功事件也不会触发薪火提醒。无法辨认技能时，预计时间仍可能有偏差。
+
 海加尔山荆棘议会的宁静预报增加“准备打断”，以实际读条为准，不指定打断人员。深穴索尼娅的笼罩之影转阶段提示按职责显示动作，提醒留意陷阱不代表本人已中招。暗影弹幕预报提示躲落点和黑水。沿用“中央显示应对动作”和各技能的文字开关，空间不足时只显示技能名。没有新增提醒，语音和计时不变，实战效果待验证。荆棘议会的宁静预计条结束后，如果插件能将打断或引导结束与本轮施法对应，就会清除仍在显示的本轮准备打断文字。语音和后续计时不变。
 
 深穴阿梅斯拉克斯的“不稳定的紫水晶”在原有预报轮次提前 2 秒显示大字、请求播放声音。计时条和预计时间窗不变。开启动作提示且空间足够时，技能名旁会显示“准备躲紫水晶”。战斗结束前可能多一次预报，实战效果待验证。
@@ -102,6 +104,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 ## 繁體中文
 
 20人海加爾山首領戰開啟研究採集時，插件在本機限量記錄暮歌雙首領名條與喊話抵達的判定、施法條占用與交接、自身死亡與返回事件，以及既有血量檢查的門檻區間。返回事件不代表已經復活。新記錄不含玩家姓名、聊天內容和具體血量，不上傳。受限或截斷時部分資訊可能缺失。可在設定中關閉研究採集。正常登出或脫戰重載後寫入存檔。提醒、語音和計時不變。
+
+迷時軍團的邪能薪火若與起手時可辨認的技能或施法者不符，插件不會依施法時間確認薪火或調整後續計時。單獨收到不符的施法成功事件也不會觸發薪火提醒。無法辨認技能時，預估時間仍可能有誤差。
 
 海加爾山荊棘議會的寧靜預報增加「準備中斷」，以實際施法條為準，不指定中斷人員。深穴索尼婭的籠罩之影轉階段提示依職責顯示動作，提醒留意陷阱不代表本人已中招。暗影彈幕預報提示避開落點和黑水。沿用「中央顯示應對動作」和各技能的文字開關，空間不足時只顯示技能名稱。沒有新增提醒，語音和計時不變，實戰效果待驗證。荊棘議會的寧靜預估條結束後，若插件能將中斷或引導結束與本輪施法對應，就會清除仍在顯示的本輪準備中斷文字。語音與後續計時不變。
 
@@ -269,6 +273,8 @@ Open /fra and go to Overview, then Group timers. Use /fra pull 10 for a 10-secon
 The /pull and /break shortcuts are registered only when no other addon is using them, with defaults of 10 seconds for pulls and 5 minutes for breaks. Local preview uses the FRA fallback animation and does not show the game countdown.
 
 Under restrictions, Team debuff targets reuses already bound labels for unchanged members. A member replaced in the same slot may pause until recovery if a safe refresh is not possible. Local diagnostics record each step, including panel display requests, but cannot confirm what actually appears on screen. Player names are not saved.
+
+Fel Kindling alerts now ignore cast starts that are clearly identified as another ability or source, even when the duration looks similar. Predictions made without an identifying number may still be inaccurate, so please treat them as estimates and keep watching the encounter.
 
 In Council of Thorns, the scheduled Tranquility warning says Interrupt soon for both narrow and wide windows. When the cast is confirmed, only the centre text updates and no second mechanic audio plays. If confirmation arrives before the warning, that round has no mechanic voice. Unrelated cast tones still behave as before. DPS may also see a silent ring of about 10 seconds on Baelin when his model changes near the expected stun and the source is supported. This ring is an estimate of his vulnerability and is not advice to use burst cooldowns. A matching actual success takes precedence but does not extend an active estimate. If your role is temporarily unknown, the estimated Nythus ring can appear with its remaining time once your role becomes available. Fire vulnerability and bramble groups have no new voice prompts. Clears any Tranquility interrupt preparation text still showing after its expected timer bar runs out when the addon can match an interrupt or the end of the channel to that cast, while keeping sounds and later timers.
 

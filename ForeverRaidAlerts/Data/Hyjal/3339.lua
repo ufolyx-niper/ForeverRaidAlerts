@@ -211,6 +211,19 @@ ns.DefineBoss(3339, function(lib)
                 if d >= rc.kindDur[1] - EPS and d <= rc.kindDur[2] + EPS then kind = "kindling"
                 elseif d >= rc.metaDur[1] - EPS and d <= rc.metaDur[2] + EPS then kind = "meta" end
                 if kind then
+                    -- A different instant success can arrive during the cast. Only a
+                    -- matching public cast GUID proves that it ends this candidate.
+                    if kind=="kindling" then
+                        if c0.felConflict then
+                            candEnd(st,short,guid,unit,now,true)
+                            return
+                        end
+                        local source=lib.query(ns.PublicCreature,unit)
+                        if spell and spell~=boss.byKey.kindling.spell or source and source~=rc.kindNPC then
+                            if guid and guid==c0.guid then candEnd(st,short,guid,unit,now,true) end
+                            return
+                        end
+                    end
                     local c = candEnd(st, short, guid, unit, now, true)
                     if c then
                         c.kind = kind
@@ -218,12 +231,8 @@ ns.DefineBoss(3339, function(lib)
                         -- A known later cast can precede the entire remaining forecast.
                         -- Unknown IDs retain the existing duration-only window.
                         local exact = kind=="kindling" and c.s>=rc.repeatKindFrom and c.felStart
-                            and not c.felConflict and spell==boss.byKey.kindling.spell
+                            and spell==boss.byKey.kindling.spell
                             and c.units[unit] and hostile==true and level==-1
-                        if exact then
-                            local id=lib.query(ns.PublicCreature,unit)
-                            exact=not id or id==rc.kindNPC
-                        end
                         if (kind == "kindling" and (exact or (c.s >= 150 and c.s <= 250)))
                             or (kind == "meta" and (lib.within(c.s, { 29, 54 }) or lib.within(c.s, { 175, 268 }))) then
                             if not st[kind] or c.s - st[kind] > 5 then
