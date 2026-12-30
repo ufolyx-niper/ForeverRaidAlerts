@@ -723,9 +723,15 @@ local function inspect(u,rule,seat)
         if type(id)~="number" or id<=0 then return false end
         if matches(rule,id) then
             local n=ns.pub(a.applications)
-            if type(n)~="number" or not (n>=0 and n<math.huge and n==math.floor(n)) then return false end
+            if type(n)~="number" or not (n>=0 and n<math.huge and n==math.floor(n)) then
+                if rule.stackControl then pcall(ns.WellProof,"inaccessible",seat) end
+                return false
+            end
             local exp=ns.pub(a.expirationTime)
-            if type(exp)=="number" and exp>0 and exp<=GetTime() then return false end
+            if type(exp)=="number" and exp>0 and exp<=GetTime() then
+                if rule.stackControl then pcall(ns.WellProof,"expiredAura",seat) end
+                return false
+            end
             local expires=type(exp)=="number" and exp>0 and exp<math.huge and exp or nil
             local prev=byID[id]
             if not prev or n>prev.n or (n==prev.n and (expires or 0)>(prev.expires or 0)) then
@@ -750,6 +756,7 @@ local function collect(rule,minimum)
         local ok,item,byID=inspect("raid"..i,rule,i)
         if not ok then return end
         if rule.stackControl then
+            pcall(ns.WellProof,not item and "empty" or item.n<minimum and "below" or "observed",i,item and item.n)
             if item and item.n>=minimum then rows[#rows+1]=item end
         else
             for _,id in ipairs(rule.ids) do
@@ -807,9 +814,10 @@ local function drawPublic(rows,how)
     return true
 end
 local function tryDirect(rule,minimum)
-    if not publicAllowed(rule) then ns.Diag("scan","restricted");ns.Count("list:restricted");return false end
+    if not publicAllowed(rule) then pcall(ns.WellProof,"restricted");ns.Diag("scan","restricted");ns.Count("list:restricted");return false end
     local rows=collect(rule,minimum)
-    if not rows then ns.Diag("scan","incomplete");ns.Count("list:incomplete");return false end
+    if rows and rule.stackControl then pcall(ns.WellProof,"observed") end
+    if not rows then pcall(ns.WellProof,"incomplete");ns.Diag("scan","incomplete");ns.Count("list:incomplete");return false end
     if #rows==0 then
         publicEmpty=true
         ns.Diag("scan","empty");ns.Count("list:empty")
@@ -850,17 +858,18 @@ local function choose()
     local e=ns.enc
     local rule=e and e.boss and e.boss.raidList
     if not rule then return end
-    if not ns.db.enabled or not ns.db.raidList or ns.unlocked then ns.Diag("scan","disabled");return end
+    if not ns.db.enabled or not ns.db.raidList or ns.unlocked then pcall(ns.WellProof,"disabled");ns.Diag("scan","disabled");return end
     if ns.CurrentMap()~=e.map then ns.Diag("scan","mapMismatch");return end
     local minimum=rule.stackControl and ns.db.raidWellMin or 0
     if (not rule.stackControl or minimum>0) and ns.pub(IsInRaid())==true then
         local ok,done=pcall(tryDirect,rule,minimum)
         if ok and done then return end
-        if not ok then ns.Diag("listError","scanFailed");ns.Count("list:scanFailed") end
+        if not ok then pcall(ns.WellProof,"error");ns.Diag("listError","scanFailed");ns.Count("list:scanFailed") end
         local ready,shown=pcall(showGroup,groups[e.id])
         if not ready then mode=nil;ns.Diag("listError","panelFailed");ns.Count("list:panelFailed") end
         if ready and shown then return end
     else
+        if rule.stackControl then pcall(ns.WellProof,minimum<=0 and "thresholdOff" or "noScan") end
         ns.Diag("scan",rule.stackControl and minimum<=0 and "thresholdOff" or "notRaid")
     end
     if rule.personalFallback and selfWanted() then

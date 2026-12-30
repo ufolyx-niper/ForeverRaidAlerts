@@ -255,7 +255,7 @@ local function castTimes(unit, channel)
     -- Keep the API observation separate from the raw event.
     local dur
     if startMS and endMS and endMS > startMS then dur=(endMS-startMS)/1000 end
-    if channel then return dur,"read",eighth,barKey(eleventh) end
+    if channel then return dur,"read",eighth,barKey(eleventh),nil,nil,startMS end
     return dur,"read",ninth,barKey(tenth),startMS,barKey(queryGuid)
 end
 
@@ -715,14 +715,20 @@ local function matchEnd(e,r,u,short,guid,spell,hostile,level,bar)
     local casts=e.endCasts
     if not casts then casts={}; e.endCasts=casts end
     local c=casts[u]
-    if short~="START" and not c then return end
+    local terminal=short=="INTERRUPTED" or short=="CHANNEL_STOP"
+    if short~="START" and not c then
+        if terminal then pcall(ns.RaidTrace,"reject","absent",u,short) end
+        return
+    end
     local id=ns.PublicCreature(u)
     if hostile~=true or ns.pub(UnitIsPlayer(u))~=false or id and id~=r.npc
         or not (level==-1 or level==nil and id==r.npc) then
+        if terminal then pcall(ns.RaidTrace,"reject","qualification",u,short) end
         casts[u]=nil
         return
     end
     if spell and spell~=r.spell then
+        if terminal then pcall(ns.RaidTrace,"reject","other",u,short) end
         if short=="START" then casts[u]=nil end
         return
     end
@@ -745,13 +751,25 @@ local function matchEnd(e,r,u,short,guid,spell,hostile,level,bar)
         end
         return
     end
-    if guid and c.guid and guid~=c.guid or bar and c.bar and bar~=c.bar then return end
-    if c.channel and short~="CHANNEL_STOP" then return end
+    if guid and c.guid and guid~=c.guid or bar and c.bar and bar~=c.bar then
+        if terminal then pcall(ns.RaidTrace,"reject","mismatch",u,short) end
+        return
+    end
+    if c.channel and short~="CHANNEL_STOP" then
+        if terminal then pcall(ns.RaidTrace,"reject","channel",u,short) end
+        return
+    end
     casts[u]=nil
     if c.channel then
-        if short~="CHANNEL_STOP" or age>spec.channelLimit then return end
-    elseif short~="INTERRUPTED" or age<=0 or age>r.span+spec.slack then return end
+        if short~="CHANNEL_STOP" or age>spec.channelLimit then
+            pcall(ns.RaidTrace,"reject","expired",u,short);return
+        end
+    elseif short~="INTERRUPTED" or age<=0 or age>r.span+spec.slack then
+        if terminal then pcall(ns.RaidTrace,"reject","outside",u,short) end
+        return
+    end
     local prior=e.retiredAt
+    pcall(ns.RaidTrace,"match",short,u,math.floor(c.at*1000+.5),c.channel,bar~=nil,guid~=nil)
     ns.RetireForecast(e.boss,r,c.at,short)
     if e.retiredAt~=prior then
         c.ended,c.retiredUnit=now,u
@@ -856,8 +874,8 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     if hostile == false then ns.Count("drop:nothostile"); return end
     local level = ns.pub(rawLevel)
     local spell = ns.pub(spellID)
-    local dur, read, detail, queryBar, startMS,queryGuid
-    if short=="START" or short=="CHANNEL_START" then dur,read,detail,queryBar,startMS,queryGuid=castTimes(unit,short=="CHANNEL_START") end
+    local dur, read, detail, queryBar, startMS,queryGuid,channelMS
+    if short=="START" or short=="CHANNEL_START" then dur,read,detail,queryBar,startMS,queryGuid,channelMS=castTimes(unit,short=="CHANNEL_START") end
     -- 1. raw record, no pairing
     ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
     local bar=eventBar(short,rawBar,interruptedBar)
@@ -875,7 +893,7 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
             evidence=false
         end
     end
-    if ns.ClockCast then pcall(ns.ClockCast,short,unit,guid,hostile,level,spell,read,detail,dur,bar,queryBar,eligible,basis,npc) end
+    if ns.ClockCast then pcall(ns.ClockCast,short,unit,guid,hostile,level,spell,read,detail,dur,bar,queryBar,eligible,basis,npc,startMS or channelMS,queryGuid) end
     -- Same observation as the roster scan, without polling again.
     if rule and not rule.instant and short=="START" and not spell and ns.pub(detail)==rule.spell
         and not (bar and queryBar and bar~=queryBar) then

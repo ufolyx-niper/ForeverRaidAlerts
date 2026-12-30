@@ -9,6 +9,7 @@ ns.DefineBoss(3490, function(lib)
     -- later: one alert for each pair.
     local intermission = T("准备转阶段", "Intermission")
     local boss = {
+        auditAuras={1305350},
         phaseTimers = {
             [1293002]={key="shroud",npc=259912,event="SUCCEEDED",slot="ring",label="dark",duration=22,lock=25,color={.78,.57,1}},
             [1292836]={npc=259912,event="SUCCEEDED",slot="ring",cancel="shroud"},

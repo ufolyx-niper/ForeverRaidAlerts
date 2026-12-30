@@ -146,6 +146,7 @@ local function withdraw(key)
     if not state then return end
     local removed,stopped=ns.WithdrawForecast(state)
     if removed or stopped then ns.Rec("rule","withdraw",key,removed and 1 or 0,stopped and 1 or 0) end
+    return removed,stopped
 end
 
 local function soundAndFallback(boss, m, round, basis, e, l, shown, owner, receipt)
@@ -769,17 +770,19 @@ function ns.RetireForecast(boss,rule,at,reason)
         if it.gen==s.gen and it.basis=="clock" and not it.ended
             and at>=it.e-rule.endMatch.slack and now<it.l and GetTime()<ns.enc.t0+it.l then
             if not ns.TrialOn("recast") then
+                pcall(ns.RaidTrace,"notice","disabled",it.round)
                 ns.Rec("shadow","forecastEnd",rule.key,it.round,reason)
                 return
             end
             it.retired,it.ended=true,true
             ns.enc.retiredAt=at
             ns.Rec("rule","forecastEnd",rule.key,it.round,reason)
-            if not ns.db.enabled then return end
+            if not ns.db.enabled then pcall(ns.RaidTrace,"notice","off",it.round);return end
             if ns.BarStop(rule.key,"recog",it) then
                 ns.Out(rule.key,it.round,"bar","cancel","recog",reason)
             end
-            withdraw(rule.key)
+            local removed,stopped=withdraw(rule.key)
+            pcall(ns.RaidTrace,"notice","window",it.round,removed,stopped)
             return
         end
     end
@@ -787,9 +790,14 @@ function ns.RetireForecast(boss,rule,at,reason)
     -- Do not retire a cast or change the recovery clock on a text-only match.
     local n=s.endNotice
     if n and n.seq and n.gen==s.gen and GetTime()>=ns.enc.t0+n.l and at>=n.e-rule.endMatch.slack-1e-6
-        and at<=n.l+1e-6 and ns.db.enabled and ns.TrialOn("recast")
-        and ns.WithdrawForecastText(s,n.seq) then
-        ns.Rec("rule","withdraw",rule.key,1,0)
+        and at<=n.l+1e-6 and ns.db.enabled and ns.TrialOn("recast") then
+        local removed=ns.WithdrawForecastText(s,n.seq)
+        if removed then ns.Rec("rule","withdraw",rule.key,1,0) end
+        pcall(ns.RaidTrace,"notice",removed and "removedText" or "noMatch",n.round)
+    else
+        local why=not ns.db.enabled and "off" or not ns.TrialOn("recast") and "disabled"
+            or (not n or not n.seq) and "noTicket" or n.gen~=s.gen and "superseded" or "outside"
+        pcall(ns.RaidTrace,"notice",why,n and n.round)
     end
 end
 

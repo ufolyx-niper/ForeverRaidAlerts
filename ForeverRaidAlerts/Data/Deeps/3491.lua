@@ -6,6 +6,7 @@ ns.DefineBoss(3491, function(lib)
 
     -- 3491 Chillhowl
     local boss = {
+        auditAuras={1311628,1300329,1305338},
         -- The only boss channel. Ten seconds is an estimate, never a new
         -- full-length timer when a late observation fails the anchor test.
         phaseEvidence={spell=1302882,channel=true,estimate=10},

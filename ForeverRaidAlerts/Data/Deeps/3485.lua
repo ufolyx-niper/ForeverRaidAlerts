@@ -7,6 +7,7 @@ ns.DefineBoss(3485, function(lib)
     -- 3485 Torment of the Sayaad (Ravus and Darlissa). Passion Nova and Ravish run on a clock of each boss: slot 1 is the boss that cast it first.
     -- Love Crazed and Heartbreak are what a missed Primal Attraction leads to: no alert of their own.
     local boss = {
+        auditControl=true, auditAuras={1292375,1292376,1292397,1292407},
         teamRoute="team",
         raidList={ids={1292375,1292376,1292397,1292407}},
         id = 3485, map = MAP, zh = "萨亚德的折磨", en = "Torment of the Sayaad",

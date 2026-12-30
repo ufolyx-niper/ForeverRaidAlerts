@@ -8,6 +8,7 @@ ns.DefineBoss(3343, function(lib)
 
     -- Tracker Stillwind. The cast check never reschedules the pull clock.
     local boss = {
+        auditAuras={1294353,1294444},
         recog = {},
         phaseEvidence={spell=1285990,from="frost",to="fire",check=1.8,estimate=3},
         phaseTimers = {

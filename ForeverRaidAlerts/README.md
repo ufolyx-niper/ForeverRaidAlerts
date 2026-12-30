@@ -4,7 +4,7 @@
 
 ## 简体中文
 
-20人海加尔山首领战开启研究采集时，插件在本机限量记录暮歌双首领姓名板与喊话到达的判定、施法条占用与交接、本人死亡与返回事件，以及已有血量检查的门槛区间。返回事件不代表已经复活。新记录不含玩家姓名、聊天内容和具体血量，不上传。受限或截断时部分信息可能缺失。在“记录与试用功能”中可关闭研究采集。正常登出或脱战重载后写入存档。提醒、语音和计时不变。
+开启研究采集后，20人海加尔山和10人深穴已识别的首领战会在本机限量记录施法与交接、单位状态、本人死亡与返回、部分本人减益，以及可读取的队伍控制状态和层数。团员只记队伍位置。新记录不含姓名、聊天内容和具体血量，不上传。记录受限或截断时可能缺失，不能证明实际听见提醒或当时可以操作。可在“记录与试用功能”中关闭研究采集。本场关闭后，下次开战才会按设置恢复。正常登出或脱战重载后写入存档。提醒、语音和计时不变。海加尔山还会记录暮歌双板、喊话到达和既有血量检查的判定。
 
 迷时军团的邪能薪火若与起手时可辨认的技能或施法者不符，插件不会按施法时长确认薪火或调整后续计时。单独收到不匹配的施法成功事件也不会触发薪火提醒。无法辨认技能时，预计时间仍可能有偏差。
 
@@ -103,7 +103,7 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 ## 繁體中文
 
-20人海加爾山首領戰開啟研究採集時，插件在本機限量記錄暮歌雙首領名條與喊話抵達的判定、施法條占用與交接、自身死亡與返回事件，以及既有血量檢查的門檻區間。返回事件不代表已經復活。新記錄不含玩家姓名、聊天內容和具體血量，不上傳。受限或截斷時部分資訊可能缺失。可在設定中關閉研究採集。正常登出或脫戰重載後寫入存檔。提醒、語音和計時不變。
+開啟研究採集後，20人海加爾山和10人深穴已識別的首領戰會在本機限量記錄施法與交接、單位狀態、自身死亡與返回、部分自身減益，以及可讀取的團隊控制狀態和層數。團員只記隊伍位置。新記錄不含姓名、聊天內容和具體血量，不上傳。記錄受限或截斷時可能缺失，不能證明實際聽見提醒或當時可以操作。可在「記錄與試用功能」中關閉研究採集。本場關閉後，下次開戰才會依設定恢復。正常登出或脫戰重載後寫入存檔。提醒、語音和計時不變。海加爾山還會記錄暮歌雙板、喊話抵達和既有血量檢查的判定。
 
 迷時軍團的邪能薪火若與起手時可辨認的技能或施法者不符，插件不會依施法時間確認薪火或調整後續計時。單獨收到不符的施法成功事件也不會觸發薪火提醒。無法辨認技能時，預估時間仍可能有誤差。
 
@@ -204,7 +204,7 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 
 ## English
 
-Research capture can be turned off in settings. When it is on, 20 player Mount Hyjal boss fights save a limited set of anonymous diagnostics on your computer. Chat, names and exact health are never recorded. Fields may be missing or truncated. A return event does not prove that you were resurrected. A boss yell entry shows only that a yell arrived, not what it said. To write the data to disk, log out normally or reload your interface while out of combat. Nothing is uploaded.
+Research capture adds limited diagnostics during recognized boss fights in 20 player Hyjal and 10 player Barrow Deeps. They can help explain what the addon could read during a fight. They cannot prove that you actually heard an alert or were able to act at that moment. Other raid members appear by group position only, and no names or chat are saved. The diagnostics stay on your computer and are never uploaded. You can turn research capture off in settings at any time. Fields may be missing or truncated. A return event does not prove that you were resurrected. A boss yell entry shows only that a yell arrived, not what it said. To write the data to disk, log out normally or reload your interface while out of combat.
 
 Turn on Show response actions at screen centre and the ability's text option to see these actions. If space is tight, only the headline appears. For Tranquility, get ready to interrupt but wait for the real cast. The addon does not assign a player. For Enveloping Shadows, follow the action for your role. It does not detect whether you are trapped. For the expected Shadow Barrage, avoid impact spots and black water. These cues still need live raid testing.
 

@@ -634,6 +634,7 @@ function ns.StudyPlate(action,u,hostile,level)
 end
 
 function ns.ClockCast(...)
+    pcall(ns.CastProof,...)
     local s=study
     if current(s) and s.cfg.target and not pcall(watch,s,...) then addCount(s.data.counts,"fault") end
     if sample and not pcall(captureSample,sample,castSample,...) then pcall(closeSample,"error") end
@@ -862,6 +863,12 @@ local function flush()
     end
 end
 
+local function seal(st,why)
+    if st and st.trace and not st.trace.closed then
+        st.trace.closed=why
+        st.maps,st.previous,st.epoch=nil,nil,nil
+    end
+end
 local function die(reason)
     pcall(endStudy,reason=="off" and "off" or "error")
     observationEnd(reason=="off" and "off" or "error")
@@ -871,6 +878,7 @@ local function die(reason)
     ns.Checked("captureError","flush",flush)
     S.buf = nil
     S.dead = true
+    seal(S,reason)
     if not S.x.stop then S.x.stop = reason end
 end
 
@@ -1040,9 +1048,12 @@ end
 
 do
 -- Small decision receipts, separate from the recorder's ordinary row budget.
-local limits={twin=16,pair=16,slot=128,busy=128,link=144,stop=128,life=12,hp=24}
+local limits={twin=16,pair=16,slot=128,busy=128,link=144,stop=128,life=12,hp=24,
+    begin=240,success=240,finish=240,breaks=96,edge=320,model=80,traits=120,
+    state=48,control=96,self=96,well=120,kind=48,notice=96,match=96,reject=128,foreignPlate=16}
 local words={}
 for w in ("plate yell yes no unknown absent inactive disabled stale same foreign identical wait accepted locked first second outside paired already before after start replace repeat occupied gone retain noAlias mismatch notTimed noSpell noHandle channel off player friendly level identity npc qualification clock changed error linked cast other target focus dead alive unghost enrage dreamfall convoke missing above near passed halted role closed expired failed notRun timed unproved boss main add skip raid timeout reset ended retarget disabled unit_gone STOP SUCCEEDED INTERRUPTED CHANNEL_STOP encounter"):gmatch("%S+") do words[w]=true end
+for w in ("switched_off START CHANNEL_START FAILED read noapi restricted err na x flags faction select added removed model lostControl gainControl roster member present below observed inaccessible invalid noTicket noMatch removedText window late ignored castConflict endConflict sameCast unpaired adjusted eligible early ordinary expiredAura blocked superseded thresholdOff incomplete empty noScan"):gmatch("%S+") do words[w]=true end
 local function value(v)
     if isSecret(v) then return "?" end
     if v==nil then return "-" end
@@ -1060,8 +1071,12 @@ end
 local function receipt(s,k,...)
     local a=s.trace
     local reason=ns.pub((select(1,...)))
-    if not words[reason] then return end
-    if isSecret(k) or not limits[k] then return end
+    if isSecret(k) or not limits[k] or not words[reason] then addCount(a.loss,"code");return end
+    local extended=k=="begin" or k=="success" or k=="finish" or k=="breaks" or k=="edge" or k=="model" or k=="traits"
+    if select("#",...)>(extended and 16 or 10) then addCount(a.loss,"fields");return end
+    if k=="twin" and reason=="foreign" and ns.pub((select(2,...)))=="plate" and ns.pub((select(3,...)))==nil then
+        k="foreignPlate"
+    end
     local g=a[k]
     if not g then g={};a[k]=g end
     local ms=math.floor(ns.Now()*1000+.5)
@@ -1075,14 +1090,14 @@ local function receipt(s,k,...)
         return
     end
     local row={value(ms)}
-    for i=1,math.min(10,select("#",...)) do row[i+1]=value((select(i,...))) end
+    for i=1,select("#",...) do row[i+1]=value((select(i,...))) end
     local line=table.concat(row,"|")
-    if #line>96 then error("trace limit") end
+    if #line>(extended and 160 or 96) then addCount(a.loss,"length");return end
     g[#g+1]=line
 end
 local function activeTrace()
     local s=S
-    if s and s.trace and not s.dead and s.traceEncounter==ns.enc and ns.db.xcap~=false and ns.RecSession()==s.session then return s end
+    if s and s.trace and not s.trace.closed and not s.dead and s.traceEncounter==ns.enc and ns.db.xcap~=false and ns.RecSession()==s.session then return s end
 end
 function ns.RaidTrace(k,...)
     local s=activeTrace()
@@ -1116,9 +1131,172 @@ function ns.HPTrace(key,state)
     s.bands[key]=state
     ns.RaidTrace("hp",key,state)
 end
+-- All dictionaries below live only until the encounter closes. The trace
+-- contains ordinals, never API handles. Bar ordinals are local to a token
+-- lifetime, unlike a public cast GUID that can join different aliases.
+local function token(u)
+    return not isSecret(u) and type(u)=="string" and (u=="target" or u=="focus"
+        or u:match("^boss[1-9]%d?$") or u:match("^nameplate[1-9]%d?$"))
+end
+local function ordinal(s,k,v,u)
+    if isSecret(v) or not publicBar(v) then return end
+    local map=s.maps[k]
+    if u then
+        if not map[u] then map[u]={} end
+        map=map[u]
+    end
+    if not map[v] then
+        if s.traceSeq[k]>=512 then addCount(s.trace.loss,k);return end
+        s.traceSeq[k]=s.traceSeq[k]+1
+        map[v]=s.traceSeq[k]
+    end
+    return map[v]
+end
+local function ms(v)
+    if not isSecret(v) and type(v)=="number" and v>=0 and v<99999999 then return math.floor(v+.5) end
+end
+local function skipFull(s,k)
+    local rows=s.trace[k]
+    if rows and #rows>=limits[k] then
+        rows.cut=rows.cut or ms(ns.Now()*1000)
+        rows.lost=math.min(999999,(rows.lost or 0)+1)
+        return true
+    end
+end
+local function changed(s,k,key,...)
+    local state={}
+    for i=1,select("#",...) do state[i]=value((select(i,...))) end
+    local t=table.concat(state,"|")
+    if s.previous[key]==t then return end
+    s.previous[key]=t
+    receipt(s,k,...)
+end
+local function castProof(s,short,u,guid,hostile,level,spell,read,detail,dur,bar,qbar,eligible,basis,npc,startMS,qguid)
+    if not token(u) or not events[short] or hostile==false then return end
+    local begin=short=="START" or short=="CHANNEL_START"
+    local k=begin and "begin" or short=="SUCCEEDED" and "success" or
+        (short=="FAILED" or short=="INTERRUPTED") and "breaks" or "finish"
+    if skipFull(s,k) then return end
+    local source=npc or ns.PublicCreature(u)
+    local start=type(startMS)=="number" and ms(startMS-s.traceEncounter.t0*1000) or nil
+    if read=="read" and isSecret(detail) then read="restricted" end
+    local queried=ns.pub(detail)
+    queried=validID(queried) and queried or nil
+    spell=validID(spell) and spell or nil
+    receipt(s,k,short,u,source,level==-1 and "boss" or level==nil and "unknown" or "other",
+        hostile,spell,ordinal(s,"guid",guid),ordinal(s,"bar",bar,u),
+        read,queried,ordinal(s,"guid",qguid),ordinal(s,"bar",qbar,u),start,
+        type(dur)=="number" and ms(dur*1000) or nil,s.epoch[u] or 0,begin and presence(u) or nil)
+end
+
+local function unitProof(s,why,u)
+    if why=="bossReset" then
+        for i=1,5 do unitProof(s,"retarget","boss"..i) end
+        return
+    end
+    if not token(u) then return end
+    local edge=why=="added" or why=="removed" or why=="retarget"
+    if edge then
+        s.maps.bar[u]=nil
+        s.epoch[u]=(s.epoch[u] or 0)+1
+    end
+    local k=edge and "edge" or why=="model" and "model" or "traits"
+    if skipFull(s,k) then return end
+    if why=="removed" then receipt(s,k,why,u,s.epoch[u]);return end
+    if readField("bool",UnitIsPlayer,u)==1 then return end
+    receipt(s,k,why,u,s.epoch[u] or 0,ns.PublicCreature(u),readField("bool",UnitExists,u),
+        readField("bool",UnitCanAttack,"player",u),readField("num",UnitPowerType,u),
+        readField("num",UnitLevel,u)==-1 and "boss" or "unknown",
+        readField("bool",UnitIsUnit,u,"target"),readField("bool",UnitIsUnit,u,"focus"),
+        s.epoch.target or 0,s.epoch.focus or 0)
+end
+local function lifeProof(s,why)
+    changed(s,"state","state",why,readField("bool",UnitIsDead,"player"),
+        readField("bool",UnitIsGhost,"player"),readField("bool",UnitIsDeadOrGhost,"player"),
+        readField("bool",UnitIsCharmed,"player"),readField("bool",HasFullControl))
+end
+local function controlProof(s,u)
+    if not s.traceEncounter.boss.auditControl or isSecret(u) or type(u)~="string" then return end
+    local seat=u=="player" and 0 or tonumber(u:match("^raid([1-9]%d?)$"))
+    if not seat or seat>10 then return end
+    if skipFull(s,"control") then return end
+    changed(s,"control","member"..seat,"member",s.roster,seat,readField("bool",UnitExists,u),
+        readField("bool",UnitIsPlayer,u),readField("bool",UnitIsUnit,u,"player"),
+        readField("bool",UnitIsCharmed,u),readField("bool",UnitCanAttack,"player",u))
+end
+local function observeAura(s,id)
+    local fn=C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID
+    if not fn or not issecretvalue or not canaccesstable then return "noapi" end
+    local ok,a=pcall(fn,id)
+    if not ok then return "error" end
+    if isSecret(a) then return "restricted" end
+    if a==nil then
+        local all=readField("bool",C_Secrets and C_Secrets.ShouldAurasBeSecret)
+        local one=readField("bool",C_Secrets and C_Secrets.ShouldSpellAuraBeSecret,id)
+        if all==0 and one==0 then return "absent" end
+        if all==1 or one==1 then return "restricted" end
+        if all=="err" or one=="err" then return "error" end
+        return "unknown"
+    end
+    if type(a)~="table" or ns.pub(canaccesstable(a))~=true then return "restricted" end
+    if ns.pub(a.spellId)~=id or ns.pub(a.isHarmful)~=true then return "unknown" end
+    local inst=ns.pub(a.auraInstanceID)
+    return "present",validID(inst) and ordinal(s,"aura",inst) or nil,field(a.applications,"num")
+end
+local function auraProof(s)
+    local ids=s.trace.declared
+    if not ids[1] or skipFull(s,"self") then return end
+    for _,id in ipairs(ids) do
+        local ok,why,instance,count=pcall(observeAura,s,id)
+        changed(s,"self","a"..id,ok and why or "error",id,instance,count)
+    end
+end
+local function eventProof(s,event,u)
+    if event=="UNIT_AURA" then
+        if ns.pub(u)=="player" then auraProof(s) end
+    elseif event=="UNIT_FLAGS" or event=="UNIT_FACTION" then
+        controlProof(s,u)
+        if ns.pub(u)=="player" then lifeProof(s,"flags") end
+        unitProof(s,event=="UNIT_FLAGS" and "flags" or "faction",u)
+    elseif event=="GROUP_ROSTER_UPDATE" then
+        s.roster=math.min(999999,s.roster+1)
+        if s.traceEncounter.boss.auditControl then receipt(s,"control","roster",s.roster) end
+    elseif event=="PLAYER_CONTROL_LOST" then lifeProof(s,"lostControl")
+    elseif event=="PLAYER_CONTROL_GAINED" then lifeProof(s,"gainControl")
+    elseif event=="PLAYER_TARGET_CHANGED" then unitProof(s,"retarget","target")
+    elseif event=="PLAYER_FOCUS_CHANGED" then unitProof(s,"retarget","focus")
+    elseif event=="INSTANCE_ENCOUNTER_ENGAGE_UNIT" then unitProof(s,"bossReset")
+    elseif event=="UNIT_MODEL_CHANGED" then unitProof(s,"model",u)
+    elseif event=="UNIT_TARGETABLE_CHANGED" then unitProof(s,"select",u)
+    elseif event=="NAME_PLATE_UNIT_ADDED" then unitProof(s,"added",u)
+    elseif event=="NAME_PLATE_UNIT_REMOVED" then unitProof(s,"removed",u) end
+end
+local function attempt(fn,...)
+    local s=activeTrace()
+    if s and not pcall(fn,s,...) then s.trace.fault=true end
+end
+function ns.CastProof(...) attempt(castProof,...) end
+function ns.WellProof(why,seat,count)
+    local s=activeTrace()
+    if s and s.traceEncounter.boss.raidList and s.traceEncounter.boss.raidList.stackControl then
+        attempt(changed,"well","well"..tostring(seat or "-"),why,s.roster,seat,count,ns.db.raidWellMin)
+    end
+end
+local eventReg={}
+local function bind(name)
+    local function tap(event,u) pcall(attempt,eventProof,event,u) end
+    -- Check actual registration even if another subscriber already tried.
+    local ok=pcall(ns.On,name,tap)
+    local valid,on=pcall(ns.EventRegistered,name)
+    eventReg[name]=ok and valid and on==true
+end
+for _,name in ipairs({"UNIT_AURA","UNIT_FLAGS","UNIT_FACTION","UNIT_MODEL_CHANGED","UNIT_TARGETABLE_CHANGED",
+    "GROUP_ROSTER_UPDATE","NAME_PLATE_UNIT_ADDED","NAME_PLATE_UNIT_REMOVED","PLAYER_TARGET_CHANGED",
+    "PLAYER_FOCUS_CHANGED","PLAYER_CONTROL_LOST","PLAYER_CONTROL_GAINED","INSTANCE_ENCOUNTER_ENGAGE_UNIT"}) do bind(name) end
+
 local lifeReg={}
 local function registerLife(event,code)
-    local function onEvent() pcall(ns.RaidTrace,"life",code) end
+    local function onEvent() pcall(ns.RaidTrace,"life",code);pcall(attempt,lifeProof,code) end
     local ok=pcall(ns.On,event,onEvent)
     local valid,on=pcall(ns.EventRegistered,event)
     lifeReg[code]=ok and valid and on==true
@@ -1128,10 +1306,29 @@ registerLife("PLAYER_ALIVE","alive")
 registerLife("PLAYER_UNGHOST","unghost")
 function ns.BeginRaidTrace(s,e)
     local b=e and e.boss
-    if not b or e.map~=2981 or e.size~=20 or b.map~=e.map or b.id~=e.id or b.dungeon or b.hidden or b.shared then return end
-    local trace={v=1,reg={dead=lifeReg.dead,alive=lifeReg.alive,unghost=lifeReg.unghost}}
+    if not b or not (e.map==2981 and e.size==20 or e.map==3052 and e.size==10) or b.map~=e.map or b.id~=e.id or b.dungeon or b.hidden or b.shared then return end
+    local trace={v=2,loss={},events={},reg={dead=lifeReg.dead,alive=lifeReg.alive,unghost=lifeReg.unghost}}
     s.trace,s.traceEncounter,s.bands=trace,e,{}
     s.session.raidTrace=trace
+    trace.declared={}
+    for i,id in ipairs(b.auditAuras or {}) do
+        if i>4 or not validID(id) then error("invalid aura definition") end
+        trace.declared[i]=id
+    end
+    s.traceSeq={guid=0,bar=0,aura=0}
+    s.maps={guid={},bar={},aura={}}
+    s.epoch,s.previous,s.roster={},{},1
+    for k,v in pairs(eventReg) do trace.events[k]=v end
+    for _,name in ipairs({"START","CHANNEL_START","STOP","CHANNEL_STOP","INTERRUPTED","SUCCEEDED","FAILED"}) do
+        local ok,on=pcall(ns.EventRegistered,"UNIT_SPELLCAST_"..name)
+        trace.events[name]=ok and on==true
+    end
+    attempt(lifeProof,"start")
+    attempt(auraProof)
+    if b.auditControl then
+        attempt(controlProof,"player")
+        for i=1,10 do attempt(controlProof,"raid"..i) end
+    end
 end
 
 end
@@ -1152,6 +1349,7 @@ register("GROUP_ROSTER_UPDATE", onRoster)
 -- Called by the recorder when a session starts (the new session is already in ns.db.sessions). Prepares the capture, then trims
 -- the xrows of the oldest sessions: only the newest KEEP_SESSIONS sessions that have xrows keep them.
 function ns.CaptureStart(session)
+    seal(S,"restart")
     pcall(endStudy,"error")
     observationEnd("error")
     S = nil
@@ -1165,7 +1363,7 @@ function ns.CaptureStart(session)
         if x.on then
             session.xrows = {}
             S = { session = session, x = x, xrows = session.xrows, seq = 0 }
-            pcall(ns.BeginRaidTrace,S,ns.enc)
+            if not pcall(ns.BeginRaidTrace,S,ns.enc) then x.traceError=true;S.trace=nil end
             pcall(startSample,session)
             if not pcall(startStudy,session) then pcall(endStudy,"error") end
             if not pcall(observationStart,session) then observationEnd("error") end
@@ -1196,6 +1394,7 @@ function ns.CaptureEnd()
         if not ok and not st.x.stop then st.x.stop = "error" end
         if not st.x.stop then st.x.stop = "end" end
     end
+    seal(st,st.x.stop or "error")
     S = nil
 end
 

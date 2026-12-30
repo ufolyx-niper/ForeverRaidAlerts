@@ -10,6 +10,7 @@ ns.DefineBoss(3339, function(lib)
     local join, leave = { 50, false, T("留意援军", "Boss joining") }, { 40, false, T("即将退场", "Boss leaving") }
     local late = { 10, false, T("或有援军", "Boss joining?") }
     local boss = {
+        auditAuras={1290729},
         addWait={key="bear",window="avalanche",hold=.1,limit=.2},
         teamRoute="team",
         raidList={ids={1290729,1313330,1313152,1294208}, possible={includeDispelTypes={Curse=true,Magic=true,Poison=true}}},
@@ -215,12 +216,15 @@ ns.DefineBoss(3339, function(lib)
                     -- matching public cast GUID proves that it ends this candidate.
                     if kind=="kindling" then
                         if c0.felConflict then
-                            candEnd(st,short,guid,unit,now,true)
+                            local ended=candEnd(st,short,guid,unit,now,true)
+                            pcall(ns.RaidTrace,"kind","castConflict",unit,ended~=nil)
                             return
                         end
                         local source=lib.query(ns.PublicCreature,unit)
                         if spell and spell~=boss.byKey.kindling.spell or source and source~=rc.kindNPC then
                             if guid and guid==c0.guid then candEnd(st,short,guid,unit,now,true) end
+                            pcall(ns.RaidTrace,"kind",guid and guid==c0.guid and "sameCast" or "unpaired",unit,
+                                spell and spell~=boss.byKey.kindling.spell,source and source~=rc.kindNPC)
                             return
                         end
                     end
@@ -233,6 +237,11 @@ ns.DefineBoss(3339, function(lib)
                         local exact = kind=="kindling" and c.s>=rc.repeatKindFrom and c.felStart
                             and spell==boss.byKey.kindling.spell
                             and c.units[unit] and hostile==true and level==-1
+                        if kind=="kindling" then
+                            pcall(ns.RaidTrace,"kind",exact and "eligible" or (c.s>=150 and c.s<=250) and "window"
+                                or c.s>=rc.repeatKindFrom and "adjusted" or "early",unit,
+                                math.floor(c.s*1000+.5),c.felStart==true,spell~=nil,ns.TrialOn(R3339.trial))
+                        end
                         if (kind == "kindling" and (exact or (c.s >= 150 and c.s <= 250)))
                             or (kind == "meta" and (lib.within(c.s, { 29, 54 }) or lib.within(c.s, { 175, 268 }))) then
                             if not st[kind] or c.s - st[kind] > 5 then
