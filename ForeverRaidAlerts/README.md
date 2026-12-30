@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+20人海加尔山首领战开启研究采集时，插件在本机限量记录暮歌双首领姓名板与喊话到达的判定、施法条占用与交接、本人死亡与返回事件，以及已有血量检查的门槛区间。返回事件不代表已经复活。新记录不含玩家姓名、聊天内容和具体血量，不上传。受限或截断时部分信息可能缺失。在“记录与试用功能”中可关闭研究采集。正常登出或脱战重载后写入存档。提醒、语音和计时不变。
+
 海加尔山荆棘议会的宁静预报增加“准备打断”，以实际读条为准，不指定打断人员。深穴索尼娅的笼罩之影转阶段提示按职责显示动作，提醒留意陷阱不代表本人已中招。暗影弹幕预报提示躲落点和黑水。沿用“中央显示应对动作”和各技能的文字开关，空间不足时只显示技能名。没有新增提醒，语音和计时不变，实战效果待验证。
 
 深穴阿梅斯拉克斯的“不稳定的紫水晶”在原有预报轮次提前 2 秒显示大字、请求播放声音。计时条和预计时间窗不变。开启动作提示且空间足够时，技能名旁会显示“准备躲紫水晶”。战斗结束前可能多一次预报，实战效果待验证。
@@ -98,6 +100,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+20人海加爾山首領戰開啟研究採集時，插件在本機限量記錄暮歌雙首領名條與喊話抵達的判定、施法條占用與交接、自身死亡與返回事件，以及既有血量檢查的門檻區間。返回事件不代表已經復活。新記錄不含玩家姓名、聊天內容和具體血量，不上傳。受限或截斷時部分資訊可能缺失。可在設定中關閉研究採集。正常登出或脫戰重載後寫入存檔。提醒、語音和計時不變。
 
 海加爾山荊棘議會的寧靜預報增加「準備中斷」，以實際施法條為準，不指定中斷人員。深穴索尼婭的籠罩之影轉階段提示依職責顯示動作，提醒留意陷阱不代表本人已中招。暗影彈幕預報提示避開落點和黑水。沿用「中央顯示應對動作」和各技能的文字開關，空間不足時只顯示技能名稱。沒有新增提醒，語音和計時不變，實戰效果待驗證。
 
@@ -195,6 +199,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+Research capture can be turned off in settings. When it is on, 20 player Mount Hyjal boss fights save a limited set of anonymous diagnostics on your computer. Chat, names and exact health are never recorded. Fields may be missing or truncated. A return event does not prove that you were resurrected. A boss yell entry shows only that a yell arrived, not what it said. To write the data to disk, log out normally or reload your interface while out of combat. Nothing is uploaded.
 
 Turn on Show response actions at screen centre and the ability's text option to see these actions. If space is tight, only the headline appears. For Tranquility, get ready to interrupt but wait for the real cast. The addon does not assign a player. For Enveloping Shadows, follow the action for your role. It does not detect whether you are trapped. For the expected Shadow Barrage, avoid impact spots and black water. These cues still need live raid testing.
 

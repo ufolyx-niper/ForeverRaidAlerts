@@ -107,15 +107,24 @@ ns.DefineBoss(3349, function(lib)
         ns.enc.formAction=nil;ns.enc.pendingForm=nil
         r.s.ended=true
     end
+    local function bands(r,hp,why)
+        for _,key in ipairs({"dreamfall","convoke"}) do
+            local limit=boss.byKey[key].threshold
+            ns.HPTrace(key,why or (r.s[key].done and "ended") or
+                (not hp and "missing") or (hp<limit and "passed") or (hp>limit+3 and "above") or "near")
+        end
+    end
     local function sample(r)
         local t=ns.Now()
-        if r.s.ended or t>r.rc.untilTime then return end
+        if r.s.ended or t>r.rc.untilTime then pcall(bands,r,nil,r.s.ended and "ended" or "expired");return end
         local ok,hp=pcall(lib.readHP,r.s.sources,boss.observe.npc)
         if not ok then ns.Monitor("recogError","healthRead");hp=nil end
         if hp and hp<=r.rc.cut and t>=r.rc.earliest and ns.TrialOn(rule.trial) then
+            pcall(bands,r,nil,"halted")
             endForms(r,"low",t)
             return
         end
+        pcall(bands,r,hp,not ok and "failed" or nil)
         lib.prepareHealth(r,rule,"dreamfall",hp,t,3,.8)
         lib.prepareHealth(r,rule,"convoke",hp,t,3,.8)
         lib.later(r,.4,sample)

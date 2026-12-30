@@ -1038,6 +1038,104 @@ local function onRoster()
     other("roster", safe(GetNumGroupMembers))
 end
 
+do
+-- Small decision receipts, separate from the recorder's ordinary row budget.
+local limits={twin=16,pair=16,slot=128,busy=128,link=144,stop=128,life=12,hp=24}
+local words={}
+for w in ("plate yell yes no unknown absent inactive disabled stale same foreign identical wait accepted locked first second outside paired already before after start replace repeat occupied gone retain noAlias mismatch notTimed noSpell noHandle channel off player friendly level identity npc qualification clock changed error linked cast other target focus dead alive unghost enrage dreamfall convoke missing above near passed halted role closed expired failed notRun timed unproved boss main add skip raid timeout reset ended retarget disabled unit_gone STOP SUCCEEDED INTERRUPTED CHANNEL_STOP encounter"):gmatch("%S+") do words[w]=true end
+local function value(v)
+    if isSecret(v) then return "?" end
+    if v==nil then return "-" end
+    if type(v)=="boolean" then return v and "1" or "0" end
+    if type(v)=="number" and v>=0 and v<=99999999 and v%1==0 then return tostring(v) end
+    if type(v)=="string" then
+        if words[v] then return v end
+        local n=v:match("^nameplate([1-9]%d?)$")
+        if n then return "p"..n end
+        n=v:match("^boss([1-9]%d?)$")
+        if n then return "b"..n end
+    end
+    return "?"
+end
+local function receipt(s,k,...)
+    local a=s.trace
+    local reason=ns.pub((select(1,...)))
+    if not words[reason] then return end
+    if isSecret(k) or not limits[k] then return end
+    local g=a[k]
+    if not g then g={};a[k]=g end
+    local ms=math.floor(ns.Now()*1000+.5)
+    -- One pair entry is always reserved for the single lock.
+    if k=="pair" and reason=="locked" then s.hasLock=true end
+    if k=="twin" and reason=="accepted" then s.hasEarly=true end
+    local reserve=(k=="pair" and not s.hasLock) or (k=="twin" and not s.hasEarly)
+    if #g>=limits[k]-(reserve and 1 or 0) then
+        g.cut=g.cut or ms
+        g.lost=math.min(999999,(g.lost or 0)+1)
+        return
+    end
+    local row={value(ms)}
+    for i=1,math.min(10,select("#",...)) do row[i+1]=value((select(i,...))) end
+    local line=table.concat(row,"|")
+    if #line>96 then error("trace limit") end
+    g[#g+1]=line
+end
+local function activeTrace()
+    local s=S
+    if s and s.trace and not s.dead and s.traceEncounter==ns.enc and ns.db.xcap~=false and ns.RecSession()==s.session then return s end
+end
+function ns.RaidTrace(k,...)
+    local s=activeTrace()
+    if s and not pcall(receipt,s,k,...) then s.trace.fault=true end
+end
+local function origin(n,rule)
+    if not n then return "unknown" end
+    if n==rule.main then return "main" end
+    return rule.others[n] and "add" or "other"
+end
+function ns.TwinTrace(reason,yell,candidate,same,x,y)
+    local s=activeTrace()
+    if not s or s.session.enc~=3340 then return end
+    local p=current(study) and not study.data.lock and study.plates
+    local a,b=candidate and candidate.a,candidate and candidate.b
+    local src=ns.enc.boss.castSource
+    local checked=reason=="accepted" or reason=="same" or reason=="foreign" or reason=="identical" or reason=="wait"
+    ns.RaidTrace("twin",reason,yell and "yell" or "plate",candidate and math.floor(candidate.at*1000+.5),
+        a,b,p and p[a] or nil,p and p[b] or nil,
+        checked and (same==true and "yes" or same==false and "no" or "unknown") or "notRun",
+        checked and origin(x,src) or "notRun",checked and origin(y,src) or "notRun")
+end
+function ns.SlotTrace(k,why,old,u,ch,id,prio)
+    if not activeTrace() then return end
+    ns.RaidTrace(k,why,old and old.serial,old and old.unit,old and old.channel,old and old.id~=nil,
+        old and old.priority,u,ch,id~=nil,prio)
+end
+function ns.HPTrace(key,state)
+    local s=activeTrace()
+    if not s or s.bands[key]==state then return end
+    s.bands[key]=state
+    ns.RaidTrace("hp",key,state)
+end
+local lifeReg={}
+local function registerLife(event,code)
+    local function onEvent() pcall(ns.RaidTrace,"life",code) end
+    local ok=pcall(ns.On,event,onEvent)
+    local valid,on=pcall(ns.EventRegistered,event)
+    lifeReg[code]=ok and valid and on==true
+end
+registerLife("PLAYER_DEAD","dead")
+registerLife("PLAYER_ALIVE","alive")
+registerLife("PLAYER_UNGHOST","unghost")
+function ns.BeginRaidTrace(s,e)
+    local b=e and e.boss
+    if not b or e.map~=2981 or e.size~=20 or b.map~=e.map or b.id~=e.id or b.dungeon or b.hidden or b.shared then return end
+    local trace={v=1,reg={dead=lifeReg.dead,alive=lifeReg.alive,unghost=lifeReg.unghost}}
+    s.trace,s.traceEncounter,s.bands=trace,e,{}
+    s.session.raidTrace=trace
+end
+
+end
+
 local function register(event, fn)
     local h = guarded(fn)
     local ok = pcall(ns.On, event, h)
@@ -1067,6 +1165,7 @@ function ns.CaptureStart(session)
         if x.on then
             session.xrows = {}
             S = { session = session, x = x, xrows = session.xrows, seq = 0 }
+            pcall(ns.BeginRaidTrace,S,ns.enc)
             pcall(startSample,session)
             if not pcall(startStudy,session) then pcall(endStudy,"error") end
             if not pcall(observationStart,session) then observationEnd("error") end

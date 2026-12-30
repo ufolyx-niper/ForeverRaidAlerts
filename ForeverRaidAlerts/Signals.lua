@@ -331,6 +331,7 @@ local function present(v) return isSecret(v) or v ~= nil end     -- secret check
 function ns.CastEnd(reason, mode)
     if not slot then return end
     if mode and slot.mode ~= mode then return end
+    if slot.mode=="raid" then pcall(ns.SlotTrace,"stop",reason,slot) end
     slot = nil
     ns.CastBarHide()
     ns.CastTextHide()
@@ -492,20 +493,29 @@ local function raidMap(map) return type(map) == "number" and RAID_MAPS[map] == t
 
 -- Only a current, publicly identified cast can retain the original native timer.
 local function targetProof(s, initial)
-    if not s.timed or not s.id or not s.guid or s.channel or not ns.enc or not ns.db.enabled or not ns.TrialOn("raidcast")
-        or ns.pub(UnitIsPlayer("target"))~=false or ns.pub(UnitCanAttack("player","target"))~=true
-        or ns.pub(UnitLevel("target"))~=-1 then return end
-    if initial and (ns.pub(UnitIsUnit(s.unit,"target"))~=true or ns.pub(UnitIsPlayer(s.unit))~=false) then return end
+    local function miss(reason) pcall(ns.SlotTrace,"link",reason,s,"target",initial) end
+    if not s.timed then miss("notTimed");return end
+    if not s.id then miss("noSpell");return end
+    if not s.guid then miss("noHandle");return end
+    if s.channel then miss("channel");return end
+    if not ns.enc or not ns.db.enabled or not ns.TrialOn("raidcast") then miss("off");return end
+    if ns.pub(UnitIsPlayer("target"))~=false then miss("player");return end
+    if ns.pub(UnitCanAttack("player","target"))~=true then miss("friendly");return end
+    if ns.pub(UnitLevel("target"))~=-1 then miss("level");return end
+    if initial and (ns.pub(UnitIsUnit(s.unit,"target"))~=true or ns.pub(UnitIsPlayer(s.unit))~=false) then miss("identity");return end
     local npc=ns.PublicCreature("target")
-    if npc and s.npc and npc~=s.npc then return end
-    if not ns.CastQualification(ns.enc.boss,"target",true,-1) then return end
+    if npc and s.npc and npc~=s.npc then miss("npc");return end
+    if not ns.CastQualification(ns.enc.boss,"target",true,-1) then miss("qualification");return end
     local dur,_,id,_,start,g=castTimes("target",false)
     local now=GetTime()*1000
     if dur and start<=now and start+dur*1000>now and g==s.guid and ns.pub(id)==s.id
         and present(UnitCastingDuration("target")) then
-        if initial then s.aliasStart=start; s.aliasDuration=dur; s.npc=npc or s.npc
-        elseif s.aliasStart==start and s.aliasDuration==dur then return true end
-    end
+        if initial then
+            s.aliasStart=start; s.aliasDuration=dur; s.npc=npc or s.npc
+            pcall(ns.SlotTrace,"link","linked",s,"target",true)
+        elseif s.aliasStart==start and s.aliasDuration==dur then return true
+        else miss("changed") end
+    else miss("clock") end
 end
 
 local function raidCastStart(unit, spellID, channel, guid, hostile, level,query,bar,qbar,qguid,rule)
@@ -524,6 +534,7 @@ local function raidCastStart(unit, spellID, channel, guid, hostile, level,query,
         if slot.mode == "raid" and slot.unit == unit then
             -- same token: only a repeated notice of the same cast (same kind, both cast ids readable and equal) is dropped
             if slot.channel == channel and guid and slot.guid and guid == slot.guid then
+                pcall(ns.SlotTrace,"busy","repeat",slot,unit,channel,id,priority)
                 ns.Rec("rule", "raidcast", "repeat")
                 return
             end
@@ -531,6 +542,7 @@ local function raidCastStart(unit, spellID, channel, guid, hostile, level,query,
             and slot.id~=id and not (guid and guid==slot.guid) then
             replacing=true
         else
+            pcall(ns.SlotTrace,"busy","occupied",slot,unit,channel,id,priority)
             ns.Rec("rule", "raidcast", "busy")
             return
         end
@@ -539,8 +551,13 @@ local function raidCastStart(unit, spellID, channel, guid, hostile, level,query,
     castStart("raid", unit, spellID, channel, guid,query)
     if not slot or slot==prev then return end
     slot.id,slot.priority,slot.npc=id,priority,npc
+    pcall(ns.SlotTrace,"slot",replacing and "replace" or "start",slot)
     if replacing then ns.Rec("rule","raidcast","priority") end
-    if kind=="nameplate" and guid and guid~="" and id and not channel then pcall(targetProof,slot,true) end
+    if kind=="nameplate" and guid and guid~="" and id and not channel then
+        if not pcall(targetProof,slot,true) then pcall(ns.SlotTrace,"link","error",slot,"target",true) end
+    elseif kind=="nameplate" then
+        pcall(ns.SlotTrace,"link",channel and "channel" or not id and "noSpell" or "noHandle",slot,"target",true)
+    end
 end
 
 -- End events. A cast ends on STOP / SUCCEEDED / INTERRUPTED, a channel only on CHANNEL_STOP (an instant
@@ -1001,9 +1018,13 @@ ns.On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
         local ok,valid=false,false
         if slot.aliasStart then ok,valid=pcall(targetProof,slot,false) end
         if ok and valid then
+            pcall(ns.SlotTrace,"link","retain",slot,"target",false)
             slot.unit,slot.aliasStart="target",nil
             ns.Rec("rule","raidcast","retain")
-        else ns.CastEnd("unit_gone") end
+        else
+            if not slot.aliasStart or not ok then pcall(ns.SlotTrace,"link",slot.aliasStart and "error" or "noAlias",slot,"target",false) end
+            ns.CastEnd("unit_gone")
+        end
     end
     local cb = castBars[unit]
     if not ns.enc or not cb then return end

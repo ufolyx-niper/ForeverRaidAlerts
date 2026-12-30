@@ -55,15 +55,15 @@ ns.DefineBoss(3343, function(lib)
             local u=one[1]
             if lib.query(UnitExists,u)==true and lib.query(ns.PublicCreature,u)==npc
                 and lib.query(UnitIsPlayer,u)==false and lib.query(UnitCanAttack,"player",u)==true then
-                if lib.query(UnitIsDeadOrGhost,u)~=false then return end
+                if lib.query(UnitIsDeadOrGhost,u)~=false then return nil,"inactive" end
                 local hp=lib.readHP(one,npc)
                 if hp then
-                    if hp<=threshold or hp>threshold+3 then return end
+                    if hp<=threshold or hp>threshold+3 then return nil,hp<=threshold and "passed" or "above" end
                     token=token or u
                 end
             end
         end
-        return token
+        return token,token and "near" or "missing"
     end
     function mod.discardPending(r) r.previous=nil end
     function mod.init(r)
@@ -71,13 +71,15 @@ ns.DefineBoss(3343, function(lib)
         local m=boss.byKey[line[1][2]]
         local function poll()
             local now=ns.Now()
-            if now+5>m.times[1][1] then return end
-            local u
-            if ns.db.enabled and ns.TrialOn("recast") and ns.RoleOK(m)
-                and (ns.MechOn(boss,m,"text") or ns.MechOn(boss,m,"sound")) then
-                u=sample(line.npc,line[1][1])
-            end
-            if u and u==r.previous and now-r.lastRead<=1 and ns.EarlyPreparation(boss,m) then return end
+            if now+5>m.times[1][1] then pcall(ns.HPTrace,"enrage","expired");return end
+            local u,state
+            if not ns.db.enabled or not ns.TrialOn("recast") then state="disabled"
+            elseif not ns.RoleOK(m) then state="role"
+            elseif ns.MechOn(boss,m,"text") or ns.MechOn(boss,m,"sound") then
+                u,state=sample(line.npc,line[1][1])
+            else state="off" end
+            pcall(ns.HPTrace,"enrage",state)
+            if u and u==r.previous and now-r.lastRead<=1 and ns.EarlyPreparation(boss,m) then pcall(ns.HPTrace,"enrage","accepted");return end
             r.previous,r.lastRead=u,now
             lib.later(r,.5,poll)
         end

@@ -1557,24 +1557,31 @@ end
 function GEN.twinEarly(r,yell)
     local T,st=r.rc.twin,r.gen
     local candidate=st.twinCandidate
-    if not T or not T.earlyFrom or not candidate or st.withdrawn or st.twinDone
-        or not ns.TrialOn("recast") or not ns.db.enabled then return end
+    if not T or not T.earlyFrom then return end
+    if not candidate or st.withdrawn or st.twinDone then
+        if yell and not st.twinDone then pcall(ns.TwinTrace,st.withdrawn and "already" or "absent",true,candidate) end
+        return
+    end
+    if not ns.TrialOn("recast") or not ns.db.enabled then
+        pcall(ns.TwinTrace,"disabled",yell,candidate);return
+    end
     local t=ns.Now()
-    if t<T.earlyFrom or t>=T.from or t<candidate.at or t-candidate.at>T.yellLimit then return end
+    if t<T.earlyFrom or t>=T.from or t<candidate.at or t-candidate.at>T.yellLimit then pcall(ns.TwinTrace,"stale",yell,candidate);return end
     local a,b=candidate.a,candidate.b
     local function active(u)
         return st.plates[u] and query(UnitExists,u)==true and query(UnitIsPlayer,u)==false
             and query(UnitCanAttack,"player",u)==true and query(UnitLevel,u)==-1
     end
-    if not active(a) or not active(b) then return end
+    if not active(a) or not active(b) then pcall(ns.TwinTrace,"inactive",yell,candidate);return end
     local same=query(UnitIsUnit,a,b)
     local x,y=ns.PublicCreature(a),ns.PublicCreature(b)
     local source=r.boss.castSource
     local function allowed(n) return not n or n==source.main or source.others[n] end
-    if same or not allowed(x) or not allowed(y) then return end
+    if same or not allowed(x) or not allowed(y) then pcall(ns.TwinTrace,same and "same" or "foreign",yell,candidate,same,x,y);return end
     if x and y then
-        if x==y then return end
-    elseif not yell or same~=false then return end
+        if x==y then pcall(ns.TwinTrace,"identical",yell,candidate,same,x,y);return end
+    elseif not yell or same~=false then pcall(ns.TwinTrace,"wait",yell,candidate,same,x,y);return end
+    pcall(ns.TwinTrace,"accepted",yell,candidate,same,x,y)
     st.withdrawn=t
     for _,key in ipairs(T.clear) do
         qClear(r,st.rule,key,"early",t)
@@ -1586,15 +1593,18 @@ end
 function GEN.yell(r)
     if r.rc.twin then GEN.twinEarly(r,true) end
     local rule, st = r.rc.yellPair, r.gen
-    if not rule or not st.twinAt or st.yellDone then return end
+    if not rule then return end
+    if not st.twinAt or st.yellDone then
+        pcall(ns.RaidTrace,"pair",st.yellDone and "already" or "before");return
+    end
     local t = ns.Now()
-    if not st.yellAt and within(t - st.twinAt, rule.afterTwin) then st.yellAt = t
+    if not st.yellAt and within(t - st.twinAt, rule.afterTwin) then st.yellAt = t;pcall(ns.RaidTrace,"pair","first")
     elseif st.yellAt and within(t, rule.second) and within(t - st.yellAt, rule.gap) then
-        st.yellDone = true
+        st.yellDone = true;pcall(ns.RaidTrace,"pair","paired")
         -- A single-use hint completes its own forecast, even when it lands before the estimated range.
         emit(r, r.gen.rule, rule.key, "yell_end", nil, "void", t)
         emit(r, r.gen.rule, rule.key, "yell_pair", nil, "live", t)
-    end
+    else pcall(ns.RaidTrace,"pair",st.yellAt and "second" or "outside") end
 end
 
 function GEN.cast(r, short, unit, guid, hostile, level, spell, bar,npc)
@@ -1751,6 +1761,7 @@ function GEN.twinCheck(r)
         st.withdrawn=t
     end
     pcall(ns.StudyPlate,"lock")
+    pcall(ns.RaidTrace,"pair","locked",n)
     st.twinDone, st.twinAt = true, t       -- locked at once: the second plate exists for as little as 0.6 s, nothing is checked later
     for _, k in ipairs(T.clear or {}) do
         qClear(r, r.gen.rule, k, "twin", t)
@@ -1769,8 +1780,10 @@ function GEN.plate(r, unit)
     if isSecret(unit) or type(unit) ~= "string" then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
     local hostile = query(UnitCanAttack, "player", unit)
     local level = query(UnitLevel, unit)
-    level=ns.CastQualification(r.boss,unit,hostile,level)
+    local unused,basis
+    level,unused,basis=ns.CastQualification(r.boss,unit,hostile,level)
     pcall(ns.StudyPlate,"add",unit,hostile,level)
+    if basis=="foreign" then pcall(ns.RaidTrace,"twin","foreign","plate",nil,unit,nil,nil,nil,"notRun","other","notRun") end
     if hostile == nil or level == nil then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
     local T=r.rc.twin
     if T.earlyFrom and not st.plates[unit] and hostile==true and level==-1 and ns.Now()>=T.earlyFrom
