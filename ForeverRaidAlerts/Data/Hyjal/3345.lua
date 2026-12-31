@@ -70,6 +70,8 @@ ns.DefineBoss(3345, function(lib)
 
     local R3345 = { name = "3345", trial = "recast" }
     local mod3345 = {}
+    -- Existing lower bound for an unconfirmed return, measured from the first fall.
+    local RETURN_MIN = 32 - EPS
     local KEYS3345 = { "spit", "scream", "miasma", "bite" }
 
     function mod3345.init(r)
@@ -110,7 +112,6 @@ ns.DefineBoss(3345, function(lib)
     end
     local function removed(r,u)
         local s=r.s
-        if s.exitUnit==u then s.exitUnit=nil end
         local x=s.swap
         if s.host==u then
             if x and not s.ambiguous and lib.within(ns.Now()-x.at,{.7,1.35})
@@ -174,7 +175,7 @@ ns.DefineBoss(3345, function(lib)
                 finish(r,"returnSpell")
                 return
             end
-            if not st.returned and ns.Now()-st.lastExit<32 then return end
+            if not st.returned and ns.Now()-st.lastExit<RETURN_MIN then return end
         end
         local previous=st.p.has and st.p.s
         local name, s = pairStep(r, st.p, rc, rc.bands, short, guid)
@@ -189,17 +190,18 @@ ns.DefineBoss(3345, function(lib)
 
     -- 1.6.4: the exits are counted. The first one clears the repeating keys, announces Kathris and plans Possession and every round of the second
     -- part; the second one clears them again and plans Piercing Wail. A second event less than exitGap seconds after the one before is the same exit
-    -- (another unit token).
+    -- (another unit token). Without a confirmed return, a later alias can
+    -- still describe that first fall. Never restart the window on a repeat.
     function mod3345.targetable(r, unit)
         local rc, st = r.rc, r.s
         if st.exited>=2 or lib.isSecret(unit) or type(unit)~="string" or lib.friendlyToken(unit) then return end
         local id=lib.query(ns.PublicCreature,unit)
         if id and id~=250075 then return end
         if not lib.bossExit(unit) then
-            if st.ticket and id==250075 and ns.Now()-st.lastExit>=32 and actor(unit,id) then finish(r,"returnActive") end
+            if st.ticket and id==250075 and ns.Now()-st.lastExit>=RETURN_MIN and actor(unit,id) then finish(r,"returnActive") end
             return
         end
-        if st.exited==1 and not st.returned and ns.Now()-st.lastExit<32 and st.exitUnit==unit then
+        if st.exited==1 and not st.returned and ns.Now()-st.lastExit<RETURN_MIN then
             note(r,R3345,"possess","repeatExit",ns.Now());return
         end
         local t = ns.Now()
@@ -213,7 +215,6 @@ ns.DefineBoss(3345, function(lib)
             emit(r, R3345, "kathris", "exit", nil, "live", t)
             local g = rc.possessAfter
             emit(r, R3345, "possess", "exit1", { { t + g[1], t + g[2] } }, "plan", t)
-            st.exitUnit=unit
             if ns.TrialOn("recast") and not r.suppressed.possess then st.ticket=ns.TimelineGeneration(boss,"possess") end
             for _, k in ipairs(KEYS3345) do
                 local offs = {}

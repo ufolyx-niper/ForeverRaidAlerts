@@ -1092,7 +1092,7 @@ ns.On("UNIT_AURA", function(_, unit)
     if not get then return end
     local map = ns.enc.map
     for _, a in ipairs(ns.auraList or {}) do
-        if a.map == map and a.unit ~= "cotank" then      -- co-tank entries watch another unit; each self debuff is probed once
+        if a.map == map and a.unit ~= "cotank" and a.trig == 0 then      -- co-tank entries watch another unit; each self debuff is probed once
             local ok, data = pcall(get, a.spell)
             if not ok then
                 auraProbe = auraProbe + 1

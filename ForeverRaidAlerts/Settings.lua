@@ -298,7 +298,7 @@ function ns.PersonalSample(a, play)
         if result == "failed" then return ns.L.sampleFail end
         if result ~= "voice" then key = nil end
     end
-    local label = ns.L.personal:format(sampleName(key,tone,nil,nil,a))
+    local label = (a.trig == 2 and ns.L.personalRemoved or ns.L.personal):format(sampleName(key,tone,nil,nil,a))
     if not play then return label end
     local off = ns.db.aura[ns.AuraKey(a)] == false or (a.trial and not ns.TrialOn("dgaura"))
     return (off and ns.L.sampleOff or ns.L.sampleOnly) .. ns.L.auditionSep .. label

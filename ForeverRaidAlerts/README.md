@@ -4,6 +4,8 @@
 
 ## 简体中文
 
+深穴翁布里诺斯的混沌标记从你身上消失时，新增“快躲开”语音，提醒躲避地狱火。原有中招提醒和末日印记不变。可在“本人减益声音”单独试听或关闭“本人移除”一项。原先关闭混沌标记者升级后沿用静音。移除可能来自驱散、到期或死亡，不能凭声音判断已安全。
+
 加拉里斯首次退场后，复活后的技能条在预计复活前约10秒才出现。若设置的提前量更短，按较短时间显示。出现相符的回场信号时，复活条可提前结束，保留原提醒。荒野之王的野性形态可凭可靠读条提前确认。尼苏斯重复起手能对应同一次入梦时，可按施法成功时间校准苏醒。阿拉罗的早期喊话配合新姓名板可显示晶化和旋风预计条。迷时军团的邪能薪火和歌木的开门可核对同次读条的公开编号。这些判断无需读取血量，沿用施法识别试用开关，仍可能误判或漏报。开启研究采集后，20人海山和10人深穴已识别的首领战会在本机记录客户端语言和首领血量百分比是否可读，不保存具体血量，不影响提醒。
 
 开启研究采集后，20人海加尔山和10人深穴已识别的首领战会在本机限量记录施法与交接、单位状态、本人死亡与返回、部分本人减益，以及可读取的队伍控制状态和层数。团员只记队伍位置。新记录不含姓名、聊天内容和具体血量，不上传。记录受限或截断时可能缺失，不能证明实际听见提醒或当时可以操作。可在“记录与试用功能”中关闭研究采集。本场关闭后，下次开战才会按设置恢复。正常登出或脱战重载后写入存档。提醒、语音和计时不变。海加尔山还会记录暮歌双板、喊话到达和既有血量检查的判定。
@@ -104,6 +106,8 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 **安装**　在 WowUp 选择 Forever，通过「从 URL 安装」粘贴下方仓库地址。手动安装请下载[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 结尾的附件，解压到 `Interface/AddOns`。
 
 ## 繁體中文
+
+深穴翁布里諾斯的混沌標記從你身上消失時，新增「快躲開」語音，提醒躲避地獄火。原有中招提醒和末日印記不變。可在「本人減益聲音」單獨試聽或關閉「本人移除」一項。原先關閉混沌標記者升級後沿用靜音。移除可能來自驅散、到期或死亡，不能憑聲音判斷已安全。
 
 加拉里斯首次退場後，復活後的技能條在預估復活前約10秒才出現。若設定的提前量較短，依較短時間顯示。有相符的回場訊號時，復活條可提前結束，保留原提醒。荒野之王的野性形態可依可靠施法條提前確認。尼蘇斯重複起手能對應同一次入夢時，可依施法成功時間校準甦醒。阿拉羅的早期喊話配合新名條可顯示晶化和旋風預估條。迷時軍團的邪能薪火和歌木的開門可核對同次施法條的公開編號。這些判斷無需讀取血量，沿用施法識別試用開關，仍可能誤判或漏報。開啟研究採集後，20人海加爾山和10人深穴已識別的首領戰會在本機記錄用戶端語言和首領血量百分比是否可讀，不儲存具體血量，不影響提醒。
 
@@ -207,6 +211,8 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 **安裝**　在 WowUp 選擇 Forever，使用下方儲存庫網址安裝。手動安裝請下載[最新版本](https://github.com/ufolyx-niper/ForeverRaidAlerts/releases/latest)中以 `-forever.zip` 結尾的附件，解壓縮至 `Interface/AddOns`。
 
 ## English
+
+The Off you alert for spell 1295767 is tied only to the debuff leaving your own character, and it uses the Dodge cue to remind you to watch for the Infernal. It doesn't tell you why the debuff ended, so don't treat it as proof of a successful dispel. You can preview it or turn it off on its own under Sounds for debuffs on you, and if you had already muted this spell, the new alert starts out muted too.
 
 After Gharalis first leaves the fight, post revive ability bars appear about 10 seconds before the expected revive, or later if your lead time is shorter. Matching evidence can end the revive bar early without changing spoken warnings. A reliable cast can confirm The Wild King sooner. Once repeated Nythus starts are matched to one cast, successful dream entry can calibrate awakening. An early yell plus new nameplates can start an estimated bar for Restoration of Ala’ro. Time-Lost Battalion Fel Kindling starts and Del’lynar Songwood Open Portal timing can be checked against the same public cast. These new phase checks use the trial recognition toggle, ignore boss health and may be wrong. Diagnostics add client language and health readability. Only during recognized boss fights in 20 player Hyjal and 10 player Barrow Deeps, research capture records the client language category and whether the boss health percentage can be read, without saving health values or affecting bars or spoken warnings.
 
@@ -423,7 +429,7 @@ All four voices are bundled with FRA, so no separate voice pack is needed. Tones
 |---|---|---|
 | 奥妮克希亚的巢穴 Onyxia's Lair | 1 | 22686 |
 | 海加尔山 Hyjal Summit | 66 | 1250381, 1250387, 1258572, 1258753, 1258971, 1263129, 1263738, 1269404, 1269532, 1269546, 1269555, 1269585, 1269603, 1269624, 1269877, 1270427, 1270650, 1270651, 1271000, 1271351, 1271352, 1271414, 1272606, 1272962, 1272973, 1272982, 1280468, 1286298, 1286299, 1287735, 1287976, 1288558, 1288559, 1288560, 1288561, 1288908, 1289126, 1289130, 1289131, 1289133, 1289140, 1289141, 1289433, 1289435, 1289941, 1290729, 1290793, 1291147, 1291383, 1293991, 1294208, 1294273, 1294353, 1294444, 1294620, 1294914, 1298627, 1300821, 1313148, 1313152, 1313153, 1313330, 1315237, 1323243, 1327369, 1331079 |
-| 深穴 The Barrow Deeps | 20 | 1292387, 1292397, 1292407, 1292412, 1293537, 1295651, 1295687, 1295704, 1295722, 1295767, 1295809, 1297904, 1301177, 1305338, 1305343, 1305350, 1306262, 1308207, 1310753, 1311628 |
+| 深穴 The Barrow Deeps | 21 | 1292387, 1292397, 1292407, 1292412, 1293537, 1295651, 1295687, 1295704, 1295722, 1295767, 1295767 (移除 / Off you), 1295809, 1297904, 1301177, 1305338, 1305343, 1305350, 1306262, 1308207, 1310753, 1311628 |
 
 ### 换坦提示音 Tank swap sounds
 

@@ -1,5 +1,5 @@
 local ADDON, ns = ...
-ns.version = "1.63.0"
+ns.version = "1.63.1"
 ns.bosses = {}
 ns.zones = {}
 
@@ -132,7 +132,7 @@ ns.defaults = {
     xcap = true,             -- 1.5.1: research capture in raid encounters (Capture.lua); a save without the key counts as on
     auraVoice = true,        -- use bundled voice for personal and tank alerts
     timerVoice = true,       -- the two timer sounds that have a clip use it
-    aura = {},
+    aura = {}, markRemovalMigrated = true,
     sessions = {},
 }
 
@@ -305,7 +305,12 @@ function ns.InitDB()
             if type(a[name])~="table" then a[name]={x=g[1],y=g[2],scale=g[3],compact=g[4]} end
         end
     end
+    -- Carry over an old mute once. Enabling the new cue later clears its key.
+    local inheritMute = not FRA2DB.markRemovalMigrated
     fill(FRA2DB, ns.defaults)
+    if inheritMute and FRA2DB.aura["3052:1295767:0"] == false and FRA2DB.aura["3052:1295767:2"] == nil then
+        FRA2DB.aura["3052:1295767:2"] = false
+    end
     if fresh then ns.InitialAuraSounds(FRA2DB) end
     ns.db = FRA2DB
     ns.CheckListSettings(ns.db)

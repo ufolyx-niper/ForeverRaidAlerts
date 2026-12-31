@@ -101,6 +101,7 @@ ns.Aura(3052, 1297904, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, n
 ns.Aura(3052, 1295687, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "debuffyou")
 ns.Aura(3052, 1295704, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runout")
 ns.Aura(3052, 1295767, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runout")
+ns.Aura(3052, 1295767, 2, "aura", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "runaway")
 ns.Aura(3052, 1295809, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
 ns.Aura(3052, 1295722, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "watchfeet")
 ns.Aura(3052, 1292387, 0, "danger", "Own:证据/覆盖/深穴-1.6.6.csv", nil, nil, "debuffyou")

@@ -506,7 +506,7 @@ local function buildBoss(W, pg)
     local ROW_H = 56
     local personal = {}
     for _, a in ipairs(ns.auraList) do
-        if not a.unit then
+        if not a.unit and a.trig == 0 then
             local id = a.map .. ":" .. a.spell
             if personal[id] == nil then personal[id] = a else personal[id] = false end
         end

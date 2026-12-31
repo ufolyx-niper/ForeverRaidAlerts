@@ -112,6 +112,7 @@ ns.callSpecial = {
     ["3052:0:player:1292387:0:*:debuffyou"] = "shadowStrike",
     ["3052:0:player:1295704:0:*:runout"] = "outFirst",
     ["3052:0:player:1295767:0:*:runout"] = "outFirst",
+    ["3052:0:player:1295767:2:*:runaway"] = "dodge",
     ["3052:0:player:1301177:0:*:stunyou"] = "bubbleTrap",
     ["3052:0:player:1310753:0:*:justrun"] = "leaveBeam",
     ["3052:3483:power:*:scatter"] = "overwhelming",
