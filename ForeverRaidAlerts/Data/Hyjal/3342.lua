@@ -71,9 +71,9 @@ ns.DefineBoss(3342, function(lib)
               text = true, sound = true, sev = 2, say = { HEALER = "dispelnow" }, src = COV, n = 14,
               act = { HEALER = T("解咒、毒、疾病", "Cleanse curses, poisons, diseases"), ALL = T("等驱散", "Afflicted, await dispel") } },
             -- anchor + {3.2, 4.1}, {40.4, 41.4}, {71.5, 73.7}
-            { key = "ffire", spell = 1288561, zh = "精灵之火", en = "Faerie Fire", kind = "list", times = {},
+            { key = "ffire", spell = 1288561, forecastTone="slamincoming", voicePriority=22, preCue={TANK="armorSoon"}, zh = "精灵之火", en = "Faerie Fire", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "slamincoming" }, src = COV, n = 14,
-              act = { TANK = T("开减伤", "Armor reduced, use defensive"), HEALER = T("抬满坦克", "Top tank") } },
+              act = { TANK = T("防备减甲", "Armor drop soon"), HEALER = T("抬满坦克", "Top tank") } },
             -- anchor + {2.1, 4.1}
             { key = "moonfire", spell = 1331079, zh = "月火术", en = "Moonfire", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { HEALER = true }, voice = "aesoon", src = COV, n = 14,

@@ -32,9 +32,29 @@ ns.DefineBoss(3488, function(lib)
 
     -- 3488 Umbrinoth, the hidden last boss. Late simultaneous rifts have no separate cast start. Keep the forecast distinct from a completed 3 s portal.
     -- Rounds 7-11 of Marks now have five complete samples. Round 13 remains bar only.
-    -- Hellhounds and felguards of the second and third rift were seen in one pull each: no alert of their own. Phase Explosion of the imps starts 34 to 62 s after
-    -- the rift: it is in the sentence of the imps.
+    -- Name only the first active, identified plate of each type per pull.
+    -- A portal timer cannot identify its occupants or prove another wave.
+    local adds = {
+        [265793] = T("邪能小鬼", "Fel Imps"),
+        [266100] = T("暴怒的恶魔卫士", "Enraged Felguard"),
+        [266079] = T("地狱猎犬", "Felhunters"),
+    }
+    local function plate(r,unit)
+        if lib.isSecret(unit) or type(unit)~="string" or not unit:match("^nameplate%d+$") then return end
+        local id=lib.query(ns.PublicCreature,unit)
+        local label=adds[id]
+        if not label or r.seenAdd and r.seenAdd[id] then return end
+        if lib.query(UnitIsPlayer,unit)~=false or lib.query(UnitCanAttack,"player",unit)~=true
+            or lib.query(UnitAffectingCombat,unit)~=true or lib.query(UnitIsDead,unit)~=false then return end
+        r.seenAdd=r.seenAdd or {}
+        r.seenAdd[id]=true
+        local m=r.boss.byKey[id==265793 and "imps" or "riftnow"]
+        if not ns.db.enabled or not ns.TrialOn("recast") or not ns.MechOn(r.boss,m,"text") then return end
+        local shown=ns.Text(ns.LT(label),1,"add"..id)
+        ns.Out(m.key,0,"text",shown and "show" or "skipped","recog",tostring(id))
+    end
     return {
+        observe={spell=1295983,npc=259913,key="cavenow",lock=5,span=1.5},
         teamRoute="team",
         raidList={ids={1295704,1295767}, possible={includeDispelTypes={Curse=true,Magic=true},isFromPlayerOrPlayerPet=false}},
         id = 3488, map = MAP, zh = "翁布里诺斯", en = "Umbrinoth",
@@ -56,7 +76,7 @@ ns.DefineBoss(3488, function(lib)
                 { key = "rift", dur = { 2.7, 3.4 }, between = { { 60, 165 } }, live = "riftnow", once = true,
                   append = { { key = "imps", offs = { { 9.7, 10.2 }, { 14.7, 15.2 } } }, { key = "rift", offs = {}, adopt = true } } },
                 { key = "rift", id = "later", dur = { 2.7, 3.4 }, between = { { 165.1, 393.9 } }, live = "riftnow" },
-                { key = "cave", dur = { 3.7, 4.3 }, between = { { 394, 600 } }, live = "cavenow" },
+                { key = "cave", dur = { 3.7, 4.3 }, between = { { 394, 600 } } }, -- claim the full cast before trying a later START as a slash or rain
             },
         },
         mechs = {
@@ -84,22 +104,22 @@ ns.DefineBoss(3488, function(lib)
               act = { ALL = T("传送门将开", "Rift soon") } },
             { key = "riftnow", spell = 1295984, zh = "虚空撕裂", en = "Nether Tear", kind = "live", guess = true,
               text = true, sound = true, sev = 3, voice = "newportal", src = WIN, n = 12,
-              act = { TANK = T("准备接小怪", "Prep add pickup"), HEALER = T("看小怪仇恨", "Watch add threat"), DAMAGER = T("转火传送门", "Swap to rift") } },
+              act = { ALL = T("传送门刷新", "Portal open - watch for adds") } },
             { key = "legion", spell = 1295981, zh = "军团之力", en = "Might of the Legion", kind = "list", lead = 45, guess = true,
               times = { { 394.5, 450.5 } }, stage = "prepare", bar = false, text = true, sound = true, sev = 2, voice = "mobsoon", src = "2026-12-17", n = 4,
-              act = { ALL = T("多门防小鬼", "If multiple rifts, imps soon") } },
+              act = { ALL = T("留意多门", "Multiple portals expected") } },
             { key = "cave", spell = 1295983, zh = "塌方", en = "Cave In", kind = "list", lead = 45, guess = true,
               times = { { 420.0, 489.5 } }, bar = true, text = true, sound = false, sev = 1, src = "2026-12-17", n = 4,
-              act = { ALL = T("看脚下", "Watch cast and ground") } },
-            { key = "cavenow", spell = 1295983, ownName = true, zh = "塌方落下", en = "Cave In landed", kind = "live", guess = true,
-              text = true, sound = true, sev = 2, voice = "watchstep", src = "2026-12-17", n = 4,
-              act = { ALL = T("躲落点", "Landed, watch feet") } },
+              act = { ALL = T("准备应对团晕", "Cave In soon - raid stun"), HEALER = T("晕前抬满", "Top up raid - stun soon") } },
+            { key = "cavenow", retireForecast = "cave", spell = 1295983, ownName = true, zh = "塌方施法", en = "Cave In casting - stun incoming", kind = "live", guess = true,
+              text = true, sound = true, sev = 2, voice = "stunsoon", onCue = { HEALER = "heals" }, src = "2026-12-17", n = 4,
+              act = { ALL = T("准备应对团晕", "Cave In casting - stun incoming"), HEALER = T("晕前抬满", "Top up raid - stun soon") } },
             { key = "berserk", spell = 1289125, zh = "狂暴", en = "Berserk", kind = "list", lead = 30, guess = true,
               times = { { 510.5, 514.5, true } }, bar = true, text = false, sound = false, sev = 1, src = "2026-12-17", n = 2,
               act = { ALL = T("提前击杀", "Kill boss before this") } },
             { key = "imps", spell = 1296562, zh = "召唤小鬼", en = "Imp Summon", kind = "list", times = {}, guess = true,
-              bar = true, text = true, sound = true, sev = 2, say = { TANK = "killmob", DAMAGER = "killmob" }, src = WIN, n = 12,
-              act = { TANK = T("收拢小鬼", "Gather imps"), HEALER = T("盯被追者", "Heal chased players"), DAMAGER = T("打小鬼，断爆炸", "Kill imps, interrupt Phase Explosion") } },
+              bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon" }, src = WIN, n = 12,
+              act = { ALL = T("留意小鬼", "Imps soon") } },
         },
-    }, lib.withGeneric({channel=channel})
+    }, lib.withGeneric({channel=channel,plate=plate})
 end)

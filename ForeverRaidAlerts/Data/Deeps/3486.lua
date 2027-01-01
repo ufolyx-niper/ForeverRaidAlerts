@@ -51,7 +51,7 @@ ns.DefineBoss(3486, function(lib)
               act = { TANK = T("开最大减伤", "Use strongest defensive"), HEALER = T("开团队冷却", "Use raid cooldowns"), DAMAGER = T("先打火图腾", "Swap to totems, Fire first") } },
             { key = "watertotem", spell = 1298797, zh = "召唤水之图腾", en = "Summon Water Totem", kind = "live",
               text = true, sound = false, sev = 1, role = { HEALER = true, DAMAGER = true },
-              act = { ALL = T("打水泡救人", "Break trapped allies' bubbles") } },
+              act = { ALL = T("有人被困再破泡", "Break bubbles to free trapped allies") } },
             { key = "windtotem", onCue={TANK="deepDef",HEALER="deepTank",DAMAGER="deepWind"}, spell = 1298799, zh = "召唤风之图腾", en = "Summon Wind Totem", kind = "live",
               text = true, sound = true, sev = 2, say = { TANK = "defensive" },
               act = { TANK = T("开减伤", "Use defensive"), HEALER = T("盯住坦克", "Watch tank"), DAMAGER = T("打风图腾", "Swap to Wind Totem") } },

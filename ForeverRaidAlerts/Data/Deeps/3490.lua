@@ -13,6 +13,7 @@ ns.DefineBoss(3490, function(lib)
         phaseTimers = {
             [1293002]={key="shroud",npc=259912,event="SUCCEEDED",slot="ring",label="dark",duration=22,lock=25,color={.78,.57,1}},
             [1292836]={npc=259912,event="SUCCEEDED",slot="ring",cancel="shroud"},
+            [1292832]={key="avatar",npc=259912,requireNPC=true,event="SUCCEEDED",slot="ring",label="burst",role="DAMAGER",duration=10,lock=12,color={1,.78,.27}},
         },
         teamRoute="separate",
         id = 3490, map = MAP, zh = "索尼娅·暗影之谷", en = "Sonya Darkhallow",

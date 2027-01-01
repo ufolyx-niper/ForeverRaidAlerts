@@ -45,7 +45,7 @@ ns.DefineBoss(3341, function()
             -- keep
             { key = "bulwark", spell = 1271632, zh = "星界壁垒", en = "Astral Bulwark", kind = "cycle", first = { 60.1, 61.9 }, gap = { 141.2, 142.4 },
               bar = true, text = true, sound = true, sev = 2, voice = "aesoon", src = FIT, n = 14,
-              act = { ALL = T("注意三波伤害", "Prep for three damage waves"), HEALER = T("抬满团血", "Top raid") } },
+              act = { ALL = T("护盾后有瀑流", "Shield signals damage waves to follow"), HEALER = T("抬满团血", "Top raid") } },
             -- keep
             { key = "cascade", spell = 1288388, zh = "月神瀑流", en = "Lunar Cascade", kind = "cycle", first = { 63.1, 65.6 }, gap = { 141.9, 142.4 },
               bar = true, text = true, sound = true, sev = 2, voice = "pushbackincoming", src = FIT, n = 14,

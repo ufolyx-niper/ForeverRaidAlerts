@@ -590,7 +590,9 @@ local function place(b, anchor, y, h, big, now)
     elseif b.l>b.e then
         b:SetMinMaxValues(0,1)
         b:SetValue(b.windowCountdown and math.max(0,(b.l-now)/(b.l-b.e)) or 1)
-        b.time:SetText(b.windowCountdown and (ns.L.anyMoment.." "..math.max(0,math.ceil(b.l-now))) or ns.L.anyMoment)
+        local hint = b.wide and b.waitMech and ns.db.actionText and ns.enc
+            and ns.MechOn(ns.enc.boss,b.waitMech,"text") and ns.ResponseText(b.waitMech.waitCue)
+        b.time:SetText(b.windowCountdown and (ns.L.anyMoment.." "..math.max(0,math.ceil(b.l-now))) or hint or ns.L.anyMoment)
     else
         b:SetValue(0); b.time:SetText("")
     end
@@ -693,7 +695,7 @@ function ns.BarStart(info)
     local now = GetTime()
     b.id, b.e, b.l, b.cast, b.open, b.preview = info.id, info.e, info.l, info.cast, info.open, info.preview
     b.groupClock=info.groupClock
-    b.owner, b.windowCountdown = info.owner, info.windowCountdown
+    b.owner, b.windowCountdown, b.waitMech = info.owner, info.windowCountdown, info.waitMech
     b.emphasize = info.emphasize
     b.sev = info.sev or 2      -- set on every start, so a frame taken from the pool or updated in place never keeps an old value
     b.total = math.max(info.e - now, 0.1)

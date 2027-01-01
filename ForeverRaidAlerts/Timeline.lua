@@ -288,7 +288,7 @@ local function startBar(m, it)
     if active and active.owner and active.owner ~= it then expire(m, active.owner) end
     s.latest = it
     if it.reserve then reserveNote(m.key,"request") end
-    ns.BarStart({ id = m.key, owner = it, windowCountdown = m.windowCountdown and it.l > it.e, label = it.barLabel or name(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
+    ns.BarStart({ id = m.key, owner = it, waitMech = m.waitCue and m, windowCountdown = m.windowCountdown and it.l > it.e, label = it.barLabel or name(m), spell = m.spell, e = ns.enc.t0 + it.e, l = ns.enc.t0 + it.l, sev = m.sev or 2, emphasize = m.emphasize })
     ns.Out(m.key, it.round, "bar", "start", it.basis, string.format("%.1f-%.1f", it.e, it.l))
 end
 
@@ -819,7 +819,10 @@ function ns.ObservedTime(boss,rule,at)
     if not s or not ns.enc or ns.enc.boss~=boss then return end
     local now=ns.Now()
     if m.kind=="live" then
-        if at then ns.TimelineLive(boss,m.key) end
+        if at then
+            if m.retireForecast then ns.TimelineVoid(boss,m.retireForecast) end
+            ns.TimelineLive(boss,m.key)
+        end
         return
     end
     s.nextCycle=nil

@@ -1,20 +1,19 @@
 local _, ns = ...
--- Raid references: DBM-Raids-Forever and DBM-Raids-Vanilla r847, or cited local evidence.
+-- Raid references: DBM-Raids-Forever r848 and DBM-Raids-Vanilla r847, or cited local evidence.
 -- ns.Aura(map, spellID, trig, soundKey, source, trial, unit, voice)
 -- Trigger 0 = added, 1 = applications increased, 2 = removed. tools/voice_keys.py checks
 -- DBM's aura ID, unit, trigger, comment state and voice against FRA's action choices.
 -- For Heaven's Wrath and Arcane Bloom, FRA keeps the run-out instruction on you.
 ns.Aura(3052, 1311628, 0, "aura", "BarrowDeeps/Chillhowl.lua:24", nil, nil, "watchfeet")
 ns.auraList[#ns.auraList].freshOff=true
-ns.Aura(3052, 1301177, 0, "danger", "BarrowDeeps/ElderTangleclaw.lua:35", nil, nil, "stunyou")
-ns.Aura(3052, 1308207, 0, "danger", "BarrowDeeps/KhaliththeDreadspinner.lua:34", nil, nil, "fixateyou")
-ns.Aura(3052, 1293537, 0, "danger", "BarrowDeeps/WellofSorrow.lua:29")
+ns.Aura(3052, 1301177, 0, "danger", "BarrowDeeps/ElderTangleclaw.lua:37", nil, nil, "stunyou")
+ns.Aura(3052, 1308207, 0, "danger", "BarrowDeeps/KhaliththeDreadspinner.lua:36", nil, nil, "fixateyou")
+ns.Aura(3052, 1293537, 0, "danger", "BarrowDeeps/WellofSorrow.lua:31")
 ns.Aura(2981, 1258971, 0, "danger", "HyjalSummit/AncientofDecay.lua:22", nil, nil, "runout")
-ns.Aura(2981, 1250387, 0, "danger", "HyjalSummit/Bandalar.lua:28", nil, nil, "runout")
-ns.Aura(2981, 1250381, 0, "danger", "HyjalSummit/Bandalar.lua:29", nil, nil, "helpdispel")
+ns.Aura(2981, 1250387, 0, "danger", "HyjalSummit/Bandalar.lua:30", nil, nil, "runout")
+ns.Aura(2981, 1250381, 0, "danger", "HyjalSummit/Bandalar.lua:31", nil, nil, "helpdispel")
 ns.Aura(2981, 1289130, 0, "aura", "HyjalSummit/CouncilofThorns.lua:17", nil, nil, "watchfeet")
 ns.Aura(2981, 1298627, 0, "danger", "HyjalSummit/GharalistheAbyssal.lua:24", nil, nil, "runout")
-ns.Aura(2981, 1287735, 0, "danger", "HyjalSummit/GharalistheAbyssal.lua:26", nil, nil, "stunyou")
 ns.Aura(2981, 1263129, 0, "danger", "HyjalSummit/GharalistheAbyssal.lua:27", nil, nil, "bleedyou")
 ns.Aura(2981, 1269555, 0, "danger", "HyjalSummit/KathristheHaunted.lua:21", nil, nil, "runout")
 ns.Aura(2981, 1286298, 0, "danger", "HyjalSummit/KathristheHaunted.lua:21", nil, nil, "runout")
@@ -122,7 +121,7 @@ ns.Aura(2981, 1291147, 1, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil,
 ns.Aura(2981, 1269404, 0, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil, "cotank", "swapsoon")
 -- Tank swaps: Jagged Wounds of 3484 sounds when the other tank gains it and when a further hit adds a stack; Arcane Vulnerability of 3487 (83 of 108 hits in the
 -- records were followed by a swap) and Shadow Strike of 3490 (110 of 143).
-ns.Aura(3052, 1303673, 0, "taunt", "BarrowDeeps/Amethrax.lua:29", nil, "cotank", "tauntboss")
+ns.Aura(3052, 1303673, 0, "taunt", "BarrowDeeps/Amethrax.lua:31", nil, "cotank", "tauntboss")
 ns.Aura(3052, 1303673, 1, "taunt", "Own:证据/覆盖/深穴-1.6.6.csv", nil, "cotank", "tauntboss")
 ns.Aura(3052, 1298674, 0, "taunt", "Own:证据/覆盖/深穴-1.6.6.csv", nil, "cotank", "tauntboss")
 ns.Aura(3052, 1292387, 0, "taunt", "Own:证据/覆盖/深穴-1.6.6.csv", nil, "cotank", "tauntboss")

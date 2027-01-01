@@ -5,19 +5,15 @@ ns.DefineBoss(3345, function(lib)
     local COV = "海加尔窗口-1.6.4.json"
     local MAP = 2981
 
-    -- 3345 Gharalis the Abyssal. Gharalis falls at 54 to 68 s and Kathris takes over for about 35 s. Possession and Piercing Wail are planned after the
-    -- recognised health events (empty lists until then); the arrival of Kathris is a live prompt.
+    -- The banshee may end the encounter. Only the first exit drives a return forecast.
     local boss = {
         teamRoute="team",
         raidList={ids={1298627}},
         id = 3345, map = MAP, zh = "深渊者加拉里斯", en = "Gharalis the Abyssal",
-        milestones = {
-            [2] = { npc = 254472, { 40, "wail", T("留意哀嚎", "Piercing Wail"), HEALER = T("准备群疗", "Prep healing") } },
-        },
-        roster = { { zh = "深渊者加拉里斯", en = "Gharalis the Abyssal" }, { zh = "卡斯里斯", en = "Kathris" } },
+        roster = { { zh = "深渊者加拉里斯", en = "Gharalis the Abyssal" }, { zh = "卡斯里斯", en = "Kathris", npc = 254472 } },
         targets = { burst = { "possess", 1287664 } },
         recog = {
-            drives = { "spit", "scream", "miasma", "bite", "possess", "wail" },
+            drives = { "spit", "scream", "miasma", "bite", "possess" },
             -- 1.6.5: the rounds of the second part, as offsets from the revive window (exit + possessAfter), public fights (a round seen in fewer than
             -- three fights is marked true: it is widened by 3 s on both sides when it is planned)
             revive = { spit = { { 2.3, 7.0 }, { 18.9, 26.3 }, { 37.5, 45.3 }, { 54.2, 62.2 }, { 79.1, 79.2, true } },
@@ -29,9 +25,7 @@ ns.DefineBoss(3345, function(lib)
             screamGap = { 18.1, 43.8 },        -- Boiling Scream start to the next start (second part: one round ahead only, the later rounds stay as they were planned)
             bands = { scream = { 1.7, 2.5 }, spit = { 2.5, 3.5 } },       -- cast duration classes, seconds [lo, hi)
             minDur = 0.5, maxWidth = 6.0,
-            -- 1.6.4: the boss leaves twice, at least 10 s apart (Kathris takes over, then Gharalis comes back). First exit: Kathris appears and Possession
-            -- is planned; second exit: Piercing Wail is planned.
-            exitGap = 10.0, possessAfter = { 33.0, 37.0 }, wailAfter = { 13.0, 26.0 }, -- 12/22: hit 15.13 s after exit, allow 2 s to react
+            exitGap = 10.0, possessAfter = { 33.0, 37.0 },
         },
         mechs = {
             -- keep
@@ -53,9 +47,6 @@ ns.DefineBoss(3345, function(lib)
             { key = "possess", spell = 1287664, ownName = true, zh = "首领复活", en = "Gharalis revives", kind = "list", times = {},
               bar = true, text = true, sound = true, sev = 2, lead = 25, say = { TANK = "swapsoon", DAMAGER = "dpshard" }, src = COV, n = 14,
               act = { TANK = T("接住首领", "Pick up boss"), HEALER = T("集中抬坦", "Focus tank heals"), DAMAGER = T("开爆发", "Boss vulnerable, burst") } },
-            { key = "wail", spell = 1287735, zh = "穿透哀嚎", en = "Piercing Wail", kind = "list", times = {},
-              bar = true, text = true, sound = true, sev = 2, lead = 25, say = { ALL = "stunsoon", HEALER = "aesoon" }, src = COV, n = 14,
-              act = { TANK = T("提前开减伤", "Use defensive early"), HEALER = T("眩晕前抬满", "Top raid before stun"), ALL = T("准备自保", "Stun soon, prep defensives") } },
         },
     }
     local EPS, bossLevel, emit = lib.EPS, lib.bossLevel, lib.emit
@@ -65,7 +56,7 @@ ns.DefineBoss(3345, function(lib)
     -- 3345 Gharalis the Abyssal. Rotting Spit (long) and Boiling Scream (short) by duration. Before the first exit a spit plans the next spit; the
     -- boss leaves twice (targetable changes and it cannot be attacked). 1.6.5: the first exit clears the four repeating keys and plans every round
     -- of the second part from the revive window (exit + possessAfter) plus the offsets of each round (rc.revive, public fights); in that part a spit
-    -- and a scream are rolled on (advance). The second exit clears the four keys again and plans Piercing Wail; the recognition of casts stops there.
+    -- and a scream are rolled on (advance). The second exit clears the four keys again without a final alert; the recognition of casts stops there.
     -- The second part is recognised from the first revive, the rounds are told by the table, see qAdvance.
 
     local R3345 = { name = "3345", trial = "recast" }
@@ -189,7 +180,7 @@ ns.DefineBoss(3345, function(lib)
     end
 
     -- 1.6.4: the exits are counted. The first one clears the repeating keys, announces Kathris and plans Possession and every round of the second
-    -- part; the second one clears them again and plans Piercing Wail. A second event less than exitGap seconds after the one before is the same exit
+    -- part; the second one only clears them again. A second event less than exitGap seconds after the one before is the same exit
     -- (another unit token). Without a confirmed return, a later alias can
     -- still describe that first fall. Never restart the window on a repeat.
     function mod3345.targetable(r, unit)
@@ -224,8 +215,8 @@ ns.DefineBoss(3345, function(lib)
         else
             st.ticket,st.swap,st.host=nil,nil,nil
             qClear(r,R3345,"possess","exit2",t)
-            local g = rc.wailAfter
-            emit(r, R3345, "wail", "exit2", { { t + g[1], t + g[2] } }, "plan", t)
+            -- Preserve the exit diagnosis, never schedule a cue for the ending.
+            note(r, R3345, "wail", "exit2", t)
         end
     end
     return boss, mod3345

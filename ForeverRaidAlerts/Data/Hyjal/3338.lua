@@ -24,9 +24,9 @@ ns.DefineBoss(3338, function()
             hit = { school = 1, need = 7, dedupe = 10.0, key = "gruesome", gap = { 13.7, 25.0 } },
         },
         mechs = {
-            { key = "beseech", spell = 1315307, zh = "祈求迷雾", en = "Beseech the Mists", kind = "cycle", first = { 29.2, 31.3 }, gap = { 43.6, 43.7 },
+            { key = "beseech", spell = 1315307, preCue={TANK="horrorSoon",DAMAGER="horrorSoon"}, onCue={TANK="horrorSoon",DAMAGER="horrorSoon"}, zh = "祈求迷雾", en = "Beseech the Mists", kind = "cycle", first = { 29.2, 31.3 }, gap = { 43.6, 43.7 },
               bar = true, text = true, sound = true, sev = 2, say = { TANK = "mobsoon", DAMAGER = "mobsoon", HEALER = "aesoon" }, src = FIT, n = 17,
-              act = { TANK = T("拉离小怪", "Pull boss off adds"), HEALER = T("持续团伤", "Steady damage during adds"), DAMAGER = T("打小怪", "Swap to adds now") },
+              act = { TANK = T("首领远离恐魔", "Keep the boss away from the Horror"), HEALER = T("持续团伤", "Steady damage during adds"), DAMAGER = T("准备转火恐魔", "Get ready to fight the Horror") },
               follow = {
                   -- guess: follows beseech
                   { key = "fog", spell = 1289927, zh = "复苏之雾", en = "Revitalizing Mist", off = { 3.0, 5.0 },

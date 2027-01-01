@@ -6,7 +6,7 @@ ns.DefineBoss(3343, function(lib)
     local COV = "海加尔窗口-1.6.4.json"
     local MAP = 2981
 
-    -- Tracker Stillwind. The cast check never reschedules the pull clock.
+    -- Tracker Stillwind. A public arrow start retires the current estimate only.
     local boss = {
         auditAuras={1294353,1294444},
         recog = {},
@@ -14,6 +14,7 @@ ns.DefineBoss(3343, function(lib)
         phaseTimers = {
             [1285990]={key="howling",npc=250074,event="START",slot="ring",label="wind",priority=3,danger=true},
         },
+        observe={spell=1288850,npc=250074,key="arrow",lock=14,span=1},
         teamRoute="team",
         raidList={ids={1287976,1294353}},
         id = 3343, map = MAP, zh = "追踪者静风", en = "Tracker Stillwind",
@@ -36,8 +37,8 @@ ns.DefineBoss(3343, function(lib)
             { key = "fire", spell = 1294270, zh = "火焰武装", en = "Fire Armament", kind = "list", times = { { 91.0, 92.5 }, { 183.2, 184.6 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14,
               act = { TANK = T("背对人群", "Face boss away"), HEALER = T("加强抬坦", "Heavy tank healing"), ALL = T("躲正面", "Avoid frontal") } },
-            { key = "arrow", spell = 1288850, zh = "冰冻箭", en = "Freezing Arrow", kind = "list", times = { { 51.8, 60.6 }, { 68.8, 77.6 }, { 88.3, 89.9 }, { 143.4, 148.2 }, { 160.5, 165.2 }, { 180.8, 182.2 }, { 234.8, 240.2 }, { 251.9, 256.0 } },
-              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "watchstep", src = COV, n = 14,
+            { key = "arrow", spell = 1288850, waitCue="trapRisk", forecastVoiceOnly=true, zh = "冰冻箭", en = "Freezing Arrow", kind = "list", times = { { 51.8, 60.6 }, { 68.8, 77.6 }, { 88.3, 89.9 }, { 143.4, 152.9 }, { 160.5, 165.2 }, { 180.8, 182.2 }, { 234.8, 240.2 }, { 251.9, 256.0 } },
+              bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "watchstep", src = "2026-12-29", n = 14,
               act = { ALL = T("点名放边，躲开", "Marked, drop at edge, leave") } },
             { key = "pierce", spell = 1288908, zh = "刺穿护甲", en = "Pierce Armor", kind = "list", times = { { 60.7, 62.2 }, { 82.0, 88.7 }, { 152.9, 154.3 }, { 173.7, 181.9 }, { 244.5, 246.5 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, role = { TANK = true, HEALER = true }, say = { TANK = "swapsoon" }, src = COV, n = 14,

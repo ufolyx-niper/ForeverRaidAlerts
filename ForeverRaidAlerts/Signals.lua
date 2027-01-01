@@ -1171,7 +1171,7 @@ local function owner(unit,r)
     local spec=boss.phaseEvidence
     local solo=boss.milestones and boss.milestones[1]
     local single=solo and solo.solo and solo.npc==r.npc
-    return publicCaster(unit,r,true,single or spec and boss.phaseTimers[spec.spell]==r)
+    return publicCaster(unit,r,true,not r.requireNPC and (single or spec and boss.phaseTimers[spec.spell]==r))
 end
 local function conflicts(s,guid,bar)
     return s.guid and guid and s.guid~=guid or s.bar and bar and s.bar~=bar

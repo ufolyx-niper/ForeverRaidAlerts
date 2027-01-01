@@ -268,17 +268,22 @@ local function sampleName(key, tone,b,m,a)
 end
 
 -- A tone-only forecast has no spoken sample. Mixed rows preview the action and identify the earlier tone.
-local function sampleVoice(m)
+local function sampleVoice(m,b)
     -- Match the encounter's role filter without writing a role event during a preview.
     local role = m.role and ns.Role()
     if role and role ~= "NONE" and not m.role[role] then return { silent = true } end
+    -- Keep the spoken preview when a confirmed cast has its own action.
+    local rule=b and b.observe
+    if m.forecastTone and not (rule and rule.key==m.key and rule.confirmAction) then
+        return ns.SelectVoice(m,0,0)
+    end
     local sel = ns.SelectVoice(m)
     if m.caution == 0 and not m.onSignal then sel.key, sel.tone = nil, "info" end
     return sel
 end
 
 function ns.MechSample(m,b)
-    local sel = sampleVoice(m)
+    local sel = sampleVoice(m,b)
     if sel.silent then return ns.LT(m.audience) or ns.L.audRes_silent end
     local voice = ns.db.timerVoice ~= false
     local label = ns.L.sample:format(sampleName(voice and sel.key, sel.tone or ns.Tone(sel.key,m.sev or 2,false,b,m),b,m))
@@ -312,7 +317,7 @@ function ns.AuditionMech(b, m)
         print(ns.L.title .. ": " .. ns.L.collectBlocked)
         return ns.L.collectBlocked
     end
-    local sel = sampleVoice(m)
+    local sel = sampleVoice(m,b)
     if sel.silent then return ns.SpellName(m) .. ns.L.auditionSep .. (ns.LT(m.audience) or ns.L.audRes_silent) end      -- silent in an encounter, silent here
     local res, why, trace = ns.Voice(sel.key, m.sev or 2, true, nil, sel.tone,nil,nil,b,m)
     local result = ns.AuditionResult(res, why, trace)

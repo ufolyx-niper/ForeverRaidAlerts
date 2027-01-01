@@ -94,7 +94,7 @@ local zh = {
     role = "我的职责", role_auto = "自动（取团队职责）", role_TANK = "坦克", role_HEALER = "治疗", role_DAMAGER = "输出", role_NONE = "全部职责",
     trial_raidcast = "团本：显示首领读条（技能名、图标、目标，未实战）",
     trial_pattern = "鬼影缠身的卡斯里斯：按事件形状识别灵魂束缚并提示（未实战）",
-    trial_recast = "读条识别（试用，深穴未实测）：深穴除悲伤之井外的八个首领、海加尔山的老暮暗潜伏者、荆棘议会、迷时军团、希尔维斯翠丝·暮歌、长者敏德雷尔、深渊者加拉里斯、鬼影缠身的卡斯里斯、缚梦者尼苏斯、荒野之王，以及黑石塔上层的达基萨斯将军与比斯巨兽",
+    trial_recast = "读条识别（试用，深穴未实测）：深穴除悲伤之井外的八个首领、海加尔山的老暮暗潜伏者、荆棘议会、迷时军团、希尔维斯翠丝·暮歌、长者敏德雷尔、追踪者静风、深渊者加拉里斯、鬼影缠身的卡斯里斯、缚梦者尼苏斯、荒野之王，以及黑石塔上层的达基萨斯将军与比斯巨兽",
     trial_reraid = "团员受伤识别（试用，团本未实测）：悲伤之井与长者纠爪（仅 10 人深穴）、黑石塔上层的达基萨斯将军与比斯巨兽",
     colLive = "识别语音",
     coverLive = "仅在认出时提示", coverRecog = "；开启试用识别后重排", coverRecogOnly = "识别后显示，需开启试用识别",
@@ -276,7 +276,7 @@ local en = {
     role = "My role", role_auto = "Automatic (group role)", role_TANK = "Tank", role_HEALER = "Healer", role_DAMAGER = "Damage", role_NONE = "All roles",
     trial_raidcast = "Raids: show boss casts (name, icon, target, untested in real raids)",
     trial_pattern = "Kathris the Haunted: recognise Soul Tether from the shape of its events and show a prompt (untested)",
-    trial_recast = "Recognition from boss casts (trial, untested in the Barrow Deeps): all Barrow Deeps encounters except Well of Sorrow, in Hyjal Summit Old Gloomlurker, Council of Thorns, Time-Lost Battalion, Sylvestris Dusksong, Elder Minderel, Gharalis the Abyssal, Kathris the Haunted, Nythus the Dreambound, The Wild King, General Drakkisath and The Beast (Upper Blackrock Spire)",
+    trial_recast = "Recognition from boss casts (trial, untested in the Barrow Deeps): all Barrow Deeps encounters except Well of Sorrow, in Hyjal Summit Old Gloomlurker, Council of Thorns, Time-Lost Battalion, Sylvestris Dusksong, Elder Minderel, Tracker Stillwind, Gharalis the Abyssal, Kathris the Haunted, Nythus the Dreambound, The Wild King, General Drakkisath and The Beast (Upper Blackrock Spire)",
     trial_reraid = "Recognition from damage on group members (trial, untested in raids): Well of Sorrow and Elder Tangleclaw (10-player Barrow Deeps only), General Drakkisath and The Beast (Upper Blackrock Spire)",
     colLive = "Live",
     coverLive = "Shown only when recognised", coverRecog = "; re-planned when recognised (trial)", coverRecogOnly = "Planned only after a recognition (trial)",
@@ -692,6 +692,10 @@ zh.actions = {
     prepareTotem = "准备打图腾",
     chargeSoon = "准备躲冲锋",
     brambleSoon = "准备打荆棘",
+    armorSoon = "即将减甲",
+    kickPrep = "随时备断",
+    trapRisk = "留意落点",
+    horrorSoon = "恐魔将至",
     preview = "躲开吐息",
 }
 en.actions = {
@@ -740,6 +744,10 @@ en.actions = {
     prepareTotem = "Prepare to kill totem",
     chargeSoon = "Prepare to dodge charge",
     brambleSoon = "Prepare to destroy brambles",
+    armorSoon = "Armor drop soon",
+    kickPrep = "Kick prep",
+    trapRisk = "Trap risk",
+    horrorSoon = "Horror soon",
     preview = "Dodge breath",
 }
 if locale == "zhTW" then
@@ -790,6 +798,10 @@ if locale == "zhTW" then
     prepareTotem = "準備打圖騰",
     chargeSoon = "準備躲衝鋒",
     brambleSoon = "準備打荊棘",
+    armorSoon = "即將減甲",
+    kickPrep = "準備中斷",
+    trapRisk = "留意落點",
+    horrorSoon = "恐魔將至",
     preview = "躲開吐息",
 }
 end
