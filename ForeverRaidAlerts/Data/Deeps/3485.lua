@@ -84,18 +84,21 @@ ns.DefineBoss(3485, function(lib)
 
     -- The same cast: the same readable cast id, or (when one of the two has none) target or focus next to a name plate within joinWindow. Two name plates
     -- without readable ids are two casts.
-    local function same3485(r, x, plate, s, guid)
+    local function same3485(r, x, plate, s, guid, cast)
         if guid ~= nil and x.guid ~= nil then return guid == x.guid and math.abs(x.s - s) <= LATE3485 end
+        -- A focus can outlive its plate. A different plate's simultaneous
+        -- success is not its duplicate (D10). Never recreate the lost mapping.
+        if cast.alias and cast.other==x.cast and x.plate then return false end
         return (not plate or not x.plate) and math.abs(x.s - s) <= r.rc.joinWindow + EPS
     end
 
-    local function count3485(r, key, unit, plate, s, guid)
+    local function count3485(r, key, unit, plate, s, guid, cast)
         local K = r.s[key]
         for _, x in ipairs(K.seen) do
-            if same3485(r, x, plate, s, guid) and (not plate or K.map[unit] == nil or K.map[unit] == x.slot or guid ~= nil and guid == x.guid) then
+            if same3485(r, x, plate, s, guid, cast) and (not plate or K.map[unit] == nil or K.map[unit] == x.slot or guid ~= nil and guid == x.guid) then
                 if plate and K.map[unit] == nil then      -- counted on target first: the plate belongs to that boss
                     for u, i in pairs(K.map) do if i == x.slot then K.map[u] = nil end end
-                    K.map[unit], x.plate = x.slot, true
+                    K.map[unit], x.plate, x.cast = x.slot, true, cast
                 end
                 return
             end
@@ -104,7 +107,7 @@ ns.DefineBoss(3485, function(lib)
         if slot == nil then note(r, R3485, key, "noslot", s); return end
         if K.last[slot] ~= nil and s - K.last[slot] < r.rc.slotMin[key] - EPS then note(r, R3485, key, "early", s); return end
         K.last[slot] = s
-        K.seen = { { s = s, slot = slot, plate = plate, guid = guid }, K.seen[1] }
+        K.seen = { { s = s, slot = slot, plate = plate, guid = guid, cast = cast }, K.seen[1] }
         if plate then
             for u, i in pairs(K.map) do if i == slot then K.map[u] = nil end end
             K.map[unit] = slot
@@ -114,15 +117,31 @@ ns.DefineBoss(3485, function(lib)
     end
 
     -- A cast seen on target or focus waits until a name plate had the time to report it: only the plate tells which boss it is.
-    local function hit3485(r, key, unit, s, guid)
-        if unit:find("^nameplate") then count3485(r, key, unit, true, s, guid)
-        else later(r, LATE3485 + 0.05, function(rr) count3485(rr, key, unit, false, s, guid) end) end
+    local function hit3485(r, key, unit, s, guid, cast)
+        if unit:find("^nameplate") then count3485(r, key, unit, true, s, guid, cast)
+        else later(r, LATE3485 + 0.05, function(rr) count3485(rr, key, unit, false, s, guid, cast) end) end
     end
 
     function mod3485.cast(r, short, unit, guid, hostile, level)
         local rc, st = r.rc, r.s
         if not isCastEvent(short) or not tokenOK(unit) or not bossLevel(r, short, hostile, level) then return end
-        if short == "START" then tokenStart(r, unit, guid, rc.novaDur[2] + DEF_MIN_DUR); return end
+        if short == "START" then
+            local c=tokenStart(r,unit,guid,rc.novaDur[2]+DEF_MIN_DUR)
+            if c then
+                for u,x in pairs(st.tok) do
+                    local plate,other=unit,u
+                    if not unit:match("^nameplate") then plate,other=u,unit end
+                    if plate:match("^nameplate") and (other=="target" or other=="focus")
+                        and math.abs(c.s-x.s)<=rc.joinWindow then
+                        local same=lib.query(UnitIsUnit,plate,other)
+                        local a=st.tok[other]
+                        if same and not (c.guid and x.guid and c.guid~=x.guid) then a.alias=true
+                        elseif same==false then a.other=st.tok[plate] end
+                    end
+                end
+            end
+            return
+        end
         local now = GetTime()
         local c = lib.tokenFinish(st, short, unit, guid, now)
         if not c then return end
@@ -130,7 +149,7 @@ ns.DefineBoss(3485, function(lib)
         if not nova and not ravish then return end
         st.tok[unit] = nil
         local id = guid or c.guid
-        if nova then hit3485(r, "nova", unit, nova, id) else hit3485(r, "ravish", unit, ravish, id) end
+        if nova then hit3485(r, "nova", unit, nova, id, c) else hit3485(r, "ravish", unit, ravish, id, c) end
     end
 
     function mod3485.tokenGone(r, unit)

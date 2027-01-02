@@ -31,7 +31,7 @@ ns.DefineBoss(3338, function()
                   -- guess: follows beseech
                   { key = "fog", spell = 1289927, zh = "复苏之雾", en = "Revitalizing Mist", off = { 3.0, 5.0 },
                     bar = false, text = true, sound = false, sev = 2, lead = 25, role = { TANK = true }, src = COV, n = 14, guess = true,      -- 1.6.5: the mist does not come every time: text only
-                    act = { TANK = T("拉出迷雾", "Pull boss from mist") } },
+                    act = { TANK = T("首领远离恐魔", "Keep the boss away from the Horror") } },
               } },
             { key = "mournful", spell = 1306438, zh = "悲哀之击", en = "Mournful Blow", kind = "cycle", first = { 35.0, 37.0 }, gap = { 35.1, 35.2 },
               bar = true, text = true, sound = true, sev = 2, role = { TANK = true, HEALER = true }, say = { TANK = "pushbackincoming" }, src = FIT, n = 17,

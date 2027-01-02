@@ -518,11 +518,31 @@ local function targetProof(s, initial)
     else miss("clock") end
 end
 
+-- The plate and focus can have different bar handles (D10). Check each
+-- against its own query, and prove identity before the plate disappears.
+local function focusProof(s,initial)
+    local f=s.focus
+    if not f or not ns.enc or not ns.db.enabled or not ns.TrialOn("raidcast")
+        or ns.pub(UnitIsPlayer("focus"))~=false or ns.pub(UnitCanAttack("player","focus"))~=true
+        or ns.pub(UnitLevel("focus"))~=-1 or not ns.CastQualification(ns.enc.boss,"focus",true,-1) then return end
+    if initial then
+        if ns.pub(UnitIsUnit(s.unit,"focus"))~=true or ns.pub(UnitIsPlayer(s.unit))~=false then return end
+        local plate=ns.ReadPhaseTimes(s.unit,false)
+        if plate.invalid or plate.bar~=s.plateBar or plate.id and f.id and plate.id~=f.id
+            or plate.guid and f.guid and plate.guid~=f.guid then return end
+    end
+    local q=ns.ReadPhaseTimes("focus",false)
+    if q.invalid or q.bar~=f.bar or q.guid and f.guid and q.guid~=f.guid
+        or q.id and f.id and q.id~=f.id then return end
+    return present(UnitCastingDuration("focus"))
+end
+
 local function raidCastStart(unit, spellID, channel, guid, hostile, level,query,bar,qbar,qguid,rule)
     if hostile == nil or level == nil then ns.Rec("rule", "raidcast", "unreadable"); return end
     if not (hostile == true and level == -1) then return end
     if not ns.TrialOn("raidcast") then ns.Rec("shadow", "raidcast", unit); return end
     local id=ns.pub(spellID)
+    local conflict=id and query and query~=id or guid and qguid and guid~=qguid
     if type(id)~="number" or id<=0 or query and query~=id or bar and qbar and bar~=qbar
         or guid and qguid and guid~=qguid then id=nil end
     local kind=unitClass(unit)
@@ -542,6 +562,14 @@ local function raidCastStart(unit, spellID, channel, guid, hostile, level,query,
             and slot.id~=id and not (guid and guid==slot.guid) then
             replacing=true
         else
+            if unit=="focus" and slot.plateBar and not channel and not conflict and bar and bar==qbar
+                and not (slot.guid and (guid or qguid) and slot.guid~=(guid or qguid))
+                and not (slot.id and (query or id) and slot.id~=(query or id)) then
+                slot.focus={bar=bar,guid=guid or qguid or slot.guid,id=id or query or slot.id}
+                local ok,valid=pcall(focusProof,slot,true)
+                if not ok or not valid then slot.focus=nil
+                else pcall(ns.SlotTrace,"link","linked",slot,unit,true) end
+            end
             pcall(ns.SlotTrace,"busy","occupied",slot,unit,channel,id,priority)
             ns.Rec("rule", "raidcast", "busy")
             return
@@ -551,6 +579,7 @@ local function raidCastStart(unit, spellID, channel, guid, hostile, level,query,
     castStart("raid", unit, spellID, channel, guid,query)
     if not slot or slot==prev then return end
     slot.id,slot.priority,slot.npc=id,priority,npc
+    if kind=="nameplate" and not channel and not conflict and slot.timed and bar and bar==qbar then slot.plateBar=bar end
     pcall(ns.SlotTrace,"slot",replacing and "replace" or "start",slot)
     if replacing then ns.Rec("rule","raidcast","priority") end
     if kind=="nameplate" and guid and guid~="" and id and not channel then
@@ -860,12 +889,17 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     local short = event:sub(16)   -- strip "UNIT_SPELLCAST_"
     local guid = ns.pub(castGUID)
     if type(guid) ~= "string" then guid = nil end
+    local bar=eventBar(short,rawBar,interruptedBar)
+    local oldFocus=slot and slot.focus and unit=="focus" and bar and bar~=slot.focus.bar
+    if slot and slot.focus and unit=="focus" and slot.unit~="focus"
+        and (short=="START" or short=="CHANNEL_START" or not oldFocus and
+            (short=="STOP" or short=="SUCCEEDED" or short=="INTERRUPTED" or short=="FAILED")) then slot.focus=nil end
     -- raid display: an end event on the occupying token is handled before any hostility filter
     if slot and slot.aliasStart and unit=="target" and (not guid or guid==slot.guid)
         and (short=="STOP" or short=="SUCCEEDED" or short=="INTERRUPTED" or short=="FAILED") then
         slot.aliasStart=nil
     end
-    if slot and slot.mode == "raid" and slot.unit == unit then slotEndEvent("raid", short, guid) end
+    if slot and slot.mode == "raid" and slot.unit == unit and not oldFocus then slotEndEvent("raid", short, guid) end
     if UnitIsPlayer and ns.pub(UnitIsPlayer(unit)) == true then ns.Count("drop:player"); return end
     local rawHostile, rawLevel = UnitCanAttack("player", unit), UnitLevel(unit)
     local rawClass
@@ -878,7 +912,6 @@ local function onCast(event, unit, castGUID, spellID,rawBar,interruptedBar)
     if short=="START" or short=="CHANNEL_START" then dur,read,detail,queryBar,startMS,queryGuid,channelMS=castTimes(unit,short=="CHANNEL_START") end
     -- 1. raw record, no pairing
     ns.Rec(short, unit, rawHostile, rawLevel, rawClass, spellID, dur)
-    local bar=eventBar(short,rawBar,interruptedBar)
     local eligible,npc,basis=ns.CastQualification(e.boss,unit,hostile,level)
     local policy=e.boss and e.boss.castSource
     if short=="START" and e.boss and e.boss.addVoice and e.boss.addVoice.pace then
@@ -1016,6 +1049,7 @@ end
 ns.On("PLAYER_FOCUS_CHANGED",function()
     if ns.enc and ns.enc.endCasts then ns.enc.endCasts.focus=nil end
     forgetToken("focus")
+    if slot then slot.focus=nil end
     if slot and slot.unit=="focus" then ns.CastEnd("retarget") end
 end)
 -- Optional tokens only. No dependency on Blizzard frames.
@@ -1044,12 +1078,20 @@ ns.On("NAME_PLATE_UNIT_REMOVED", function(_, unit)
     if slot and slot.unit == unit then
         local ok,valid=false,false
         if slot.aliasStart then ok,valid=pcall(targetProof,slot,false) end
+        local alias="target"
+        if not (ok and valid) and slot.focus then
+            alias="focus"
+            ok,valid=pcall(focusProof,slot,false)
+        end
         if ok and valid then
-            pcall(ns.SlotTrace,"link","retain",slot,"target",false)
-            slot.unit,slot.aliasStart="target",nil
+            pcall(ns.SlotTrace,"link","retain",slot,alias,false)
+            if alias=="focus" then slot.guid=slot.focus.guid else slot.focus=nil end
+            slot.unit,slot.aliasStart,slot.plateBar=alias,nil,nil
             ns.Rec("rule","raidcast","retain")
         else
-            if not slot.aliasStart or not ok then pcall(ns.SlotTrace,"link",slot.aliasStart and "error" or "noAlias",slot,"target",false) end
+            if alias=="focus" or not slot.aliasStart or not ok then
+                pcall(ns.SlotTrace,"link",alias=="focus" and "changed" or slot.aliasStart and "error" or "noAlias",slot,alias,false)
+            end
             ns.CastEnd("unit_gone")
         end
     end

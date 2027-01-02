@@ -273,8 +273,9 @@ ns.DefineBoss(3349, function(lib)
         if what~="done" or not lib.within(d,w.duration) or c.ability and spell and c.ability~=spell then return end
         local t,ability=c.s,spell or c.ability
         if r.reopened and r.reopened.recast and t<=r.reopened.recast then return end
-        local first=false
-        for _,band in ipairs(ns.ListTimes(boss.byKey.shift)) do
+        local shifts=ns.ListTimes(boss.byKey.shift)
+        local first=ability==1268826 and t>shifts[#shifts][2]
+        for _,band in ipairs(shifts) do
             if lib.within(t,band) then first=true;break end
         end
         local gap
@@ -283,6 +284,8 @@ ns.DefineBoss(3349, function(lib)
             and lib.within(t-st.shape,w.first) and (not ability or ability==1269868) then
             gap=w.gap
         elseif first and (not ability or r.rc.forms[ability]) then
+            -- A positively identified Lizard can start after the last
+            -- fixed band (262.336 s). Anonymous late casts stay unassigned.
             st.shape=(not ability or ability==1268826) and t or nil
             if ability==1268826 then gap=w.first end
         end
