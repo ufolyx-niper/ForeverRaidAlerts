@@ -21,7 +21,9 @@ ns.DefineBoss(3483, function(lib)
             frostSchool = 16,                  -- damage type of frost in UNIT_COMBAT
         },
         mechs = {
-            { key = "power", preCue={TANK="deepMelee",DAMAGER="deepSpread",HEALER="deepSpread"}, spell = 1311134, zh = "势不可挡", en = "Power Overwhelming", kind = "list",
+            -- Both routes say Overwhelming. The wide forecast must keep
+            -- movement priority when it overlaps the much wider Flood (D03).
+            { key = "power", voicePriority=22, preCue={TANK="deepMelee",DAMAGER="deepSpread",HEALER="deepSpread"}, spell = 1311134, zh = "势不可挡", en = "Power Overwhelming", kind = "list",
               times = { { 9.9, 11.3 }, { 39.9, 42.5 }, { 70.3, 72.8 }, { 100.7, 104.2 }, { 131.3, 133.6 }, { 161.5, 164.2 }, { 191.7, 194.6 }, { 222.8, 224.6, true }, { 252.0, 256.0, true }, { 282.0, 287.0, true }, { 312.0, 318.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "scatter",
               src = WIN, n = 24,
               act = { ALL = T("分散8码以上", "Spread 8+ yards"),

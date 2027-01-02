@@ -47,7 +47,9 @@ Use `/fra` to open the settings, `/fra test` to preview the alerts and `/fra unl
 
 深穴阿梅斯拉克斯的“不稳定的紫水晶”在原有预报轮次提前 2 秒显示大字、请求播放声音。计时条和预计时间窗不变。开启动作提示且空间足够时，技能名旁会显示“准备躲紫水晶”。战斗结束前可能多一次预报，实战效果待验证。
 
-十人深穴的长者纠爪增加了一种图腾复苏试用判断。战斗开始 65 秒后，若 0.3 秒内同时出现四块已进战的敌对 60 级普通姓名板，且其中一个单位在首块出现后 0.4 至 3 秒内开始符合风图腾特征的引导，插件可提示复苏并更新下一次召唤图腾的预计条。沿用施法识别试用开关和原有判断。新判断仅依据一场十人实录的离线回放，技能号不可读时可能误报或漏报，尚待新版实战验证。
+十人深穴的长者纠爪有一项图腾复苏试用判断。战斗开始 65 秒后，若 0.3 秒内出现四块已进战的敌对 60 级普通姓名板，且其中一个单位在首块出现后 0.4 至 3 秒内开始符合风图腾特征的引导，插件可提示复苏并更新下一次召唤图腾的预计条。若已提示复苏，同组风引导可只更新计时。第二波普通图腾后，三块新姓名板还需符合时间间隔并有同组风引导，才可能触发这项判断。沿用读条识别试用开关。转动镜头或技能编号不可读时仍可能误报或漏报。
+
+悲伤之井的势不可挡语音优先于无情洪水预告。索尼娅第三次笼罩之影后，若未识别第一次暗影弹幕起手，第二次起手也可缩小复仇化身的预计范围。歌木战斗后段若读不到技能编号，插件可结合奥术宝珠、喊话和同一读条约五秒后成功的信号清除过期计时条。
 
 深穴的部分中央提示可在技能名旁显示应对动作。例如，无情洪水按职责提示见读条再减伤或读条前抬满，奥术瀑流提示远离幻像。请在插件设置中开启“中央显示应对动作”和相应技能的文字提示。单独关闭语音不会关闭文字。空间不足时只显示技能名。
 
@@ -150,7 +152,9 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 深穴阿梅斯拉克斯的「不穩定的紫水晶」在原有預報輪次提前 2 秒顯示大字、請求播放聲音。計時條和預估時間窗不變。開啟動作提示且空間足夠時，技能名稱旁會顯示「準備躲紫水晶」。戰鬥結束前可能多一次預報，實戰效果待驗證。
 
-十人深穴的長者糾爪增加了一種圖騰復甦試用判斷。戰鬥開始 65 秒後，若 0.3 秒內同時出現四個已進戰的敵對 60 級普通名條，且其中一個單位在首個名條出現後 0.4 至 3 秒內開始符合風圖騰特徵的引導，插件可提示復甦並更新下一次召喚圖騰的預估條。沿用施法辨識試用開關和原有判斷。新判斷僅依據一場十人實錄的離線回放，技能編號無法讀取時可能誤報或漏報，尚待新版實戰驗證。
+十人深穴的長者糾爪有一項圖騰復甦試用判斷。戰鬥開始 65 秒後，若 0.3 秒內出現四個已進戰的敵對 60 級普通名條，且其中一個單位在首個名條出現後 0.4 至 3 秒內開始符合風圖騰特徵的引導，插件可提示復甦並更新下一次召喚圖騰的預估條。若已提示復甦，同組風引導可只更新計時。第二波普通圖騰後，三個新名條還需符合時間間隔並有同組風引導，才可能觸發這項判斷。沿用施法辨識試用開關。轉動鏡頭或技能編號無法讀取時仍可能誤報或漏報。
+
+悲傷之井的勢不可擋語音優先於無情洪水預告。索尼婭第三次籠罩之影後，若未辨識第一次暗影彈幕起手，第二次起手也可縮小復仇化身的預估範圍。歌木戰鬥後段若讀不到技能編號，插件可結合奧術寶珠、喊話和同一施法條約五秒後施法成功的訊號清除過期計時條。
 
 深穴的部分中央提示可在技能名稱旁顯示應對動作。例如，無情洪水依職責提示見讀條再減傷或讀條前補滿，奧術瀑流提示遠離幻像。請在插件設定中開啟「中央顯示應對動作」和相應技能的文字提示。單獨關閉語音不會關閉文字。空間不足時只顯示技能名稱。
 
@@ -255,7 +259,9 @@ Turn on Show response actions at screen centre and the ability's text option to 
 
 For Amethrax's Unstable Amethyst in The Barrow Deeps, casts that qualify for an early warning show the large text and request its usual sound 2 seconds ahead of the standard early warning time. Timer bars and timing windows keep their normal timing. A short action appears beside the large text when actions are turned on and the text fits. If it does not fit, the warning appears without the action. Near the end, you may see one extra early warning.
 
-In the ten-player version of The Barrow Deeps, a trial check helps recognize Elder Tangleclaw's Totemic Resurgence when spell IDs are unavailable. After 65 seconds of combat, it looks for exactly four hostile level 60 normal nameplates, already in combat, appearing within 0.3 seconds. If one of that group starts a channel consistent with a wind totem 0.4 to 3 seconds after the first nameplate appears, you may see a Resurgence alert and an updated estimate for the next totem summon. False or missed alerts can occur, so treat the bar as a guide. Existing recognition still works as before.
+In the ten-player version of The Barrow Deeps, a trial check helps recognize Elder Tangleclaw's Totemic Resurgence when spell IDs are unavailable. After 65 seconds of combat, it looks for exactly four hostile level 60 normal nameplates, already in combat, appearing within 0.3 seconds. If one of that group starts a channel consistent with a Wind Totem 0.4 to 3 seconds after the first nameplate appears, you may see a Resurgence alert and an updated estimate for the next totem summon. If a Totemic Resurgence warning has already been given, the matching channel can update the next summon timer without repeating it. A group of three new nameplates can qualify only after the second ordinary wave, and only with additional timing evidence and the matching channel. Guards reduce the chance of camera movement being mistaken for a new group, but false or missed alerts can still occur, so treat the bar as a guide. Existing recognition still works as before.
+
+At Well of Sorrow, the movement voice for Power Overwhelming keeps priority over an early Merciless Flood warning. For Sonya Darkhallow, if the first Shadow Barrage start after the third Enveloping Shadows was missed, the second may narrow the Avatar of Vengeance forecast but does not confirm it. At Del'lynar Songwood, when spell IDs are unavailable late in the encounter, an Arcane Orb, a yell and a matching five-second cast that completes successfully may together clear obsolete timers. Your settings are not changed.
 
 Some centre screen alerts in The Barrow Deeps can show a short action. Examples include "Mitigate on cast", "Kill wind totem" and "8+ yd from images". To use them, turn on "Show response actions at screen centre" and keep text enabled for the ability. Voice is controlled separately, so turning it off does not hide the text. When space is limited, the alert shows only its title.
 

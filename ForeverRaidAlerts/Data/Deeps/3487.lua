@@ -110,14 +110,31 @@ ns.DefineBoss(3487, function(lib)
         return #exact+#estimated>0 or not conflict
     end
 
+    function mod3487.yell(r)
+        if r.s.pending and ns.TrialOn(R3487.trial) then r.s.yell=ns.Now() end
+    end
+
+    function mod3487.discardPending(r)
+        r.s.yell=nil
+        if r.s.c then r.s.c.door=nil end
+    end
+
     function mod3487.cast(r, short, unit, guid, hostile, level, spell, bar,npc,linked)
         local rc, st = r.rc, r.s
         if st.finished or not isCastEvent(short) then return end
         -- Time Stop and Open Portal are terminal in all 13 observed kills.
         -- Do not infer the end from a long cast or a missing second orb.
         local success=short=="SUCCEEDED"
-        local terminal=success and spell==1297966 or short=="START" and (spell==1297971
+        local terminal=success and (spell==1297966 or spell==1297971) or short=="START" and (spell==1297971
             or not spell and linked==boss.queryStart and lib.query(ns.PublicCreature,unit)==boss.milestones[1].npc)
+        -- D08: both spell IDs hidden. Only retire forecasts after a successful
+        -- five-second cast on the same bar following a late orb and a yell.
+        local door=st.c and st.c.door and st.c.units[unit] and st.c.door[unit]
+        if success and door then
+            local match=lib.sameCast(door,guid,bar)
+            if spell~=nil or match==false then st.c.door=nil
+            elseif match and within(ns.Now()-st.c.s,{4.85,5.15}) then terminal=true end
+        end
         local command=success and spell==r.boss.byKey.advance.spell
         if terminal or command then
             if hostile~=true or not source(r,unit) or not ns.TrialOn(R3487.trial) then return end
@@ -140,6 +157,22 @@ ns.DefineBoss(3487, function(lib)
             if spell and spell~=orb then return end
         end
         local c, what, d = castStep(r, short, unit, guid)
+        if short=="START" and st.c then
+            if spell~=nil then st.c.door=nil
+            elseif what=="start" and st.pending and st.yell and st.yell>st.pending+rc.orbDur[2]
+                and within(c.s-st.yell,{0,6.2}) and ns.TrialOn(R3487.trial) then
+                c.door={}
+            end
+            -- A target and a plate can finish in either order. Never
+            -- compare a token's bar number against its other alias.
+            local group=st.c.door
+            if group and ns.Now()-st.c.s<=.15 and (bar or guid) and source(r,unit) then
+                local q=ns.ReadPhaseTimes(unit,false)
+                local origin={guid=guid,bar=bar}
+                if not q.invalid and (not q.id or q.id==boss.queryStart)
+                    and lib.sameCast(origin,q.guid,q.bar)~=false then group[unit]=origin end
+            end
+        end
         if short=="START" and st.pending and st.c and within(st.c.s-st.pending,rc.pairedGap) then
             c=st.c
             c.origins=c.origins or {}

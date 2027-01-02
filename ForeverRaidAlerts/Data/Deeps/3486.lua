@@ -101,13 +101,13 @@ ns.DefineBoss(3486, function(lib)
             "t"..st.wave,t,{{gap[1],gap[2],barOnly=true}},lib.REPLACE)
     end
 
-    -- Only the 10-player capture establishes the in-combat pattern. These
-    -- tokens never enter the ordinary out-of-combat plate counter.
+    -- The ten-player Wind check can corroborate the ordinary plate
+    -- counter, but never adds a fighting token to that counter.
     local totemIDs = { [267484]=true, [267487]=true, [267488]=true, [267489]=true }
-    local function combatPlate(unit)
+    local function totemPlate(unit,fighting)
         if query(UnitIsPlayer,unit)~=false or query(UnitCanAttack,"player",unit)~=true
             or query(UnitLevel,unit)~=60 or query(UnitClassification,unit)~="normal"
-            or query(UnitAffectingCombat,unit)~=true then return false end
+            or type(fighting)~="boolean" then return false end
         local id=query(ns.PublicCreature,unit)
         return not id or totemIDs[id]
     end
@@ -121,12 +121,12 @@ ns.DefineBoss(3486, function(lib)
     end
     function mod3486.discardPending(r) r.s.batch=nil end
 
-    local function track(r,unit)
+    local function track(r,unit,fighting)
         local st,rc,t=r.s,r.rc,ns.Now()
-        if r.size~=10 or st.res or not unit:match("^nameplate%d+$") then return end
+        if r.size~=10 or (st.res and st.revivalAt) or not unit:match("^nameplate%d+$") then return end
         local seen=st.inView[unit]
         st.inView[unit]=nil
-        if not combatPlate(unit) then
+        if not totemPlate(unit,fighting) then
             if st.batch and st.batch.units[unit] then reject(r,"changed") end
             return
         end
@@ -135,10 +135,17 @@ ns.DefineBoss(3486, function(lib)
         if not ns.db.enabled or not ns.TrialOn("recast") or t<rc.resFrom then return end
         -- Do not count a camera pan as four fresh spawns. Include returns
         -- beyond the ordinary 1.5s lost-plate guard.
-        if st.moved and t-st.moved<=5 then reject(r,"returning");return end
+        -- D05: three new plates plus Wind between ordinary waves. A recent
+        -- removal is not enough to reject a different, independently timed group.
+        local between=not st.res and st.lastTotem and lib.within(st.lastTotem,r.boss.byKey.totem.times[2])
+            and t-st.lastTotem>rc.resSecond and t-st.lastTotem<rc.totemGap[1]
+        if st.moved and t-st.moved<=5 and (not between or t-st.moved<=rc.plateLost
+            or st.gone==unit or (st.previousRemoval and t-st.previousRemoval<=5)) then
+            reject(r,"returning");return
+        end
         local g=st.batch
         if not g or t-g.t>3+EPS then
-            g={t=t,n=0,units={}}
+            g={t=t,n=0,units={},between=between,combat=0}
             st.batch=g
         end
         if t-g.t>rc.plateWindow+EPS or g.n>=4 then
@@ -146,21 +153,27 @@ ns.DefineBoss(3486, function(lib)
         end
         g.n=g.n+1
         g.units[unit]=true
+        if fighting then g.combat=g.combat+1 end
     end
 
     local function checkWind(r,unit,spell)
         local st,rc,t=r.s,r.rc,ns.Now()
         local g=st.batch
         if not g or not g.units[unit] then return end
-        if st.res or not ns.db.enabled or not ns.TrialOn("recast")
+        if (st.res and st.revivalAt) or not ns.db.enabled or not ns.TrialOn("recast")
             or g.t<=(ns.enc.reserveSince or -1)
             or g.t<=(r.reopened and r.reopened.recast or -1) then return reject(r,"invalidated") end
-        if g.n~=4 or t-g.t<rc.plateSettle-EPS or t-g.t>3+EPS then return reject(r,"outside") end
+        -- Idle plates can already have prompted at settlement. Require a
+        -- same-group Wind before changing the longer post-revival clock.
+        local prompted=st.resAt and math.abs(st.resAt-g.t)<=rc.plateWindow+EPS
+        if st.res and not prompted then return reject(r,"again") end
+        local full=g.n==4 and (g.combat==4 or prompted)
+        if not (full or (g.between and g.n==3)) or t-g.t<rc.plateSettle-EPS or t-g.t>3+EPS then return reject(r,"outside") end
         local id=query(ns.PublicCreature,unit)
         if (spell and spell~=1298962) or (id and id~=267489) then return reject(r,"conflict") end
         local kinds={}
         for u in pairs(g.units) do
-            if not st.inView[u] or not combatPlate(u) then return reject(r,"changed") end
+            if not st.inView[u] or not totemPlate(u,query(UnitAffectingCombat,u)) then return reject(r,"changed") end
             local npc=query(ns.PublicCreature,u)
             if npc then
                 if kinds[npc] then return reject(r,"duplicateNPC") end
@@ -168,8 +181,9 @@ ns.DefineBoss(3486, function(lib)
             end
         end
         st.batch=nil
-        st.res,st.resAt,st.lastTotem="strong",g.t,g.t
         nextTotem(r,g.t,true,false)
+        if prompted then return end
+        st.res,st.resAt,st.lastTotem="strong",g.t,g.t
         local m=r.boss.byKey.resurgence
         -- A target or focus notification may already have played the tank
         -- defensive. Keep the live text without asking for the same clip twice.
@@ -271,7 +285,7 @@ ns.DefineBoss(3486, function(lib)
         local hostile = query(UnitCanAttack, "player", unit)
         local level = query(UnitLevel, unit)
         local fighting = query(UnitAffectingCombat, unit)
-        track(r,unit)
+        track(r,unit,fighting)
         st.plates[unit] = nil
         if hostile == nil or type(level) ~= "number" or fighting == nil then unreadable(r, "NAME_PLATE_UNIT_ADDED"); return end
         if hostile ~= true or level == -1 or fighting ~= false then return end
@@ -282,7 +296,10 @@ ns.DefineBoss(3486, function(lib)
         local st=r.s
         if st.inView[unit] then
             st.inView[unit]=nil
-            st.moved=ns.Now()
+            -- Tokens can be recycled on a camera pan. Two removals
+            -- within five seconds veto the group even under new names.
+            st.previousRemoval,st.removed=st.removed,ns.Now()
+            st.moved,st.gone=st.removed,unit
             if st.batch and st.batch.units[unit] then reject(r,"removed") end
         end
         lib.plateGone(r.s, unit)

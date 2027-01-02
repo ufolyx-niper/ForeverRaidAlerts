@@ -257,7 +257,7 @@ ns.DefineBoss(3490, function(lib)
         qAdvance(r, R3490, "kick", "pair", p, d and rc.kickGap or rc.kickGap0, { rounds = 1 })
     end
 
-    function mod3490.cast(r, short, unit, guid, hostile, level)
+    function mod3490.cast(r, short, unit, guid, hostile, level, spell)
         local rc, st = r.rc, r.s
         if not isCastEvent(short) or not tokenOK(unit) or not bossLevel(r, short, hostile, level) then return end
         local now = GetTime()
@@ -265,9 +265,16 @@ ns.DefineBoss(3490, function(lib)
             local c = tokenStart(r, unit, guid, 3.0 + DEF_MIN_DUR)
             if c then
                 -- Even a fleeting plate helps time the forecast. It cannot confirm a phase.
-                if st.A and not st.conf and st.n + 1 == rc.phases and not st.firstBarrage and within(c.s - st.A, rc.seq[1]) then
-                    st.firstBarrage = true
-                    avatar3490(r, "barrage")
+                -- A missing first start need not cost the whole forecast (D12).
+                -- Exclude known effigies and contradictory readable casts.
+                if st.A and not st.conf and st.n + 1 == rc.phases and not st.firstBarrage
+                    and st.tag[unit]~="effigy" and (spell==nil or spell==boss.byKey.barrage.spell)
+                    and (within(c.s - st.A,rc.seq[1]) or within(c.s - st.A,rc.seq[2])) then
+                    local id=lib.query(ns.PublicCreature,unit)
+                    if not id or id==boss.milestones[1].npc then
+                        st.firstBarrage = true
+                        avatar3490(r, "barrage")
+                    end
                 end
                 later(r, rc.longAfter, function(rr)
                     if rr.s.tok[unit] == c then long3490(rr, unit, c) end
