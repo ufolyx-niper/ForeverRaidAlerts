@@ -30,7 +30,7 @@ ns.DefineBoss(3343, function(lib)
               act = { ALL = T("横移", "Sidestep"), HEALER = T("抬满中招者", "Top hit players") } },
             { key = "howling", spell = 1285990, zh = "Howling Wind", en = "Howling Wind", kind = "list", times = { { 55.8, 57.2 }, { 84.6, 86.3 }, { 148.0, 149.4 }, { 177.2, 178.5 } }, loop = 2,
               bar = true, text = true, sound = true, sev = 2, voice = "movecenter", src = FIT, n = 14,
-              act = { ALL = T("中场集合", "Gather center") } },
+              act = { ALL = T("留出击退空间", "Leave space behind you for knockback") } },
             { key = "frost", spell = 1294274, zh = "冰霜武装", en = "Frost Armament", kind = "list", times = { { 45.1, 46.5 }, { 137.1, 138.5 }, { 228.7, 230.8 } },
               bar = true, text = true, sound = true, sev = 2, lead = 25, voice = "phasechange", src = COV, n = 14,
               act = { TANK = T("站中场", "Stay center"), HEALER = T("准备群疗", "Prep raid heals"), ALL = T("准备放陷阱", "Prep traps") } },

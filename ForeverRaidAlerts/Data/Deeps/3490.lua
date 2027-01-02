@@ -59,7 +59,7 @@ ns.DefineBoss(3490, function(lib)
             { key = "knives", spell = 1292396, zh = "刀扇", en = "Fan of Knives", kind = "list",
               times = { { 20.5, 21.6 }, { 45.9, 46.9 }, { 70.9, 73.1, true }, { 87.6, 122.7, true }, { 121.8, 175.4, true }, { 165.2, 218.1, true }, { 202.0, 251.2, true }, { 232.4, 314.8, true }, { 282.7, 321.9, true }, { 313.1, 329.7, true }, { 337.0, 363.0, true }, { 364.0, 396.0, true }, { 397.0, 430.0, true } }, bar = true, text = true, sound = true, sev = 2, say = { HEALER = "aesoon" },
               src = WIN, n = 22,
-              act = { ALL = T("闪现躲落点", "If boss blinks, leave impact"), HEALER = T("闪现后盯流血", "If boss blinks, watch bleeds") } },
+              act = { ALL = T("远程提前拉开", "If ranged keep your distance early"), HEALER = T("闪现后盯流血", "If boss blinks, watch bleeds") } },
             { key = "raven", spell = 1308915, zh = "渡鸦印记", en = "Mark of the Raven", kind = "list", times = {},
               caution = 4, prepare = T("准备躲激光", "Watch statue beam"),
               bar = true, text = true, sound = true, sev = 2, voice = "beamincoming", src = WIN, n = 22,

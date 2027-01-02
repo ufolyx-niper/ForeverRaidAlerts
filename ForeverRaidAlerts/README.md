@@ -106,7 +106,7 @@ FRA 在本地自动记录首领框架、目标建议、读条、计时条、技�
 
 - **设置与预览**　输入 `/fra` 打开设置，`/fra test` 预览提醒，`/fra unlock` 调整位置。
 - **语音与提示音**　在「声音」中选择中文女声 A（干练）、中文女声 B（柔和）、中文男声（沉稳）或英文。四套 AI 合成语音均已内置。「仅提示音」关闭人声，保留音效。
-- **换坦提醒**　另一名坦克中招且需要嘲讽时，若关闭人声或游戏无法登记语音，插件使用换坦双音。双音登记失败时使用游戏紧急音。换坦预告不播双音。在「声音」中可点「试听换坦提示音」。
+- **换坦提醒**　另一名坦克中招且需要嘲讽时，若关闭人声或游戏无法登记语音，插件使用换坦双音。双音登记失败时使用游戏紧急音。换坦预告不播双音。在「声音」中可点「试听换坦提示音」。「声音」页按“获得”和“层数增加”区分另一名坦克的减益，锯齿创伤的两项可分别开关。另一名坦克的相位撕裂增加层数时，语音提醒“准备换坦”，仅用提示音时响提示铃声，按团队约定交接。
 - **升级设置**　原来选择「自动」或外置语音包的玩家，中文客户端改用女声 A，其他语言改用英文。已选内置语音或「仅提示音」的设置保持不变。
 
 计时为预估值，战斗限制可能影响识别。战斗中更改减益声音，脱战后生效。若提醒重复，可停用 DBM 对应的团本模块。战斗中用 `/fra list` 查看点名状态，战斗后用 `/fra log` 查看记录。记录不会自动上传。
@@ -219,7 +219,7 @@ FRA 會在本機自動記錄首領框架、目標建議、施法條、計時條�
 
 - **設定與預覽**　輸入 `/fra` 開啟設定，`/fra test` 預覽提醒，`/fra unlock` 調整位置。
 - **語音與提示音**　在「聲音」選擇中文女聲 A（幹練）、中文女聲 B（柔和）、中文男聲（沉穩）或英文。四套 AI 合成語音均已內建。「僅提示音」會關閉人聲，保留音效。
-- **換坦提醒**　另一名坦克中招且需要嘲諷時，若已關閉人聲或遊戲無法登記語音，插件會播放換坦雙音。雙音登記失敗時改用遊戲緊急音。換坦預告不播雙音。在「聲音」中可點選「試聽換坦提示音」。
+- **換坦提醒**　另一名坦克中招且需要嘲諷時，若已關閉人聲或遊戲無法登記語音，插件會播放換坦雙音。雙音登記失敗時改用遊戲緊急音。換坦預告不播雙音。在「聲音」中可點選「試聽換坦提示音」。「聲音」頁按「獲得」和「層數增加」區分另一名坦克的減益，鋸齒創傷的兩項可分別開關。另一名坦克的相位撕裂增加層數時，語音提醒「準備換坦」，僅用提示音時響提示鈴聲，依團隊約定交接。
 - **更新設定**　原先選用「自動」或外部語音包的玩家，中文用戶端改用女聲 A，其他語言改用英文。已選用內建語音或「僅提示音」的設定維持不變。
 
 計時為預估值，戰鬥限制可能影響辨識。戰鬥中變更減益音效，脫離戰鬥後生效。若重複收到提醒，可停用 DBM 對應的團隊副本模組。戰鬥中用 `/fra list` 查看點名狀態，戰鬥後用 `/fra log` 查看記錄。記錄不會自動上傳。
@@ -326,7 +326,7 @@ Use /fra for settings, /fra test to preview and /fra unlock to move. The interfa
 
 In /fra > Sounds > Voice pack, pick Mandarin Female A (firm), Mandarin Female B (calm), Mandarin Male (steady) or English. All are bundled and AI-generated. Tones only is not mute.
 
-On confirmed taunt calls, a double chime replaces speech when speech is disabled or the game won't register the voice file. If the double chime can't be registered either, FRA plays the game's built-in emergency tone. Estimated tank swaps never use the double chime. To hear it in advance, click Play swap chime in Sounds.
+On confirmed taunt calls, a double chime replaces speech when speech is disabled or the game won't register the voice file. If the double chime can't be registered either, FRA plays the game's built-in emergency tone. Estimated tank swaps never use the double chime. To hear it in advance, click Play swap chime in Sounds. In Sounds, co-tank debuff alerts now show Gained or Stack added by the spell name, and the two Jagged Wounds options work independently of each other. When the other tank gains a stack of Phasic Rend, you'll hear the cue "Tank swap soon", or a warning tone if you're using tones only. Treat it as a heads-up and follow your raid's swap plan.
 
 External and Auto become Mandarin Female A on Chinese clients, English elsewhere. Built-in and Tones only choices stay.
 
@@ -465,7 +465,7 @@ All four voices are bundled with FRA, so no separate voice pack is needed. Tones
 | 海加尔山 Hyjal Summit | 1270650 | 0 获得 gained | tauntboss |
 | 海加尔山 Hyjal Summit | 1270651 | 0 获得 gained | tauntboss |
 | 海加尔山 Hyjal Summit | 1288908 | 0 获得 gained | tauntboss |
-| 海加尔山 Hyjal Summit | 1291147 | 1 层数增加 stack gained | tauntboss |
+| 海加尔山 Hyjal Summit | 1291147 | 1 层数增加 stack gained | swapsoon |
 | 海加尔山 Hyjal Summit | 1315237 | 0 获得 gained | tauntboss |
 | 深穴 The Barrow Deeps | 1292387 | 0 获得 gained | tauntboss |
 | 深穴 The Barrow Deeps | 1298674 | 0 获得 gained | tauntboss |

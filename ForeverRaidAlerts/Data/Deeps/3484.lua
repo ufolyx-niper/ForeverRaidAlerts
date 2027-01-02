@@ -31,7 +31,7 @@ ns.DefineBoss(3484, function(lib)
             { key = "attune", spell = 1304518, zh = "紫晶调和", en = "Amethyst Attunement", kind = "list",
               times = { { 30.0, 32.4 }, { 90.6, 93.2 }, { 151.4, 153.9 }, { 212.2, 214.6 }, { 272.9, 275.2 } }, bar = true, text = true, sound = false, sev = 1,
               src = WIN, n = 24,
-              act = { ALL = T("准备顺时针跑", "Prep to move clockwise") } },
+              act = { ALL = T("准备移动", "Prepare to move") } },
             { key = "breaker", spell = 1322304, zh = "水晶破坏者", en = "Crystal Breaker", kind = "list",
               times = { { 39.0, 43.3 }, { 48.8, 53.1 }, { 58.5, 59.8 }, { 100.4, 102.9 }, { 110.0, 112.6 }, { 119.8, 120.5 }, { 161.1, 163.6 }, { 170.8, 174.5 }, { 180.5, 181.1 }, { 221.9, 224.3 }, { 231.6, 234.0 }, { 241.3, 241.8 }, { 282.7, 285.0, true }, { 292.4, 292.5, true } }, bar = true, text = true, sound = true, sev = 2, say = { TANK = "defensive" },      -- 1.6.6: tank only; the third one comes 2 s before Expulsion and took its voice from the healers
               role = { TANK = true, HEALER = true },
@@ -41,7 +41,7 @@ ns.DefineBoss(3484, function(lib)
             { key = "expulsion", preCue="moveSoon", spell = 1305127, zh = "紫水晶爆发", en = "Amethyst Expulsion", kind = "list",
               times = { { 60.2, 61.1 }, { 120.9, 121.7 }, { 181.7, 182.4 }, { 242.4, 243.1 }, { 303.3, 303.4, true } }, bar = true, text = true, sound = true, sev = 3, voice = "keepmove",
               src = WIN, n = 24,
-              act = { ALL = T("顺时针跑", "Move clockwise") } },
+              act = { ALL = T("移向安全区", "Move to safe zone") } },
             { key = "shards", warnBefore = 2, preCue="deepShards", spell = 1306262, zh = "不稳定的紫水晶", en = "Unstable Amethyst", kind = "list",
               times = { { 36.9, 40.0 }, { 67.1, 68.7 }, { 97.5, 100.8 }, { 127.8, 129.3 }, { 158.3, 161.5 }, { 188.6, 190.0 }, { 219.1, 222.2 }, { 249.3, 250.7 }, { 279.8, 282.8 }, { 310.2, 311.0, true } }, bar = true, text = true, sound = true, sev = 2, voice = "watchstep",
               src = WIN, n = 10,

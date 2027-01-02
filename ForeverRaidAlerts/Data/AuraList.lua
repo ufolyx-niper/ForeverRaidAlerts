@@ -116,7 +116,7 @@ ns.Aura(2981, 1269603, 0, "taunt", "HyjalSummit/TheWildKing.lua:14", nil, "cotan
 ns.Aura(2981, 1288908, 0, "taunt", "HyjalSummit/TrackerStillwind.lua:24", nil, "cotank", "tauntboss")
 -- 1.6.4 co-tank entries (the debuff lands on another tank of the group; registered only while the player is a tank)
 ns.Aura(2981, 1270651, 0, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil, "cotank", "tauntboss")
-ns.Aura(2981, 1291147, 1, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil, "cotank", "tauntboss")
+ns.Aura(2981, 1291147, 1, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil, "cotank", "swapsoon")
 -- trial entry (about half of the groups swap on it: 19 swaps and 20 holds in the public records); on by default like the recognition items, the player can switch it off
 ns.Aura(2981, 1269404, 0, "taunt", "Own:证据/覆盖/海加尔-1.6.4.csv", nil, "cotank", "swapsoon")
 -- Tank swaps: Jagged Wounds of 3484 sounds when the other tank gains it and when a further hit adds a stack; Arcane Vulnerability of 3487 (83 of 108 hits in the

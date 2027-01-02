@@ -106,7 +106,7 @@ local zh = {
     coverSpell = "按技能编号识别到时", coverList = "预计 %d 次", coverLoop = "开场 %d 次，之后按周期续排至约 %d 秒", coverCycle = "循环", coverEvent = "识别到时", coverFollow = "随 %s 之后",
     earlyTone = "（提前预告用提示音）",
     sample = "技能提醒 · %s", recognisedSample = "    识别后 · %s", personal = "本人中招 · %s", personalRemoved = "本人移除 · %s", sampleOff = "已关，仅试听", sampleOnly = "仅试听", sampleFail = "试听失败",
-    swapPreview = "试听换坦提示音",
+    swapPreview = "试听换坦提示音", swapGain = "获得", swapStack = "层数增加",
     tones = { swap = "换坦双音", info = "普通提示音", warn = "提示铃声", raid = "全团伤害提示音", aura = "走位提示音", danger = "个人提示音", urgent = "紧急提示音" },
     audition = "试听", auditionPick = "试听语音", auditionNone = "未试听", auditionSep = "：",
     audRes_voice = "客户端已接受语音播放请求",
@@ -288,7 +288,7 @@ local en = {
     coverSpell = "When recognised by spell ID", coverList = "%d times expected", coverLoop = "Opening %d times, then repeats on the cycle to about %d s", coverCycle = "Repeats", coverEvent = "When recognised", coverFollow = "After %s",
     earlyTone = " (early warning tone)",
     sample = "Ability · %s", recognisedSample = "    On detection · %s", personal = "On you · %s", personalRemoved = "Off you · %s", sampleOff = "Off, preview only", sampleOnly = "Sample", sampleFail = "Failed",
-    swapPreview = "Play swap chime",
+    swapPreview = "Play swap chime", swapGain = "Gained", swapStack = "Stack added",
     tones = { swap = "Tank swap chime", info = "General tone", warn = "Ability tone", raid = "Raid damage tone", aura = "Movement tone", danger = "Personal tone", urgent = "Urgent tone" },
     audition = "Play", auditionPick = "Voice clip to play", auditionNone = "Not played yet", auditionSep = ": ",
     audRes_voice = "The client accepted the voice clip request",
@@ -630,6 +630,7 @@ if locale == "zhTW" then
     end
     ns.locales.zhTW = translate(zh)
     ns.locales.zhTW.swapPreview = "試聽換坦提示音"
+    ns.locales.zhTW.swapGain, ns.locales.zhTW.swapStack = "獲得", "層數增加"
     ns.locales.zhTW.tones.swap = "換坦雙音"
     ns.locales.zhTW.packHelp = "內建語音由 AI 合成。未分配職責時，請手動選擇職責以收聽專屬提醒。"
     ns.locales.zhTW.packRole = "請先選擇職責，目前使用提示音"

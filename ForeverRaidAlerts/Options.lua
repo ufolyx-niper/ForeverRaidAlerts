@@ -1048,7 +1048,8 @@ local function buildSound(W, pg)
     local function auraRow(card, a)
         local k = ns.AuraKey(a)
         local m = { spell = a.spell }
-        local text = ns.SpellName(m) .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
+        local trigger = a.unit=="cotank" and (a.trig==0 and ns.L.swapGain or a.trig==1 and ns.L.swapStack)
+        local text = ns.SpellName(m) .. (trigger and " · " .. trigger or "") .. " (" .. a.spell .. ")" .. (a.trial and (" [" .. ns.L.unverified .. "]") or "")
         local cb = addToggle(card, text, function() return ns.db.aura[k] ~= false end, function(v) ns.SetAura(k, v) end,
             { status = true, statusW = 190, playWidth = not a.unit and 76 or nil })
         local listen
